@@ -47,13 +47,14 @@ async function createLocalApp() {
     };
     vm.createContext(ctx);cache.set(filename,ctx);vm.runInContext(fs.readFileSync(filename,'utf8'),ctx,{filename});return ctx;
   }
-  let auth, db;
+  let auth, db, panel;
   const requests=[];
   const server=http.createServer((req,res)=>{
     const url=new URL(req.url,'http://127.0.0.1');
     if(url.pathname.startsWith('/.netlify/functions/')) {
       let body='';req.on('data',d=>body+=d);req.on('end',async()=>{
-        try { const name=url.pathname.endsWith('/auth')?'auth':'db';const handler=name==='auth'?auth:db;const response=await handler.module.exports.handler({httpMethod:req.method,headers:req.headers,body});
+        try { const name=url.pathname.split('/').pop();const handler={auth,db,'mj-panel':panel}[name];
+          if (!handler) { res.writeHead(404); res.end(); return; }const response=await handler.module.exports.handler({httpMethod:req.method,headers:req.headers,body});
           let parsed={};try{parsed=JSON.parse(body);}catch{}
           requests.push({name,action:parsed.action,key:parsed.key,status:response.statusCode});
           res.writeHead(response.statusCode,response.headers);res.end(response.body);
@@ -71,14 +72,15 @@ async function createLocalApp() {
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const origin='http://127.0.0.1:'+server.address().port;env.NP_SITE_URL=origin;
   auth=load(path.join(ROOT,'netlify/functions/auth.js'));db=load(path.join(ROOT,'netlify/functions/db.js'));
+  panel=load(path.join(ROOT,'netlify/functions/mj-panel.js'));
   async function cookie(id) {
     const account=(await read('accounts')).value.find(a=>a.id===id);
     return 'np_session='+auth.signToken(auth.makeSessionPayload(account));
   }
   async function call(name,body,session) {
-    const response=await (name==='auth'?auth:db).module.exports.handler({httpMethod:'POST',headers:{'content-type':'application/json',origin,'x-forwarded-for':'192.0.2.5',...(session?{cookie:session}:{})},body:JSON.stringify(body)});
+    const response=await ({auth,db,'mj-panel':panel}[name]).module.exports.handler({httpMethod:'POST',headers:{'content-type':'application/json',origin,'x-forwarded-for':'192.0.2.5',...(session?{cookie:session}:{})},body:JSON.stringify(body)});
     return {status:response.statusCode,data:JSON.parse(response.body||'{}'),headers:response.headers};
   }
-  return {ROOT,database,origin,auth,db,seed,read,cookie,call,errors,requests,accounts:clone(accounts),players:clone(players),close:async()=>{await new Promise(resolve=>server.close(resolve));await database.close();}};
+  return {ROOT,database,origin,auth,db,panel,sql,env,seed,read,cookie,call,errors,requests,accounts:clone(accounts),players:clone(players),close:async()=>{await new Promise(resolve=>server.close(resolve));await database.close();}};
 }
 module.exports={createLocalApp,hashPassword};

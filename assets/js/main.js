@@ -2325,6 +2325,7 @@ function loginUnified(){
 function _finishLogin(serverResp, id){
   if(window.__logoutBusy) return;
   var sessionGeneration = ++_dbSessionGeneration;
+  if(typeof window.npResetMjPanel === 'function') window.npResetMjPanel();
   if(typeof window.npResetRpgSession === 'function') window.npResetRpgSession();
   _purgePrivateBrowserStorage();
   _dbCache = Object.create(null);
@@ -4308,7 +4309,7 @@ var _tabMemorySuspended=false;
 function _tabDropIdFor(id){
   if(id==='accueil'||id==='fiche'||id==='archives') return 'dd-aventure';
   if(id==='evenements'||id==='rpg-prototype') return '';
-  var staffTabs=["joueurs","combat-mj","apparitions","bestiaire-admin","serments-admin","database"];
+  var staffTabs=["joueurs","combat-mj","apparitions","panel-mj","bestiaire-admin","serments-admin","database"];
   return staffTabs.indexOf(id)>=0 ? "dd-staff" : "dd-joueurs";
 }
 
@@ -4318,8 +4319,8 @@ function _canUseTabNow(id){
   if(id==='archives'&&(!CU||['admin','mj','joueur'].indexOf(roleKey(CU))<0)) return false;
   var baseTabs=["accueil","synopsis","serments","bestiaire","combat","evenements","reglement","premiers-pas"];
   var authTabs=["fiche","profil","archives"];
-  var staffTabs=["joueurs","combat-mj","apparitions","bestiaire-admin","serments-admin","database"];
-  var mjTabs=["joueurs","combat-mj","apparitions"];
+  var staffTabs=["joueurs","combat-mj","apparitions","panel-mj","bestiaire-admin","serments-admin","database"];
+  var mjTabs=["joueurs","combat-mj","apparitions","panel-mj"];
   var adminTabs=["serments-admin","database"];
   if(baseTabs.indexOf(id)>=0) return !!CU;
   if(authTabs.indexOf(id)>=0) return !!CU;
@@ -5197,6 +5198,7 @@ async function logout(){
   document.body.removeAttribute('data-np-authenticated');
   applyTheme('dark', false);
   document.body.removeAttribute('data-np-authenticated');
+  if(typeof window.npResetMjPanel === 'function') window.npResetMjPanel();
   if(typeof window.npResetRpgSession === 'function') window.npResetRpgSession();
   _dbSetToken(null);
   if(window._offlineRetryInterval){ clearInterval(window._offlineRetryInterval); window._offlineRetryInterval=null; }
@@ -5368,7 +5370,7 @@ function historyBack(){
   _updateBackBtn();
 }
 
-var TAB_POPUP_IDS=['synopsis','serments','bestiaire','bestiaire-admin','serments-admin','combat','reglement','profil','fiche','joueurs','combat-mj','apparitions','evenements','carte','database','premiers-pas','archives'];
+var TAB_POPUP_IDS=['synopsis','serments','bestiaire','bestiaire-admin','serments-admin','combat','reglement','profil','fiche','joueurs','combat-mj','apparitions','panel-mj','evenements','carte','database','premiers-pas','archives'];
 var _popupReturnTab='accueil';
 var _activePopupTab=null;
 function _isTabPopup(id){ return !!id && TAB_POPUP_IDS.indexOf(id)>=0; }
@@ -5447,8 +5449,8 @@ function switchTab(id, btn, _isBack){
     if(!window._dbTab) window._dbTab='dashboard';
   }
   // ── SECURITY GUARDS ─────────────────────────────────────
-  var STAFF_TABS=["joueurs","combat-mj","apparitions","bestiaire-admin","serments-admin","database"];
-  var MJ_TABS=["joueurs","combat-mj","apparitions"];
+  var STAFF_TABS=["joueurs","combat-mj","apparitions","panel-mj","bestiaire-admin","serments-admin","database"];
+  var MJ_TABS=["joueurs","combat-mj","apparitions","panel-mj"];
   var ADMIN_TABS=["serments-admin","database"];
   var isStaffUser = !!(CU && ((CU.type==="staff") || ["admin","mj","designer"].indexOf((CU.role||"").toLowerCase())>=0));
   if(STAFF_TABS.indexOf(id)>=0){
@@ -5561,6 +5563,7 @@ function switchTab(id, btn, _isBack){
     rCombat("p-combat-mj-c");
     _startCombatMJPoll();
   }
+  if(id==="panel-mj") renderMjPanel();
   if(id==="apparitions"){
     renderSpawnLab("p-apparitions-c");
   }
@@ -8214,6 +8217,7 @@ function renderAccueil(tid){
     if(canLead){
       h+='<button class="btn" onclick="switchDropTab(\'combat-mj\',null,\'dd-staff\')"><span>Simulation</span></button>';
       h+='<button class="btn" onclick="switchDropTab(\'apparitions\',null,\'dd-staff\')"><span>Apparitions</span></button>';
+      h+='<button class="btn" onclick="switchDropTab(\'panel-mj\',null,\'dd-staff\')"><span>Panel MJ</span></button>';
       h+='<button class="btn" onclick="switchDropTab(\'joueurs\',null,\'dd-staff\')"><span>Personnages</span></button>';
     }
     if(isAdmin){
@@ -16286,6 +16290,7 @@ function _runtimeViewLabel(id){
     "combat":"Combat",
     "combat-mj":"Simulation",
     "apparitions":"Apparitions",
+    "panel-mj":"Panel MJ",
     "stats":"Statistiques",
     "database":"Base de données",
     "s-home":"Accueil public",
@@ -16531,6 +16536,7 @@ function getCommandItems(){
   var role=String((CU&&CU.role)||"").toLowerCase();
   if(["admin","mj"].indexOf(role)>=0){
     push("joueurs","Joueurs","Annuaire et comptes liés",function(){ switchTab("joueurs",null); },"J");
+    push("panel-mj","Panel MJ","Relire les brouillons Discord",function(){ switchTab("panel-mj",null); },"");
     push("combat-mj","Simulation","Outils de combat",function(){ switchTab("combat-mj",null); },"C");
   }
   if(CU&&can("manage_beasts")){

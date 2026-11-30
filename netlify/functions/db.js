@@ -1051,3 +1051,7 @@ exports.handler = async (event) => {
     return { statusCode: 500, headers, body: JSON.stringify({ ok: false, error: "Erreur interne" }) };
   }
 };
+
+// The private MJ panel uses the same live account, session revocation and origin
+// checks as the companion. These helpers are only imported by server functions.
+exports.companion = { sql, readStore, resolveCaller, getCorsHeaders, isTrustedOrigin };

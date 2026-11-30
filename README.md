@@ -51,3 +51,7 @@ L'export JSON de l'interface est **partiel**. Les comptes qu'il contient sont de
 Les conflits de version sont refusés par le serveur. Conserver son brouillon, recharger les données puis réappliquer la modification ; le client ne force pas l'écrasement d'une modification concurrente.
 
 Les commandes `npm run backup:store -- --output <nouveau-fichier>` et `npm run backup:verify -- --input <fichier>` permettent un snapshot logique complet de `np_store` et une restauration de vérification locale. Voir `docs/backups.md` pour la connexion source explicite et les précautions de conservation.
+
+## Panel MJ pour Discord
+
+La commande `/mj` prépare un brouillon privé. Dans **Outils → Panel MJ**, le MJ peut consulter ses appuis, modifier la réponse et la publier dans le salon d’origine. [Configurer le bot et activer la commande](docs/panel-mj.md).

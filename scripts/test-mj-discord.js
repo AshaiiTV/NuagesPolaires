@@ -1,0 +1,183 @@
+'use strict';
+
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { generateKeyPairSync, sign } = require('node:crypto');
+const { readScene, sendApproved, registerGuildCommand } = require('../netlify/functions/_shared/mj-discord');
+
+const guildId = '123456789012345678';
+const channelId = '223456789012345678';
+const appId = '323456789012345678';
+const playerId = '423456789012345678';
+const draftId = '523456789012345678';
+const otherGuild = '623456789012345678';
+const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+const env = {
+  DISCORD_PUBLIC_KEY: publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('hex'),
+  DISCORD_APPLICATION_ID: appId, DISCORD_GUILD_ID: guildId, DISCORD_BOT_TOKEN: 'test-bot',
+  NP_SITE_URL: 'https://exemple.invalid'
+};
+const previous = {};
+let handle;
+
+before(async () => {
+  for (const [key, value] of Object.entries(env)) {
+    previous[key] = process.env[key];
+    process.env[key] = value;
+  }
+  ({ handleDiscordRequest: handle } = await import('../netlify/functions/discord-mj.mjs'));
+});
+after(() => {
+  for (const [key, value] of Object.entries(previous)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+});
+
+function request(payload, options = {}) {
+  const body = JSON.stringify(payload);
+  const timestamp = String(options.timestamp ?? Math.floor(Date.now() / 1000));
+  const signature = sign(null, Buffer.from(timestamp + body), privateKey).toString('hex');
+  return new Request('https://exemple.invalid/.netlify/functions/discord-mj', {
+    method: 'POST', body,
+    headers: { 'X-Signature-Ed25519': options.signature ?? signature, 'X-Signature-Timestamp': timestamp }
+  });
+}
+
+function command() {
+  return {
+    type: 2, id: draftId, application_id: appId, guild_id: guildId, channel_id: channelId,
+    channel: { name: 'lac-polaire' }, member: { user: { id: playerId }, permissions: '8' },
+    data: { name: 'mj', type: 1, options: [{ name: 'consigne', type: 3, value: 'Le givre fond.' }] },
+    token: 'interaction-token-test'
+  };
+}
+
+test('PING exige une signature valide et une requête récente', async () => {
+  assert.deepEqual(await (await handle(request({ type: 1 }))).json(), { type: 1 });
+  assert.equal((await handle(request({ type: 1 }, { signature: '0'.repeat(128) }))).status, 401);
+  const timestamp = Math.floor(Date.now() / 1000) - 320;
+  assert.equal((await handle(request({ type: 1 }, { timestamp }))).status, 401);
+});
+
+test('une commande hors serveur, en DM, sans droit admin ou pour une autre app reste privée et sans effet', async () => {
+  for (const changes of [
+    { guild_id: otherGuild }, { guild_id: undefined }, { application_id: otherGuild },
+    { member: { user: { id: playerId }, permissions: '2048' } }
+  ]) {
+    const response = await handle(request({ ...command(), ...changes }));
+    const reply = await response.json();
+    assert.equal(reply.type, 4);
+    assert.equal(reply.data.flags, 64);
+  }
+});
+
+test('la commande accuse réception immédiatement même si la mise en file attend', async t => {
+  let release, work, saved;
+  const queue = new Promise(resolve => { release = resolve; });
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, 'https://discord.com/api/v10/webhooks/' + appId + '/interaction-token-test/messages/@original');
+    assert.equal(init.method, 'PATCH');
+    assert.match(JSON.parse(init.body).content, /Demande enregistrée/);
+    assert.match(JSON.parse(init.body).content, new RegExp('brouillon=' + draftId + '#panel-mj'));
+    return Response.json({});
+  });
+  const scene = command();
+  scene.channel.id = channelId;
+  delete scene.channel_id;
+  const response = await handle(request(scene), { waitUntil(task) { work = task; } }, async job => {
+    saved = job;
+    await queue;
+  });
+  assert.deepEqual(await response.json(), { type: 5, data: { flags: 64 } });
+  assert.deepEqual(saved, { id: draftId, guildId, channelId, channelName: 'lac-polaire',
+    requestedBy: playerId, instruction: 'Le givre fond.' });
+  assert.equal(fetch.mock.callCount(), 0);
+  release();
+  await work;
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('un échec de mise en file est signalé dans la réponse privée', async t => {
+  let work, message;
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    message = JSON.parse(init.body).content;
+    return Response.json({});
+  });
+  await handle(request(command()), { waitUntil(task) { work = task; } },
+    async () => { throw new Error('test'); });
+  await work;
+  assert.match(message, /n’a pas confirmé/);
+});
+
+function channel() { return Response.json({ id: channelId, guild_id: guildId }); }
+function sceneMessage(id, extras) {
+  return { id: String(BigInt(draftId) + BigInt(id)), channel_id: channelId, type: 0,
+    author: { id: playerId, username: 'Joueur' }, content: 'RP ' + id, ...extras };
+}
+
+test('l’historique prend les textes des joueurs dans le salon, entre les deux repères', async t => {
+  const after = String(BigInt(draftId) - 10n);
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(init.headers.Authorization, 'Bot test-bot');
+    if (url.endsWith('/channels/' + channelId)) return channel();
+    assert.equal(url, 'https://discord.com/api/v10/channels/' + channelId + '/messages?limit=50&before=' + draftId);
+    return Response.json([
+      sceneMessage(0), sceneMessage(-1, { member: { nick: 'Aurore' }, type: 19 }),
+      sceneMessage(-2, { webhook_id: appId }), sceneMessage(-3, { type: 7 }),
+      sceneMessage(-4, { author: { bot: true } }), sceneMessage(-5, { content: '' }),
+      sceneMessage(-6, { channel_id: otherGuild }), sceneMessage(-7), sceneMessage(-10)
+    ]);
+  });
+  assert.deepEqual(await readScene({ guildId, channelId, before: draftId, after }), [
+    { id: sceneMessage(-7).id, author: 'Joueur', authorId: playerId, content: 'RP -7' },
+    { id: sceneMessage(-1).id, author: 'Aurore', authorId: playerId, content: 'RP -1' }
+  ]);
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
+test('la publication utilise le texte validé, le nonce du brouillon et neutralise les mentions', async t => {
+  const postId = '723456789012345678';
+  const content = 'Le MJ répond à @everyone.';
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (init.method === 'GET') return channel();
+    assert.equal(url, 'https://discord.com/api/v10/channels/' + channelId + '/messages');
+    assert.equal(init.method, 'POST');
+    assert.deepEqual(JSON.parse(init.body), { content, allowed_mentions: { parse: [] }, nonce: draftId, enforce_nonce: true });
+    return Response.json({ id: postId, channel_id: channelId });
+  });
+  assert.deepEqual(await sendApproved({ id: draftId, guildId, channelId, content }), { id: postId });
+});
+
+test('les refus certains restent distincts des envois au résultat indéterminé', async t => {
+  const job = { id: draftId, guildId, channelId, content: 'RP' };
+  let answer = () => channel();
+  const fetch = t.mock.method(globalThis, 'fetch', (url, init) => answer(url, init));
+  await assert.rejects(sendApproved({ ...job, content: 'a'.repeat(2001) }), { definitelyNotSent: true });
+  await assert.rejects(sendApproved({ ...job, guildId: otherGuild }), { definitelyNotSent: true });
+  assert.equal(fetch.mock.callCount(), 0);
+  answer = () => Response.json({ id: channelId, guild_id: otherGuild });
+  await assert.rejects(sendApproved(job), { definitelyNotSent: true });
+  assert.equal(fetch.mock.callCount(), 1);
+  for (const [status, definitelyNotSent] of [[403, true], [429, true], [502, false], [408, false]]) {
+    answer = (_url, init) => init.method === 'GET' ? channel() : new Response(null, { status });
+    await assert.rejects(sendApproved(job), { status, definitelyNotSent });
+  }
+  answer = (_url, init) => { if (init.method === 'GET') return channel(); throw new Error('test'); };
+  await assert.rejects(sendApproved(job), { definitelyNotSent: false });
+  answer = (_url, init) => init.method === 'GET' ? channel() : Response.json({});
+  await assert.rejects(sendApproved(job), { definitelyNotSent: false });
+});
+
+test('le script enregistre uniquement la commande /mj du serveur avec le droit administrateur', async t => {
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, 'https://discord.com/api/v10/applications/' + appId + '/guilds/' + guildId + '/commands');
+    assert.equal(init.method, 'POST');
+    const body = JSON.parse(init.body);
+    assert.equal(body.name, 'mj');
+    assert.equal(body.default_member_permissions, '8');
+    assert.equal(body.options[0].name, 'consigne');
+    return Response.json({ id: draftId });
+  });
+  await registerGuildCommand();
+});

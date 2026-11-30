@@ -307,6 +307,7 @@ body.np-is-admin #dd-staff-menu .perm-designer{
       ['joueurs','Personnages'],
       ['combat-mj','Simulation'],
       ['apparitions','Apparitions'],
+      ['panel-mj','Panel MJ'],
       ['bestiaire-admin','Atelier bestiaire'],
       ['serments-admin','Atelier serments'],
       ['database','Administration']

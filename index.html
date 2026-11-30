@@ -6360,6 +6360,7 @@ body.theme-aquaris .home-title{
 <link rel="stylesheet" href="./assets/css/polar-reference.css">
 <link rel="stylesheet" href="./assets/css/first-steps.css">
 <link rel="stylesheet" href="./assets/css/adventure-archives.css">
+<link rel="stylesheet" href="./assets/css/mj-panel.css">
 <link rel="stylesheet" href="./assets/css/polar-sheet.css">
 <link rel="stylesheet" href="./assets/css/polar-events.css">
 <link rel="stylesheet" href="./assets/css/polar-account.css">
@@ -6858,6 +6859,7 @@ body.theme-aquaris .home-title{
           <button class="nav-dropdown-item perm-mj" onclick="switchDropTab('joueurs',this,'dd-staff')"><span class="nav-item-icon">👥</span>Personnages<span id="dd-joueurs-pending-badge" style="display:none;background:var(--red);color:#fff;font-size:8px;padding:1px 5px;border-radius:99px;margin-left:auto;font-family:var(--fd);"></span></button>
           <button class="nav-dropdown-item perm-mj" onclick="switchDropTab('combat-mj',this,'dd-staff')"><span class="nav-item-icon">⚔</span>Simulation</button>
           <button class="nav-dropdown-item perm-mj" onclick="switchDropTab('apparitions',this,'dd-staff')"><span class="nav-item-icon">🜂</span>Apparitions</button>
+          <button class="nav-dropdown-item perm-mj" onclick="switchDropTab('panel-mj',this,'dd-staff')"><span class="nav-item-icon">✎</span>Panel MJ</button>
           <div class="nav-divider perm-designer"></div>
           <div class="nav-section-header perm-designer">CRÉATION</div>
           <button class="nav-dropdown-item perm-designer" onclick="switchDropTab('bestiaire-admin',this,'dd-staff')"><span class="nav-item-icon">✦</span>Atelier bestiaire</button>
@@ -6923,6 +6925,7 @@ body.theme-aquaris .home-title{
       <button onclick="switchDropTab('joueurs',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-mj">Personnages</button>
       <button onclick="switchDropTab('combat-mj',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-mj">Simulation</button>
       <button onclick="switchDropTab('apparitions',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-mj">Apparitions</button>
+      <button onclick="switchDropTab('panel-mj',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-mj">Panel MJ</button>
       <div class="nav-section-header perm-designer">CRÉATION</div>
       <button onclick="switchDropTab('bestiaire-admin',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-designer">Atelier bestiaire</button>
       <button onclick="switchDropTab('serments-admin',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-admin">Atelier serments</button>
@@ -7134,6 +7137,7 @@ body.theme-aquaris .home-title{
 
     <!-- APPARITIONS -->
     <div id="apparitions" class="tab-content" data-private="true"><div id="p-apparitions-c"></div></div>
+    <div id="panel-mj" class="tab-content" data-private="true"><div id="p-mj-panel"></div></div>
 
     <!-- JOURNAL DE BORD -->
 
@@ -7291,6 +7295,7 @@ body.theme-aquaris .home-title{
 <script src="./assets/js/main.js"></script>
 <script src="./assets/js/first-steps.js"></script>
 <script src="./assets/js/adventure-archives.js"></script>
+<script src="./assets/js/mj-panel.js"></script>
 <!-- TRANSITION CONNEXION -->
 <div id="login-transition-overlay">
   <div id="lto-logo">
