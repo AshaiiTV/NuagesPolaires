@@ -1,38 +1,37 @@
-node_modules
+# Dependencies
+node_modules/
 
-# Sorties de build
-.output
-.vercel
-.netlify
-.wrangler
-/.svelte-kit
-/build
-legacy/dist
+# Netlify local/cache
+.netlify/
+.netlify-cache/
 
-# Système
-.DS_Store
-Thumbs.db
-
-# Environnement
+# Environment variables / secrets
 .env
 .env.*
 !.env.example
-!.env.test
 
-# Vite
-vite.config.js.timestamp-*
-vite.config.ts.timestamp-*
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
 
-# Tests
-test-results
-playwright-report
-coverage
+# OS files
+.DS_Store
+Thumbs.db
 
-# Éditeurs
+# Build outputs / generated folders
+dist/
+build/
+out/
+coverage/
+
+# Local editor/project files
 .vscode/
 .idea/
-*.log
+
+# Temporary archives
 *.zip
 
-# Outils locaux
-.claude/
+# Local browser validation
+test-results/

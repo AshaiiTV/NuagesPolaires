@@ -1,0 +1,30 @@
+Nuages Polaires v298 — Personnalisation unifiée — publiée le 24 septembre 2026
+- Neuf palettes existantes partagées entre collection, moteur graphique et serveur
+- Aperçu réversible et confirmation du thème équipé
+- Droits et distributions contrôlés atomiquement côté serveur
+- Préférence du compte, erreurs et changements de session respectés
+
+Socle v297 publié le 24 septembre 2026 :
+- Progression commune personnage/serment : une barre d'XP, combats et gemmes réunis, reprise de la progression la plus avancée
+- Guide Premiers pas public et connecté, état de liaison explicite
+- Archives de combat accessibles depuis Mon aventure, recherche et pagination
+- Événements staff : capacité, droits cohérents et sauvegardes confirmées
+- Pages Serments, Bestiaire et Système de jeu harmonisées
+- Navigation restaurée après rechargement et retour navigateur corrigé
+- Fiche personnage en quatre chapitres, navigation clavier et serment adapté au mobile
+- Agenda, compte et collection alignés sur la charte Mystique polaire
+- États vides de gemmes, filtres d'historique et portrait de secours fiabilisés
+- Export PDF autonome avec jsPDF local et navigation clavier des thèmes / avatar corrigée
+
+Socle v296 conservé :
+- Évolutions v290–v295 et prototype RPG conservés
+- Sessions révocables, récupération limitée, permissions serveur
+- Écritures concurrentes protégées, archives et profils fiabilisés
+- Persistance RPG isolée par compte et corrections fin de combat/progression
+- Tests locaux SQL/Chromium et sauvegarde logique vérifiable
+- Consommations, notifications et inscriptions joueur sauvegardées par actions dédiées
+- Accueil et agenda cohérents, navigation Mon aventure / Univers / Événements
+- Présence simulée du RPG et visibilité du journal explicitement indiquées
+- Navigation tablette adaptée et erreurs d'affichage du tableau de bord administrateur corrigées
+- Identité Mystique polaire : accueil illustré original, palette encre/aurore/ivoire et carnet de voyage connecté
+- Typographies locales, composants graphiques unifiés et paysage sans constructions conforme au lore précisé
