@@ -71,11 +71,10 @@
 	textarea {
 		width: 100%;
 		min-height: var(--cible);
-		padding: 8px 0;
-		background: transparent;
-		border: 0;
-		border-bottom: 1px solid color-mix(in srgb, var(--encre) 28%, transparent);
-		border-radius: 0;
+		padding: 10px 14px;
+		background: var(--bureau);
+		border: 1px solid color-mix(in srgb, var(--encre) 24%, var(--bureau));
+		border-radius: 3px;
 		font: var(--t-corps);
 		font-variant-numeric: lining-nums tabular-nums;
 		color: var(--encre);
@@ -87,13 +86,6 @@
 		min-height: calc(var(--ligne) * 3 + 8px);
 		resize: vertical;
 		line-height: var(--ligne);
-		background-image: repeating-linear-gradient(
-			to bottom,
-			transparent 0 calc(var(--ligne) - 1px),
-			var(--reglure) calc(var(--ligne) - 1px) var(--ligne)
-		);
-		background-position: 0 8px;
-		border-bottom-color: transparent;
 	}
 	input::placeholder,
 	textarea::placeholder {
@@ -102,13 +94,12 @@
 	}
 	input:hover,
 	textarea:hover {
-		border-bottom-color: var(--encre-2);
+		border-color: var(--encre-2);
 	}
 	input:focus-visible,
 	textarea:focus-visible {
-		outline: none;
-		border-bottom: 2px solid var(--encre-humide);
-		padding-bottom: 7px;
+		outline: 2px solid var(--encre-humide);
+		outline-offset: 2px;
 	}
 	.aide,
 	.erreur {
@@ -119,7 +110,7 @@
 	}
 	.refuse input,
 	.refuse textarea {
-		border-bottom-color: var(--rouille);
+		border-color: var(--rouille);
 	}
 	.erreur {
 		color: var(--rouille);

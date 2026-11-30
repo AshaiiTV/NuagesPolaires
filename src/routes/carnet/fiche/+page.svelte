@@ -2,15 +2,15 @@
 	import { SvelteDate, SvelteURLSearchParams } from 'svelte/reactivity';
 	import { chemin } from '$lib/ui/adresse';
 	// Ma fiche (03-vision §5.4) : le dossier du personnage, consulté pendant le RP, jamais un tableau
-	// de bord. Marge = sommaire collant des chapitres et relevé ; quatre chapitres : 01 Ressources,
-	// 02 Équipement et inventaire, 03 Serment, 04 Conséquences. Le joueur n'écrit que son portrait,
+	// de bord. Le sommaire du dossier donne accès aux ressources, à l’équipement, aux traces
+	// du journal et au Serment. Le joueur n'écrit que son portrait,
 	// ses consommations et le sort de ses déclarations ; tout le reste porte un tampon.
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import Page from '$lib/ui/Page.svelte';
-	import Chapitre from '$lib/ui/Chapitre.svelte';
+	import Chapitre from './ChapitreFiche.svelte';
 	import Bouton from '$lib/ui/Bouton.svelte';
 	import Champ from '$lib/ui/Champ.svelte';
 	import Encre from '$lib/ui/Encre.svelte';
@@ -19,7 +19,6 @@
 	import Vide from '$lib/ui/Vide.svelte';
 	import { texteConsequence } from '$lib/ui/table/texte';
 	import Portrait from '$lib/ui/Portrait.svelte';
-	import Sceau from '$lib/ui/Sceau.svelte';
 	import Consequence from '$lib/ui/Consequence.svelte';
 	import Rature from '$lib/ui/Rature.svelte';
 	import { creerEcriture } from '$lib/ui/ecriture.svelte';
@@ -47,9 +46,9 @@
 	// ---- Sommaire : quatre chapitres, suivi au défilement, focus déplacé au clavier -----------------
 	const CHAPITRES = [
 		{ id: 'ressources', numero: '01', titre: 'Ressources' },
-		{ id: 'equipement', numero: '02', titre: 'Équipement et inventaire' },
-		{ id: 'serment', numero: '03', titre: 'Serment' },
-		{ id: 'consequences', numero: '04', titre: 'Conséquences' }
+		{ id: 'equipement', numero: '02', titre: 'Équipement' },
+		{ id: 'consequences', numero: '03', titre: 'Journal' },
+		{ id: 'serment', numero: '04', titre: 'Serment' }
 	] as const;
 	type IdChapitre = (typeof CHAPITRES)[number]['id'];
 	let courant = $state<IdChapitre>('ressources');
@@ -80,8 +79,7 @@
 		);
 		cibles.forEach((c) => observateur.observe(c));
 		const suivreBas = () => {
-			if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4)
-				courant = 'consequences';
+			if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) courant = 'serment';
 		};
 		window.addEventListener('scroll', suivreBas, { passive: true });
 		return () => {
@@ -265,74 +263,32 @@
 {/snippet}
 
 {#if fiche}
-	<Page repere="NP / 03 — Ma fiche" titre={fiche.name}>
-		{#snippet marge()}
-			<nav class="sommaire" aria-label="Chapitres de la fiche">
-				<ol>
-					{#each CHAPITRES as c (c.id)}
-						<li>
-							<a
-								href="#{c.id}"
-								class:courant={courant === c.id}
-								aria-current={courant === c.id ? 'location' : undefined}
-								onclick={(e) => allerA(e, c.id)}
-							>
-								<span class="num chiffres">{c.numero}</span>{c.titre}
-							</a>
-						</li>
-					{/each}
-				</ol>
-			</nav>
-			{@render ligneReleve()}
-			<div class="marge-filtres">
-				<p class="repere">Conséquences</p>
-				{@render filtres('en-marge')}
-			</div>
-		{/snippet}
-		{#snippet bande()}
-			<nav class="sommaire-bande" aria-label="Chapitres de la fiche">
-				{#each CHAPITRES as c (c.id)}
-					<a href="#{c.id}" onclick={(e) => allerA(e, c.id)}
-						><span class="num chiffres">{c.numero}</span>{c.titre.split(' ')[0]}</a
-					>
-				{/each}
-			</nav>
-			{@render ligneReleve()}
-		{/snippet}
-
-		<!-- En-tête : portrait carré, Serment · rang, niveau, une seule ligne d'XP. -->
-		<section class="identite" aria-label="Identité">
-			<div class="cadre-portrait">
-				<Portrait
-					serment={fiche.oath.name}
-					nom={fiche.name}
-					src={fiche.portraitUrl || null}
-					taille={telephone ? 96 : 128}
-				/>
-			</div>
+	<article class="dossier">
+		<header class="identite">
+			<a class="retour" href={chemin('/carnet')} aria-label="Fermer la fiche et revenir au carnet"
+				>×</a
+			>
+			<button
+				class="cadre-portrait"
+				type="button"
+				aria-label={portraitOuvert ? 'Garder ce portrait' : 'Changer de portrait'}
+				aria-expanded={portraitOuvert}
+				aria-controls="portrait-form"
+				onclick={() => (portraitOuvert = !portraitOuvert)}
+			>
+				{#key fiche.portraitUrl}<Portrait
+						nom={fiche.name}
+						src={fiche.portraitUrl || null}
+						taille={telephone ? 76 : 120}
+					/>{/key}
+				<span class="modifier" aria-hidden="true">Modifier</span>
+			</button>
 			<div class="qui">
-				<p class="serment">
-					<span class="sceau-fiche"><Sceau serment={fiche.oath.name} taille={40} /></span>
-					<span>{fiche.oath.name} · <span class="rang">{fiche.oath.rankLabel}</span></span>
-				</p>
-				<p class="niveau">Niveau <span class="chiffres">{fiche.level}</span></p>
-				<div class="xp">
-					<span class="trait" aria-hidden="true"
-						><span class="encre-xp" style:width="{part(fiche.xp, fiche.xpMax)}%"></span></span
-					>
-					<p class="xp-texte chiffres">
-						{#if fiche.xpMax > 0}{fiche.xp} / {fiche.xpMax} XP{:else}{fiche.xp} XP{/if}
-					</p>
-				</div>
-				<button
-					class="lien-discret"
-					type="button"
-					aria-expanded={portraitOuvert}
-					aria-controls="portrait-form"
-					onclick={() => (portraitOuvert = !portraitOuvert)}
-				>
-					{portraitOuvert ? 'Garder ce portrait' : 'Changer de portrait'}
-				</button>
+				<p class="kicker">Le Compagnon <span aria-hidden="true">/</span> Dossier de personnage</p>
+				<h1>{fiche.name}</h1>
+				<p class="serment">{fiche.oath.name}</p>
+				{#if fiche.oath.weapon}<p class="arme">{fiche.oath.weapon}</p>{/if}
+				{#if fiche.branch}<p class="branche">Branche · {fiche.branch}</p>{/if}
 			</div>
 			{#if portraitOuvert}
 				<form
@@ -351,7 +307,7 @@
 						inputmode="url"
 						bind:value={portraitLien}
 						placeholder="https://…"
-						aide="Une image carrée en lien http(s). Laisse vide pour retrouver le sceau du Serment."
+						aide="Une image carrée en lien http(s). Laisse vide pour retrouver l’initiale de ton personnage."
 					/>
 					<div class="gestes">
 						<Bouton variante="ruban" type="submit"
@@ -365,101 +321,135 @@
 					<NoteDeMarge ton={noteDe('portrait')!.ton}>{noteDe('portrait')!.texte}</NoteDeMarge>
 				</div>
 			{/if}
-		</section>
+		</header>
+		<nav class="sommaire" aria-label="Chapitres de la fiche">
+			{#each CHAPITRES as c (c.id)}
+				<a
+					href="#{c.id}"
+					aria-current={courant === c.id ? 'location' : undefined}
+					onclick={(e) => allerA(e, c.id)}
+				>
+					<span class="num">{c.numero}</span>{c.titre}
+				</a>
+			{/each}
+		</nav>
 
 		{#key telephone}
 			<!-- 01 Ressources -->
-			<Chapitre numero="01" titre="Ressources" id="ressources" repliable={telephone} ouvert>
-				<ul class="ressources">
-					{#each RESOURCES as r (r)}
-						{@const v = fiche[r]}
-						<li class="ressource">
-							<p class="r-nom">
-								<abbr class="repere" title={NOMS[r]}>{r.toUpperCase()}</abbr><span class="r-titre"
-									>{NOMS[r]}</span
-								>
-							</p>
-							<p class="r-valeur chiffres">
-								<span class="cur">{v.cur}</span><span class="max">/{v.max}</span>
-							</p>
-							<span class="trait r-trait" aria-hidden="true"
-								><span
-									class="encre-r"
-									class:bas={r === 'pv' && part(v.cur, v.max) < 32}
-									style:width="{part(v.cur, v.max)}%"
-								></span></span
-							>
-							{#if declarationsDe(r).length}
-								<ul class="declarations">
-									{#each declarationsDe(r) as d (d.id)}
-										<li>
-											<span class="decl-texte chiffres"
-												>{signe(d.delta)}
-												{d.resource.toUpperCase()} ({d.word}) · {heure(d.at)} · attend un MJ</span
-											>
-											{#if restant(d) > 0}
-												<form
-													method="POST"
-													action="?/annuler"
-													use:enhance={ecrire(`decl:${d.id}`, 'Annulé')}
-												>
-													<input type="hidden" name="id" value={d.id} />
-													<button class="lien-discret" type="submit"
-														>Annuler · <span class="chiffres">{restant(d)}</span> s</button
+			<Chapitre
+				numero="01"
+				titre="Ressources"
+				voix="Les forces du moment."
+				description="Ressources, progression et état du personnage."
+				id="ressources"
+				repliable={telephone}
+				ouvert
+			>
+				<div class="cartes">
+					<section class="carte">
+						<h3>Statistiques</h3>
+						<ul class="ressources">
+							{#each RESOURCES as r (r)}
+								{@const v = fiche[r]}
+								<li class="ressource {r}">
+									<p class="r-titre">{NOMS[r]}</p>
+									<p class="r-valeur chiffres">
+										<span class="cur">{v.cur}</span><span class="max"> / {v.max}</span>
+									</p>
+									<span class="trait r-trait" aria-hidden="true"
+										><span
+											class="encre-r"
+											class:bas={r === 'pv' && part(v.cur, v.max) < 32}
+											style:width="{part(v.cur, v.max)}%"
+										></span></span
+									>
+									{#if declarationsDe(r).length}
+										<ul class="declarations">
+											{#each declarationsDe(r) as d (d.id)}
+												<li>
+													<span class="decl-texte chiffres"
+														>{signe(d.delta)}
+														{d.resource.toUpperCase()} ({d.word}) · {heure(d.at)} · attend un MJ</span
 													>
-												</form>
-											{:else}
-												<form
-													method="POST"
-													action="?/rayer"
-													use:enhance={ecrire(`decl:${d.id}`, 'Rayé')}
-												>
-													<input type="hidden" name="id" value={d.id} />
-													<button class="lien-discret" type="submit">Rayer</button>
-												</form>
-											{/if}
-										</li>
-										{#if cible === `decl:${d.id}` && ecriture.note}
-											<li class="note-ligne">
-												<NoteDeMarge ton={ecriture.note.ton}>{ecriture.note.texte}</NoteDeMarge>
-											</li>
-										{/if}
-									{/each}
-								</ul>
-							{/if}
-						</li>
-					{/each}
-				</ul>
-
-				<div class="sous-bloc">
-					<p class="repere">Statuts</p>
-					{#if fiche.statuses.length}
-						<ul class="sens-liste">
-							{#each fiche.statuses as s (s.id)}
-								<li title={s.note || undefined}>
-									<Losange
-										couleur={s.color}
-										libelle={s.label}
-										detail={s.turns ? `${s.turns} t.` : undefined}
-									/>
+													{#if restant(d) > 0}
+														<form
+															method="POST"
+															action="?/annuler"
+															use:enhance={ecrire(`decl:${d.id}`, 'Annulé')}
+														>
+															<input type="hidden" name="id" value={d.id} />
+															<button class="lien-discret" type="submit"
+																>Annuler · <span class="chiffres">{restant(d)}</span> s</button
+															>
+														</form>
+													{:else}
+														<form
+															method="POST"
+															action="?/rayer"
+															use:enhance={ecrire(`decl:${d.id}`, 'Rayé')}
+														>
+															<input type="hidden" name="id" value={d.id} />
+															<button class="lien-discret" type="submit">Rayer</button>
+														</form>
+													{/if}
+												</li>
+												{#if cible === `decl:${d.id}` && ecriture.note}
+													<li class="note-ligne">
+														<NoteDeMarge ton={ecriture.note.ton}>{ecriture.note.texte}</NoteDeMarge>
+													</li>
+												{/if}
+											{/each}
+										</ul>
+									{/if}
 								</li>
 							{/each}
 						</ul>
-					{:else}
-						<p class="rien">Aucun statut en cours.</p>
-					{/if}
-				</div>
-				<div class="sous-bloc">
-					<p class="repere">Gemmes</p>
-					{#if fiche.gems.length}
-						<ul class="sens-liste">
-							{#each fiche.gems as g (g.kind)}
-								<li><Losange couleur={g.color} libelle={g.label} detail={`×${g.qty}`} /></li>
-							{/each}
-						</ul>
-					{:else}
-						<p class="rien">Aucune gemme.</p>
-					{/if}
+					</section>
+					<section class="carte progression">
+						<h3>Progression</h3>
+						<p class="ligne"><span>Niveau</span><strong>Niveau {fiche.level}</strong></p>
+						<p class="ligne">
+							<span>Expérience</span><strong
+								>{#if fiche.xpMax > 0}{fiche.xp} / {fiche.xpMax} XP{:else}{fiche.xp} XP{/if}</strong
+							>
+						</p>
+						<span class="trait" aria-hidden="true"
+							><span class="encre-xp" style:width="{part(fiche.xp, fiche.xpMax)}%"></span></span
+						>
+						<p class="progression-note">
+							Un seul niveau fait progresser tes statistiques et les capacités de ton serment.
+						</p>
+					</section>
+					<section class="carte statuts">
+						<h3>Statuts</h3>
+						{#if fiche.statuses.length}
+							<ul class="sens-liste">
+								{#each fiche.statuses as s (s.id)}
+									<li title={s.note || undefined}>
+										<Losange
+											couleur={s.color}
+											libelle={s.label}
+											detail={s.turns ? `${s.turns} t.` : undefined}
+										/>
+									</li>
+								{/each}
+							</ul>
+						{:else}
+							<p class="rien">Aucun statut en cours.</p>
+						{/if}
+					</section>
+					<section class="carte gemmes">
+						<h3>Gemmes de sang</h3>
+						{#if fiche.gems.length}
+							<ul class="sens-liste">
+								{#each fiche.gems as g (g.kind)}
+									<li><Losange couleur={g.color} libelle={g.label} detail={`×${g.qty}`} /></li>
+								{/each}
+							</ul>
+						{:else}
+							<p class="rien">Aucune gemme.</p>
+						{/if}
+					</section>
 				</div>
 			</Chapitre>
 
@@ -467,6 +457,8 @@
 			<Chapitre
 				numero="02"
 				titre="Équipement et inventaire"
+				voix="Ce que tu emportes."
+				description="Équipement, objets et traces de leurs usages."
 				id="equipement"
 				repliable={telephone}
 				ouvert={!telephone}
@@ -548,70 +540,22 @@
 				{/if}
 			</Chapitre>
 
-			<!-- 03 Serment -->
-			<Chapitre numero="03" titre="Serment" id="serment" repliable={telephone} ouvert={!telephone}>
-				<dl class="serment-fiche">
-					<div>
-						<dt>Serment</dt>
-						<dd>{fiche.oath.name}</dd>
-					</div>
-					<div>
-						<dt>Arme</dt>
-						<dd>{fiche.oath.weapon || 'non notée'}</dd>
-					</div>
-					<div>
-						<dt>Rang</dt>
-						<dd>{fiche.oath.rankLabel}</dd>
-					</div>
-					<div>
-						<dt>Lignée</dt>
-						<dd>{fiche.oath.lineage ? `Évolution de ${fiche.oath.lineage}` : 'Serment premier'}</dd>
-					</div>
-					<div>
-						<dt>Branche</dt>
-						<dd>{fiche.branch ?? 'aucune'}</dd>
-					</div>
-				</dl>
-				{#if !fiche.branch}
-					<p class="rien">Aucune branche choisie. Un administrateur la note avec toi.</p>
-				{:else}
-					<ol class="paliers">
-						{#each fiche.tiers.reached as t, n (t.level + t.name)}
-							<li class="palier atteint">
-								<p class="palier-tete">
-									<span class="repere chiffres">{palierAtteint(n, t.level, t.stage)}</span>
-									<span class="palier-nom">{t.name}</span>
-									{#if t.cost}<span class="cout chiffres">{t.cost}</span>{/if}
-								</p>
-								{#if t.description}<p class="palier-texte">{t.description}</p>{/if}
-							</li>
-						{/each}
-						{#each fiche.tiers.next as t, n (t.level + t.name)}
-							{@const rang = fiche.tiers.reached.length + n}
-							<li class="palier suivant">
-								<p class="palier-tete">
-									<span class="repere chiffres">{palierSuivant(rang, t.level, t.stage)}</span>
-									<span class="palier-nom">{t.name}</span>
-								</p>
-							</li>
-						{/each}
-					</ol>
-				{/if}
-				<div class="gestes bas-chapitre">
-					<Bouton variante="texte" href="/univers/serments/{fiche.oath.id}" fleche="→"
-						>Voir le Serment complet</Bouton
-					>
-				</div>
-			</Chapitre>
-
-			<!-- 04 Conséquences -->
+			<!-- 03 Journal et conséquences -->
 			<Chapitre
-				numero="04"
+				numero="03"
 				titre="Conséquences"
+				voix="Les traces du voyage."
+				description="Journal de ton personnage et conséquences de ses actions."
 				id="consequences"
 				repliable={telephone}
 				ouvert={!telephone || consequencesOuvertes}
 			>
+				<div class="gestes">
+					<Bouton variante="trait" href="/carnet/journal">Ouvrir mon journal</Bouton>
+					<Bouton variante="texte" href="/carnet/journal?voix=recits" fleche="→"
+						>Lire mes récits</Bouton
+					>
+				</div>
 				{@render filtres('en-corps')}
 				{#if raturees || voirRatures}
 					<div class="ratures-bascule">
@@ -669,17 +613,77 @@
 					</nav>
 				{/if}
 			</Chapitre>
+
+			<!-- 04 Serment -->
+			<Chapitre
+				numero="04"
+				titre="Serment"
+				voix="Le lien qui te définit."
+				description="Ton serment, ses branches et les capacités débloquées par ton niveau."
+				id="serment"
+				repliable={telephone}
+				ouvert={!telephone}
+			>
+				<dl class="serment-fiche">
+					<div>
+						<dt>Serment</dt>
+						<dd>{fiche.oath.name}</dd>
+					</div>
+					<div>
+						<dt>Arme</dt>
+						<dd>{fiche.oath.weapon || 'non notée'}</dd>
+					</div>
+					<div>
+						<dt>Rang</dt>
+						<dd>{fiche.oath.rankLabel}</dd>
+					</div>
+					<div>
+						<dt>Lignée</dt>
+						<dd>{fiche.oath.lineage ? `Évolution de ${fiche.oath.lineage}` : 'Serment premier'}</dd>
+					</div>
+					<div>
+						<dt>Branche</dt>
+						<dd>{fiche.branch ?? 'aucune'}</dd>
+					</div>
+				</dl>
+				{#if !fiche.branch}
+					<p class="rien">Aucune branche choisie. Un administrateur la note avec toi.</p>
+				{:else}
+					<ol class="paliers">
+						{#each fiche.tiers.reached as t, n (t.level + t.name)}
+							<li class="palier atteint">
+								<p class="palier-tete">
+									<span class="repere chiffres">{palierAtteint(n, t.level, t.stage)}</span>
+									<span class="palier-nom">{t.name}</span>
+									{#if t.cost}<span class="cout chiffres">{t.cost}</span>{/if}
+								</p>
+								{#if t.description}<p class="palier-texte">{t.description}</p>{/if}
+							</li>
+						{/each}
+						{#each fiche.tiers.next as t, n (t.level + t.name)}
+							{@const rang = fiche.tiers.reached.length + n}
+							<li class="palier suivant">
+								<p class="palier-tete">
+									<span class="repere chiffres">{palierSuivant(rang, t.level, t.stage)}</span>
+									<span class="palier-nom">{t.name}</span>
+								</p>
+							</li>
+						{/each}
+					</ol>
+				{/if}
+				<div class="gestes bas-chapitre">
+					<Bouton variante="texte" href="/univers/serments/{fiche.oath.id}" fleche="→"
+						>Voir le Serment complet</Bouton
+					>
+				</div>
+			</Chapitre>
 		{/key}
 
-		{#snippet pied()}
-			<div class="gestes pied-gestes">
-				<Bouton variante="trait" href="/carnet/fiche/imprimer">Exporter cette fiche (PDF)</Bouton>
-				<Bouton variante="texte" href="/carnet/journal?voix=recits" fleche="→"
-					>Lire mes récits</Bouton
-				>
-			</div>
-		{/snippet}
-	</Page>
+		<footer class="pied-gestes">
+			{@render ligneReleve()}
+			<Bouton variante="trait" href="/carnet/fiche/imprimer">Exporter cette fiche (PDF)</Bouton>
+		</footer>
+	</article>
 {:else}
 	<Page repere="NP / 03 — Ma fiche" titre="Ma" titreVoix="fiche.">
 		<p class="indisponible">Ta fiche n’a pas pu s’ouvrir. Recharge la page.</p>
@@ -693,163 +697,179 @@
 {/if}
 
 <style>
-	/* ---- Marge : sommaire collant ---- */
-	.sommaire ol {
+	.dossier {
+		position: relative;
+		width: 100%;
+		max-width: 1248px;
+		margin: 0 auto;
+		color: var(--encre);
+		background: var(--bureau);
+		border: 1px solid var(--reglure);
+		border-top: 2px solid var(--encre-humide);
+		border-radius: 3px;
+	}
+	.identite {
+		position: relative;
+		isolation: isolate;
 		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		column-gap: 32px;
+		align-items: center;
+		min-height: 258px;
+		padding: 40px 76px 40px 36px;
+		background: var(--page);
+		border-bottom: 1px solid var(--reglure);
+	}
+	.identite::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: 0;
+		pointer-events: none;
+		background:
+			linear-gradient(90deg, var(--page) 25%, transparent 95%),
+			url('/images/nuages-polaires-horizon.jpg') center 46% / cover;
+		opacity: 0.16;
+	}
+	.retour {
+		position: absolute;
+		top: 16px;
+		right: 16px;
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		text-decoration: none;
+		font: 400 23px/1 var(--voix);
+		color: var(--encre);
+		background: var(--page-2);
+		border: 1px solid var(--reglure);
+		border-radius: 2px;
+	}
+	.retour:hover {
+		border-color: var(--encre-humide);
+	}
+	.cadre-portrait {
+		position: relative;
+		padding: 0;
+		border: 0;
+		background: none;
+	}
+	.cadre-portrait :global(.portrait) {
+		height: 148px;
+	}
+	.modifier {
+		position: absolute;
+		inset: auto 0 0;
+		padding: 6px;
+		background: var(--bureau);
+		color: var(--encre);
+		font: var(--t-libelle);
+		opacity: 0;
+	}
+	.cadre-portrait:hover .modifier,
+	.cadre-portrait:focus-visible .modifier {
+		opacity: 1;
+	}
+	.qui {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.kicker,
+	.carte h3 {
+		font: 500 12px/1.7 var(--corps);
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+	}
+	.kicker {
+		color: var(--encre-2);
+	}
+	.kicker span {
+		color: var(--encre-humide);
+		margin-inline: 6px;
+	}
+	.qui h1 {
+		margin: 12px 0;
+		font: 500 clamp(42px, 4.2vw, 64px)/1.05 var(--voix);
+		letter-spacing: -0.02em;
+	}
+	.serment {
+		color: var(--encre-humide);
+		font: 400 15px/1.75 var(--corps);
+	}
+	.arme,
+	.branche {
+		margin-top: 4px;
+		color: var(--encre-2);
+		font: 400 13px/1.75 var(--corps);
+	}
+	.branche {
+		color: var(--tampon);
+	}
+	.sommaire {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		padding-inline: 24px;
+		border-bottom: 1px solid var(--reglure);
 	}
 	.sommaire a {
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		min-height: var(--cible);
-		border-bottom: 1px solid var(--reglure);
+		justify-content: center;
+		gap: 10px;
+		min-height: 64px;
+		color: var(--encre);
 		font: var(--t-libelle);
-		font-variant-numeric: lining-nums tabular-nums;
-		font-size: 14px;
-		color: var(--encre-2);
 		text-decoration: none;
-		transition: color 160ms;
+		border-bottom: 2px solid transparent;
 	}
 	.sommaire a:hover,
-	.sommaire a.courant {
-		color: var(--encre);
+	.sommaire a:focus-visible {
+		border-bottom-color: var(--encre-humide);
 	}
-	.sommaire a.courant .num {
+	.sommaire .num {
 		color: var(--encre-humide);
+		font: 500 20px/1 var(--voix);
 	}
-	.num {
-		font: var(--t-repere);
-		font-variant-numeric: lining-nums tabular-nums;
-		letter-spacing: 0.12em;
-		color: var(--encre-grise);
-	}
-	.releve {
-		margin-top: var(--ligne);
+	.releve,
+	.filtres a {
 		font: var(--t-libelle);
-		font-variant-numeric: lining-nums tabular-nums;
-		line-height: var(--ligne);
 		color: var(--encre-2);
 	}
 	.releve.retard {
 		color: var(--rouille);
 	}
-	.marge-filtres {
-		margin-top: calc(var(--ligne) * 2);
+	.pied-gestes {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin: 36px 28px 0;
+		padding: 24px 0;
+		border-top: 1px solid var(--reglure);
+	}
+	.filtres {
+		margin-block: 8px;
+		border-bottom: 1px solid var(--reglure);
 	}
 	.filtres ul {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0 16px;
 	}
-	.filtres.en-marge ul {
-		display: grid;
-		gap: 0;
-	}
 	.filtres a {
-		min-width: var(--cible);
 		display: inline-flex;
 		align-items: center;
 		min-height: var(--cible);
-		font: var(--t-libelle);
-		font-variant-numeric: lining-nums tabular-nums;
-		color: var(--encre-2);
+		min-width: var(--cible);
 		text-decoration: none;
-	}
-	.filtres a:hover {
-		color: var(--encre);
 	}
 	.filtres a[aria-current='true'] {
 		color: var(--encre);
 		text-decoration: underline;
-		text-decoration-color: var(--encre-humide);
 		text-underline-offset: 6px;
-	}
-	.filtres.en-corps {
-		display: none;
-	}
-
-	/* ---- Bande (téléphone) ---- */
-	.sommaire-bande {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0 16px;
-		width: 100%;
-	}
-	.sommaire-bande a {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		min-height: var(--cible);
-		color: var(--encre);
-		text-decoration: none;
-	}
-	.sommaire-bande + .releve {
-		margin-top: 0;
-		width: 100%;
-	}
-
-	/* ---- En-tête ---- */
-	.identite {
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr);
-		gap: 0 var(--gouttiere);
-		align-items: start;
-		padding-bottom: var(--ligne);
-		border-bottom: 1px solid var(--reglure);
-	}
-	.serment {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		font: 500 22px/28px var(--voix);
-		font-variant-numeric: lining-nums tabular-nums;
-		color: var(--encre);
-	}
-	/* Ton Serment est scellé en laiton, comme son rang. */
-	.sceau-fiche {
-		color: var(--tampon);
-	}
-	.rang {
-		color: var(--tampon);
-	}
-	.niveau {
-		font: var(--t-libelle);
-		font-variant-numeric: lining-nums tabular-nums;
-		line-height: var(--ligne);
-		color: var(--encre-2);
-	}
-	.xp {
-		max-width: 30rem;
-		padding-top: calc(var(--ligne) / 2);
-	}
-	.trait {
-		position: relative;
-		display: block;
-		height: 1px;
-		background: var(--reglure);
-	}
-	/* Un trait d'encre posé sur la réglure : 1 px pour les ressources, 2 px pour l'XP. Pas de jauge. */
-	.encre-xp,
-	.encre-r {
-		position: absolute;
-		left: 0;
-		top: 0;
-		height: 1px;
-		background: var(--encre);
-	}
-	.encre-xp {
-		top: -1px;
-		height: 2px;
-		border-radius: 1px;
-	}
-	.encre-r.bas {
-		background: var(--rouille);
-	}
-	.xp-texte {
-		font: var(--t-libelle);
-		font-variant-numeric: lining-nums tabular-nums;
-		line-height: var(--ligne);
-		color: var(--encre-2);
+		text-decoration-color: var(--encre-humide);
 	}
 	.portrait-form {
 		grid-column: 1 / -1;
@@ -891,40 +911,105 @@
 	}
 
 	/* ---- 01 Ressources ---- */
+	.cartes {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-areas: 'stats xp' 'gemmes statuts';
+		gap: 20px;
+	}
+	.carte {
+		min-width: 0;
+		padding: 24px;
+		background: var(--page);
+		border: 1px solid var(--reglure);
+		border-radius: 3px;
+	}
+	.carte h3 {
+		padding-bottom: 13px;
+		margin-bottom: 18px;
+		border-bottom: 1px solid var(--reglure);
+	}
+	.carte h3::before {
+		content: '◆';
+		font-size: 0.65em;
+		color: var(--encre-humide);
+		vertical-align: middle;
+		margin-right: 8px;
+	}
+	.progression {
+		grid-area: xp;
+	}
+	.gemmes {
+		grid-area: gemmes;
+	}
+	.statuts {
+		grid-area: statuts;
+	}
 	.ressource {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: baseline;
-		gap: 0 16px;
-		padding: calc(var(--ligne) / 2) 0 0;
+		gap: 12px;
 	}
-	.r-nom {
-		display: flex;
-		align-items: baseline;
-		gap: 14px;
+	.ressource + .ressource {
+		margin-top: 19px;
 	}
-	.r-nom abbr {
-		text-decoration: none;
-		color: var(--encre);
-	}
-	.r-titre {
-		font: var(--t-libelle);
-		font-variant-numeric: lining-nums tabular-nums;
+	.r-titre,
+	.ligne,
+	.progression-note {
 		color: var(--encre-2);
+		font: 400 13px/1.7 var(--corps);
 	}
-	.r-valeur {
-		font: 500 24px/var(--ligne) var(--corps);
-		font-variant-numeric: lining-nums tabular-nums;
+	.r-valeur,
+	.ligne strong {
 		color: var(--encre);
+		font: 500 15px/1.5 var(--corps);
+		font-variant-numeric: tabular-nums;
 	}
-	.max {
-		font-size: 16px;
-		color: var(--encre-2);
+	.trait {
+		display: block;
+		position: relative;
+		height: 5px;
+		overflow: hidden;
+		border-radius: 1px;
+		background: var(--bureau);
 	}
 	.r-trait {
-		grid-column: 1 / -1;
-		margin-top: 10px;
-		margin-bottom: calc(var(--ligne) / 2 - 1px);
+		grid-column: 1/-1;
+	}
+	.encre-xp,
+	.encre-r {
+		display: block;
+		height: 100%;
+	}
+	.encre-xp {
+		background: #91dbae;
+	}
+	.pv .encre-r {
+		background: #fa8fac;
+	}
+	.ep .encre-r {
+		background: #f4cf78;
+	}
+	.em .encre-r {
+		background: #a5cee6;
+	}
+	.pv .encre-r.bas {
+		background: var(--rouille);
+	}
+	.ligne {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+	}
+	.ligne + .ligne {
+		margin: 12px 0;
+		padding-top: 12px;
+		border-top: 1px solid var(--reglure);
+	}
+	.progression-note {
+		margin-top: 18px;
 	}
 	.declarations {
 		grid-column: 1 / -1;
@@ -945,29 +1030,20 @@
 	.note-ligne {
 		display: block;
 	}
-	.sous-bloc {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 4px 20px;
-		min-height: calc(var(--ligne) * 2);
-		border-bottom: 1px solid var(--reglure);
-	}
-	.sous-bloc .repere {
-		min-width: 7em;
-	}
 	.sens-liste {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px 22px;
 	}
-	.sous-bloc .rien {
-		font-size: 17px;
-	}
 
 	/* ---- 02 Équipement et inventaire ---- */
-	.emplacements {
-		padding-top: calc(var(--ligne) / 2);
+	.emplacements,
+	.serment-fiche,
+	.categorie {
+		padding: 20px;
+		background: var(--page);
+		border: 1px solid var(--reglure);
+		border-radius: 3px;
 	}
 	.emplacement {
 		display: grid;
@@ -1155,27 +1231,44 @@
 		}
 	}
 	@media (max-width: 760px) {
+		.dossier {
+			width: calc(100% - 24px);
+		}
 		.identite {
-			gap: 0 16px;
+			grid-template-columns: 1fr;
+			gap: 16px;
+			min-height: 0;
+			padding: 28px 20px;
 		}
-		.serment {
-			font-size: 20px;
+		.cadre-portrait {
+			justify-self: start;
 		}
-		.filtres.en-corps {
-			display: block;
-			padding-top: 4px;
-			border-bottom: 1px solid var(--reglure);
+		.cadre-portrait :global(.portrait) {
+			height: 90px;
+		}
+		.qui {
+			text-align: center;
+		}
+		.qui h1 {
+			font-size: 34px;
+		}
+		.sommaire {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			padding: 0 8px;
+		}
+		.sommaire a {
+			min-height: 48px;
+		}
+		.cartes {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-areas: 'stats' 'xp' 'gemmes' 'statuts';
+			gap: 16px;
+		}
+		.carte {
+			padding: 18px;
 		}
 		.ratures-bascule {
 			justify-content: flex-start;
-		}
-		.sous-bloc .repere {
-			min-width: 0;
-			width: 100%;
-			padding-top: 10px;
-		}
-		.sous-bloc {
-			padding-bottom: 10px;
 		}
 		.emplacement {
 			grid-template-columns: 6.5em minmax(0, 1fr);

@@ -71,7 +71,7 @@
 		position: absolute;
 		/* Libellé (20 px) puis la ligne d'écriture (44 px) : le geste s'y pose. */
 		top: 20px;
-		right: 0;
+		right: 8px;
 		display: inline-flex;
 		align-items: center;
 		justify-content: flex-end;

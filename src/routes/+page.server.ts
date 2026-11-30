@@ -3,6 +3,8 @@
 // Toutes les lectures sont attendues avant de répondre (la base de la requête se ferme ensuite).
 // Serveur muet : `leaves = null`, la page dit « Les dernières pages reviendront quand le serveur
 // répondra. » ; les Serments retombent sur le catalogue intégré.
+import { and, eq, isNotNull } from 'drizzle-orm';
+import { beasts, events, publications, zones } from '$lib/server/db/schema';
 import { visibleOaths, OATH_CATEGORY_LABELS } from '$lib/game/oaths';
 import { listHomeLeaves } from '$lib/server/domain/publications';
 import { listOaths } from '$lib/server/domain/oaths';
@@ -48,5 +50,24 @@ export const load: PageServerLoad = async ({ locals }) => {
 		discord = locals.discordInvite ?? null;
 	}
 
-	return { leaves, oaths, discord };
+	// Le bandeau compte exclusivement le catalogue public, les rendez-vous visibles
+	// et les extraits que le MJ a choisi d'afficher sur l'accueil.
+	let counts = null;
+	try {
+		const [publicZones, publicBeasts, publicEvents, publicStories] = await Promise.all([
+			db.$count(zones),
+			db.$count(beasts, and(eq(beasts.hidden, false), eq(beasts.archived, false))),
+			db.$count(events, and(eq(events.hidden, false), isNotNull(events.startsAt))),
+			db.$count(publications, and(eq(publications.onHome, true), eq(publications.struck, false)))
+		]);
+		counts = {
+			zones: publicZones,
+			beasts: publicBeasts,
+			events: publicEvents,
+			stories: publicStories
+		};
+	} catch {
+		// Une donnée indisponible s'affiche avec un tiret, jamais comme un zéro.
+	}
+	return { leaves, oaths, discord, counts };
 };

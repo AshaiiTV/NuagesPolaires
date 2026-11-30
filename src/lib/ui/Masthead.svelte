@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	// En-tête des pages publiques : wordmark à gauche, trois entrées à droite.
-	import Boussole from './Boussole.svelte';
 
 	interface Props {
 		/** Compte connecté : « Entrer » devient « Mon carnet ». */
@@ -12,7 +11,7 @@
 
 <header class="masthead">
 	<a class="wordmark" href={resolve('/')} aria-label="Nuages Polaires, accueil">
-		<Boussole taille={44} />
+		<img src="/favicon.svg" width="44" height="44" alt="" />
 		<span class="nom">Nuages<br />Polaires<span class="note">Le compagnon</span></span>
 	</a>
 	<nav aria-label="Navigation de l'accueil">
@@ -38,6 +37,7 @@
 		align-items: center;
 		justify-content: space-between;
 		border-bottom: 1px solid var(--filet);
+		background: var(--bureau);
 	}
 	.wordmark {
 		display: flex;
@@ -69,7 +69,7 @@
 		display: inline-flex;
 		align-items: center;
 		min-height: var(--cible);
-		font: 500 14px/20px var(--corps);
+		font: 500 12px/20px var(--corps);
 		font-variant-numeric: lining-nums tabular-nums;
 		color: var(--encre-2);
 		text-decoration: none;
@@ -86,7 +86,7 @@
 		padding: 12px 20px;
 		border: 1px solid color-mix(in srgb, var(--encre-humide) 32%, transparent);
 		border-radius: var(--rayon);
-		font: 500 14px/20px var(--corps);
+		font: 500 12px/20px var(--corps);
 		font-variant-numeric: lining-nums tabular-nums;
 		color: var(--encre);
 		text-decoration: none;
@@ -110,7 +110,7 @@
 		.nom {
 			font-size: 16px;
 		}
-		.wordmark :global(svg) {
+		.wordmark img {
 			width: 34px;
 			height: 34px;
 		}

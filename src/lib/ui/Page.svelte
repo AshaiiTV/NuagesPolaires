@@ -56,30 +56,22 @@
 		position: relative;
 		view-transition-name: feuille;
 		display: grid;
-		grid-template-columns: 34fr 66fr;
+		grid-template-columns: minmax(170px, 22fr) minmax(0, 78fr);
 		column-gap: var(--gouttiere);
 		width: 100%;
 		max-width: var(--page-max);
 		min-height: calc(100svh - var(--ligne) * 4);
 		margin: 0 auto;
-		padding: calc(var(--ligne) * 2) calc(var(--ligne) * 2) calc(var(--ligne) * 3);
+		padding: clamp(22px, 3.5vw, 52px) clamp(20px, 3.5vw, 52px) calc(var(--ligne) * 2);
 		background: var(--page);
 		border: 1px solid var(--reglure);
+		border-top: 2px solid var(--encre-humide);
+		border-radius: 3px;
 		box-shadow: var(--ombre-page);
 	}
-	/* La page est une vitre posée sur le ciel (Ciel.svelte) ; opaque si le flou n'est pas rendu. */
-	@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-		.page {
-			background: color-mix(in srgb, var(--page) 84%, transparent);
-			-webkit-backdrop-filter: blur(18px) saturate(1.1);
-			backdrop-filter: blur(18px) saturate(1.1);
-			border-color: color-mix(in srgb, var(--encre) 9%, transparent);
-			box-shadow: 0 30px 80px rgb(0 0 0 / 0.45);
-		}
-	}
-	/* Grain statique, 3 % : la seule matière de la page. */
-	.grain {
-		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.03 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+	.grain .tete {
+		border-bottom: 1px solid var(--reglure);
+		padding-bottom: var(--ligne);
 	}
 	.reglure .corps {
 		background-image: repeating-linear-gradient(
@@ -91,7 +83,7 @@
 	}
 	.marge {
 		position: sticky;
-		top: calc(var(--ligne) * 2);
+		top: 92px;
 		align-self: start;
 		padding-right: var(--gouttiere);
 	}
@@ -103,7 +95,7 @@
 	}
 	.corps {
 		min-width: 0;
-		max-width: calc(var(--lecture) + 12ch);
+		width: 100%;
 	}
 	.tete {
 		margin-bottom: var(--ligne);
@@ -125,7 +117,7 @@
 		display: none;
 	}
 	.pied {
-		margin-top: calc(var(--ligne) * 2);
+		margin-top: 92px;
 		padding-top: var(--ligne);
 		border-top: 1px solid var(--reglure);
 	}
@@ -145,13 +137,13 @@
 
 	@media (max-width: 1100px) {
 		.page {
-			grid-template-columns: 26fr 74fr;
+			grid-template-columns: minmax(150px, 22fr) minmax(0, 78fr);
 			padding: var(--ligne);
 		}
 	}
 	@media (max-width: 760px) {
 		.repere.mobile {
-			padding-right: 106px;
+			padding-right: var(--gouttiere);
 		}
 		.page {
 			display: block;
@@ -175,11 +167,6 @@
 			font: var(--t-libelle);
 			font-variant-numeric: lining-nums tabular-nums;
 			color: var(--encre-2);
-		}
-	}
-	@media (prefers-contrast: more) {
-		.grain {
-			background-image: none;
 		}
 	}
 </style>

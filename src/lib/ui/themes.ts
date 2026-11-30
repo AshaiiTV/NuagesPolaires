@@ -172,6 +172,24 @@ const NATIFS = new Map(THEMES.map((t) => [t.id, t]));
 export function libelleTheme<T extends { id: string; name: string; description?: string | null }>(
 	theme: T
 ): T {
+	if (theme.id === 'light') {
+		// La palette d'affichage historique n'altère pas les tokens des anciennes migrations.
+		return {
+			...theme,
+			name: 'Brume Claire',
+			description: 'Bleu de brume et encre ardoise.',
+			tokens: {
+				'--bureau': '#f4f5fa',
+				'--page': '#e8edf4',
+				'--page-2': '#dce4ee',
+				'--reglure': '#cbd8e5',
+				'--encre': '#15202b',
+				'--encre-2': '#405363',
+				'--encre-grise': '#526474',
+				'--ruban': '#80bad8'
+			} satisfies ThemeTokens
+		};
+	}
 	const natif = NATIFS.get(theme.id);
 	return natif ? { ...theme, name: natif.name, description: natif.description } : theme;
 }
