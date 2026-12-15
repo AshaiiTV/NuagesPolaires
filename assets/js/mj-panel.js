@@ -159,7 +159,10 @@
     if (changed) showSources(p, p.draft);
   }
 
-  const sampleCharacters = [{id:'iris', name:'Iris'}, {id:'nils', name:'Nils'}];
+  const sampleCharacters = [
+    {id:'iris', name:'Iris', classe:'Mizu', level:4, xp:72, pv:'18 PV sur 24'},
+    {id:'nils', name:'Nils', classe:'Hikari', level:3, xp:27, pv:'16 PV sur 20'}
+  ];
 
   function sampleMemories() {
     const yesterday = new Date(Date.now() - 86400000).toISOString();
@@ -193,7 +196,8 @@
     if (action === 'edit_memory') entry.fact = fact;
     if (entry) entry.revision++;
     const memories = p.sampleMemories.filter(m => m.playerId === playerId).sort((a,b) => b.pinned - a.pinned);
-    return {characters:sampleCharacters, playerId, memories};
+    const character = sampleCharacters.find(c => c.id === playerId);
+    return {characters:sampleCharacters, playerId, memories, profile:character ? NPMJProfile.build(character) : null};
   }
 
   function memoryDialog(p, initialPlayerId) {
@@ -262,7 +266,7 @@
       field.focus();
     }
 
-    function render({characters, playerId, memories, hasMore}, focusId, more) {
+    function render({characters, playerId, profile, memories, hasMore}, focusId, more) {
       const offset = list.scrollTop;
       const expanded = new Set(Array.from(list.querySelectorAll('details[open]'), node => node.dataset.memory));
       editing = null;
@@ -273,6 +277,11 @@
       const pinned = memories.filter(m => m.pinned).length;
       pins.textContent = pinned + ' / 3 épinglés';
       list.replaceChildren();
+      if (profile) {
+        const portrait = create('section', null, 'mj-character-profile');
+        renderMJProfile(portrait, profile, picker.selectedOptions[0]?.textContent);
+        list.append(portrait);
+      }
       if (!characters.length) {
         list.append(create('p', 'Aucun personnage disponible.', 'mj-note'));
       } else if (!memories.length) {
@@ -370,8 +379,8 @@
       sources:[
         {kind:'message', label:'Iris', excerpt:'Je lève la lanterne et j’en couvre la flamme trois fois, comme au port.', reason:'Le signal d’Iris donne son rythme aux éclats du phare.'},
         {kind:'message', label:'Nils', excerpt:'Je me penche au bord de la jetée. Est-ce qu’il reste un moyen de traverser ?'},
-        {kind:'character', label:'Iris', excerpt:'Serment Mizu · Niveau 4 · 18 PV sur 24'},
-        {kind:'character', label:'Nils', excerpt:'Serment Hikari · Niveau 3 · 16 PV sur 20'},
+        ...sampleCharacters.map(c => ({kind:'character', label:c.name,
+          excerpt:'Serment ' + c.classe + ' · ' + NPMJProfile.progress(NPMJProfile.build(c)) + ' · ' + c.pv})),
         ...memories.map(m => ({kind:'memory', id:m.id, playerId:m.playerId, excerpt:m.fact,
           label:sampleCharacters.find(c => c.id === m.playerId).name})),
         {kind:'previous', label:'MJ', excerpt:'Depuis le départ du dernier passeur, le phare de l’autre rive est éteint.'}

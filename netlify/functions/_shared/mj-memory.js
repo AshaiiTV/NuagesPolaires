@@ -246,7 +246,8 @@ function createMemoryStore({ sql, guild, readPlayers, problem }) {
       FROM np_mj_memories m JOIN np_mj_drafts d ON d.id = m.draft_id AND d.guild_id = m.guild_id
       WHERE m.guild_id = ${guild()} AND m.player_id = ${playerId}
       ORDER BY pinned DESC, m.id DESC LIMIT ${limit + 1}`;
-    return { characters, playerId, memories: memories.slice(0, limit), hasMore: memories.length > limit && limit < 5000 };
+    const profile = players.find(p => p?.id && String(p.id) === playerId)?.mjProfile || null;
+    return { characters, playerId, profile, memories: memories.slice(0, limit), hasMore: memories.length > limit && limit < 5000 };
   }
 
   return { ensureSchema, confirm, recall, resolve, manage };

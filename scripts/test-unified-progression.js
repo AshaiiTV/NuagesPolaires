@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const progression = require('../assets/js/progression');
+const serments = require('../assets/js/serments');
 const { createLocalApp } = require('./helpers/local-app');
 const clone = value => JSON.parse(JSON.stringify(value));
 const legacy = changes => ({
@@ -82,14 +83,23 @@ test('Missing and malformed progression fields normalize safely', () => {
 });
 
 test('Native growth fallbacks match every actual serment definition', () => {
-  const main = fs.readFileSync(path.join(__dirname, '../assets/js/main.js'), 'utf8');
-  const start = main.indexOf('var SD=');
-  const end = main.indexOf('\n};', start);
-  assert.ok(start >= 0 && end > start, 'native serment catalogue exists');
-  const native = vm.runInNewContext(main.slice(start, end + 3) + '; SD');
-  for (const [name, definition] of Object.entries(native)) {
+  const source = fs.readFileSync(path.join(__dirname, '../assets/js/serments.js'), 'utf8');
+  const browser = vm.runInNewContext(source + '; NPSerments');
+  assert.deepEqual(clone(browser.native), serments.native);
+  assert.ok(Object.keys(serments.native).length >= 13);
+  for (const [name, definition] of Object.entries(serments.native)) {
     assert.deepEqual(progression.effectiveDefinition(name), { pvN: definition.pvN, epN: definition.epN, emN: definition.emN }, name);
+    assert.equal(browser.rankLabel(name, definition), serments.rankLabel(name));
   }
+});
+
+test('Serment ranks follow the selected definition and its aliases, independently of XP', () => {
+  assert.equal(serments.rankLabel('Duelliste'), 'Basique');
+  assert.equal(serments.rankLabel('Bretteur'), 'Aguerri');
+  assert.equal(serments.rankLabel('Glacier'), 'Singulier');
+  assert.equal(serments.rankLabel('Duelliste', {sermLevel: 'expert'}), 'Émérite');
+  assert.equal(serments.rankLabel('Glacier', {sermLevel: 'divine'}), 'Transcendé');
+  assert.equal(serments.rankLabel('Glacier', {sermLevel: 'constructor'}), 'Singulier');
 });
 
 test('Unified records repair stale thresholds without reviving historical XP', () => {

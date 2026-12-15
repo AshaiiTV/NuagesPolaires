@@ -2,6 +2,7 @@
 const { neon } = require("@neondatabase/serverless");
 const crypto = require("crypto");
 const progression = require("../../assets/js/progression");
+const mjProfile = require("../../assets/js/mj-profile");
 
 let _npSqlClient = null;
 function _getDatabaseUrl() {
@@ -302,7 +303,11 @@ function normalizeStoreValue(key, value, serments = {}) {
       out.history = Array.isArray(out.history) ? out.history.slice(-200) : [];
       out.statuts = Array.isArray(out.statuts) ? out.statuts.slice(0, 64) : [];
       out.equipment = out.equipment && typeof out.equipment === "object" && !Array.isArray(out.equipment) ? { helmet: out.equipment.helmet || null, chest: out.equipment.chest || null, legs: out.equipment.legs || null } : { helmet: null, chest: null, legs: null };
-      return progression.normalizePlayer(out, progression.effectiveDefinition(out.classe, serments));
+      const player = progression.normalizePlayer(out, progression.effectiveDefinition(out.classe, serments));
+      // Rebuild on every authoritative read and save, including legacy imports.
+      // Never trust a profile submitted by the browser.
+      player.mjProfile = mjProfile.build(player, serments);
+      return player;
     }).filter(item => { if (seen.has(item.id)) return false; seen.add(item.id); return true; });
   }
   if (key === "beasts") {
@@ -406,7 +411,7 @@ function validatePlayerWrite(caller, previous, next) {
     const newPlayer = incoming.get(oldPlayer.id);
     if (!newPlayer) throw new Error("La suppression d'un personnage est réservée à l'admin.");
     for (const field of new Set([...Object.keys(oldPlayer), ...Object.keys(newPlayer)])) {
-      if (MJ_PLAYER_FIELDS.has(field)) continue;
+      if (field === "mjProfile" || MJ_PLAYER_FIELDS.has(field)) continue;
       if (oldPlayer.id === caller.pid && ["avatar", "journal"].includes(field)) continue;
       if (JSON.stringify(stableValue(playerPermissionValue(oldPlayer, field))) !== JSON.stringify(stableValue(playerPermissionValue(newPlayer, field)))) {
         throw new Error("Modification réservée à l'admin : " + field + ".");
@@ -621,7 +626,8 @@ function filterValueForCaller(caller, key, value) {
   }
   if (key === "players") {
     if (!caller) return undefined;
-    const players = Array.isArray(value) ? value : [];
+    // The derived portrait belongs to the staff panel, not generic exports.
+    const players = Array.isArray(value) ? value.map(({ mjProfile, ...sheet }) => sheet) : [];
     const role = String(caller.role || "").toLowerCase();
     if (role === "admin" || role === "mj") return players;
     if (caller.pid) return players.filter(p => p && p.id === caller.pid);
@@ -871,23 +877,31 @@ exports.handler = async (event) => {
         await auditDb(event, caller, "db_set_denied", { key });
         return { statusCode: 403, headers, body: JSON.stringify({ error: "Permission refusée" }) };
       }
+      if (!hasExpectedVersion(body)) return versionRequiredResponse(headers);
+      const current = key === "players" ? await readVersionedStore(key, []) : null;
+      if (current && current.version !== body.expectedVersion) return conflictResponse(headers, key);
       let sanitized;
       try {
-        const serments = key === "players" ? await readStore("serments_custom", {}) : {};
-        sanitized = sanitizeForKey(key, body.value, serments);
+        sanitized = sanitizeForKey(key, body.value, current?.serments || {});
       } catch (e) {
         await auditDb(event, caller, "db_set_rejected", { key, reason: e.message || "validation_error" });
         return { statusCode: 400, headers, body: JSON.stringify({ error: e.message || "Valeur invalide" }) };
       }
 
-      if (!hasExpectedVersion(body)) return versionRequiredResponse(headers);
-      if (key === "players" && caller.role === "mj") {
-        const snapshot = await readVersionedStore(key, []);
-        if (snapshot.version !== body.expectedVersion) return conflictResponse(headers, key);
-        try { validatePlayerWrite(caller, snapshot.value, sanitized); }
+      if (current) {
+        try { validatePlayerWrite(caller, current.value, sanitized); }
         catch (err) {
           await auditDb(event, caller, "db_set_denied", { key, reason: err.message });
           return { statusCode: 403, headers, body: JSON.stringify({ ok: false, error: err.message }) };
+        }
+        // Keep legacy sheets untouched during unrelated party saves. Their profile
+        // is available on read, and materialized when their progression changes.
+        const stored = new Set((Array.isArray(current.rawValue) ? current.rawValue : [])
+          .filter(p => p?.mjProfile).map(p => String(p.id)));
+        const before = new Map(current.value.map(p => [p.id, p.mjProfile]));
+        for (const player of sanitized) {
+          if (!stored.has(player.id) && before.has(player.id) &&
+              JSON.stringify(before.get(player.id)) === JSON.stringify(player.mjProfile)) delete player.mjProfile;
         }
       }
       const savedRows = await compareAndSetStore(key, sanitized, body.expectedVersion);
@@ -933,7 +947,8 @@ exports.handler = async (event) => {
       const savedRows = await compareAndSetStore("players", players, body.expectedVersion);
       if (!savedRows.length) return conflictResponse(headers, "players");
       await auditDb(event, caller, "db_patch_own_player", { pid: caller.pid, fields: Object.keys(patch) });
-      return { statusCode: 200, headers, body: JSON.stringify({ ok: true, key: "players", value: normalizeStoreValue("players", [players[playerIndex]], snapshot.serments), version: savedRows[0].version, updatedAt: savedRows[0].updated_at }) };
+      const visible = filterValueForCaller(caller, "players", normalizeStoreValue("players", [players[playerIndex]], snapshot.serments));
+      return { statusCode: 200, headers, body: JSON.stringify({ ok: true, key: "players", value: visible, version: savedRows[0].version, updatedAt: savedRows[0].updated_at }) };
     }
 
     if (action === "delete") {

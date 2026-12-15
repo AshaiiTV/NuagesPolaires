@@ -33,6 +33,7 @@ async function sample(page, app) {
   await button(page, 'Enregistrer le brouillon').click();
   await open(page);
   await dialog.getByText('Épinglé', {exact:true}).waitFor();
+  await dialog.getByText('Niveau 4 · 72 / 120 XP').waitFor();
   assert.equal(await dialog.getByRole('article').count(), 1);
   await button(dialog, 'Fermer').click();
   await editor.fill('Iris éteint sa lanterne. Nils découvre une carte.');
@@ -43,6 +44,7 @@ async function sample(page, app) {
   assert.equal(await dialog.getByText(/Nils découvre|rejoint le bac/).count(), 0);
   await checkLayout(page, 390);
   await dialog.getByLabel('Personnage', {exact:true}).selectOption('nils');
+  await dialog.getByText('Niveau 3 · 27 / 90 XP').waitFor();
   await dialog.getByText('Nils découvre une carte.', {exact:true}).waitFor();
   assert.equal(await dialog.getByText(/Iris éteint|gagne la rive/).count(), 0);
   await page.keyboard.press('Escape');

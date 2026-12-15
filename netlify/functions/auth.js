@@ -583,7 +583,8 @@ async function buildSessionBundle(account) {
   const storedPlayers = await loadPlayers(versions);
   const serments = await readStore("serments_custom", {});
   // Keep the raw store version; migration is persisted by the next authorized save.
-  const players = storedPlayers.map(player => progression.normalizePlayer(player, progression.effectiveDefinition(player.classe, serments)));
+  const players = storedPlayers.map(({ mjProfile, ...player }) =>
+    progression.normalizePlayer(player, progression.effectiveDefinition(player.classe, serments)));
   const themeVisibility = await readVersioned("theme_visibility", {});
   const spawnLabStaff = ["admin", "mj", "designer"].includes(role) ? await readVersioned("spawn_lab_staff", {}) : null;
   const beasts = ["admin", "mj", "designer"].includes(role) ? await readVersioned("beasts", []) : undefined;

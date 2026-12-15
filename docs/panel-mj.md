@@ -52,6 +52,16 @@ Tu peux laisser la consigne vide ou indiquer ce que le monde doit faire pendant 
 
 Le panel écarte les apartés entre `((` et `))` et les fins de ligne précédées de `//` avant d’identifier les intervenants. S’il ne reste que des apartés, la préparation s’arrête sans appel au modèle. Relis chaque proposition pour vérifier qu’elle respecte les secrets du salon. L’[atelier de narration](narrateur/atelier.md) propose cinq exemples de relecture.
 
+## Profil du personnage
+
+Dans **Joueurs → Nouveau joueur**, choisis un Serment pour voir le profil avant la création. Le personnage commence au niveau 1, à 0 / 30 XP, sans branche. Le serveur construit le profil en même temps que la fiche. Cette opération fonctionne sans Discord et sans appel à l’IA.
+
+Dans **Panel MJ → Mémoire des personnages**, choisis une fiche pour consulter son rang de Serment, son niveau, son XP et ses capacités de branche, même avant sa première scène. Le profil suit la [progression commune](fusion-xp.md) et les personnalisations du catalogue. Pour une même capacité, seul le dernier palier atteint figure dans le profil. Une branche absente ou ambiguë ne donne aucune capacité.
+
+Un profil de Duelliste peut suggérer au Veilleur de prêter attention aux distances et au rythme. Le joueur reste libre du caractère, des réactions et du passé de son personnage. Seuls les événements joués peuvent créer des souvenirs.
+
+Les anciennes fiches disposent du même profil à la lecture. Aucune ressaisie n’est nécessaire. Les prochains brouillons tiennent compte de la fiche à jour. Un brouillon déjà ouvert conserve le contexte de sa création.
+
 ## Mémoire des personnages
 
 Chaque fiche conserve ses propres souvenirs d’un salon à l’autre sur le même serveur. Pour que le compagnon reconnaisse un intervenant, utilise son nom de personnage comme pseudo sur le serveur, par exemple `[RP] Iris`. Un prénom ou un alias unique de la fiche fonctionne aussi. Ce rapprochement repose sur les noms affichés. Si plusieurs fiches ou plusieurs auteurs correspondent, le compagnon écarte le rapprochement ambigu. Citer Iris dans une consigne ou dans le message d’un autre joueur peut faire apparaître sa fiche, sans donner accès à ses souvenirs ni lui en créer.
