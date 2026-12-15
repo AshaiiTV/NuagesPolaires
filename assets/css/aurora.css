@@ -119,6 +119,8 @@ html[data-np-design] body :is(.moverlay.open,#cmdk.open,#mobile-drawer-overlay) 
   #s-app{--au-left:13px;--au-right:13px;--au-head:68px;--au-height:432px}
 }
 
+/* Un écran transformé ferait défiler sa navigation fixe avec le contenu. */
+#s-home.screen-enter, #s-app.screen-enter { animation:none; }
 /* The menu items keep their original role guards and portal targets. */
 html[data-np-design] body #s-app #main-tabs.hdr-nav {
   --rail-width:clamp(89px,7vw,114px);
@@ -223,8 +225,20 @@ html[data-np-design] body[data-theme-tone="light"].tab-popup-open #s-app .app-he
   html[data-np-design] body #s-app #main-tabs :is(.nav-dropdown-btn,.au-nav-btn){font-size:11px!important}
 }
 @media(max-height:500px) and (min-width:761px) {
-  html[data-np-design] body #s-app #main-tabs.hdr-nav{overflow-y:auto!important;justify-content:flex-start;scrollbar-width:none}
-  html[data-np-design] body #s-app #main-tabs :is(.nav-dropdown-btn,.au-nav-btn){width:100%!important}
+  /* Adapter les huit entrées au paysage, avec une place de plus pour les outils MJ. */
+  html[data-np-design] body #s-app #main-tabs.hdr-nav{
+    --rail-count:8;
+    overflow-y:auto!important;justify-content:safe center;padding-block:4px!important;
+  }
+  html[data-np-design] body #s-app #main-tabs.hdr-nav:has(#dd-staff-btn){--rail-count:9}
+  html[data-np-design] body #s-app #main-tabs.hdr-nav :is(.nav-dropdown-btn,.au-nav-btn){
+    width:100%!important;min-height:0!important;
+    height:clamp(33px,calc((100svh - 22px) / var(--rail-count)),50px)!important;
+    font-size:11px!important;gap:2px;border-radius:14px!important;
+  }
+  #s-app #main-tabs button .au-icon{width:clamp(16px,5svh,21px);flex:none}
+  #s-app #main-tabs #hdr-settings-btn{margin-top:5px}
+  #main-tabs #hdr-settings-btn:before{top:-3px}
 }
 @media(max-width:760px) {
   html[data-np-design] body #s-app #main-tabs.hdr-nav{
