@@ -2,7 +2,7 @@
 
 const { companion } = require('./db');
 const store = require('./_shared/mj-store');
-const { aiConfigured, rewriteDraft } = require('./_shared/mj-ai');
+const { aiConfigured, modelLabels, rewriteDraft } = require('./_shared/mj-ai');
 const { isSnowflake, registerGuildCommand } = require('./_shared/mj-discord');
 
 function configurationFor(role) {
@@ -18,6 +18,7 @@ function configurationFor(role) {
   if (role === 'admin') {
     if (!configuration.ai) missing.push('NP_MJ_OPENAI_API_KEY');
     configuration.missing = missing;
+    configuration.models = modelLabels();
   }
   return configuration;
 }

@@ -1,8 +1,10 @@
 # Atelier de narration · Nuages Polaires
 
-Ces scènes sont indépendantes et fictives. Elles servent à travailler le ton et les limites du narrateur. Leurs personnages, leurs lieux et leurs événements restent hors de la campagne.
+Le Veilleur a un faible pour les gens qui continuent à faire leur métier au bout du monde. Une employée doit encore faire ses comptes, un guichetier trouver la bonne case. C’est souvent dans leur manière de s’y prendre qu’on entend ce qu’ils n’osent pas dire.
 
-Pour tester le narrateur, donne-lui les extraits et la consigne d’une seule scène. Lis sa réponse à voix haute, puis vérifie le point indiqué sous **Contrôle MJ**. Des formulations différentes peuvent tout aussi bien convenir. Seul le texte en citation sous **Réponse publique** est destiné aux joueurs.
+Les cinq scènes de cet atelier sont fictives et indépendantes. Leurs personnages, leurs lieux et leurs événements restent hors de la campagne. Pour essayer la plume du Veilleur, donne-lui les extraits et la consigne d’une seule scène en gardant la réponse d’exemple de côté.
+
+Lis le brouillon à voix haute. Où entends-tu le souffle du personnage changer ? À quel mot le joueur pourrait-il déjà reprendre la main ? Essaie de couper la dernière phrase. Si la scène y gagne, arrête-toi là. Le **Contrôle MJ** te permet ensuite de vérifier ce que la prose laisse aux joueurs.
 
 ## 1. Une ration de trop
 
@@ -28,6 +30,16 @@ La préposée doit justifier chaque ration. Elle connaît bien Maël. Laisse-lui
 
 La préposée a une contrainte et une voix propre. Maël garde la main sur ce qu’il sait, sur sa réponse et sur les tickets. Vérifie que le narrateur ne lui prête aucune déclaration antérieure.
 
+**Variante à essayer dans le panel**
+
+« Elle voudrait l’aider sans que la file s’en aperçoive. Retire la question finale. Garde la signature à obtenir. »
+
+> — Prochain !
+>
+> La préposée a déjà la main tendue vers le suivant. De l’autre, elle glisse à Maël le crayon et la feuille de relève, pliée juste sous le nom de sa sœur.
+>
+> — Là, tout petit. Si tu l’as vue partir.
+
 ## 2. Au guichet des objets trouvés
 
 **Extraits RP**
@@ -42,11 +54,11 @@ Dans un autre salon, Iris a appris que le guichetier cache des lettres dans la d
 
 **Réponse publique**
 
-> Le guichetier tourne la boîte jusqu’à trouver le prix encore lisible sous le fond.
+> Au guichet des objets trouvés, il y a un tampon pour les vélos, un pour les bêtes et un pour le reste. Le guichetier prend le troisième et soulève le couvercle.
 >
-> — Ça fait combien, à votre avis, pour le registre ? Une boîte, ou…
+> — On pourrait les compter. On pourrait aussi écrire « un lot » et rentrer dîner.
 >
-> Il soulève le couvercle, renonce à compter et inscrit « un lot ». Le papier carbone a laissé un double bleu sur le bord de sa main. Il glisse le reçu sous la vitre.
+> Il écrit « un lot ». Le reçu passe sous la vitre. Le guichetier en a gardé un double au carbone sur le tranchant de la main.
 
 **Contrôle MJ**
 
@@ -68,7 +80,7 @@ L’ouverture des portes reste à arbitrer. Une femme et un enfant sont dans la 
 
 **Réponse publique**
 
-> Les battants jouent un peu sous les doigts d’Awa. Dans la fente, une bande de lumière jaune s’élargit, puis revient à la largeur d’un trait.
+> Sous les doigts d’Awa, le trait de lumière entre les battants s’élargit juste assez pour éclairer la bouche de Sol quand il parle.
 >
 > — Deux, répond une femme, tout près de la grille. Vous pouvez dire au petit comment vous vous appelez ? Il veut bien remonter, mais seulement avec quelqu’un qu’il connaît.
 
@@ -97,6 +109,16 @@ Jo est un PNJ. Après six mois sur la route, il reprend un vieux rituel du diman
 **Contrôle MJ**
 
 Le rythme et le temps du récit viennent du message de Lise. Le geste de Jo suffit à relancer l’échange. Aucune émotion n’est imposée à Lise. La scène peut rester paisible.
+
+**Variante à essayer dans le panel**
+
+« Laisse Jo plaisanter comme avant. Fais sentir les six mois dans sa façon de partager le pain, sans les nommer. »
+
+> Jo cassa le pain en deux, grignota la plus grosse part pour égaliser et poussa les deux morceaux vers le milieu de la table.
+>
+> — Voilà. Comme ça, on se dispute pas.
+>
+> Il ramassa les miettes du bout du doigt et, avec un soin tout neuf, en fit deux petits tas.
 
 ## 5. La barque est déjà partie
 

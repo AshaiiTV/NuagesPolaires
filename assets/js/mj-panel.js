@@ -9,8 +9,8 @@
   };
   const hints = {
     queued: 'Demande reçue. Le brouillon apparaîtra ici dès qu’il sera prêt.',
-    generating: 'L’IA prépare une réponse pour cette scène.',
-    sending: 'Discord reçoit la réponse validée.',
+    generating: 'Le Veilleur relit la scène et prépare le prochain passage.',
+    sending: 'Le panel prépare les souvenirs et transmet le passage validé à Discord.',
     uncertain: 'Vérifie si le message est arrivé dans le salon. Un second envoi est bloqué pour éviter les doublons.'
   };
   let panel;
@@ -366,7 +366,7 @@
     return {
       id:'essai', channelName:'le-phare', status:'ready', revision:1, createdAt:new Date().toISOString(),
       instruction:'Fais réagir le phare à la lanterne d’Iris. Laisse au groupe le choix de traverser.',
-      text:'La lanterne d’Iris vacille. Sur l’autre rive, le phare lui répond par trois éclats brefs, avec la même hésitation entre le deuxième et le troisième.\n\nAu pied de la jetée, une corde se tend sous la glace. Un petit bac remonte lentement vers vous, vide. Sur son banc, la neige a gardé l’empreinte de deux mains.',
+      text:'Entre le deuxième éclat et le troisième, la mèche de la lanterne d’Iris tousse. Sur l’autre rive, le phare répète le signal, le petit raté compris.\n\nSous les pieds de Nils, la corde se tend. De la brume vient un bruit de vaisselle, comme le matin, quand on est encore au lit et que quelqu’un d’autre prépare le café.\n\nLe bac accoste sans passeur. Sur le banc, deux tasses se cognent bord à bord.',
       sources:[
         {kind:'message', label:'Iris', excerpt:'Je lève la lanterne et j’en couvre la flamme trois fois, comme au port.', reason:'Le signal d’Iris donne son rythme aux éclats du phare.'},
         {kind:'message', label:'Nils', excerpt:'Je me penche au bord de la jetée. Est-ce qu’il reste un moyen de traverser ?'},
@@ -795,10 +795,10 @@
   }
 
   function configurationView(p) {
-    const {ai, discord, missing = []} = p.configuration;
+    const {ai, discord, missing = [], models} = p.configuration;
     const incomplete = !ai || !discord;
     const admin = roleKey(CU) === 'admin';
-    const key = JSON.stringify([admin, ai, discord, missing]);
+    const key = JSON.stringify([admin, ai, discord, missing, models]);
     if (p.configKey === key) return;
     p.configKey = key;
     p.config.replaceChildren();
@@ -808,6 +808,12 @@
     }
     const setup = create('details', null, 'mj-setup');
     setup.append(create('summary', incomplete ? 'Terminer la configuration' : 'Réglages Discord et IA'));
+    if (models) {
+      const roles = create('ul');
+      roles.append(create('li', models.analysis + ' · Analyse et mémoire des personnages'),
+        create('li', models.narration + ' · Narration et variantes du Veilleur'));
+      setup.append(roles);
+    }
     if (missing.length) {
       setup.append(create('p', 'Variables de production à renseigner ou corriger dans Netlify'));
       const keys = create('ul');

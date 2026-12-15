@@ -20,7 +20,8 @@ Quand le panel est vide, **Essayer une scène** ouvre une conversation fictive a
 | `DISCORD_GUILD_ID` | Identifiant du serveur de jeu |
 | `DISCORD_BOT_TOKEN` | Jeton du bot Discord |
 | `NP_MJ_OPENAI_API_KEY` | Clé API d’un projet OpenAI avec facturation API active |
-| `OPENAI_MODEL` | Facultatif. Le modèle par défaut est `gpt-6-luna` |
+| `OPENAI_MODEL` | Analyse et mémoire. Par défaut, `gpt-6-luna` |
+| `OPENAI_NARRATION_MODEL` | Narration et variantes du Veilleur. Par défaut, `gpt-6.1-terra` |
 
 5. Redéploie le site sur Netlify pour appliquer les variables aux fonctions. Dans **General Information** sur Discord, colle l’adresse suivante dans **Interactions Endpoint URL**, puis enregistre-la.
 
@@ -39,7 +40,9 @@ Quand le panel est vide, **Essayer une scène** ouvre une conversation fictive a
 
 ## Donner une direction au Veilleur
 
-Le Veilleur est le narrateur du panel. Il poursuit la dernière action en cours et laisse les joueurs choisir leurs réactions. Le brouillon initial et les variantes suivent les mêmes [repères de jeu](narrateur/univers.md). En combat, l’action réalisable s’exécute sans jet. Précise dans la consigne les effets que tu as déjà arbitrés.
+Luna relit les messages et relève jusqu’à quatre faits qui comptent pour la suite. Le Veilleur écrit avec Terra. Il peut vérifier les notes de Luna dans les extraits d’origine. Les notes restent dans le panel. Le brouillon et les variantes suivent les mêmes [repères de jeu](narrateur/univers.md).
+
+Le Veilleur cherche dans les gestes et les objets de la scène de quoi donner une voix aux lieux et aux PNJ. Il laisse les joueurs choisir leurs réactions. En combat, l’action réalisable s’exécute sans jet. Précise dans la consigne les effets que tu as déjà arbitrés.
 
 Tu peux laisser la consigne vide ou indiquer ce que le monde doit faire pendant ce tour.
 
@@ -53,9 +56,9 @@ Le panel écarte les apartés entre `((` et `))` et les fins de ligne précédé
 
 Chaque fiche conserve ses propres souvenirs d’un salon à l’autre sur le même serveur. Pour que le compagnon reconnaisse un intervenant, utilise son nom de personnage comme pseudo sur le serveur, par exemple `[RP] Iris`. Un prénom ou un alias unique de la fiche fonctionne aussi. Ce rapprochement repose sur les noms affichés. Si plusieurs fiches ou plusieurs auteurs correspondent, le compagnon écarte le rapprochement ambigu. Citer Iris dans une consigne ou dans le message d’un autre joueur peut faire apparaître sa fiche, sans donner accès à ses souvenirs ni lui en créer.
 
-Lors de la préparation, l’IA peut relever jusqu’à deux faits nouveaux par participant, par exemple une promesse, un indice découvert ou une blessure. Chaque proposition doit citer son propre message de RP ou un extrait du passage du MJ qui le nomme. La mémoire se met à jour quand le MJ valide **et** que Discord confirme l’envoi. Les brouillons archivés, les envois refusés ou incertains et les anciennes scènes déjà publiées ne créent aucun souvenir.
+Quand tu cliques sur **Valider et envoyer sur Discord**, Luna relit le texte retenu, corrections et variantes comprises. Elle peut proposer jusqu’à deux faits nouveaux par participant, par exemple une promesse, un indice découvert ou une blessure. Chaque proposition doit citer le message de ce personnage ou un extrait du passage du MJ qui le nomme. Les consignes, notes d’analyse et statistiques des fiches restent en dehors de cette étape.
 
-Si tu modifies le passage, le compagnon écarte les propositions initiales. Il cherche une courte phrase de la version envoyée qui commence par le nom du personnage et le concerne seul. À défaut, il peut conserver une courte citation de son dernier message de RP. Une tentative reste donc identifiable comme une parole du joueur.
+Seule la confirmation de Discord déclenche l’enregistrement des souvenirs. Un brouillon archivé ou un envoi refusé ou incertain n’ajoute rien. Si Luna est indisponible pendant cette étape, le panel poursuit l’envoi. En cas de modification du brouillon, il peut alors conserver une courte citation de la version finale ou du dernier message du personnage. Sinon, il peut ne rien enregistrer.
 
 Dans **Outils → Panel MJ → Mémoire des personnages**, les MJ et administrateurs peuvent choisir un personnage, ouvrir le message source sur Discord et retrouver les souvenirs plus anciens. **Corriger** conserve la citation d’origine. **Épingler** donne la priorité à trois souvenirs au maximum par personnage. **Oublier** retire le souvenir des prochains rappels, y compris des sources d’une variante. Relis le texte déjà écrit si le fait y apparaissait. Les échanges Discord et les passages rédigés restent intacts.
 
@@ -67,8 +70,17 @@ Quand l’historique omet les pseudos du serveur, le bot les demande à Discord 
 
 Le compagnon rapproche les noms dans la consigne et le RP des pseudos et des fiches. Il utilise jusqu’à huit fiches, écarte les prénoms ambigus et remplace les pseudos inconnus par des libellés comme « Joueur 1 ». Les journaux personnels, avatars et comptes sont exclus.
 
-La mémoire utilise la même génération que le brouillon. Elle ajoute du texte facturé à cette requête. À chaque commande, le compagnon recherche dans la table privée `np_mj_memories` jusqu’à trois souvenirs épinglés et quatre autres par participant. Il garde deux places pour les événements récents et privilégie ensuite les mots repris dans les trois derniers messages du personnage. La sélection totale tient dans 3 600 caractères pour toute la scène. Les souvenirs transmis à l’IA sont consultables dans **Contexte de la scène → Souvenirs utilisés**.
+À chaque commande, le compagnon recherche dans la table privée `np_mj_memories` jusqu’à trois souvenirs épinglés et quatre autres par participant. Il garde deux places pour les événements récents et privilégie ensuite les mots repris dans les trois derniers messages du personnage. La sélection totale tient dans 3 600 caractères pour toute la scène. Les souvenirs transmis à l’IA sont consultables dans **Contexte de la scène → Souvenirs utilisés**.
 
-Chaque préparation ou variante demandée utilise l’API OpenAI et sa facturation. Une variante reprend les extraits déjà enregistrés avec le texte en cours et ta consigne. La clé reste dans les fonctions Netlify. Les brouillons et leurs références sont enregistrés dans la table privée `np_mj_drafts`. Le panel affiche les 100 demandes les plus récentes en donnant priorité aux scènes à traiter.
+Les deux modèles utilisent la même clé API, conservée dans les fonctions Netlify. Le projet OpenAI doit avoir accès aux deux modèles via l’API Responses. Les réglages du panel indiquent les modèles choisis. Seule une requête réelle permet de vérifier les accès du projet.
+
+| Action | Appels à l’API OpenAI |
+| --- | --- |
+| Préparer un brouillon ou le relancer sur une scène lisible | Une analyse avec Luna puis une rédaction avec Terra |
+| Demander une variante | Une réécriture avec Terra à partir du texte en cours et des sources enregistrées |
+| Valider un texte avec au moins un participant reconnu | Une extraction avec Luna avant la tentative d’envoi, même si Discord refuse ensuite le message |
+| Essayer la scène fictive, ouvrir, corriger, enregistrer ou archiver un brouillon | Aucun |
+
+Chaque appel est facturé selon le modèle et la quantité de texte. Les brouillons et leurs références sont enregistrés dans la table privée `np_mj_drafts`. Le panel affiche les 100 demandes les plus récentes en donnant priorité aux scènes à traiter.
 
 Si une génération échoue, corrige la configuration puis utilise le bouton de relance. Si l’état d’un envoi est incertain, vérifie le dernier message du bot dans le salon. Le panel bloque un deuxième envoi de ce brouillon pour éviter de publier deux fois le même passage.

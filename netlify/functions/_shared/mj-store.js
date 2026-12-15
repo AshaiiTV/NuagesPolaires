@@ -51,7 +51,7 @@ function present(row) {
 function createStore({
   sql = companion.sql, readPlayers = () => companion.readStore('players', []),
   readScene = discord.readScene, sendApproved = discord.sendApproved,
-  generateDraft = ai.generateDraft, dispatch = startWorker,
+  generateDraft = ai.generateDraft, extractMemories = ai.extractMemories, dispatch = startWorker,
   guild = () => process.env.DISCORD_GUILD_ID || ''
 } = {}) {
   let schemaReady;
@@ -218,6 +218,22 @@ function createStore({
     }
   }
 
+  async function memoriesForPublication(row) {
+    if (!row.sources.some(s => s.kind === 'message' && s.playerId)) return [];
+    try {
+      // Resolve corrections and deletions again, even if the draft has been open for hours.
+      const [sources, players] = await Promise.all([memory.resolve(row.sources), readPlayers()]);
+      const text = row.draft_text;
+      const memories = await extractMemories({ text, sources, players });
+      return approvedMemories({ ...row, memory_plan: prepareMemory({ text, memories }) });
+    } catch {
+      // A failed extraction must not block an approved message. Legacy suggestions
+      // are bound to their original text. Edits can use only a verbatim excerpt.
+      console.warn('Panel MJ : extraction des souvenirs indisponible, vérification locale.');
+      return approvedMemories(row);
+    }
+  }
+
   async function review({ action, id, revision, text }, reviewer) {
     await ensureSchema();
     if (!Number.isSafeInteger(revision) || revision < 1) throw problem(400, 'Version du brouillon requise.');
@@ -268,7 +284,7 @@ function createStore({
     let entries;
     try {
       await lastPublished(row);
-      entries = approvedMemories(row);
+      entries = await memoriesForPublication(row);
     }
     catch (err) {
       await sql`UPDATE np_mj_drafts SET status = 'ready', revision = revision + 1, updated_at = now()

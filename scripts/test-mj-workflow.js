@@ -25,6 +25,7 @@ test('Le MJ peut comparer une réécriture, sauvegarder, valider ou archiver une
   const prompts = [];
   const posts = [];
   const sceneReads = [];
+  const appuis = [{ref: 'S1', fait: 'Alice a testé la glace.'}];
   const channel = 'https://discord.com/api/v10/channels/' + channelId;
   const app = await createLocalApp({
     async fetchImpl(url, options) {
@@ -51,12 +52,14 @@ test('Le MJ peut comparer une réécriture, sauvegarder, valider ou archiver une
         return Response.json({id: postId, channel_id: channelId});
       }
       if (endpoint === 'https://api.openai.com/v1/responses') {
-        prompts.push(JSON.parse(options.body).input);
-        if (JSON.parse(prompts.at(-1)).direction) return modelResponse({texte: 'Un craquement.'});
-        return modelResponse({
-          texte: 'La glace gémit.',
-          appuis: [{ref: 'S1', fait: 'Alice a testé la glace.'}]
-        });
+        const {model, input, text} = JSON.parse(options.body);
+        const task = text.format.name;
+        const prompt = JSON.parse(input);
+        prompts.push({model, task, input, prompt});
+        if (task === 'analyse_mj') return modelResponse({appuis});
+        if (task === 'brouillon_mj') return modelResponse({texte: prompt.direction ? 'Un craquement.' : 'La glace gémit.'});
+        // A rate limit during extraction must not prevent the MJ's publication.
+        if (task === 'souvenirs_mj') return new Response(null, {status: 429});
       }
       throw new Error('Appel inattendu dans la simulation.');
     }
@@ -101,29 +104,33 @@ test('Le MJ peut comparer une réécriture, sauvegarder, valider ou archiver une
 
   const original = await prepare(id);
   assert.equal(original.text, 'La glace gémit.');
-  assert.match(prompts[0], /Je teste la glace/);
-  assert.match(prompts[0], /Mizu/);
-  assert.doesNotMatch(prompts[0], /Journal alice/);
+  assert.equal(original.sources[0].reason, appuis[0].fait);
+  assert.deepEqual(prompts[1].prompt.analyse, appuis);
+  for (const {input} of prompts) {
+    assert.match(input, /Je teste la glace/);
+    assert.match(input, /Mizu/);
+    assert.doesNotMatch(input, /Journal alice/);
+  }
   review.revision = original.revision;
   assert.equal((await call(mj, 'rewrite', {...review, direction: '  '})).status, 400);
   for (const action of ['get', 'rewrite', 'save', 'archive', 'publish']) {
     assert.equal((await call(player, action, review)).status, 403);
   }
-  assert.equal(prompts.length, 1);
+  assert.equal(prompts.length, 2);
   const alternate = await call(mj, 'rewrite', {...review, sources: [{excerpt: 'source injectée'}]});
   assert.equal(alternate.status, 200);
   assert.equal(alternate.data.text, 'Un craquement.');
-  assert.match(prompts[1], /Une fêlure apparaît/);
-  assert.match(prompts[1], /Raccourcis la phrase/);
-  assert.match(prompts[1], /Je teste la glace/);
-  assert.doesNotMatch(prompts[1], /source injectée/);
+  assert.match(prompts[2].input, /Une fêlure apparaît/);
+  assert.match(prompts[2].input, /Raccourcis la phrase/);
+  assert.match(prompts[2].input, /Je teste la glace/);
+  assert.doesNotMatch(prompts[2].input, /source injectée/);
   assert.deepEqual(sceneReads, [id]);
   assert.deepEqual((await call(admin, 'get')).data.draft, original);
 
   const saved = await call(mj, 'save', {revision: original.revision, text: alternate.data.text});
   assert.equal(saved.data.draft.text, alternate.data.text);
   assert.equal((await call(admin, 'rewrite', review)).status, 409);
-  assert.equal(prompts.length, 2);
+  assert.equal(prompts.length, 3);
   assert.equal(posts.length, 0);
 
   const approval = {revision: saved.data.draft.revision, text: 'Une ligne blanche fend la glace.'};
@@ -133,10 +140,12 @@ test('Le MJ peut comparer une réécriture, sauvegarder, valider ou archiver une
   assert.equal((await call(mj, 'publish', approval)).status, 409);
   assert.equal(posts.length, 1);
   assert.equal(posts[0].content, approval.text);
+  assert.equal(prompts[3].prompt.passage, approval.text);
+  assert.doesNotMatch(prompts[3].input, /Un craquement|Raccourcis|Mizu|Alice a testé la glace/);
 
   const next = await prepare(nextId);
-  assert.match(prompts[2], /Une ligne blanche fend la glace/);
-  const {sources} = JSON.parse(prompts[2]);
+  assert.match(prompts[4].input, /Une ligne blanche fend la glace/);
+  const {sources} = prompts[4].prompt;
   assert.deepEqual(sources.filter(s => s.type === 'message').map(s => s.contenu), ['Je tends ma corde.']);
   assert.deepEqual(sources.filter(s => s.type === 'memory').map(s => s.contenu),
     ['RP du personnage — « Je teste la glace. »']);
@@ -149,5 +158,12 @@ test('Le MJ peut comparer une réécriture, sauvegarder, valider ou archiver une
   assert.deepEqual(history.data.drafts.map(draft => draft.status).sort(), ['archived', 'sent']);
   assert.doesNotMatch(JSON.stringify(history.data), /cle-fictive|jeton-fictif|Je tends ma corde/);
   assert.equal(posts.length, 1);
-  assert.equal(prompts.length, 3);
+  assert.deepEqual(prompts.map(({task, model}) => [task, model]), [
+    ['analyse_mj', 'gpt-6-luna'],
+    ['brouillon_mj', 'gpt-6.1-terra'],
+    ['brouillon_mj', 'gpt-6.1-terra'],
+    ['souvenirs_mj', 'gpt-6-luna'],
+    ['analyse_mj', 'gpt-6-luna'],
+    ['brouillon_mj', 'gpt-6.1-terra'],
+  ]);
 });

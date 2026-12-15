@@ -58,22 +58,31 @@ test('La mémoire suit chaque personnage après validation du MJ et confirmation
         }]);
       }
       if (endpoint === channel + '/messages' && options.method === 'POST') {
-        posts.push(JSON.parse(options.body));
+        const [row] = await app.sql`SELECT count(*)::int AS recorded FROM np_mj_memories WHERE draft_id = ${id}`;
+        posts.push({content: JSON.parse(options.body).content, recorded: row.recorded, prompt: prompts.at(-1)});
         if (postStatus !== 200) return Response.json({}, {status: postStatus});
         return Response.json({id: String(BigInt(id) + 1n), channel_id: channelId});
       }
       if (endpoint === 'https://api.openai.com/v1/responses') {
-        const prompt = JSON.parse(JSON.parse(options.body).input);
-        prompts.push(prompt);
-        const sheet = prompt.sources.find(s => s.type === 'character' && s.nom === name);
-        const texte = name + ' reçoit une boussole.';
-        const proposal = {
-          texte, appuis: [{ref: 'S1', fait: name + ' tend les mains.'}],
-          souvenirs: [{personnage: sheet.ref, source: 'mj', fait: name + ' possède une boussole.', citation: texte}]
-        };
+        const {model, input, text} = JSON.parse(options.body);
+        const task = text.format.name;
+        const prompt = JSON.parse(input);
+        prompts.push({task, model, ...prompt});
+        let proposal;
+        if (task === 'analyse_mj') {
+          proposal = {appuis: [{ref: 'S1', fait: name + ' tend les mains.'}]};
+        } else if (task === 'brouillon_mj') {
+          proposal = {texte: name + ' reçoit une boussole.'};
+        } else if (task === 'souvenirs_mj') {
+          const sheet = prompt.sources.find(s => s.type === 'character' && s.nom === name);
+          const citation = prompt.passage;
+          proposal = {souvenirs: citation.startsWith(name + ' reçoit ') ? [{
+            personnage: sheet.ref, source: 'mj', fait: citation.replace(' reçoit ', ' possède '), citation
+          }] : []};
+        }
         return Response.json({status: 'completed', output: [{
           role: 'assistant', type: 'message',
-          content: [{type: 'output_text', text: JSON.stringify(prompt.direction ? {texte} : proposal)}]
+          content: [{type: 'output_text', text: JSON.stringify(proposal)}]
         }]});
       }
       throw new Error('Appel inattendu dans la simulation.');
@@ -112,17 +121,19 @@ test('La mémoire suit chaque personnage après validation du MJ et confirmation
   // account for any detail carried over from an earlier scene.
   let nextId = 820000000000000100n;
   async function prepare(channelName, {name = 'Alice', content = 'Je tends les mains.', postStatus = 200} = {}) {
+    const start = prompts.length;
     const channelId = String(nextId);
     const id = String(nextId + 10n);
     nextId += 100n;
     scene = {id, channelId, name, content, postStatus};
-    await store.enqueue({id, guildId, channelId, channelName, requestedBy: 'admin-discord'});
+    await store.enqueue({id, guildId, channelId, channelName, requestedBy: 'admin-discord', instruction: 'Indication privée du MJ.'});
     const job = jobs.shift();
     assert.equal(job.id, id);
     assert.ok(store.validJob(job));
     await store.generate(job.id);
     const {draft} = await panel('get', {id});
     assert.equal(draft.status, 'ready', draft.error);
+    assert.deepEqual(prompts.slice(start).map(p => p.task), ['analyse_mj', 'brouillon_mj']);
     return draft;
   }
   const review = ({id, revision, text}) => ({id, revision, text});
@@ -138,6 +149,7 @@ test('La mémoire suit chaque personnage après validation du MJ et confirmation
   assert.deepEqual(await memories(), []);
   assert.equal((await panel('archive', review(discarded))).draft.status, 'archived');
   assert.deepEqual(await memories(), []);
+  assert.equal(prompts.length, 2);
   for (const [postStatus, expected] of [[403, 'ready'], [503, 'uncertain']]) {
     const draft = await prepare('falaise', {postStatus});
     assert.equal((await panel('publish', review(draft))).draft.status, expected);
@@ -149,8 +161,12 @@ test('La mémoire suit chaque personnage après validation du MJ et confirmation
   const text = 'Alice reçoit une lanterne.';
   const saved = await panel('save', {...review(original), text});
   assert.deepEqual(await memories(), []);
+  assert.equal(prompts.at(-1).task, 'brouillon_mj');
   const approval = review(saved.draft);
-  const sent = await panel('publish', approval, admin);
+  // Two staff members can validate concurrently. Only the winner pays for extraction.
+  const approvals = await Promise.all([call('publish', approval, admin), call('publish', approval, mj)]);
+  assert.deepEqual(approvals.map(result => result.status).sort(), [200, 409]);
+  const sent = approvals.find(result => result.status === 200).data;
   assert.equal(sent.draft.status, 'sent');
   assert.equal(posts.at(-1).content, text);
   assert.equal((await call('publish', approval)).status, 409);
@@ -160,8 +176,8 @@ test('La mémoire suit chaque personnage après validation du MJ et confirmation
   assert.equal(entries.length, 1);
   const [entry] = entries;
   assert.equal(entry.playerId, 'p_alice');
-  assert.match(entry.fact, /lanterne/);
-  assert.match(entry.quote, /lanterne/);
+  assert.equal(entry.fact, 'Alice possède une lanterne.');
+  assert.equal(entry.quote, text);
   assert.doesNotMatch(JSON.stringify(entries), /boussole/);
   assert.equal(entry.channelId, original.channelId);
   assert.equal(entry.channelName, 'port');
@@ -194,8 +210,9 @@ test('La mémoire suit chaque personnage après validation du MJ et confirmation
   assert.equal(important.pinned, true);
 
   const other = await prepare('phare', {name: 'Bob', content: 'Je tends les mains vers Alice.'});
-  assert.doesNotMatch(JSON.stringify([other.sources, prompts.at(-1)]), /lanterne/);
+  assert.doesNotMatch(JSON.stringify([other.sources, ...prompts.slice(-2)]), /lanterne/);
   assert.equal((await panel('publish', review(other))).draft.status, 'sent');
+  assert.deepEqual(prompts.at(-1).sources.filter(s => s.type === 'character').map(s => s.nom), ['Bob']);
   const [bob] = await memories('p_bob');
   assert.equal(bob.fact, 'Bob possède une boussole.');
   assert.equal(bob.quote, other.text);
@@ -206,7 +223,7 @@ test('La mémoire suit chaque personnage après validation du MJ et confirmation
   assert.equal(source.playerId, 'p_alice');
   assert.equal(source.label, 'Alice');
   assert.equal(source.excerpt, fact);
-  const recalledFacts = prompts.at(-1).sources.filter(s => s.type === 'memory').map(s => s.contenu);
+  const recalledFacts = prompts.at(-2).sources.filter(s => s.type === 'memory').map(s => s.contenu);
   assert.deepEqual(recalledFacts, [fact]);
   const forgotten = await panel('forget_memory', ref(important));
   assert.deepEqual(forgotten.memories, []);
@@ -217,8 +234,12 @@ test('La mémoire suit chaque personnage après validation du MJ et confirmation
   assert.doesNotMatch(JSON.stringify(reloaded.draft.sources), /lanterne/);
   await panel('rewrite', {...review(reloaded.draft), direction: 'Raccourcis la phrase.'});
   assert.doesNotMatch(JSON.stringify(prompts.at(-1)), /lanterne/);
+  // An explicit empty extraction is authoritative, even if the MJ edited the text.
+  await panel('publish', {...review(reloaded.draft), text: 'On frappe à la porte.'});
+  assert.doesNotMatch(JSON.stringify(prompts.at(-1)), /lanterne/);
+  assert.deepEqual(await memories(), []);
   const after = await prepare('plaine');
-  assert.doesNotMatch(JSON.stringify([after.sources, prompts.at(-1)]), /lanterne|boussole/);
+  assert.doesNotMatch(JSON.stringify([after.sources, ...prompts.slice(-2)]), /lanterne|boussole/);
 
   // The three pinned slots belong to Alice alone. Unpinning frees a slot.
   for (const [index, item] of ['une carte', 'un sac', 'une clé', 'un arc'].entries()) {
@@ -255,5 +276,14 @@ test('La mémoire suit chaque personnage après validation du MJ et confirmation
   assert.ok(recalledItems.some(s => s.excerpt.includes('sifflet')));
   const bobScene = await prepare('bois', {name:'Bob', content:'Je cherche les amulettes perdues.'});
   assert.doesNotMatch(JSON.stringify(bobScene.sources.filter(s => s.kind === 'memory')), /amulette/);
-  assert.equal(prompts.length, 18); // Seventeen commands, one rewrite, no extra memory call.
+  // Only a publication attempt triggers Luna's memory pass. The Discord receipt
+  // must still be outstanding when the proposed memories are checked.
+  const extractions = prompts.filter(p => p.task === 'souvenirs_mj');
+  assert.deepEqual(extractions, posts.map(post => post.prompt));
+  assert.ok(posts.every(post => post.recorded === 0 && post.prompt.passage === post.content));
+  const analyses = prompts.filter(p => p.task === 'analyse_mj');
+  assert.equal(prompts.length, analyses.length * 2 + 1 + posts.length);
+  assert.ok(prompts.every(p => p.model === (p.task === 'brouillon_mj' ? 'gpt-6.1-terra' : 'gpt-6-luna')));
+  assert.doesNotMatch(JSON.stringify(prompts), /compte-prive|82000000000000000[23]|p_alice|p_bob/);
+  assert.doesNotMatch(JSON.stringify(extractions), /Indication privée|Mizu|tend les mains\./);
 });

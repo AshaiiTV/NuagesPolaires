@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { aiConfigured, generateDraft, rewriteDraft } = require('../netlify/functions/_shared/mj-ai');
+const { aiConfigured, generateDraft, rewriteDraft, extractMemories } = require('../netlify/functions/_shared/mj-ai');
 
 const env = { NP_MJ_OPENAI_API_KEY: 'test-only' };
 const input = {
@@ -22,12 +22,13 @@ function completed(data) {
   ] }) };
 }
 
-test('prépare un passage et des appuis privés à partir des seules sources pertinentes', async () => {
+test('Luna relève les faits privés puis Terra écrit à partir des sources, sans reprendre un texte de Luna', async () => {
+  const calls = [];
   const result = await generateDraft(input, { env, fetchImpl: async (url, opts) => {
     assert.equal(url, 'https://api.openai.com/v1/responses');
     assert.equal(opts.headers.Authorization, 'Bearer test-only');
     const request = JSON.parse(opts.body);
-    assert.equal(request.model, 'gpt-6-luna');
+    calls.push([request.model, request.text.format.name]);
     assert.deepEqual(request.reasoning, { effort: 'none' });
     assert.equal(request.store, false);
     assert.equal(request.text.format.strict, true);
@@ -35,17 +36,27 @@ test('prépare un passage et des appuis privés à partir des seules sources per
     const material = JSON.parse(request.input);
     assert.deepEqual(material.sources.map(s => s.nom), ['Élise', 'Chêne', 'Élise', 'Dernière réponse validée du MJ']);
     assert.match(material.sources[2].contenu, /Mizu.*Niveau : 2.*12\/20.*Capuche/);
-    return completed(draft);
+    if (request.model === 'gpt-6-luna') {
+      assert.deepEqual(request.text.format.schema.required, ['appuis']);
+      assert.doesNotMatch(request.instructions, /La plume du Veilleur/);
+      return completed({ appuis: draft.appuis, texte: 'Texte à ignorer.' });
+    }
+    assert.deepEqual(request.text.format.schema.required, ['texte']);
+    assert.deepEqual(material.analyse, draft.appuis);
+    assert.doesNotMatch(request.input, /Texte à ignorer/);
+    assert.match(request.instructions, /La plume du Veilleur/);
+    return completed({ texte: draft.texte });
   } });
+  assert.deepEqual(calls, [['gpt-6-luna', 'analyse_mj'], ['gpt-6.1-terra', 'brouillon_mj']]);
   assert.equal(result.text, draft.texte);
   assert.deepEqual(result.sources.map(s => s.id), ['m1', 'p3', 'p1', 'previous']);
   assert.deepEqual(result.sources.filter(s => s.reason), [
     { kind: 'message', id: 'm1', playerId: 'p1', label: 'Élise', excerpt: 'La glace se fend.', reason: 'La glace se fend.' },
   ]);
-  assert.deepEqual(result.memories, []);
+  assert.equal(Object.hasOwn(result, 'memories'), false);
 });
 
-test('un même appel prépare le MJ et étaye les souvenirs des seuls participants', async () => {
+test('Luna extrait les souvenirs des seuls participants à partir du texte corrigé', async () => {
   const reads = [];
   const prompts = [];
   const scene = {
@@ -65,9 +76,12 @@ test('un même appel prépare le MJ et étaye les souvenirs des seuls participan
   };
   const corde = { personnage: 'S3', source: 'S1', fait: 'Élise a noué la corde.', citation: 'Je noue la corde.' };
   const glace = { personnage: 'S4', source: 'mj', fait: 'Lis repère une faille.', citation: 'Lis distingue une faille.' };
-  const result = await generateDraft(scene, { env, fetchImpl: async (_, opts) => {
-    prompts.push(JSON.parse(opts.body));
-    return completed({ ...draft, texte: glace.citation, souvenirs: [
+  const options = { env, fetchImpl: async (_, opts) => {
+    const request = JSON.parse(opts.body);
+    prompts.push(request);
+    if (request.text.format.name === 'analyse_mj') return completed({ appuis: draft.appuis });
+    if (request.text.format.name === 'brouillon_mj') return completed({ texte: draft.texte });
+    return completed({ souvenirs: [
       null, { ...corde, personnage: 'S5' }, { ...corde, personnage: 'S4' }, { ...corde, personnage: 'S1' },
       { ...corde, source: 'S4', citation: 'Niveau : 2' },
       { ...corde, source: 'S6', citation: scene.previous }, { ...corde, source: 'S7', citation: 'Elle possède une corde.' },
@@ -75,12 +89,20 @@ test('un même appel prépare le MJ et étaye les souvenirs des seuls participan
       { ...corde, fait: 'contact@exemple.fr' }, { ...corde, fait: 'a'.repeat(321) },
       { ...corde, fait: 'Elle possède une corde.' }, corde, { ...corde, fait: 'Répétition.' }, glace,
     ] });
-  } });
+  } };
+  const result = await generateDraft({ ...scene, instruction: 'Consigne réservée.' }, options);
+  const memories = await extractMemories({ text: glace.citation, sources: result.sources, players: scene.players }, options);
   assert.deepEqual(reads, [['p1', 'p2']]);
-  assert.equal(prompts.length, 1);
-  const [request] = prompts;
-  assert.match(request.instructions, /souvenir privé/);
-  assert.doesNotMatch(JSON.stringify(request), /compte-prive|pseudo-prive|message-prive|memoire-privee|Nom périmé|absent|\bp[123]\b/);
+  assert.deepEqual(prompts.map(p => p.model), ['gpt-6-luna', 'gpt-6.1-terra', 'gpt-6-luna']);
+  const [analysis, writer, request] = prompts;
+  assert.match(analysis.instructions, /souvenir privé/);
+  assert.match(writer.instructions, /souvenir privé/);
+  assert.equal(request.text.format.name, 'souvenirs_mj');
+  assert.deepEqual(request.text.format.schema.required, ['souvenirs']);
+  assert.equal(request.store, false);
+  assert.equal(JSON.parse(request.input).passage, glace.citation);
+  assert.doesNotMatch(request.input, /Consigne réservée|La glace gémit|Niveau|previous|analyse|Mizu/);
+  assert.doesNotMatch(JSON.stringify(prompts), /compte-prive|pseudo-prive|message-prive|memoire-privee|Nom périmé|absent|\bp[123]\b/);
   const rules = request.text.format.schema.properties.souvenirs.items.properties;
   assert.deepEqual(rules.personnage.enum, ['S3', 'S4']);
   assert.deepEqual(rules.source.enum, ['mj', 'S1', 'S2']);
@@ -91,7 +113,7 @@ test('un même appel prépare le MJ et étaye les souvenirs des seuls participan
   assert.deepEqual(result.sources[6], {
     kind: 'memory', id: 'memoire-privee-1', label: 'Élise', playerId: 'p1', excerpt: 'Elle possède une corde.', revision: 3,
   });
-  assert.deepEqual(result.memories, [
+  assert.deepEqual(memories, [
     { playerId: 'p1', fact: corde.fait, quote: corde.citation, sourceId: 'message-prive-1' },
     { playerId: 'p2', fact: glace.fait, quote: glace.citation, sourceId: 'mj' },
   ]);
@@ -109,15 +131,14 @@ test('aucune mémoire ni demande de souvenirs en cas de simple mention ou d’id
   const result = await generateDraft({ ...input, messages, characterNames: ['Élise'], readMemories: assert.fail },
     { env, fetchImpl: async (_, opts) => {
       const request = JSON.parse(opts.body);
-      assert.deepEqual(request.text.format.schema.required, ['texte', 'appuis']);
-      assert.doesNotMatch(request.instructions, /souvenir/);
-      assert.equal(request.max_output_tokens, 1200);
+      assert.deepEqual(request.text.format.schema.required, request.model === 'gpt-6-luna' ? ['appuis'] : ['texte']);
+      assert.doesNotMatch(request.instructions, /souvenir privé/);
       return completed({ ...draft, souvenirs: [
         { personnage: 'S7', source: 'mj', fait: 'Invention', citation: draft.texte },
       ] });
     } });
   assert.ok(result.sources.every(source => !source.playerId));
-  assert.deepEqual(result.memories, []);
+  assert.deepEqual(await extractMemories({ ...result, players: input.players }, { env, fetchImpl: assert.fail }), []);
 });
 
 test('un pseudo qui cite un nom ne suffit pas et une preuve MJ doit nommer son témoin', async () => {
@@ -127,15 +148,15 @@ test('un pseudo qui cite un nom ne suffit pas et une preuve MJ doit nommer son t
   }));
   const reads = [];
   const quote = 'Chloé distingue une silhouette.';
-  const result = await generateDraft({ players, messages, readMemories: async ids => { reads.push(ids); return []; } },
-    { env, fetchImpl: async () => completed({ ...draft, texte: 'Bob perd ses gants. Le pont craque. ' + quote,
+  const options = { env, fetchImpl: async () => completed({ ...draft, texte: 'Bob perd ses gants. Le pont craque. ' + quote,
       souvenirs: ['Bob perd ses gants.', 'Le pont craque.', quote].map(citation => ({
         personnage: 'S4', source: 'mj', fait: citation, citation,
       })),
-    }) });
+    }) };
+  const result = await generateDraft({ players, messages, readMemories: async ids => { reads.push(ids); return []; } }, options);
   assert.deepEqual(reads, [['c']]);
   assert.deepEqual(result.sources.map(s => s.label), ['Joueur 1', 'Joueur 2', 'Chloé Blanche', 'Chloé Blanche']);
-  assert.deepEqual(result.memories, [{ playerId: 'c', fact: quote, quote, sourceId: 'mj' }]);
+  assert.deepEqual(await extractMemories({ ...result, players }, options), [{ playerId: 'c', fact: quote, quote, sourceId: 'mj' }]);
 });
 
 test('limite les rappels et fait passer les souvenirs épinglés de chaque personnage en premier', async () => {
@@ -193,10 +214,12 @@ test('Le Veilleur écarte les apartés avant la lecture des fiches et des mémoi
   await rewriteDraft({text:scene.text, direction:'Plus bref.', sources:[
     ...scene.sources, {kind:'message', label:'Élise', excerpt:'(( ancien secret ))'}
   ]}, options);
-  assert.equal(requests.length, 2);
+  assert.deepEqual(requests.map(r => r.model), ['gpt-6-luna', 'gpt-6.1-terra', 'gpt-6.1-terra']);
   for (const request of requests) {
-    assert.match(request.instructions, /Veilleur/);
-    assert.match(request.instructions, /sans jet/);
+    if (request.model === 'gpt-6.1-terra') {
+      assert.match(request.instructions, /Veilleur/);
+      assert.match(request.instructions, /sans jet/);
+    }
     assert.doesNotMatch(request.input, /secret|demain|partir|retard|Chêne|Lis/);
     const sources = JSON.parse(request.input).sources;
     assert.equal(sources.filter(s => s.type === 'message').length, 1);
@@ -214,12 +237,32 @@ test('une scène entièrement hors jeu ne déclenche aucun rappel ni appel au mo
 });
 
 test('les annotations privées ne deviennent ni réponse publique ni variante', async () => {
-  for (const texte of ['Note du MJ : elle se cache.', 'La glace gémit. [S1]', '(( on reprend ))',
+  for (const texte of ['Note du MJ : elle se cache.', 'Analyse privée : rien ne bouge.', 'La glace gémit. [S1]', '(( on reprend ))',
     'Joueur 2 arrive.', 'Le livre se referme.\n// confidence']) {
     const options = {env, fetchImpl:async () => completed({...draft, texte})};
     await assert.rejects(generateDraft(input, options), /incomplète/);
     await assert.rejects(rewriteDraft({text:draft.texte, direction:'Ralentis.'}, options), /incomplète/);
   }
+});
+
+test('si Terra est indisponible, le texte de Luna ne peut pas se substituer au récit', async () => {
+  const calls = [];
+  await assert.rejects(generateDraft(input, { env, fetchImpl: async (_, opts) => {
+    const request = JSON.parse(opts.body);
+    calls.push(request.model);
+    if (request.model === 'gpt-6-luna') return completed(draft);
+    return new Response(null, { status: 404 });
+  } }), /OPENAI_NARRATION_MODEL/);
+  assert.deepEqual(calls, ['gpt-6-luna', 'gpt-6.1-terra']);
+});
+
+test('une analyse sans source valide est arrêtée avant toute demande de narration', async () => {
+  const calls = [];
+  await assert.rejects(generateDraft(input, { env, fetchImpl: async (_, opts) => {
+    calls.push(JSON.parse(opts.body).model);
+    return completed({ appuis: [{ ref: 'S900', fait: 'La glace casse.' }] });
+  } }), /incomplète/);
+  assert.deepEqual(calls, ['gpt-6-luna']);
 });
 
 test('une clé du Gateway ne déclenche pas la facturation Netlify implicitement', async () => {
@@ -230,13 +273,18 @@ test('une clé du Gateway ne déclenche pas la facturation Netlify implicitement
   let called = false;
   await assert.rejects(() => generateDraft(input, { env: gateway, fetchImpl: () => { called = true; } }), /clé API/);
   assert.equal(called, false);
-  await generateDraft(input, { env: { ...gateway, ...env, OPENAI_MODEL: 'my-model' }, fetchImpl: async (url, opts) => {
+  const calls = [];
+  const options = { env: { ...gateway, ...env, OPENAI_MODEL: 'lecture', OPENAI_NARRATION_MODEL: 'plume' }, fetchImpl: async (url, opts) => {
     assert.equal(opts.headers.Authorization, 'Bearer test-only');
-    assert.equal(JSON.parse(opts.body).model, 'my-model');
+    calls.push(JSON.parse(opts.body).model);
     assert.equal(Object.hasOwn(JSON.parse(opts.body), 'reasoning'), false);
     assert.match(url, /^https:\/\/api\.openai\.com\//);
-    return completed(draft);
-  } });
+    return completed({ ...draft, souvenirs: [] });
+  } };
+  const result = await generateDraft(input, options);
+  await rewriteDraft({ ...result, direction: 'Plus bref.' }, options);
+  await extractMemories({ ...result, players: input.players }, options);
+  assert.deepEqual(calls, ['lecture', 'plume', 'plume', 'lecture']);
 });
 
 test('refuse les scènes vides, citations inconnues et réponses inutilisables', async () => {
@@ -302,6 +350,8 @@ test('une variante reprend le texte relu et les seules sources enregistrées, sa
   const scene = { text:'La glace grince sous leurs pas.', direction:'Ralentis la scène.', instruction:'Laisse le pont intact.', sources };
   const variant = await rewriteDraft(scene, { env, fetchImpl: async (_, opts) => {
     const request = JSON.parse(opts.body);
+    assert.equal(request.model, 'gpt-6.1-terra');
+    assert.match(request.instructions, /La plume du Veilleur/);
     assert.equal(request.store, false);
     assert.deepEqual(request.text.format.schema.required, ['texte']);
     assert.doesNotMatch(request.input, /ancien-pseudo-privé|ancien-motif|secret-id/);
