@@ -126,7 +126,8 @@ test('l’historique prend les textes des joueurs dans le salon, entre les deux 
       sceneMessage(0), sceneMessage(-1, { member: { nick: 'Aurore' }, type: 19 }),
       sceneMessage(-2, { webhook_id: appId }), sceneMessage(-3, { type: 7 }),
       sceneMessage(-4, { author: { bot: true } }), sceneMessage(-5, { content: '' }),
-      sceneMessage(-6, { channel_id: otherGuild }), sceneMessage(-7), sceneMessage(-10)
+      sceneMessage(-6, { channel_id: otherGuild }), sceneMessage(-7, {content:'RP -7 // je reviens'}),
+      sceneMessage(-8, {content:'(( Pause ))'}), sceneMessage(-9, {content:'// Pause'}), sceneMessage(-10)
     ]);
   });
   assert.deepEqual(await readScene({ guildId, channelId, before: draftId, after }), [

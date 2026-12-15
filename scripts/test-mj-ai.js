@@ -170,6 +170,56 @@ test('conserve les derniers messages en ordre et sépare le RP des instructions'
   } });
 });
 
+test('Le Veilleur écarte les apartés avant la lecture des fiches et des mémoires, y compris en variante', async () => {
+  const reads = [];
+  const requests = [];
+  const options = {env, fetchImpl: async (_, opts) => {
+    requests.push(JSON.parse(opts.body));
+    return completed(draft);
+  }};
+  const messages = [
+    {id:'m1', author:'Lis', content:'(( Ma réponse sera pour demain. ))'},
+    {id:'m2', author:'Elise', content:'Je tends le billet. (( Chêne,\nsecret (( privé )) du MJ ))\n« Pour deux. » // Lis doit partir.'},
+    {id:'m3', author:'Chêne', content:'// Je suis en retard.'}
+  ];
+  const scene = await generateDraft({
+    players:input.players, messages, previous:'Le guichet ouvre. (( secret ))',
+    readMemories:async ids => { reads.push(ids); return []; }
+  }, options);
+  assert.deepEqual(reads, [['p1']]);
+  assert.deepEqual(scene.sources.map(s => s.id), ['m2','p1','previous']);
+  await rewriteDraft({text:scene.text, direction:'Plus bref.', sources:[
+    ...scene.sources, {kind:'message', label:'Élise', excerpt:'(( ancien secret ))'}
+  ]}, options);
+  assert.equal(requests.length, 2);
+  for (const request of requests) {
+    assert.match(request.instructions, /Veilleur/);
+    assert.match(request.instructions, /sans jet/);
+    assert.doesNotMatch(request.input, /secret|demain|partir|retard|Chêne|Lis/);
+    const sources = JSON.parse(request.input).sources;
+    assert.equal(sources.filter(s => s.type === 'message').length, 1);
+    assert.match(sources[0].contenu, /^Je tends le billet\.\s+« Pour deux\. »$/);
+  }
+});
+
+test('une scène entièrement hors jeu ne déclenche aucun rappel ni appel au modèle', async () => {
+  const messages = [
+    {id:'m1', author:'Lis', content:'(( on reprend plus tard'},
+    {id:'m2', author:'Elise', content:'// d’accord'}
+  ];
+  await assert.rejects(generateDraft({players:input.players, messages, readMemories:assert.fail},
+    {env, fetchImpl:assert.fail}), /Aucun message RP/);
+});
+
+test('les annotations privées ne deviennent ni réponse publique ni variante', async () => {
+  for (const texte of ['Note du MJ : elle se cache.', 'La glace gémit. [S1]', '(( on reprend ))',
+    'Joueur 2 arrive.', 'Le livre se referme.\n// confidence']) {
+    const options = {env, fetchImpl:async () => completed({...draft, texte})};
+    await assert.rejects(generateDraft(input, options), /incomplète/);
+    await assert.rejects(rewriteDraft({text:draft.texte, direction:'Ralentis.'}, options), /incomplète/);
+  }
+});
+
 test('une clé du Gateway ne déclenche pas la facturation Netlify implicitement', async () => {
   const gateway = { OPENAI_API_KEY: 'gateway', OPENAI_BASE_URL: 'https://gateway.invalid/v1' };
   assert.equal(aiConfigured(gateway), false);

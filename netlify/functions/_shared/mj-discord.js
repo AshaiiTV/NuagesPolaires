@@ -1,5 +1,7 @@
 'use strict';
 
+const { roleplayOnly } = require('./mj-narrator');
+
 const API = 'https://discord.com/api/v10';
 const isSnowflake = value => typeof value === 'string' && /^[1-9]\d{16,19}$/.test(value);
 
@@ -88,11 +90,13 @@ async function readScene({ guildId, channelId, before, after }) {
         missingText = true;
         continue;
       }
+      const content = roleplayOnly(message.content);
+      if (!content) continue;
       const names = [message.member?.nick, message.author.global_name, message.author.username]
         .filter(name => typeof name === 'string' && name.trim());
       const [author = 'Joueur', ...aliases] = new Set(names);
       scene.set(message.id, {
-        id: message.id, author, authorId: message.author.id, content: message.content,
+        id: message.id, author, authorId: message.author.id, content,
         ...(aliases.length ? { authorAliases: aliases } : {})
       });
     }

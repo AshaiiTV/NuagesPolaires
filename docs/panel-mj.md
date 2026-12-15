@@ -37,6 +37,18 @@ Quand le panel est vide, **Essayer une scène** ouvre une conversation fictive a
 - **Vérifier l’envoi** affiche le salon et le texte complet. **Retour** permet de le corriger. **Valider et envoyer sur Discord** publie uniquement le passage affiché, sous l’identité du bot.
 - **Archiver** garde le brouillon dans **Historique** sans l’envoyer. Quand un autre MJ a déjà répondu à la scène, le panel bloque la publication des brouillons dépassés.
 
+## Donner une direction au Veilleur
+
+Le Veilleur est le narrateur du panel. Il poursuit la dernière action en cours et laisse les joueurs choisir leurs réactions. Le brouillon initial et les variantes suivent les mêmes [repères de jeu](narrateur/univers.md). En combat, l’action réalisable s’exécute sans jet. Précise dans la consigne les effets que tu as déjà arbitrés.
+
+Tu peux laisser la consigne vide ou indiquer ce que le monde doit faire pendant ce tour.
+
+- « La passeuse veut finir sa garde. Fais-la répondre en une réplique. »
+- « Le départ de la barque est définitif. Donne à Ena un indice sur sa réservation. »
+- « Garde les deux personnages au guichet. La lettre reste secrète. »
+
+Le panel écarte les apartés entre `((` et `))` et les fins de ligne précédées de `//` avant d’identifier les intervenants. S’il ne reste que des apartés, la préparation s’arrête sans appel au modèle. Relis chaque proposition pour vérifier qu’elle respecte les secrets du salon. L’[atelier de narration](narrateur/atelier.md) propose cinq exemples de relecture.
+
 ## Mémoire des personnages
 
 Chaque fiche conserve ses propres souvenirs d’un salon à l’autre sur le même serveur. Pour que le compagnon reconnaisse un intervenant, utilise son nom de personnage comme pseudo sur le serveur, par exemple `[RP] Iris`. Un prénom ou un alias unique de la fiche fonctionne aussi. Ce rapprochement repose sur les noms affichés. Si plusieurs fiches ou plusieurs auteurs correspondent, le compagnon écarte le rapprochement ambigu. Citer Iris dans une consigne ou dans le message d’un autre joueur peut faire apparaître sa fiche, sans donner accès à ses souvenirs ni lui en créer.
