@@ -12,7 +12,7 @@ const ROOT = path.resolve(__dirname, '../..');
 const hashPassword = value => 'sha256:' + crypto.createHash('sha256').update(value).digest('hex');
 const clone = value => JSON.parse(JSON.stringify(value));
 
-async function createLocalApp() {
+async function createLocalApp({ fetchImpl } = {}) {
   const database = new PGlite();
   await database.exec('CREATE TABLE np_store (key TEXT PRIMARY KEY, value JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT now())');
   const stamp = Date.now();
@@ -40,6 +40,7 @@ async function createLocalApp() {
     if(cache.has(filename))return cache.get(filename);
     const module={exports:{}};
     const ctx={module,exports:module.exports,Buffer,URL,setTimeout,clearTimeout,process:{env},console:{...console,error:(...args)=>errors.push(args.map(x=>x&&x.stack||String(x)).join(' '))}};
+    if (fetchImpl) Object.assign(ctx, { fetch: fetchImpl, AbortSignal });
     ctx.require = name => {
       if(name==='@neondatabase/serverless')return {neon:()=>sql};
       if(name.startsWith('.')){let resolved=path.resolve(path.dirname(filename),name);if(!path.extname(resolved))resolved+='.js';return load(resolved).module.exports;}

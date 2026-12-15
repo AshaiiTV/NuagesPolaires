@@ -131,9 +131,41 @@ test('l’historique prend les textes des joueurs dans le salon, entre les deux 
   });
   assert.deepEqual(await readScene({ guildId, channelId, before: draftId, after }), [
     { id: sceneMessage(-7).id, author: 'Joueur', authorId: playerId, content: 'RP -7' },
-    { id: sceneMessage(-1).id, author: 'Aurore', authorId: playerId, content: 'RP -1' }
+    { id: sceneMessage(-1).id, author: 'Aurore', authorAliases: ['Joueur'], authorId: playerId, content: 'RP -1' }
   ]);
   assert.equal(fetch.mock.callCount(), 2);
+});
+
+test('des robots très actifs ne masquent pas le dernier tour de RP et la lecture reste bornée', async t => {
+  const cursors = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url.endsWith('/channels/' + channelId)) return channel();
+    cursors.push(new URL(url).searchParams.get('before'));
+    const page = cursors.length;
+    return Response.json(Array.from({ length: 50 }, (_, index) =>
+      sceneMessage(-((page - 1) * 50 + index + 1), page === 2 ? {} : { author: { bot: true } })));
+  });
+  const scene = await readScene({guildId, channelId, before:draftId});
+  assert.deepEqual(cursors, [draftId, sceneMessage(-50).id]);
+  assert.equal(scene.length, 40);
+  assert.equal(scene[0].content, 'RP -90');
+  assert.equal(scene[39].content, 'RP -51');
+  cursors.length = 0;
+  const next = await readScene({guildId, channelId, before:draftId, after:sceneMessage(-42).id});
+  assert.deepEqual(next, []);
+  assert.deepEqual(cursors, [draftId]);
+});
+
+test('les erreurs Discord donnent au MJ un diagnostic sans contenu brut du service', async t => {
+  let answer = () => Response.json([sceneMessage(-1, {content:''})]);
+  t.mock.method(globalThis, 'fetch', async url => url.endsWith('/channels/' + channelId) ? channel() : answer());
+  const scene = () => readScene({guildId, channelId, before:draftId});
+  await assert.rejects(scene(), {panelMessage:/Message Content Intent/});
+  answer = () => new Response('private debug text', {status:403});
+  await assert.rejects(scene(), {panelMessage:/lire son historique/});
+  await assert.rejects(sendApproved({guildId,channelId,id:draftId,content:'Texte relu'}), {panelMessage:/écrire dans ce salon/});
+  answer = () => new Response('private debug text', {status:429, headers:{'retry-after':'6.2'}});
+  await assert.rejects(scene(), {panelMessage:'Discord limite les demandes. Réessaie dans 7 s.'});
 });
 
 test('la publication utilise le texte validé, le nonce du brouillon et neutralise les mentions', async t => {

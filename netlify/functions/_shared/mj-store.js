@@ -4,6 +4,7 @@ const { createHmac, timingSafeEqual } = require('node:crypto');
 const { companion } = require('../db');
 const discord = require('./mj-discord');
 const ai = require('./mj-ai');
+const outdatedMessage = 'Une autre réponse a déjà été publiée ou reste à vérifier dans ce salon. Vérifie Discord avant de relancer /mj.';
 
 function problem(status, message) {
   return Object.assign(new Error(message), { panelStatus: status });
@@ -36,9 +37,9 @@ function present(row) {
   const result = {
     id: row.id, guildId: row.guild_id, channelId: row.channel_id, channelName: row.channel_name,
     status: row.status, revision: row.revision, createdAt: row.created_at,
-    updatedAt: row.updated_at, messageId: row.message_id, error: row.error
+    updatedAt: row.updated_at, messageId: row.message_id, error: row.error, outdated: Boolean(row.outdated)
   };
-  if (Object.hasOwn(row, 'draft_text')) {
+  if (row.draft_text != null) {
     result.text = row.draft_text;
     result.sources = row.sources;
     result.instruction = row.instruction;
@@ -53,17 +54,27 @@ function createStore({
   guild = () => process.env.DISCORD_GUILD_ID || ''
 } = {}) {
   let schemaReady;
+  async function createSchema() {
+    await sql`
+      CREATE TABLE IF NOT EXISTS np_mj_drafts (
+        id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, channel_id TEXT NOT NULL,
+        channel_name TEXT NOT NULL, requested_by TEXT NOT NULL, instruction TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'queued', revision INTEGER NOT NULL DEFAULT 1,
+        draft_text TEXT NOT NULL DEFAULT '', sources JSONB NOT NULL DEFAULT '[]'::jsonb,
+        reviewed_by TEXT, message_id TEXT, error TEXT, dispatch_after TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`;
+    // Two different drafts have independent revisions. Only one of them can
+    // claim a Discord channel, across all concurrent Netlify instances.
+    await sql`CREATE UNIQUE INDEX IF NOT EXISTS np_mj_one_sender
+      ON np_mj_drafts (guild_id, channel_id) WHERE status = 'sending'`;
+    await sql`CREATE INDEX IF NOT EXISTS np_mj_sent_history
+      ON np_mj_drafts (guild_id, channel_id, (message_id::numeric) DESC) WHERE status = 'sent'`;
+  }
+
   function ensureSchema() {
     if (!schemaReady) {
-      schemaReady = sql`
-        CREATE TABLE IF NOT EXISTS np_mj_drafts (
-          id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, channel_id TEXT NOT NULL,
-          channel_name TEXT NOT NULL, requested_by TEXT NOT NULL, instruction TEXT NOT NULL DEFAULT '',
-          status TEXT NOT NULL DEFAULT 'queued', revision INTEGER NOT NULL DEFAULT 1,
-          draft_text TEXT NOT NULL DEFAULT '', sources JSONB NOT NULL DEFAULT '[]'::jsonb,
-          reviewed_by TEXT, message_id TEXT, error TEXT, dispatch_after TIMESTAMPTZ,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-        )`.catch(err => { schemaReady = undefined; throw err; });
+      schemaReady = createSchema().catch(err => { schemaReady = undefined; throw err; });
     }
     return schemaReady;
   }
@@ -73,10 +84,13 @@ function createStore({
     // Throttle dispatch independently of the worker's atomic generation claim.
     const rows = await sql`UPDATE np_mj_drafts SET dispatch_after = now() + interval '30 seconds'
       WHERE id = ${id} AND guild_id = ${guild()} AND status = 'queued'
-      AND (dispatch_after IS NULL OR dispatch_after <= now()) RETURNING id`;
+      AND (dispatch_after IS NULL OR dispatch_after <= now()) RETURNING revision`;
     if (rows.length) {
       try { await dispatch(id); }
-      catch { /* The durable request can be awakened by the next panel visit. */ }
+      catch {
+        await sql`UPDATE np_mj_drafts SET error = 'Le service de génération tarde à répondre. Nouvelle tentative automatique dans 30 secondes.'
+          WHERE id = ${id} AND status = 'queued' AND revision = ${rows[0].revision}`;
+      }
     }
   }
 
@@ -99,15 +113,32 @@ function createStore({
         ELSE 'La génération a été interrompue. Tu peux la relancer.' END,
       revision = revision + 1, updated_at = now()
       WHERE guild_id = ${guild()} AND (${id}::text IS NULL OR id = ${id})
-      AND status IN ('generating', 'sending') AND updated_at < now() - interval '3 minutes'`;
+      AND status IN ('queued', 'generating', 'sending') AND updated_at < now() - interval '3 minutes'`;
+  }
+
+  async function readDrafts(id = null, detail = false) {
+    return sql`SELECT d.id, d.guild_id, d.channel_id, d.channel_name, d.status, d.revision,
+        d.created_at, d.updated_at, d.message_id, d.error, d.dispatch_after <= now() OR d.dispatch_after IS NULL AS due,
+        CASE WHEN ${detail} THEN d.draft_text END AS draft_text,
+        CASE WHEN ${detail} THEN d.sources END AS sources,
+        CASE WHEN ${detail} THEN d.instruction END AS instruction,
+        d.status IN ('ready', 'failed') AND EXISTS (
+          SELECT 1 FROM np_mj_drafts published WHERE published.guild_id = d.guild_id
+            AND published.channel_id = d.channel_id AND (
+              (published.status = 'sent' AND published.message_id::numeric >= d.id::numeric)
+              OR (published.status = 'uncertain' AND published.updated_at >= d.created_at)
+            )
+        ) AS outdated
+      FROM np_mj_drafts d WHERE d.guild_id = ${guild()} AND (${id}::text IS NULL OR d.id = ${id})
+      ORDER BY d.status IN ('sent', 'archived'), d.created_at DESC, d.id DESC LIMIT 100`;
   }
 
   async function get(id) {
     await ensureSchema();
     await recover(id);
-    const [row] = await sql`SELECT * FROM np_mj_drafts WHERE id = ${id} AND guild_id = ${guild()}`;
+    const [row] = await readDrafts(id, true);
     if (!row) throw problem(404, 'Brouillon introuvable.');
-    if (row.status === 'queued') await kick(id);
+    if (row.status === 'queued' && row.due) await kick(id);
     return present(row);
   }
 
@@ -115,23 +146,33 @@ function createStore({
     if (!guild()) return [];
     await ensureSchema();
     await recover(null);
-    const rows = await sql`SELECT id, guild_id, channel_id, channel_name, status, revision,
-      created_at, updated_at, message_id, error FROM np_mj_drafts WHERE guild_id = ${guild()}
-      ORDER BY created_at DESC, id DESC LIMIT 100`;
-    const waiting = rows.filter(row => row.status === 'queued').slice(0, 3);
+    const rows = await readDrafts();
+    const waiting = rows.filter(row => row.status === 'queued' && row.due).slice(0, 3);
     await Promise.all(waiting.map(row => kick(row.id)));
     return rows.map(present);
   }
 
+  async function lastPublished(row) {
+    // An uncertain POST also fences drafts already open at that point. A new
+    // command launched after checking Discord remains possible in this channel.
+    const [previous] = await sql`SELECT id, message_id, draft_text, status FROM np_mj_drafts
+      WHERE guild_id = ${row.guild_id} AND channel_id = ${row.channel_id} AND (
+        (status = 'sent' AND message_id IS NOT NULL) OR
+        (status = 'uncertain' AND updated_at >= (SELECT created_at FROM np_mj_drafts WHERE id = ${row.id}))
+      ) ORDER BY message_id::numeric DESC NULLS FIRST LIMIT 1`;
+    if (previous && (previous.status === 'uncertain' || BigInt(previous.message_id) >= BigInt(row.id))) {
+      throw problem(409, outdatedMessage);
+    }
+    return previous;
+  }
+
   async function generate(id) {
     await ensureSchema();
-    const [job] = await sql`UPDATE np_mj_drafts SET status = 'generating', revision = revision + 1,
+    const [job] = await sql`UPDATE np_mj_drafts SET status = 'generating', error = NULL, revision = revision + 1,
       updated_at = now() WHERE id = ${id} AND guild_id = ${guild()} AND status = 'queued' RETURNING *`;
     if (!job) return;
     try {
-      const [previous] = await sql`SELECT id, draft_text FROM np_mj_drafts WHERE guild_id = ${job.guild_id}
-        AND channel_id = ${job.channel_id} AND status = 'sent' AND message_id::numeric < ${id}::numeric
-        ORDER BY message_id::numeric DESC LIMIT 1`;
+      const previous = await lastPublished(job);
       const messages = await readScene({
         guildId: job.guild_id, channelId: job.channel_id, before: id, after: previous?.id
       });
@@ -155,6 +196,24 @@ function createStore({
     await ensureSchema();
     if (!Number.isSafeInteger(revision) || revision < 1) throw problem(400, 'Version du brouillon requise.');
     const conflict = () => problem(409, 'Ce brouillon a changé. Actualise-le avant de continuer.');
+    if (!['save', 'archive', 'retry', 'publish'].includes(action)) throw problem(400, 'Action inconnue.');
+    const needsText = action === 'save' || action === 'publish' || (action === 'archive' && text !== undefined);
+    if (needsText && (typeof text !== 'string' || !text.trim() || text.length > 2000)) {
+      throw problem(400, 'La réponse doit contenir entre 1 et 2 000 caractères.');
+    }
+    if (action === 'archive') {
+      const [row] = await sql`UPDATE np_mj_drafts SET status = 'archived', reviewed_by = ${reviewer},
+        draft_text = CASE WHEN status = 'ready' THEN COALESCE(${text ?? null}, draft_text) ELSE draft_text END,
+        revision = revision + 1, updated_at = now(), error = NULL WHERE id = ${id} AND guild_id = ${guild()}
+        AND revision = ${revision} AND status IN ('ready', 'failed') RETURNING *`;
+      if (!row) throw conflict();
+      return present(row);
+    }
+    if (action === 'retry' || action === 'publish') {
+      await recover(null);
+      const [current] = await readDrafts(id);
+      if (current?.outdated) throw problem(409, outdatedMessage);
+    }
     if (action === 'retry') {
       const [row] = await sql`UPDATE np_mj_drafts SET status = 'queued', revision = revision + 1,
         updated_at = now(), error = NULL, dispatch_after = NULL WHERE id = ${id} AND guild_id = ${guild()}
@@ -163,14 +222,29 @@ function createStore({
       await kick(id);
       return present(row);
     }
-    if (!['save', 'publish'].includes(action)) throw problem(400, 'Action inconnue.');
-    if (typeof text !== 'string' || !text.trim() || text.length > 2000) throw problem(400, 'La réponse doit contenir entre 1 et 2 000 caractères.');
     const publishing = action === 'publish';
-    const [row] = await sql`UPDATE np_mj_drafts SET draft_text = ${text}, reviewed_by = ${reviewer},
-      status = ${publishing ? 'sending' : 'ready'}, updated_at = now(), error = NULL, revision = revision + 1
-      WHERE id = ${id} AND guild_id = ${guild()} AND status = 'ready' AND revision = ${revision} RETURNING *`;
+    let row;
+    try {
+      [row] = await sql`UPDATE np_mj_drafts SET draft_text = ${text}, reviewed_by = ${reviewer},
+        status = ${publishing ? 'sending' : 'ready'}, updated_at = now(), error = NULL, revision = revision + 1
+        WHERE id = ${id} AND guild_id = ${guild()} AND status = 'ready' AND revision = ${revision} RETURNING *`;
+    } catch (err) {
+      if (publishing && err.code === '23505') {
+        throw problem(409, 'Un autre MJ envoie déjà une réponse dans ce salon. Actualise la scène avant de poursuivre.');
+      }
+      throw err;
+    }
     if (!row) throw conflict();
-    if (!publishing) return present(row);
+    if (!publishing) return get(id);
+
+    // A previous sender can have finished between the first read and our
+    // exclusive claim. Recheck against a fresh snapshot before any Discord POST.
+    try { await lastPublished(row); }
+    catch (err) {
+      await sql`UPDATE np_mj_drafts SET status = 'ready', revision = revision + 1, updated_at = now()
+        WHERE id = ${id} AND status = 'sending' AND revision = ${row.revision}`;
+      throw err;
+    }
 
     let status, error = null, messageId = null;
     try {
@@ -179,7 +253,7 @@ function createStore({
       status = 'sent';
     } catch (err) {
       status = err.definitelyNotSent === true ? 'ready' : 'uncertain';
-      error = status === 'ready' ? 'Discord a refusé le message. Vérifie les permissions du bot avant de réessayer.'
+      error = status === 'ready' ? err.panelMessage || 'Discord a refusé le message. Vérifie les permissions du bot avant de réessayer.'
         : 'Envoi à vérifier dans le salon Discord. Le message a peut-être déjà été publié.';
     }
     const [final] = await sql`UPDATE np_mj_drafts SET status = ${status}, error = ${error}, message_id = ${messageId},

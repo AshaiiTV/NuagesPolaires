@@ -1,6 +1,10 @@
 # Activer le panel MJ de Nuages Polaires
 
-Un administrateur lance `/mj` dans le salon où les joueurs écrivent leur RP. Discord lui répond en privé avec un lien vers le brouillon. Sur le compagnon, un MJ ou un admin ouvre **Outils → Panel MJ**, consulte les extraits cités, puis peut modifier ou enregistrer le texte. **Valider et envoyer sur Discord** publie le texte affiché dans le salon d’origine. Les extraits et les notes de relecture restent dans le panel.
+Un administrateur lance `/mj` dans le salon où les joueurs écrivent leur RP. Discord lui répond en privé avec un lien vers le brouillon. Sur le compagnon, un MJ ou un admin ouvre **Outils → Panel MJ** pour le relire.
+
+## Essayer le panel
+
+Quand le panel est vide, **Essayer une scène** ouvre une conversation fictive au pied d’un phare. Modifie le texte puis choisis **Aperçu de l’essai** et **Simuler l’envoi**. L’essai utilise uniquement ton navigateur. **Quitter l’essai** efface cette copie locale.
 
 ## Relier le serveur Discord
 
@@ -22,16 +26,23 @@ Un administrateur lance `/mj` dans le salon où les joueurs écrivent leur RP. D
 
    `https://nuages-polaires.netlify.app/.netlify/functions/discord-mj`
 
-6. Connecte-toi au compagnon avec ton compte **admin**. Dans **Outils → Panel MJ**, clique sur **Enregistrer /mj sur Discord**. La commande est limitée au serveur configuré.
+6. Connecte-toi au compagnon avec ton compte **admin**. Dans **Outils → Panel MJ**, ouvre les réglages Discord et IA. Si la configuration est incomplète, le panel indique les variables à corriger. Une fois les réglages appliqués, clique sur **Enregistrer /mj sur Discord**. La commande est limitée au serveur configuré.
 
 ## Première scène
 
-Écris quelques lignes de RP dans le salon, puis lance par exemple `/mj consigne:Décris ce qu’Iris découvre derrière la porte.` Tu peux nommer les personnages dans la consigne si les pseudos Discord diffèrent des noms des fiches. Le lien du bot ouvre le brouillon sur le site. Le MJ contrôle les sources, ajuste le passage et choisit le moment de l’envoyer. Discord affiche le message sous l’identité du bot.
+Écris quelques lignes de RP dans le salon, puis lance par exemple `/mj consigne:Décris ce qu’Iris découvre derrière la porte.` Tu peux nommer les personnages dans la consigne si les pseudos Discord diffèrent des noms des fiches. Le lien du bot ouvre le brouillon sur le site.
+
+- Dans **Contexte de la scène**, relis les messages, les extraits des fiches et la dernière réponse du MJ. Les notes en italique expliquent quels éléments ont guidé la proposition initiale. Clique sur le nom d’un intervenant pour ouvrir son message sur Discord.
+- Modifie le passage puis utilise **Enregistrer le brouillon** ou le raccourci Cmd+S sur Mac, Ctrl+S sur PC. Pour comparer une autre formulation, ouvre **Proposer une variante avec l’IA**, indique la modification souhaitée puis clique sur **Générer une variante**. Tu gardes la main sur le choix du texte et son enregistrement.
+- **Vérifier l’envoi** affiche le salon et le texte complet. **Retour** permet de le corriger. **Valider et envoyer sur Discord** publie uniquement le passage affiché, sous l’identité du bot.
+- **Archiver** garde le brouillon dans **Historique** sans l’envoyer. Quand un autre MJ a déjà répondu à la scène, le panel bloque la publication des brouillons dépassés.
 
 ## Contexte et consommation
 
-La préparation démarre à la demande. Elle examine les 50 derniers messages du salon précédant la commande, garde jusqu’à 40 contributions textuelles humaines dans un budget de 12 000 caractères, et joint les données de jeu de huit fiches correspondantes au maximum. Les journaux personnels, avatars et comptes sont exclus. Les messages des bots et des webhooks sont ignorés. Sur une scène déjà traitée, la préparation reprend la dernière réponse effectivement publiée et les nouveaux messages depuis la commande correspondante. Une longue scène peut ainsi dépasser la fenêtre de lecture.
+La préparation démarre à la demande. Elle parcourt jusqu’à trois pages de 50 messages du salon avant la commande pour retrouver au plus 40 contributions humaines, dans une limite de 12 000 caractères de RP. Les messages des bots et des webhooks sont ignorés. Sur une scène déjà traitée, la préparation reprend la dernière réponse publiée et les nouveaux messages depuis la commande correspondante. Une longue scène peut dépasser cette fenêtre de lecture.
 
-Les appels de génération utilisent l’API OpenAI et sa facturation. La clé reste dans les fonctions Netlify. Les brouillons et leurs références sont enregistrés dans la table privée `np_mj_drafts`.
+Le compagnon rapproche les noms dans la consigne et le RP des pseudos et des fiches. Il utilise jusqu’à huit fiches, écarte les prénoms ambigus et remplace les pseudos inconnus par des libellés comme « Joueur 1 ». Les journaux personnels, avatars et comptes sont exclus.
+
+Chaque préparation ou variante demandée utilise l’API OpenAI et sa facturation. Une variante reprend les extraits déjà enregistrés avec le texte en cours et ta consigne. La clé reste dans les fonctions Netlify. Les brouillons et leurs références sont enregistrés dans la table privée `np_mj_drafts`. Le panel affiche les 100 demandes les plus récentes en donnant priorité aux scènes à traiter.
 
 Si une génération échoue, corrige la configuration puis utilise le bouton de relance. Si l’état d’un envoi est incertain, vérifie le dernier message du bot dans le salon. Le panel bloque un deuxième envoi de ce brouillon pour éviter de publier deux fois le même passage.

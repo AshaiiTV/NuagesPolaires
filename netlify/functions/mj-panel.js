@@ -2,8 +2,45 @@
 
 const { companion } = require('./db');
 const store = require('./_shared/mj-store');
-const { aiConfigured } = require('./_shared/mj-ai');
-const { registerGuildCommand } = require('./_shared/mj-discord');
+const { aiConfigured, rewriteDraft } = require('./_shared/mj-ai');
+const { isSnowflake, registerGuildCommand } = require('./_shared/mj-discord');
+
+function configurationFor(role) {
+  const env = process.env;
+  const checks = {
+    DISCORD_APPLICATION_ID: isSnowflake(env.DISCORD_APPLICATION_ID),
+    DISCORD_GUILD_ID: isSnowflake(env.DISCORD_GUILD_ID),
+    DISCORD_PUBLIC_KEY: /^[0-9a-f]{64}$/i.test(env.DISCORD_PUBLIC_KEY || ''),
+    DISCORD_BOT_TOKEN: Boolean(env.DISCORD_BOT_TOKEN?.trim())
+  };
+  const missing = Object.keys(checks).filter(key => !checks[key]);
+  const configuration = { discord: !missing.length, ai: aiConfigured() };
+  if (role === 'admin') {
+    if (!configuration.ai) missing.push('NP_MJ_OPENAI_API_KEY');
+    configuration.missing = missing;
+  }
+  return configuration;
+}
+
+async function suggestRewrite(body) {
+  if (typeof body.text !== 'string' || !body.text.trim() || body.text.length > 2000 ||
+      typeof body.direction !== 'string' || !body.direction.trim() || body.direction.length > 500) {
+    throw store.problem(400, 'Indique une réponse et une consigne de réécriture de 500 caractères maximum.');
+  }
+  if (!aiConfigured()) throw store.problem(503, 'La clé OpenAI du panel reste à configurer.');
+  const draft = await store.get(body.id);
+  if (draft.revision !== body.revision || draft.status !== 'ready' || draft.outdated) {
+    throw store.problem(409, 'Cette scène a évolué. Recharge le brouillon pour voir la dernière version.');
+  }
+  // Only saved references are trusted. A proposal never changes the reviewed text.
+  try {
+    return await rewriteDraft({
+      text: body.text, direction: body.direction, sources: draft.sources, instruction: draft.instruction
+    });
+  } catch (error) {
+    throw store.problem(502, error.panelMessage || 'Réécriture indisponible. Ton texte a été conservé.');
+  }
+}
 
 exports.handler = async event => {
   const headers = companion.getCorsHeaders(event);
@@ -27,13 +64,14 @@ exports.handler = async event => {
       return reply(200, { ok: true });
     }
     if (body.action === 'list') {
-      const configuration = {
-        ai: aiConfigured(),
-        discord: ['DISCORD_PUBLIC_KEY','DISCORD_BOT_TOKEN','DISCORD_GUILD_ID','DISCORD_APPLICATION_ID'].every(k => !!process.env[k])
-      };
+      const configuration = configurationFor(caller.role);
       return reply(200, { ok: true, configuration, drafts: await store.list() });
     }
     if (typeof body.id !== 'string' || !/^\d{17,20}$/.test(body.id)) throw store.problem(400, 'Identifiant de brouillon invalide.');
+    if (body.action === 'rewrite') {
+      const { text } = await suggestRewrite(body);
+      return reply(200, { ok: true, text });
+    }
     const draft = body.action === 'get' ? await store.get(body.id) : await store.review(body, caller.sub);
     return reply(200, { ok: true, draft });
   } catch (err) {

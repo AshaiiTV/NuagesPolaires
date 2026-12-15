@@ -4,7 +4,23 @@ const API = 'https://discord.com/api/v10';
 const isSnowflake = value => typeof value === 'string' && /^[1-9]\d{16,19}$/.test(value);
 
 function discordError(message, definitelyNotSent = true, status) {
-  return Object.assign(new Error(message), { definitelyNotSent, status });
+  return Object.assign(new Error(message), { definitelyNotSent, status, panelMessage: message });
+}
+
+function failureMessage(response, sending) {
+  switch (response.status) {
+    case 401: return 'Discord a refusé le jeton du bot. Vérifie sa configuration sur Netlify.';
+    case 403: return sending
+      ? 'Discord refuse l’envoi. Vérifie la permission du bot d’écrire dans ce salon ou ce fil.'
+      : 'Discord refuse l’accès. Autorise le bot à voir le salon et à lire son historique.';
+    case 404: return 'Ce salon ou ce fil est introuvable pour le bot. Vérifie son accès sur Discord.';
+    case 429: {
+      const seconds = Math.ceil(Number(response.headers.get('retry-after')));
+      if (seconds > 0 && seconds <= 3600) return 'Discord limite les demandes. Réessaie dans ' + seconds + ' s.';
+      return 'Discord limite temporairement les demandes. Réessaie dans quelques instants.';
+    }
+    default: return 'Discord a renvoyé une erreur (HTTP ' + response.status + '). Réessaie dans quelques instants.';
+  }
 }
 
 async function discordRequest(path, { method = 'GET', body, sending = false } = {}) {
@@ -24,10 +40,7 @@ async function discordRequest(path, { method = 'GET', body, sending = false } = 
   }
   if (!response.ok) {
     const rejected = response.status >= 400 && response.status < 500 && response.status !== 408;
-    const message = response.status === 429
-      ? 'Discord limite temporairement les demandes. Réessayez dans quelques instants.'
-      : 'Discord a retourné une erreur (' + response.status + '). Vérifiez les accès du bot au salon.';
-    throw discordError(message, !sending || rejected, response.status);
+    throw discordError(failureMessage(response, sending), !sending || rejected, response.status);
   }
   try {
     return await response.json();
@@ -54,22 +67,42 @@ async function readScene({ guildId, channelId, before, after }) {
     throw discordError('Le repère de lecture Discord est invalide.');
   }
   const path = await channelPath(guildId, channelId);
-  const messages = await discordRequest(path + '/messages?limit=50&before=' + before);
-  if (!Array.isArray(messages)) throw discordError('L’historique Discord est illisible.');
-  const newest = BigInt(before);
   const oldest = after ? BigInt(after) : 0n;
-  return messages.filter(message => {
-    if (!isSnowflake(message?.id) || message.channel_id !== channelId) return false;
-    if (message.type !== 0 && message.type !== 19) return false;
-    if (!message.author || message.author.bot || message.author.system || message.webhook_id) return false;
-    return BigInt(message.id) > oldest && BigInt(message.id) < newest &&
-      typeof message.content === 'string' && Boolean(message.content.trim());
-  }).reverse().map(message => ({
-    id: message.id,
-    author: message.member?.nick || message.author.global_name || message.author.username || 'Joueur',
-    authorId: message.author.id,
-    content: message.content
-  }));
+  let cursor = BigInt(before);
+  const scene = new Map();
+  let missingText = false;
+  // Discord returns newest first. In a noisy channel a full page of bot
+  // messages may hide the actual RP. Keep the same 40-line AI budget.
+  for (let page = 0; page < 3 && scene.size < 40; page++) {
+    const messages = await discordRequest(path + '/messages?limit=50&before=' + cursor);
+    if (!Array.isArray(messages)) throw discordError('L’historique Discord est illisible.');
+    let next = cursor;
+    for (const message of messages) {
+      if (!isSnowflake(message?.id) || message.channel_id !== channelId) continue;
+      const messageId = BigInt(message.id);
+      if (messageId >= cursor) continue;
+      if (messageId < next) next = messageId;
+      if (messageId <= oldest || (message.type !== 0 && message.type !== 19)) continue;
+      if (!message.author || message.author.bot || message.author.system || message.webhook_id) continue;
+      if (typeof message.content !== 'string' || !message.content.trim()) {
+        missingText = true;
+        continue;
+      }
+      const names = [message.member?.nick, message.author.global_name, message.author.username]
+        .filter(name => typeof name === 'string' && name.trim());
+      const [author = 'Joueur', ...aliases] = new Set(names);
+      scene.set(message.id, {
+        id: message.id, author, authorId: message.author.id, content: message.content,
+        ...(aliases.length ? { authorAliases: aliases } : {})
+      });
+    }
+    if (messages.length < 50 || next === cursor || next <= oldest) break;
+    cursor = next;
+  }
+  if (!scene.size && missingText) {
+    throw discordError('Le bot ne voit aucun texte. Vérifie le réglage « Message Content Intent » et la présence de messages écrits dans ce salon.');
+  }
+  return [...scene.values()].sort((a, b) => BigInt(a.id) < BigInt(b.id) ? -1 : 1).slice(-40);
 }
 
 async function sendApproved({ guildId, channelId, id, content }) {
