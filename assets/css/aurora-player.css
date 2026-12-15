@@ -1,0 +1,292 @@
+/* Player pages. Keep the artwork behind the reading surface and use the pack's
+   own text, contrast, controls, resource and status colors. */
+#s-app :is(#fiche,#profil,#evenements,#archives) {
+  --player-panel: linear-gradient(125deg,
+    color-mix(in srgb,var(--tm-bg3) 87%,transparent),
+    var(--au-panel) 65%,
+    color-mix(in srgb,var(--tm-bg2) 93%,var(--tm-link)));
+  --player-radius: clamp(17px,1.65vw,26px);
+  --player-gap: clamp(18px,2.2vw,38px);
+  --player-rim: 1px solid var(--tm-border-strong);
+}
+html[data-np-design] #s-app #app-root :is(#fiche,#profil,#evenements,#archives) :is(
+  .np-sheet-nav,#np-sheet-resources,.np-archive-detail,.np-events-index,.np-events-empty,
+  .np-account-export,.np-account-panel,.np-account-identity,.np-agenda-card
+) {
+  border-radius: var(--player-radius);
+  background: var(--player-panel);
+  border: var(--player-rim);
+  box-shadow: var(--au-shadow);
+}
+html[data-np-design] #s-app #app-root :is(#fiche,#profil,#evenements,#archives) .btn {
+  border-radius: 99px !important;
+  font: 600 13px/1.5 var(--au-sans) !important;
+  min-height: 44px;
+}
+html[data-np-design] #s-app #app-root :is(#fiche,#profil,#evenements,#archives) :is(input[type=password],textarea,select) {
+  border-radius: 12px !important;
+}
+
+/* Identity and progress share the left column. Only the original bars are
+   rendered, so changing a theme or updating stats never duplicates a value. */
+html[data-np-design] #s-app #fiche > .tab-popup-close { top: 0; right: 0 }
+html[data-np-design] #s-app #fiche .np-sheet-back {
+  display: inline-flex; gap: 12px; align-items: center;
+  font: 600 14px/1.5 var(--au-sans); color: var(--tm-text);
+  padding: 0; background: none !important; border: 0 !important; box-shadow: none !important; cursor: pointer;
+}
+html[data-np-design] #s-app #fiche .np-sheet-summary {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(320px,38%);
+  gap: clamp(24px,5vw,100px); align-items: center;
+  margin: clamp(18px,3.5vh,60px) 0 clamp(38px,7vh,90px);
+}
+html[data-np-design] #s-app #fiche .np-sheet-hero {
+  --portrait: clamp(130px,14vw,230px);
+  display: flex !important; flex-direction: row !important; align-items: center;
+  gap: clamp(24px,2.8vw,54px); padding: 0 0 0 6px !important; margin: 0 !important;
+  background: none !important; border: 0 !important; box-shadow: none !important;
+  text-align: left; min-width: 0; overflow: visible !important;
+}
+html[data-np-design] #s-app #fiche .np-sheet-hero::before,
+html[data-np-design] #s-app #fiche .np-sheet-hero::after,
+html[data-np-design] #s-app #fiche .serm-watermark { display: none !important; }
+html[data-np-design] #s-app #fiche #p-av {
+  position: relative; flex: none; width: var(--portrait) !important;
+  border-radius: 50%; box-shadow: 0 0 0 6px color-mix(in srgb,var(--tm-link) 14%,transparent),
+    0 0 0 7px var(--tm-border), 0 0 44px color-mix(in srgb,var(--tm-link) 16%,transparent);
+}
+html[data-np-design] #s-app #fiche .np-sheet-avatar-frame {
+  position: relative; display: block; width: 100%; aspect-ratio: 1;
+  overflow: hidden; border-radius: 50%; border: var(--player-rim);
+}
+html[data-np-design] #s-app #fiche #p-av :is(.sav,.savph) {
+  display: grid; place-items: center; width: var(--portrait); height: var(--portrait);
+  object-fit: cover; border: 0; border-radius: 50% !important;
+  background: var(--player-panel); color: var(--tm-link);
+  font: 500 calc(var(--portrait)*.56)/1 var(--au-serif);
+}
+html[data-np-design] #s-app #fiche .np-sheet-avatar-frame :is(.sav,.savph) {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+}
+html[data-np-design] #s-app #fiche .np-sheet-avatar-edit {
+  position: relative; display: block; width: 100%; padding: 0 !important;
+  background: none !important; border: 0 !important; border-radius: 50% !important; cursor: pointer;
+}
+html[data-np-design] #s-app #fiche .np-sheet-avatar-edit .av-overlay {
+  position: absolute; bottom: 3%; right: 6%; display: grid; place-items: center;
+  width: 34px; height: 34px; background: var(--tm-bg2); color: var(--tm-link);
+  border: var(--player-rim); border-radius: 50%; font-size: 19px;
+}
+html[data-np-design] #s-app #fiche .sinfo { min-width: 0; flex: 1; padding: 0; }
+html[data-np-design] #s-app #fiche #p-cls {
+  font: 600 12px/1.5 var(--au-sans); letter-spacing: .32em; text-transform: uppercase; overflow-wrap: anywhere;
+}
+html[data-np-design] #s-app #fiche #p-nom {
+  font: 500 clamp(62px,7.5vw,126px)/.99 var(--au-serif) !important;
+  color: var(--tm-text); margin: 5px 0 24px -.03em; letter-spacing: -.05em; text-transform: none;
+  overflow-wrap: anywhere;
+}
+html[data-np-design] #s-app.is-admin #fiche .sheet-admin-actions:not(:empty) {
+  display: flex; flex-flow: row wrap; gap: 8px; margin-top: 20px;
+}
+html[data-np-design] #s-app #fiche .staff-panel-title { color: var(--tm-link) !important; }
+html[data-np-design] #s-app #fiche .np-sheet-experience { max-width: 325px; }
+html[data-np-design] #s-app #fiche #np-sheet-resources { padding: var(--player-gap); }
+html[data-np-design] #s-app #fiche #np-sheet-resources h2 {
+  margin: 0 0 18px; font: 500 clamp(29px,2.3vw,40px)/1.08 var(--au-serif);
+  letter-spacing: -.025em; color: var(--tm-text);
+}
+html[data-np-design] #s-app #fiche .np-sheet-label {
+  display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap;
+  gap: 4px 8px; font: 500 14px/1.4 var(--au-sans); color: var(--tm-text);
+  font-variant-numeric: tabular-nums;
+}
+html[data-np-design] #s-app #fiche .np-sheet-label span:last-child { font-weight: 600; }
+html[data-np-design] #s-app #fiche .np-sheet-label small { margin-left: .5em; font-weight: 700; font-size: 11px; }
+#np-sheet-resources .np-sheet-label:has(#pv-v) small { color: var(--status-danger); }
+#np-sheet-resources .np-sheet-label:has(#ep-v) small { color: var(--status-warning); }
+#np-sheet-resources .np-sheet-label:has(#em-v) small { color: var(--status-info); }
+html[data-np-design] #s-app #fiche .np-sheet-summary .bar {
+  height: 6px !important; margin-top: 9px; border: 0 !important;
+  border-radius: 10px !important; background: color-mix(in srgb,var(--tm-text) 16%,transparent) !important;
+  overflow: hidden; box-shadow: none;
+}
+html[data-np-design] #s-app #fiche .np-sheet-summary .bf { height: 100%; border-radius: 10px !important; box-shadow: none; }
+html[data-np-design] #s-app #fiche .np-sheet-summary :is(.bf,.bar)::after { display: none; }
+html[data-np-design] #s-app #fiche .bar + .np-sheet-label { margin-top: 20px; }
+html[data-np-design] #s-app #fiche [tabindex="-1"] { scroll-margin-block-start: 24px; }
+html[data-np-design] #s-app #fiche .np-sheet-nav {
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr));
+  padding: var(--player-gap) 0; color: var(--tm-text-soft);
+  font: 500 14px/1.65 var(--au-sans); overflow-wrap: anywhere;
+}
+html[data-np-design] #s-app #fiche .np-sheet-nav > div { padding: 0 var(--player-gap); }
+html[data-np-design] #s-app #fiche .np-sheet-nav > div + div { border-left: var(--player-rim); }
+html[data-np-design] #s-app #fiche .np-sheet-nav p { margin: 0; }
+html[data-np-design] #s-app #fiche .np-sheet-nav button {
+  display: flex; align-items: center; gap: 12px; padding: 0; margin-bottom: 8px;
+  max-width: 100%; font: 500 clamp(26px,2.15vw,36px)/1.15 var(--au-serif);
+  color: var(--tm-text); letter-spacing: -.025em; background: none !important; border: none !important; box-shadow: none !important; cursor: pointer;
+  text-align: left; text-transform: none;
+}
+html[data-np-design] #s-app #fiche .np-sheet-nav button::after {
+  content: ''; width: 8px; height: 8px; flex: none; border: solid var(--tm-link);
+  border-width: 1.5px 1.5px 0 0; transform: rotate(45deg);
+}
+html[data-np-design] #s-app #fiche .np-sheet-nav .np-sheet-link {
+  font: 600 13px/1.3 var(--au-sans); color: var(--tm-link); margin: 0 0 -8px; letter-spacing: 0;
+}
+html[data-np-design] #s-app #fiche :is(.np-sheet-nav button,.np-sheet-back):hover {
+  text-decoration: underline; text-underline-offset: 5px;
+}
+html[data-np-design] #s-app #fiche .np-sheet-branch.is-chosen { border-color: var(--tm-link) !important; }
+html[data-np-design] #s-app #fiche .np-sheet-branch.is-chosen :is(.np-sheet-branch-title span:first-child,.np-sheet-branch-badge) {
+  color: var(--tm-link) !important;
+}
+html[data-np-design] #s-app #fiche #p-gems .tag,
+html[data-np-design] #s-app #fiche .iitm .iiname {
+  color: var(--tm-text) !important;
+}
+html[data-np-design] #s-app #fiche #p-gems .tag {
+  font-size: 13px !important; padding: 5px 12px !important; border-radius: 20px;
+  background: var(--tm-bg3) !important;
+}
+html[data-np-design] #s-app #fiche .iitm {
+  border-radius: 12px;
+}
+html[data-np-design] #s-app #fiche :is(#p-journal-fiche-content,#p-inv-c,#p-equip) { overflow-wrap: anywhere; }
+/* A pending or unlinked player is rendered by renderFicheState instead of renderView. */
+html[data-np-design] #s-app #fiche:has(#p-av > .savph) :is(.np-sheet-nav,.np-sheet-experience,.np-sheet-status-grid,#np-sheet-resources,.np-sheet-chapter:not(#np-sheet-oath),.np-sheet-section-heading,.sheet-admin-actions) { display:none !important; }
+html[data-np-design] #s-app #fiche:has(#p-av > .savph) .np-sheet-summary { grid-template-columns: minmax(0,1fr); margin-bottom: 0; }
+html[data-np-design] #s-app #fiche:has(#p-av > .savph) #p-nom { font-size: clamp(32px,5vw,72px) !important; }
+@media(max-width:1100px) {
+  html[data-np-design] #s-app #fiche .np-sheet-nav { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px 0; }
+  html[data-np-design] #s-app #fiche .np-sheet-nav > div:nth-child(odd) { border-left: 0; }
+}
+@media(max-width:950px) {
+  html[data-np-design] #s-app #fiche .np-sheet-summary { grid-template-columns: minmax(0,1fr); gap: 30px; margin: 22px 0; }
+  html[data-np-design] #s-app #fiche .sinfo { max-width: 360px; }
+}
+@media(max-width:590px) {
+  html[data-np-design] #s-app #fiche .np-sheet-hero { --portrait: clamp(72px,27vw,140px); }
+  html[data-np-design] #s-app.is-admin #fiche .np-sheet-hero {
+    display: grid !important; grid-template-columns: var(--portrait) minmax(0,1fr) !important;
+    justify-items: stretch;
+  }
+  html[data-np-design] #s-app.is-admin #fiche .sinfo { display: contents; }
+  html[data-np-design] #s-app.is-admin #fiche .sheet-admin-actions:not(:empty) {
+    grid-column: 1/-1; margin: 0; gap: 6px;
+  }
+  html[data-np-design] #s-app.is-admin #app-root #fiche #shero-admin-btns .btn {
+    flex: 1 1 auto !important; width: auto !important; padding-inline: 8px !important; font-size: 12px !important;
+  }
+  html[data-np-design] #s-app #fiche #p-cls { font-size: 10px; }
+  html[data-np-design] #s-app #fiche #p-nom { font-size: clamp(48px,15vw,68px) !important; margin-bottom: 14px; }
+  html[data-np-design] #s-app #fiche .np-sheet-label { font-size: 13px; }
+  html[data-np-design] #s-app #fiche .np-sheet-experience .np-sheet-label { font-size: 12px; }
+  html[data-np-design] #s-app #fiche .np-sheet-nav { gap: 0; padding-block: 0; grid-template-columns: minmax(0,1fr); }
+  html[data-np-design] #s-app #fiche .np-sheet-nav > div { padding-block: 12px 18px; }
+  html[data-np-design] #s-app #fiche .np-sheet-nav > div + div { border-left: 0; border-top: 1px solid var(--tm-border); }
+  html[data-np-design] #s-app #fiche .np-sheet-nav button { margin: 0; font-size: 27px; justify-content: space-between; width: 100%; }
+}
+
+/* The outer tab supplies spacing. Let the landscape reach the titles. */
+html[data-np-design] body #s-app #app-root > :is(#evenements,#profil,#archives).tab-popup-active {
+  padding: clamp(12px,1.5vw,24px) 0 !important; border: 0 !important; background: none !important; box-shadow: none !important;
+}
+html[data-np-design] #s-app #app-root :is(#evenements,#profil,#archives) > .tab-popup-close {
+  position: absolute !important; inset: 12px 0 auto auto; float: none !important;
+}
+html[data-np-design] body[data-theme-tone="dark"] #s-app :is(.np-sheet-hero,.np-account-heading,.np-account-collection-heading,.np-archives-heading,.np-archives-toolbar label,.np-events-intro-copy,.np-events-section-heading,.np-sheet-back) {
+  text-shadow: 0 2px 6px var(--tm-bg), 0 3px 24px var(--tm-bg);
+}
+html[data-np-design] #s-app #app-root #profil .np-theme-vault-card[data-theme-id] {
+  border-radius: var(--player-radius) !important;
+  box-shadow: var(--au-shadow) !important;
+  scroll-margin-block: 35px 100px;
+}
+html[data-np-design] #s-app #app-root #profil .np-theme-vault-card:is(:hover,:focus-visible,[data-theme-state="selected"],[data-theme-preview-active="true"]) {
+  border-color: var(--tm-focus) !important; box-shadow: var(--au-glass) !important;
+}
+html[data-np-design] #s-app #app-root #profil .np-account-avatar {
+  border-radius: 50% !important; background: var(--tm-bg3) !important;
+}
+html[data-np-design] #s-app #app-root #profil .np-account-text-action { background: transparent !important; }
+html[data-np-design] #s-app #app-root #profil :is(.np-account-tabs,.np-account-collection-heading,.np-account-collection) { min-width: 0; }
+html[data-np-design] #s-app #app-root #profil .np-account-tabs .settings-tab.active {
+  background: var(--tm-bg3) !important; color: var(--tm-link) !important;
+  border-color: var(--tm-border-strong) !important; box-shadow: var(--au-glass) !important;
+}
+html[data-np-design] #s-app #app-root #profil .np-account-tabs .settings-tab {
+  font: 600 13px/1.35 var(--au-sans) !important; border-radius: 24px !important;
+}
+html[data-np-design] #s-app #app-root #profil .np-theme-vault-card .theme-card-action {
+  border-radius: 24px !important; font-size: 13px !important;
+}
+html[data-np-design] #s-app #app-root #profil .np-theme-vault-card .theme-preview-mini {
+  overflow: hidden; border-radius: 13px !important; border-color: var(--preview-a) !important;
+  background: radial-gradient(ellipse at 100% 15%,color-mix(in srgb,var(--preview-a) 30%,transparent),transparent 64%),var(--preview-bg) !important;
+}
+html[data-np-design] #s-app #app-root #profil .theme-preview-mini > * { box-shadow: none !important; }
+html[data-np-design] #s-app #app-root #profil .theme-preview-mini .theme-preview-cards span {
+  border-radius: 9px !important;
+}
+@media(min-width:1000px) {
+  html[data-np-design] #s-app #profil .profile-collection-shell {
+    display: grid; grid-template-columns: minmax(0,1fr) minmax(300px,32%); column-gap: 26px;
+  }
+  html[data-np-design] #s-app #profil .profile-collection-shell .np-account-heading { padding-right: 0; }
+  html[data-np-design] #s-app #profil .profile-collection-shell .np-account-top { grid-column: 2; grid-row: 1/3; margin-right: 54px; }
+  html[data-np-design] #s-app #profil .profile-collection-shell .np-account-identity { padding: 20px; gap: 18px; }
+  html[data-np-design] #s-app #profil .profile-collection-shell .np-account-avatar { width: clamp(60px,6vw,100px); }
+  html[data-np-design] #s-app #profil .np-account-collection { grid-column: 1/-1; }
+  html[data-np-design] #s-app #profil .np-account-tabs { align-self: start; }
+}
+
+/* Calendar dates on artwork selected by the event's existing category. */
+html[data-np-design] #s-app #app-root #evenements .np-agenda-card { --scene: 50% 99.5%; }
+html[data-np-design] #s-app #app-root #evenements .np-agenda-type-exploration { --scene: 8% 0.5%; }
+html[data-np-design] #s-app #app-root #evenements .np-agenda-type-combat { --scene: 92% 50%; }
+html[data-np-design] #s-app #app-root #evenements .np-agenda-type-social { --scene: 8% 50%; }
+html[data-np-design] #s-app #app-root #evenements .np-agenda-type-evenement { --scene: 50% 50%; }
+html[data-np-design] #s-app #app-root #evenements .np-agenda-date {
+  min-height: 180px; justify-content: flex-end; padding-top: 24px;
+  border: 1px solid var(--au-edge); border-radius: 15px; overflow: hidden;
+  color: var(--au-photo); text-shadow: 0 2px 6px #051120, 0 3px 26px #011025;
+  background: linear-gradient(180deg,#0713244f,#041021a8 40%,#030f1fee), var(--au-art) var(--scene)/auto 309% no-repeat;
+}
+html[data-np-design] #s-app #app-root #evenements .np-agenda-date::before { display:none; }
+html[data-np-design] #s-app #app-root #evenements .np-agenda-date > :is(strong,span,time) { color: inherit; }
+html[data-np-design] #s-app #app-root #evenements .np-agenda-date time { border-color: var(--au-edge); font-size: 13px; }
+html[data-np-design] #s-app #app-root #evenements .np-agenda-hidden { border-style: dashed; }
+html[data-np-design] #s-app #app-root #evenements .np-agenda-type > span { display: none; }
+html[data-np-design] #s-app #app-root #evenements .np-agenda-type::before {
+  content: ''; display: inline-block; vertical-align: middle; width: 7px; height: 7px; margin: 0 7px 2px 0;
+  background: var(--np-agenda-accent); border-radius: 50%;
+}
+html[data-np-design] #s-app #app-root #evenements .np-agenda-type { color: var(--tm-text); }
+html[data-np-design] #s-app #app-root #evenements .np-agenda-content h3 { font-weight: 500; }
+html[data-np-design] #s-app #app-root #evenements .np-agenda-capacity { background: var(--tm-border-strong); }
+html[data-np-design] #s-app #app-root #evenements .np-agenda-actions { justify-content:center; }
+@media(max-width:760px) {
+  html[data-np-design] #s-app #app-root #evenements .np-events-intro { grid-template-columns: 1fr; padding: 0 0 24px; }
+  html[data-np-design] #s-app #app-root #evenements .np-events-intro-copy > .np-events-eyebrow { padding-right: 52px; }
+  html[data-np-design] #s-app #app-root #evenements .np-agenda-date { min-height: 126px; padding-top: 12px; }
+}
+@media(max-width:360px) {
+  html[data-np-design] #s-app #app-root #evenements .np-agenda-card { grid-template-columns: 84px minmax(0,1fr); gap: 12px; }
+  html[data-np-design] #s-app #app-root #evenements .np-agenda-meta { overflow-wrap: anywhere; min-width: 0; }
+  html[data-np-design] #s-app #app-root #evenements .np-agenda-state { overflow-wrap: anywhere; max-width: 100%; }
+}
+
+html[data-np-design] #s-app #app-root #archives .np-archive-item[aria-pressed=true],
+html[data-np-design] #s-app #app-root #archives .np-archive-item:hover {
+  border-color: var(--tm-focus) !important; box-shadow: var(--au-glass) !important;
+  background: var(--tm-control-bg-hover) !important;
+}
+html[data-np-design] #s-app #app-root #archives .np-archive-item small { color: var(--tm-link); }
+html[data-np-design] #s-app #app-root #archives .np-archive-detail > button { margin-top: 22px; }
+html[data-np-design] #s-app #app-root #archives .np-archive-detail header {
+  margin-bottom: 22px; padding-bottom: 20px; border-bottom: 1px solid var(--tm-border);
+}
+html[data-np-design] #s-app #app-root #archives .np-archive-detail { scroll-margin-block-start: 20px; }

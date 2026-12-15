@@ -1,7 +1,10 @@
 (function(){
-  var _beastAdminFilters = window._beastAdminFilters || {
+  var defaultFilters = {
     status:'active', image:'all', usage:'all', boss:'all', threat:'all', completeness:'all', sort:'updated_desc', minLvl:'', maxLvl:''
   };
+  // The legacy toolbar in main.js supplies only part of the workshop state.
+  var _beastAdminFilters = Object.assign({}, defaultFilters, window._beastAdminFilters);
+  if(_beastAdminFilters.sort === 'recent') _beastAdminFilters.sort = defaultFilters.sort;
   window._beastAdminFilters = _beastAdminFilters;
   var _beastUsageCache = { key:'', map:{} };
 
@@ -282,7 +285,7 @@
   };
   window.beastAdminSetFilter = function(key, value){ _beastAdminFilters[key]=value; renderBGrid(_beastAdminRenderTarget(), true); };
   window.beastAdminResetFilters = function(){
-    _beastAdminFilters.status='active'; _beastAdminFilters.image='all'; _beastAdminFilters.usage='all'; _beastAdminFilters.boss='all'; _beastAdminFilters.threat='all'; _beastAdminFilters.completeness='all'; _beastAdminFilters.sort='updated_desc'; _beastAdminFilters.minLvl=''; _beastAdminFilters.maxLvl='';
+    Object.assign(_beastAdminFilters, defaultFilters);
     _beastPvSort=null; _beastNivSort=null; _beastAlpha=null;
     _beastSearch='';
     _beastSyncSearchInputs();
@@ -307,6 +310,9 @@
     var _imgSrc=(typeof _normalizeImageDataUrl==='function'?_normalizeImageDataUrl(b.img):String(b.img||'').trim());
     var placeholder='<div class="bimg-ph" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;"><div style="font-family:var(--fd);font-size:28px;color:var(--faint);letter-spacing:2px;">'+esc(String((b.nom||'C').charAt(0).toUpperCase()))+'</div><div style="font-family:var(--fd);font-size:7px;letter-spacing:3px;color:var(--faint);opacity:.6;">'+esc(String((b.sub||'Créature').split(' — ')[0]).toUpperCase())+'</div></div>';
     var img=_imgSrc ? '<img src="'+esc(_imgSrc)+'" class="bimg" onerror="this.remove();">' : '';
+    if(isPublicView && String(b.nom||'').trim().toLowerCase()==='loup'){
+      placeholder='<div class="au-wolf" aria-hidden="true"></div>';
+    }
     var mediaInner=_imgSrc ? img : placeholder;
     var media = canEdit
       ? '<div class="bimg-wrap" onclick="openBeastImgCrop(\''+jsesc(b.id)+'\')" title="Importer / recadrer une image">'+mediaInner+'<div class="bimg-edit-ov">✎</div></div>'

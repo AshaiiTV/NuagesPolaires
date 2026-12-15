@@ -12,7 +12,7 @@ const ROOT = path.resolve(__dirname, '../..');
 const hashPassword = value => 'sha256:' + crypto.createHash('sha256').update(value).digest('hex');
 const clone = value => JSON.parse(JSON.stringify(value));
 
-async function createLocalApp({ fetchImpl } = {}) {
+async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
   const database = new PGlite();
   await database.exec('CREATE TABLE np_store (key TEXT PRIMARY KEY, value JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT now())');
   const stamp = Date.now();
@@ -58,7 +58,12 @@ async function createLocalApp({ fetchImpl } = {}) {
           if (!handler) { res.writeHead(404); res.end(); return; }const response=await handler.module.exports.handler({httpMethod:req.method,headers:req.headers,body});
           let parsed={};try{parsed=JSON.parse(body);}catch{}
           requests.push({name,action:parsed.action,key:parsed.key,status:response.statusCode});
-          res.writeHead(response.statusCode,response.headers);res.end(response.body);
+          const localHeaders = { ...response.headers };
+          if(httpPreview && localHeaders['Set-Cookie']){
+            // Only the throwaway demo on 127.0.0.1 uses HTTP. Keep the cookie HttpOnly and SameSite.
+            localHeaders['Set-Cookie'] = localHeaders['Set-Cookie'].replace('; Secure;', ';');
+          }
+          res.writeHead(response.statusCode,localHeaders);res.end(response.body);
         }catch(e){errors.push(e.stack);res.writeHead(500,{'Content-Type':'application/json'});res.end('{"ok":false,"error":"local fixture error"}');}
       });return;
     }
@@ -67,7 +72,11 @@ async function createLocalApp({ fetchImpl } = {}) {
     if(!(relative==='index.html'||relative.startsWith('assets/'))||!file.startsWith(ROOT+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}
     const type=file.endsWith('.js')?'application/javascript':file.endsWith('.svg')?'image/svg+xml':file.endsWith('.css')?'text/css':file.endsWith('.jpg')?'image/jpeg':file.endsWith('.woff2')?'font/woff2':'text/html';
     const headers={'Content-Type':type};
-    if(file.endsWith('.html')){const match=fs.readFileSync(path.join(ROOT,'netlify.toml'),'utf8').match(/Content-Security-Policy = "([^"]+)"/);if(match)headers['Content-Security-Policy']=match[1];}
+    if(file.endsWith('.html')){
+      const match=fs.readFileSync(path.join(ROOT,'netlify.toml'),'utf8').match(/Content-Security-Policy = "([^"]+)"/);
+      // WebKit upgrades even loopback assets to HTTPS. The optional preview is HTTP only.
+      if(match) headers['Content-Security-Policy']=httpPreview ? match[1].replace('upgrade-insecure-requests;', '') : match[1];
+    }
     res.writeHead(200,headers);res.end(fs.readFileSync(file));
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

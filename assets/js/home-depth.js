@@ -9,6 +9,16 @@
 
   var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   var narrowViewport = window.matchMedia('(max-width: 760px)');
+  var rail = Array.from(home.querySelectorAll('.np-public-nav [data-public-section]'));
+  var activeLink = rail[0];
+  home.addEventListener('click', function (event) {
+    var link = event.target.closest('[data-public-section]');
+    if (!link) return;
+    var section = document.getElementById(link.dataset.publicSection);
+    if (!section || !home.contains(section)) return;
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+  });
   var pendingFrame = 0;
   var previous = Object.create(null);
   // Several legacy UI observers watch every style attribute under body.
@@ -41,11 +51,21 @@
     var skyShift = 0;
     var depthShift = 0;
     var mistShift = 0;
+    var viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+    var current = rail[0];
+    rail.forEach(function (link) {
+      var section = document.getElementById(link.dataset.publicSection);
+      if (section && section.getBoundingClientRect().top <= viewportHeight * .35) current = link;
+    });
+    if (current !== activeLink) {
+      if (activeLink) activeLink.removeAttribute('aria-current');
+      current.setAttribute('aria-current', 'location');
+      activeLink = current;
+    }
     if (!reducedMotion.matches) {
       // Read geometry together, before updating the three inherited transforms.
       var heroRect = hero.getBoundingClientRect();
       var depthRect = depths.getBoundingClientRect();
-      var viewportHeight = window.innerHeight || document.documentElement.clientHeight;
       var mobile = narrowViewport.matches;
       var skyProgress = clamp(-heroRect.top / Math.max(1, heroRect.height), 0, 1);
       var depthProgress = clamp(

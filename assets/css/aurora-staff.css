@@ -1,0 +1,649 @@
+/* Aurore · outils de l'équipe
+   Les sept vues sont montées indépendamment. Les styles générés par leurs
+   modules arrivent après cette feuille et utilisent encore des !important. */
+#s-app #app-root :is(#joueurs, #panel-mj, #combat-mj, #apparitions, #serments-admin, #bestiaire-admin, #database) {
+  --staff-pane: linear-gradient(126deg, color-mix(in srgb, var(--tm-bg3) 87%, transparent),
+    var(--au-panel) 64%, color-mix(in srgb, var(--tm-link) 5%, var(--tm-bg2)));
+  --staff-inset: color-mix(in srgb, var(--tm-bg) 52%, transparent);
+  --staff-selected: color-mix(in srgb, var(--tm-link) 12%, var(--tm-bg2));
+  --staff-pad: clamp(15px, 1.65vw, 29px);
+  --fd: var(--au-sans);
+  --fb: var(--au-sans);
+  font-family: var(--au-sans);
+  font-variant-numeric: tabular-nums;
+}
+#s-app #app-root :is(#p-joueurs-c, #p-apparitions-c, #p-bestiary-admin-c, #p-serments-admin-c,
+                     #p-combat-mj-c, #p-admin-dashboard-c) {
+  min-width: 0;
+  padding: 0 !important;
+}
+/* Le flottant historique rétrécit toute une grille, même sous la croix.
+   On lui réserve une place dans le bandeau seulement. */
+#s-app #app-root :is(#joueurs, #combat-mj, #apparitions, #serments-admin, #bestiaire-admin) > .tab-popup-close {
+  position: absolute !important;
+  float: none !important;
+  inset: calc(clamp(20px, 2.4vw, 44px) + 10px) calc(clamp(20px, 2.4vw, 44px) + 10px) auto auto;
+  margin: 0 !important;
+  z-index: 25;
+}
+#s-app #app-root :is(#joueurs-toolbar, .sim-cmd) { padding-right: 64px !important; }
+#s-app #app-root :is(#joueurs, #panel-mj, #combat-mj, #apparitions, #serments-admin, #bestiaire-admin, #database)
+  :is(button, summary, select, input, textarea, a):focus-visible {
+  outline: 2px solid var(--tm-focus) !important;
+  outline-offset: 2px;
+}
+#s-app #app-root :is(#joueurs-toolbar, .sl-head, .serm-admin-hero, .beast-admin-page-head, .np-admin-dashboard-overview) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: var(--staff-pad);
+  border-radius: 21px;
+  background: var(--staff-pane);
+  border: 1px solid var(--tm-border-strong);
+  box-shadow: var(--au-shadow);
+}
+#s-app #app-root :is(.players-title, .sl-title, .beast-admin-page-title, .serm-admin-title,
+                     .mj-header h1, .np-admin-dashboard-title) {
+  font: 500 clamp(36px, 3.8vw, 63px)/1.04 var(--au-serif) !important;
+  color: var(--tm-text) !important;
+  letter-spacing: -.035em !important;
+  text-transform: none !important;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+#s-app #app-root :is(.players-kicker, .sl-head .sl-kicker, .serm-admin-kicker,
+                     .np-admin-dashboard-kicker, .np-admin-dashboard-divider, .sim-hud-k) {
+  font: 600 11px/1.5 var(--au-sans) !important;
+  letter-spacing: .16em;
+  color: var(--tm-text-soft) !important;
+  text-transform: uppercase;
+}
+#s-app #app-root :is(.beast-admin-page-sub, .serm-admin-hero-copy p, .sl-sub, .np-admin-dashboard-sub) {
+  margin-top: 10px;
+  font: 400 14px/1.6 var(--au-sans);
+  color: var(--tm-text-soft);
+  max-width: 68ch;
+}
+#s-app #app-root :is(.prow.player-card, .serm-admin-family-menu, .serm-admin-filters,
+                     .serm-admin-row, .bestiary-admin-adv, .sl-card, .sim-panel, .sim-hud-cell,
+                     .sim-history, .sim-notes, .sim-log, .mj-main, .mj-sidebar,
+                     .mj-context, .np-dashboard-console-section, .np-db-admin-tabbar) {
+  background: var(--staff-pane) !important;
+  color: var(--tm-text) !important;
+  border: 1px solid var(--tm-border) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--au-shadow) !important;
+}
+#s-app #app-root :is(.player-account-tools, .sl-zone-summary, .sl-legend, .sl-legend-item, .sl-empty, .sl-run,
+                     .serm-admin-tools > div, .serm-admin-metric, .adv-stat, .mj-instruction, .mj-preview,
+                     .np-admin-dashboard-status-card, .np-dashboard-console-card) {
+  border-radius: 13px;
+  background: var(--staff-inset);
+  color: var(--tm-text-soft);
+}
+#s-app #app-root :is(.serm-admin-family-btn, .serm-admin-row-meta b, #bestiaire-admin .bfilt, .np-db-admin-tabbar button,
+                     .player-role-chip, .mj-button, .sl-btn, .sim-cmd button) {
+  font: 600 12px/1.4 var(--au-sans) !important;
+  letter-spacing: .01em !important;
+  text-transform: none !important;
+  border-radius: 999px !important;
+}
+#s-app #app-root :is(.serm-admin-family-btn.active, .np-db-admin-tabbar button.np-active, #bestiaire-admin .bfilt.active,
+                     .mj-item[aria-pressed=true], .player-role-chip.active) {
+  border-color: var(--tm-link) !important;
+  background: var(--staff-selected) !important;
+  color: var(--tm-link) !important;
+  box-shadow: var(--au-glass) !important;
+}
+
+/* Chaque atelier a son propre fragment de la planche 3 × 3. Le masque
+   laisse le texte sur la surface du thème, même en mode clair. */
+#s-app .sl-head { --staff-art: 0% 0%; }
+#s-app .serm-admin-hero { --staff-art: 50% 50%; }
+#s-app .beast-admin-page-head { --staff-art: 100% 50%; }
+#s-app .np-admin-dashboard-overview { --staff-art: 100% 100%; }
+#s-app #app-root :is(.sl-head, .serm-admin-hero, .beast-admin-page-head, .np-admin-dashboard-overview)::before {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto auto;
+  transform: translateY(-50%);
+  z-index: -1;
+  width: min(45%, 560px);
+  height: auto;
+  aspect-ratio: 1.5;
+  background: var(--au-art) var(--staff-art) / 301% 301% no-repeat;
+  mask-image: radial-gradient(ellipse 96% 50% at 100% 50%, #000 30%, transparent);
+  opacity: .9;
+  pointer-events: none;
+}
+#s-app #app-root :is(.sl-head > div, .beast-admin-page-sub, .np-admin-dashboard-sub) { max-width: min(68ch, 64%); }
+#s-app #serments-admin .serm-admin-hero { grid-template-columns: auto minmax(0, 1fr); gap: 14px 22px; }
+#s-app #serments-admin .serm-admin-hero-mark {
+  color: var(--tm-link);
+  border-radius: 50%;
+  border-color: var(--tm-border-strong);
+  background: var(--staff-selected);
+  box-shadow: var(--au-glass);
+  align-self: start;
+}
+#s-app #serments-admin .serm-admin-hero-copy { max-width: 64%; }
+#s-app #serments-admin .serm-admin-hero-actions { grid-column: 2; justify-content: flex-start; }
+
+/* Registre des personnages */
+#s-app #app-root #joueurs-toolbar {
+  background: linear-gradient(95deg, var(--tm-bg2) 12%, color-mix(in srgb,var(--tm-bg2) 46%,transparent) 50%,
+      var(--tm-bg2)), var(--au-sky) center 45% / cover;
+}
+#s-app #joueurs #players-hero-stats span {
+  border-radius: 13px;
+  border-color: var(--tm-border);
+  background: var(--au-panel);
+  color: var(--tm-text-soft);
+  overflow-wrap: anywhere;
+}
+#s-app #joueurs #players-hero-stats strong {
+  font: 600 26px/1.1 var(--au-serif);
+  color: var(--tm-text);
+  margin-bottom: 4px;
+}
+#s-app #app-root #joueurs .players-add-btn {
+  background: var(--tm-primary-bg) !important;
+  color: var(--tm-primary-text) !important;
+}
+#s-app #joueurs .player-card .player-active-tag {
+  color: var(--tm-link) !important;
+  background: var(--staff-selected) !important;
+}
+#s-app #joueurs .players-searchbar, #s-app #joueurs #s-plist.s-plist {
+  padding: 0;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+#s-app #joueurs .players-searchbar { display: flex; flex-wrap: wrap; }
+#s-app #joueurs .players-search-meta:empty { display: none; }
+#s-app #joueurs .players-search-field {
+  flex: 1 1 240px;
+  padding: 2px 15px;
+  border-radius: 28px;
+  background: var(--tm-input-bg);
+  border-color: var(--tm-border-strong);
+}
+#s-app #joueurs .players-search-field:focus-within { outline: 2px solid var(--tm-focus); }
+#s-app #app-root #joueurs #players-search-input {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  padding-inline: 0 !important;
+  outline: none !important;
+}
+#s-app #app-root #joueurs .player-card { padding: var(--staff-pad); gap: 12px 20px; }
+#s-app #app-root #joueurs .player-card.sel { border-color: var(--tm-link) !important; }
+#s-app #joueurs .player-avatar-wrap :is(.pav, .pavph) {
+  border-radius: 50% !important;
+  box-shadow: 0 0 0 3px var(--tm-border), var(--au-glass);
+}
+#s-app #joueurs .player-card .pname {
+  font: 500 29px/1.14 var(--au-serif);
+  letter-spacing: -.02em;
+  text-transform: none;
+}
+#s-app #joueurs .player-card :is(.player-tool-label, .player-active-tag, .player-role-badge, .player-account-name) {
+  font: 600 11px/1.5 var(--au-sans);
+  letter-spacing: .035em;
+}
+#s-app #joueurs .player-card :is(.player-active-tag, .plvl, .player-role-badge) { border-radius: 999px; }
+#s-app #joueurs .player-vitals > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 9px;
+  padding: 9px 12px;
+  background: var(--staff-inset);
+  color: var(--tm-text-soft);
+  font-size: 11px;
+  border-radius: 11px;
+}
+#s-app #joueurs .player-vitals b { font: 600 14px/1.45 var(--au-sans); color: var(--tm-text); }
+#s-app #joueurs .player-vitals > span:nth-child(1) { border-left: 2px solid var(--status-danger); }
+#s-app #joueurs .player-vitals > span:nth-child(2) { border-left: 2px solid var(--status-warning); }
+#s-app #joueurs .player-vitals > span:nth-child(3) { border-left: 2px solid var(--status-info); }
+#s-app #joueurs .player-vitals > span:nth-child(4) { border-left: 2px solid var(--status-success); }
+#s-app #joueurs .player-role-row { min-width: 0; gap: 7px; }
+#s-app #joueurs .player-actions { gap: 8px; }
+#s-app #joueurs .player-actions .btn { font-size: 12px !important; }
+
+/* Atelier d'écriture. La lecture se fait sur des panneaux bien opaques,
+   le paysage est réservé à la préparation de la première scène. */
+#s-app #panel-mj #p-mj-panel {
+  --mj-accent: var(--tm-link);
+  --mj-heading: var(--au-serif);
+  max-width: none;
+}
+#s-app #panel-mj .mj-welcome {
+  color: var(--au-photo);
+  border: 1px solid var(--au-edge);
+  border-radius: 20px;
+  background: linear-gradient(100deg, #030c1bf5, #031223a6 38%, transparent 85%),
+              var(--au-sky) center / cover;
+  box-shadow: var(--au-shadow);
+}
+#s-app #panel-mj .mj-welcome h2 { font-size: clamp(39px, 4.5vw, 68px); max-width: 15ch; }
+#s-app #panel-mj .mj-welcome p { font-size: 15px; }
+#s-app #panel-mj #p-mj-panel .mj-button { font-size: 13px !important; }
+#s-app #panel-mj #p-mj-panel .mj-primary {
+  background: var(--tm-primary-bg) !important;
+  color: var(--tm-primary-text) !important;
+}
+#s-app #panel-mj :is(.mj-layout, .mj-detail) { gap: 15px; }
+#s-app #panel-mj .mj-layout { border-top: 0; padding-top: 0; }
+#s-app #panel-mj :is(.mj-main, .mj-context, .mj-sidebar, .mj-setup[open]) {
+  padding: var(--staff-pad);
+  min-width: 0;
+}
+#s-app #panel-mj .mj-setup[open] { background: var(--au-panel); border-radius: 16px; }
+#s-app #panel-mj .mj-sidebar { padding: 14px; }
+#s-app #panel-mj :is(.mj-status, .mj-trial, .mj-character-profile, .mj-item[aria-pressed]) { border-radius: 12px !important; }
+#s-app #panel-mj .mj-confirm { border-radius: 21px; box-shadow: var(--au-glass); }
+#s-app #panel-mj .mj-confirm::backdrop { backdrop-filter: blur(9px); }
+#s-app #panel-mj #mj-response { font: 500 21px/1.5 var(--au-serif) !important; }
+
+/* Ateliers de création */
+#s-app #app-root :is(.adv-field, .serm-admin-filters) label,
+#s-app #app-root :is(.adv-stat span, .beast-admin-advanced-filters summary, .beast-admin-tools summary,
+                     .beast-admin-detail-block summary, .serm-admin-tools span, .serm-admin-metric span,
+                     .serm-admin-family-btn span, .serm-admin-filter-count) {
+  font: 600 12px/1.4 var(--au-sans) !important;
+  text-transform: none;
+  color: var(--tm-text-soft);
+  letter-spacing: .01em;
+}
+#s-app #app-root :is(.adv-stat, .serm-admin-metric) strong {
+  color: var(--tm-text);
+  font: 600 31px/1.1 var(--au-serif);
+  margin: 4px 0;
+}
+#s-app #app-root :is(.serm-admin-family-head > span, .beast-admin-title-line .adv-title, .beast-admin-card .bnm) {
+  font: 600 23px/1.15 var(--au-serif);
+  letter-spacing: -.02em;
+  text-transform: none;
+  color: var(--tm-text);
+}
+#s-app #app-root :is(.serm-admin-family-btn, .beast-admin-tools summary) {
+  background: var(--tm-control-bg);
+  border-color: var(--tm-border);
+}
+#s-app #app-root :is(.serm-admin-family-btn:hover, .beast-admin-tools summary:hover) { background: var(--tm-control-bg-hover); }
+#s-app #app-root :is(.beast-admin-tools, .beast-admin-action-more) > div {
+  background: var(--tm-bg2) !important;
+  border-color: var(--tm-border-strong);
+  border-radius: 14px;
+}
+#s-app #bestiaire-admin #p-badmin-grd {
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)) !important;
+}
+#s-app #bestiaire-admin #p-badmin-grd .beast-admin-card {
+  min-width: 0;
+  margin: 0 !important;
+  padding: 14px !important;
+  background: var(--staff-pane) !important;
+}
+#s-app #bestiaire-admin #p-badmin-grd .bbody { padding: 4px; min-width: 0; overflow-wrap: anywhere; }
+#s-app #bestiaire-admin #p-badmin-grd :is(.bimg-wrap, .bcomp, .bdrop) { border-radius: 12px; }
+#s-app #bestiaire-admin #p-badmin-grd .bimg-ph {
+  background: radial-gradient(ellipse at 50% 140%, var(--tm-bg4), var(--tm-bg2) 85%);
+}
+#s-app #bestiaire-admin #p-badmin-grd .beast-admin-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  margin-block: 12px;
+}
+#s-app #bestiaire-admin #p-badmin-grd .beast-admin-stat { background: var(--staff-inset); padding: 8px; }
+#s-app #bestiaire-admin #p-badmin-grd .beast-admin-stat .k { font-size: 10px; letter-spacing: 0; }
+#s-app #bestiaire-admin #p-badmin-grd :is(.bcomp, .bdrop) {
+  background: var(--staff-inset) !important;
+  color: var(--tm-text-soft) !important;
+}
+#s-app #bestiaire-admin #p-badmin-grd :is(.bclbl, .bdrop > span, .beast-admin-badges > span:first-child) {
+  color: var(--tm-text) !important;
+  font-size: 11px !important;
+  letter-spacing: .04em !important;
+}
+#s-app #bestiaire-admin #p-badmin-grd :is(.beast-card-details, .beast-card-more) summary {
+  font: 600 12px/1.5 var(--au-sans);
+  color: var(--tm-text-soft);
+  text-transform: none;
+  letter-spacing: 0;
+}
+#s-app #bestiaire-admin #p-badmin-grd .beast-card-more[open] { flex-basis: 100%; }
+#s-app #bestiaire-admin #p-badmin-grd .beast-card-more:not([open]) > div { display: none; }
+#s-app #bestiaire-admin #p-badmin-grd .beast-card-more > div {
+  position: static;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  margin: 8px 0;
+  background: var(--staff-inset);
+}
+#s-app #bestiaire-admin #p-badmin-grd .btbl {
+  display: table !important;
+  table-layout: fixed;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+#s-app #bestiaire-admin #p-badmin-grd .btbl td { white-space: normal !important; overflow-wrap: anywhere; }
+#s-app #serments-admin .serm-admin-metric::after { content: none; }
+#s-app #serments-admin .serm-admin-row > summary {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+#s-app #serments-admin .serm-admin-row > summary::after { grid-area: 1 / 3; border-radius: 50%; }
+#s-app #serments-admin .serm-admin-row-meta {
+  grid-column: 1 / -1;
+  max-width: none;
+  justify-content: flex-start;
+  gap: 5px;
+}
+#s-app #app-root #serments-admin .serm-admin-row-meta b {
+  font-size: 11px !important;
+  color: var(--tm-text-soft);
+}
+#s-app #serments-admin .serm-admin-row-main { grid-template-columns: minmax(0, 1fr); }
+#s-app #serments-admin .serm-admin-row-main strong {
+  font: 600 26px/1.1 var(--au-serif);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  letter-spacing: -.02em;
+}
+#s-app #serments-admin .serm-lineage { flex-wrap: wrap; white-space: normal; }
+#s-app #serments-admin :is(.serm-admin-lore, .serm-admin-branch) {
+  background: var(--staff-inset);
+  color: var(--tm-text-soft);
+  border-radius: 12px;
+}
+
+/* Apparitions. Les trois colonnes sont dimensionnées d'après la largeur
+   disponible dans l'onglet, y compris quand la barre latérale est visible. */
+#s-app #apparitions .sl-wrap { max-width: none; padding: 0; container-type: inline-size; }
+#s-app #apparitions .sl-grid { grid-template-columns: minmax(0, 2fr) minmax(265px, 1fr); gap: 16px; }
+#s-app #apparitions .sl-main { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; }
+#s-app #apparitions .sl-card { padding: var(--staff-pad); overflow-wrap: anywhere; }
+#s-app #apparitions .sl-card .sl-kicker {
+  font: 500 26px/1.1 var(--au-serif);
+  letter-spacing: -.025em;
+  color: var(--tm-text) !important;
+  text-transform: none;
+}
+#s-app #apparitions :is(.sl-zone-top, .sl-section-title) { flex-wrap: wrap; }
+#s-app #apparitions .sl-admin-body { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+#s-app #apparitions :is(.sl-legend-item, .sl-field label, .sl-empty, .sl-token-empty) { font-size: 13px; }
+#s-app #apparitions :is(.sl-admin summary, .sl-zone-name, .sl-legend-title, .sl-legend-item strong) {
+  font: 600 13px/1.4 var(--au-sans);
+  letter-spacing: .01em;
+  text-transform: none;
+  color: var(--tm-text);
+}
+#s-app #apparitions :is(.sl-token, .sl-admin details, .sl-count) { border-radius: 12px; }
+#s-app #apparitions .sl-btn { min-height: 44px; }
+#s-app #apparitions .sl-btn.sl-btn-gold {
+  background: var(--tm-primary-bg) !important;
+  color: var(--tm-primary-text) !important;
+}
+#s-app #apparitions .sl-btn.sl-btn-red { color: var(--status-danger) !important; }
+@container (max-width: 930px) {
+  #s-app #apparitions .sl-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 630px) {
+  #s-app #apparitions .sl-main { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Simulateur. On conserve les états et les choix calculés par le moteur. */
+#s-app #combat-mj #p-combat-mj-c .sim-ui {
+  margin: 0;
+  padding: 0 !important;
+  max-width: none !important;
+  background: transparent !important;
+  border: 0;
+  box-shadow: none !important;
+  overflow: visible;
+}
+#s-app #combat-mj .sim-ui::before, #s-app #combat-mj .sim-ui::after,
+#s-app #combat-mj .sim-hud-cell::before, #s-app #combat-mj .sim-fighter-card::before { content: none; }
+#s-app #combat-mj .sim-ui img { image-rendering: auto; }
+#s-app #combat-mj .sim-cmd {
+  padding: 15px var(--staff-pad) !important;
+  background: var(--tm-bg2) !important;
+  border-color: var(--tm-border-strong) !important;
+  border-radius: 18px;
+  box-shadow: var(--au-shadow);
+  gap: 12px !important;
+}
+#s-app #combat-mj .sim-cmd::before {
+  content: "Simulateur tactique";
+  font: 500 clamp(30px, 3vw, 48px)/1.08 var(--au-serif);
+  position: static;
+  letter-spacing: -.03em;
+  color: var(--tm-text) !important;
+  border: 0;
+  background: none !important;
+  padding: 0;
+  text-transform: none;
+}
+#s-app #combat-mj .sim-cmd > div { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+#s-app #combat-mj .sim-cmd > div:first-child { flex: 1 1 240px; }
+#s-app #combat-mj .sim-cmd > div:first-child > div { border-radius: 12px; }
+#s-app #combat-mj .sim-cmd > div:first-child > div > div:nth-child(2) {
+  font-size: 11px !important;
+  color: var(--tm-text-soft) !important;
+}
+#s-app #combat-mj .sim-cmd #c-name { flex: 1 1 190px; min-width: 0; max-width: 100%; letter-spacing: 0; }
+#s-app #combat-mj .sim-ui button { border-radius: 13px !important; letter-spacing: .01em !important; }
+#s-app #combat-mj .sim-cmd button {
+  min-width: 42px;
+  min-height: 42px;
+  border-radius: 24px !important;
+  border-color: var(--tm-border-strong) !important;
+  box-shadow: var(--au-shadow);
+}
+#s-app #combat-mj .sim-cmd button[onclick^="combatStart"],
+#s-app #combat-mj .sim-cmd button[onclick^="combatResolve"] {
+  background: var(--tm-primary-bg) !important;
+  color: var(--tm-primary-text) !important;
+}
+#s-app #combat-mj .sim-cmd button[onclick*="combatEnd"] { color: var(--status-danger) !important; }
+#s-app #combat-mj :is(.sim-hud-strip, .sim-prep-grid, .sim-fighter-grid) { clear: both; }
+#s-app #combat-mj .sim-hud-v {
+  font: 600 clamp(21px, 2.2vw, 30px)/1.2 var(--au-serif);
+  color: var(--tm-text) !important;
+  overflow-wrap: anywhere;
+}
+#s-app #combat-mj .sim-hud-strip .sim-hud-k { letter-spacing: .08em; }
+#s-app #combat-mj .sim-hud-sub { color: var(--tm-text-muted) !important; }
+#s-app #combat-mj .sim-prep-grid .sim-panel > div:first-child {
+  font: 600 13px/1.5 var(--au-sans) !important;
+  color: var(--tm-link) !important;
+  letter-spacing: .1em !important;
+}
+#s-app #combat-mj .sim-prep-grid .sim-panel-enemy > div:first-child { color: var(--status-danger) !important; }
+#s-app #combat-mj :is(.sim-select-row, .sim-formation, .sim-tracker > div) { border-radius: 14px !important; }
+#s-app #combat-mj .sim-select-row > div:first-child { border-radius: 50%; }
+#s-app #combat-mj .sim-select-row > div:nth-child(2) { overflow-wrap: anywhere; }
+#s-app #combat-mj .sim-select-row > div:nth-child(2) > div:first-child {
+  font: 600 16px/1.4 var(--au-sans) !important;
+  color: var(--tm-text) !important;
+  letter-spacing: normal !important;
+}
+#s-app #combat-mj .sim-select-row > div:nth-child(2) > div:last-child {
+  font-size: 12px !important;
+  color: var(--tm-text-soft) !important;
+}
+#s-app #combat-mj .sim-select-row:hover { box-shadow: inset 0 0 0 1px var(--tm-border-strong); }
+#s-app #combat-mj .sim-select-row::before { border: 0; }
+#s-app #app-root #combat-mj :is(.sim-hud-strip, .sim-tracker, .sim-declare-panel) { background: transparent !important; }
+#s-app #combat-mj .sim-tracker > div > div { border-radius: 14px; overflow: hidden; }
+#s-app #app-root #combat-mj .sim-fighter-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(345px, 100%), 1fr)) !important;
+}
+#s-app #app-root #combat-mj .sim-fighter-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-left-width: 3px !important;
+  background: var(--staff-pane) !important;
+}
+#s-app #combat-mj .sim-fighter-card > div:first-child button {
+  width: 36px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+}
+#s-app #combat-mj .sim-fighter-card > div:nth-child(2) { padding-right: 108px !important; }
+#s-app #combat-mj .sim-fighter-card > div:nth-child(2) > div:first-child { border-radius: 50%; }
+#s-app #combat-mj .sim-fighter-card > div:nth-child(2) > div + div > div:first-child {
+  font: 600 18px/1.35 var(--au-sans) !important;
+  letter-spacing: 0 !important;
+}
+#s-app #combat-mj .sim-fighter-card button[onclick^="cAdj"] { min-width: 36px !important; }
+#s-app #combat-mj .sim-declare-panel > div:first-child {
+  color: var(--tm-text-soft) !important;
+  letter-spacing: .07em !important;
+  font: 600 12px/1.5 var(--au-sans) !important;
+}
+#s-app #combat-mj .sim-declare-panel button { font-family: var(--au-sans); white-space: normal; }
+@media (prefers-reduced-motion: reduce) {
+  #s-app #combat-mj .sim-fighter-card::after { content: none; }
+}
+
+/* Administration. Les libellés de section doivent occuper leur propre
+   ligne et ne pas déplacer la dernière statistique au rang suivant. */
+#s-app #database .np-db-admin-warning {
+  background: color-mix(in srgb, var(--status-danger) 9%, var(--tm-bg2)) !important;
+  color: var(--tm-text-soft) !important;
+}
+#s-app #database .np-db-admin-warning > span { flex-shrink: 0; }
+#s-app #database .np-db-admin-warning strong { color: var(--tm-text); }
+#s-app #database .np-db-admin-tabbar {
+  display: flex;
+  padding: 7px !important;
+  gap: 7px !important;
+  flex-wrap: wrap !important;
+  margin-bottom: 16px !important;
+}
+#s-app #database .np-db-admin-tabbar button { padding: 8px 17px !important; min-height: 44px !important; }
+#s-app #database .np-db-admin-section-label { grid-column: 1 / -1; margin: 0; }
+#s-app #database .np-admin-dashboard-status-card { background: var(--au-panel); }
+#s-app #database :is(.np-admin-dashboard-status-note, .np-dashboard-console-card-note, .np-db-admin-footer-note) {
+  color: var(--tm-text-soft);
+}
+#s-app #database #p-admin-dashboard-c > .np-admin-dashboard-divider + div { max-width: none !important; }
+#s-app #database #p-admin-dashboard-c .card { min-width: 0; margin-top: 0 !important; }
+#s-app #database #p-admin-dashboard-c .card-title { font-size: 12px !important; }
+#s-app #database #p-admin-dashboard-c canvas { max-width: 100%; }
+#s-app #database #t-database-c :is(table.rtbl, .card:has(> table.rtbl)) { min-width: 0 !important; }
+#s-app #database #t-database-c .rtbl :is(select, .btn) { width: auto !important; }
+#s-app #database #t-database-c .rtbl td { font-size: 13px !important; }
+#s-app #database #t-database-c .rtbl th { font-size: 11px !important; }
+#s-app #database #t-database-c .rtbl > tbody > tr > td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--tm-bg2) !important;
+  color: var(--tm-text) !important;
+}
+#s-app #database .db-theme-admin-grid > .db-theme-admin-item { margin-block: 0 !important; }
+#s-app #database #p-admin-dashboard-c :is(.np-dashboard-console-title, .np-dashboard-console-section-title) {
+  font: 500 26px/1.14 var(--au-serif);
+  color: var(--tm-text);
+  letter-spacing: -.02em;
+  text-transform: none;
+}
+
+/* Les onglets composés ne dépendent pas de la largeur de la fiche du joueur. */
+@media (max-width: 1140px) {
+  #s-app #joueurs #joueurs-toolbar { grid-template-columns: minmax(0, 1fr) auto; }
+  #s-app #app-root #joueurs #joueurs-toolbar { padding-right: var(--staff-pad) !important; }
+  #s-app #joueurs .players-add-btn { margin-right: 48px; }
+  #s-app #joueurs #players-hero-stats { grid-column: 1 / -1; grid-row: 2; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #s-app #joueurs .player-account-tools { grid-template-columns: auto minmax(0, 1fr); }
+  #s-app #joueurs :is(.player-account-select, .player-tool-role, .player-role-row) { grid-column: 1 / -1; justify-self: stretch; }
+  #s-app #joueurs .player-account-select { max-width: none; }
+  #s-app #serments-admin .serm-admin-list { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  #s-app #app-root :is(.sl-head, .serm-admin-hero, .beast-admin-page-head, .np-admin-dashboard-overview)::before {
+    width: 75%;
+    opacity: .24;
+  }
+  #s-app #app-root :is(.sl-head > div, .serm-admin-hero-copy, .beast-admin-page-sub, .np-admin-dashboard-sub) { max-width: 100%; }
+  #s-app #combat-mj .sim-cmd { position: relative !important; top: auto !important; }
+  #s-app #app-root #combat-mj .sim-cmd { padding-right: var(--staff-pad) !important; }
+  #s-app #combat-mj .sim-cmd::before { margin-right: 44px; flex-basis: calc(100% - 44px); }
+  #s-app #combat-mj .sim-cmd > div { width: 100%; }
+  #s-app #combat-mj #p-combat-mj-c .sim-hud-strip { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  #s-app #database #p-admin-dashboard-c div:has(> .card > .card-title) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  #s-app #database #t-database-c table.rtbl {
+    overflow: auto !important;
+    max-width: 100% !important;
+    scrollbar-color: var(--tm-border-strong) var(--tm-bg);
+  }
+}
+@media (max-width: 760px) {
+  #s-app #app-root :is(#joueurs, #combat-mj, #apparitions, #serments-admin, #bestiaire-admin) > .tab-popup-close {
+    top: 21px;
+    right: 18px;
+  }
+  #s-app #app-root :is(.sl-head .sl-kicker, .beast-admin-page-title) { margin-right: 40px; }
+  #s-app #serments-admin .serm-admin-hero { grid-template-columns: minmax(0, 1fr); }
+  #s-app #serments-admin .serm-admin-hero-mark { width: 48px; height: 48px; font-size: 23px; }
+  #s-app #serments-admin .serm-admin-hero-actions { grid-column: 1; }
+  #s-app #serments-admin :is(.serm-admin-metrics, .serm-admin-filters),
+  #s-app #bestiaire-admin .adv-stats, #s-app #bestiaire-admin #p-badmin-grd .beast-admin-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  #s-app #serments-admin .serm-admin-filter-search { grid-column: 1 / -1; }
+  #s-app #serments-admin .serm-admin-filters > * { min-width: 0; }
+  #s-app #serments-admin .serm-admin-filters .btn { padding-inline: 5px !important; }
+  #s-app #serments-admin .serm-admin-row > summary { padding: 13px; }
+  #s-app #serments-admin .serm-admin-row-meta { grid-row: 2; }
+  #s-app #panel-mj .mj-welcome {
+    padding: 23px 16px 140px;
+    background: linear-gradient(175deg, #041023fa, #0b1c2bd9 53%, transparent 93%), var(--au-sky) 48% center / cover;
+  }
+  #s-app #panel-mj .mj-welcome h2 { font-size: 36px; }
+  #s-app #panel-mj .mj-header { margin-right: 0; }
+  #s-app #panel-mj .mj-header h1 { width: 100%; }
+  #s-app #panel-mj .mj-header button { flex: 1 1 120px; }
+  #s-app #panel-mj .mj-header button.mj-open-memory { flex-basis: 185px; }
+  #s-app #app-root #combat-mj :is(.sim-hud-cell, .sim-panel, .sim-fighter-card, .sim-cmd) { padding: 12px !important; }
+  #s-app #combat-mj .sim-hud-strip .sim-hud-k { font-size: 10px !important; letter-spacing: .025em; }
+  #s-app #combat-mj .sim-select-row { padding: 8px 6px !important; gap: 6px !important; }
+  #s-app #combat-mj .sim-cmd button { flex: 1 1 auto; }
+  #s-app #combat-mj .sim-fighter-card > div:first-child { position: static !important; justify-content: flex-end; }
+  #s-app #combat-mj .sim-fighter-card > div:nth-child(2) { padding-right: 0 !important; }
+  #s-app #database .np-db-admin-tabbar { display: grid !important; grid-template-columns: 1fr 1fr; }
+  #s-app #database .np-db-admin-tabbar button { min-width: 0 !important; white-space: normal !important; padding: 5px !important; }
+}
+@media (max-width: 610px) {
+  #s-app #joueurs #joueurs-toolbar { grid-template-columns: minmax(0, 1fr); }
+  #s-app #joueurs .players-add-btn { margin-right: 0; }
+  #s-app #joueurs #players-hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #s-app #app-root #joueurs .player-card { grid-template-columns: 46px minmax(0, 1fr); gap: 12px; }
+  #s-app #joueurs .player-main { display: contents; }
+  #s-app #joueurs .player-card-top { grid-template-columns: minmax(0, 1fr); }
+  #s-app #joueurs .player-mini-badges { justify-content: flex-start; max-width: 100%; flex-wrap: wrap; }
+  #s-app #joueurs .player-avatar-wrap { grid-row: 1; }
+  #s-app #joueurs :is(.player-avatar-wrap, .pav, .pavph) { width: 46px; height: 46px; }
+  #s-app #joueurs :is(.player-actions, .player-vitals, .player-role-row) {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 0;
+  }
+  #s-app #joueurs .player-role-row span { grid-column: 1 / -1; }
+  #s-app #joueurs .player-actions { grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); }
+  #s-app #joueurs .player-actions .btn { min-width: 0; padding-inline: 5px !important; }
+  #s-app #database .np-admin-dashboard-status-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  #s-app #database .np-admin-dashboard-status-card { padding: 10px; overflow-wrap: anywhere; }
+  #s-app #database .np-admin-dashboard-status-label { letter-spacing: .04em; }
+}
+@media (max-width: 365px) {
+  #s-app #database .np-admin-dashboard-status-grid { grid-template-columns: minmax(0, 1fr) !important; }
+}

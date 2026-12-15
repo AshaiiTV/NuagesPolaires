@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const clone = value => JSON.parse(JSON.stringify(value));
 const code = fs.readFileSync(path.join(__dirname, '../assets/js/beast-admin.js'), 'utf8');
 
-function fixture() {
+function fixture(initialFilters) {
   const initial = [{ id: 'beast', nom: 'Loup', beh: 'Neutre', niv: 1, pv: 20, ep: 20, hidden: false, archived: false }];
   const fields = new Map();
   const notices = [], closed = [];
@@ -17,6 +17,7 @@ function fixture() {
     CU: { name: 'Admin', role: 'admin' },
     can: () => true,
     _dbCache: { beasts: clone(initial) },
+    _beastAdminFilters: initialFilters,
     gb: () => clone(context._dbCache.beasts),
     sb: beasts => {
       context._dbCache.beasts = clone(beasts);
@@ -49,6 +50,15 @@ function fixture() {
 }
 
 (async () => {
+  // main.js initializes the older toolbar before the workshop module loads.
+  const legacy = fixture({ visibility: 'all', danger: 'all', archived: 'active', sort: 'recent' });
+  assert.equal(legacy.context._beastAdminFilters.threat, 'all', 'First opening must not filter out every creature');
+  assert.equal(legacy.context._beastAdminFilters.status, 'active');
+  assert.equal(legacy.context._beastAdminFilters.sort, 'updated_desc');
+  const selected = fixture({ threat: 'high', sort: 'name_desc' });
+  assert.equal(selected.context._beastAdminFilters.threat, 'high');
+  assert.equal(selected.context._beastAdminFilters.sort, 'name_desc');
+
   const operations = [
     ['addBeast', []], ['saveEditBeast', []], ['delBeast', ['beast']],
     ['toggleBeastArchived', ['beast']], ['duplicateBeast', ['beast']],

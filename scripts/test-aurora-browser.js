@@ -1,0 +1,116 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { createLocalApp } = require('./helpers/local-app');
+
+(async () => {
+  const app = await createLocalApp();
+  const errors = [];
+  let browser;
+  try {
+    const alice = app.players.find(player => player.id === 'p_alice');
+    alice.inventory = [{ id: 'potion', name: 'Potion boréale', category: 'Consommable', qty: 4 }];
+    app.accounts.find(account => account.id === 'bob').pid = null;
+    await app.seed('players', app.players.filter(player => player.id !== 'p_bob'));
+    await app.seed('accounts', app.accounts);
+    await app.seed('events', [{ id: 'expedition', nom: 'Expédition polaire', date: Date.now() + 86400000,
+      type: 'exploration', desc: 'Rendez-vous au camp.', max: 3, hidden: false, inscrits: [] }]);
+
+    browser = await chromium.launch();
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('https://**/*', route => route.abort());
+    const find = selector => page.locator(selector);
+    const burger = find('#burger-btn');
+    async function checkLayout() {
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+      assert.equal(await find('#dd-staff-btn:visible, #drawer-staff-section:visible, .staff-only:visible').count(), 0);
+      const buttons = await find('#s-app button:visible, #cmdk-list button:visible').allInnerTexts();
+      assert.doesNotMatch(buttons.join('\n'), /Panel MJ|Atelier bestiaire|Administration|Simulation/);
+    }
+    async function home() {
+      await find('#main-tabs [data-app-tab="accueil"]').click();
+      await find('#accueil.active .au-hero').waitFor();
+    }
+    async function openDrawer() {
+      await burger.waitFor();
+      const box = await burger.boundingBox();
+      assert.ok(box.y > 700 && box.y + box.height <= 845, 'Menu en bas de l’écran');
+      await burger.click();
+      await find('#mobile-drawer:not([inert])').waitFor();
+      assert.equal(await burger.getAttribute('aria-expanded'), 'true');
+      await checkLayout();
+    }
+
+    await page.goto(app.origin);
+    for (const id of ['np-univers', 'np-serments', 'np-home-content']) {
+      await find('.np-public-nav [data-public-section="' + id + '"]').click();
+      await find('#' + id + ':focus').waitFor();
+    }
+    await find('.np-start-card').click();
+    await find('#s-first-steps .np-steps-footer .np-steps-button').click();
+    await find('#s-home .np-nav-login').click();
+    await find('#login-id').fill('Alice');
+    await find('#login-pass').fill('Alice-audit-123!');
+    await find('#login-pass').press('Enter');
+    await find('.au-intro').filter({ hasText: 'Alice' }).waitFor();
+    await find('.au-spot').filter({ hasText: 'Expédition polaire' }).waitFor();
+    await checkLayout();
+
+    await find('.au-tile[data-au-route="journal"]').click();
+    await find('#fiche.active #np-sheet-stories:focus').waitFor();
+    assert.equal(await find('#journal-fiche-text').inputValue(), alice.journal);
+    await home();
+    await find('.au-tile[data-au-route="inventory"]').click();
+    await find('#fiche.active #np-sheet-inventory:focus').waitFor();
+    assert.match(await find('#p-inv-c').innerText(), /Potion boréale/);
+    await home();
+    await find('.au-search').click();
+    await find('#cmdk-list .cmdk-item.active').waitFor();
+    await checkLayout();
+    await find('#cmdk-input').fill('boss');
+    await find('.cmdk-empty').waitFor();
+    await find('#cmdk-input').fill('duelliste');
+    await find('.cmdk-item.active').filter({ hasText: 'Duelliste' }).waitFor();
+    await find('#cmdk-input').press('Enter');
+    await find('#serments-grid [data-oath="Duelliste"]:focus').waitFor();
+    await find('.au-search').click();
+    await find('#cmdk-input').fill('loup');
+    await find('.cmdk-item.active').filter({ hasText: 'Loup' }).waitFor();
+    await find('#cmdk-input').press('Enter');
+    await find('#bestiaire.active .bnm').filter({ hasText: 'Loup' }).waitFor();
+    await home();
+    await find('#dd-aventure-btn').press('Enter');
+    await find('#dd-aventure-menu button:focus').waitFor();
+    await page.keyboard.press('Escape');
+    await find('#dd-aventure-btn:focus').waitFor();
+    await find('.au-search').click();
+    await find('#cmdk-input').fill('inventaire');
+    await find('.cmdk-item.active').filter({ hasText: 'Mon inventaire' }).waitFor();
+    await find('#cmdk-input').press('Enter');
+    await find('#fiche.active #np-sheet-inventory:focus').waitFor();
+    await home();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openDrawer();
+    await find('#mobile-drawer').getByRole('button', { name: 'Événements', exact: true }).click();
+    await find('.np-agenda-card').filter({ hasText: 'Expédition polaire' }).waitFor();
+    assert.equal(await burger.getAttribute('aria-expanded'), 'false');
+    await home();
+    await checkLayout();
+
+    await page.context().addCookies([{ name: 'np_session', value: (await app.cookie('bob')).slice('np_session='.length), url: app.origin, httpOnly: true }]);
+    await page.goto(app.origin);
+    await find('#s-app.is-pending .au-primary[data-au-route="premiers-pas"]').waitFor();
+    assert.equal(await find('.au-has-sheet:visible, [data-au-route="journal"]:visible, [data-au-route="inventory"]:visible').count(), 0);
+    await openDrawer();
+    await find('#mobile-drawer').getByRole('button', { name: 'Premiers pas', exact: true }).click();
+    await find('#premiers-pas.active #p-first-steps-c').waitFor();
+    assert.deepEqual(errors, []);
+    assert.deepEqual(app.errors, []);
+    console.log('Aurore · Navigation publique, fiche, recherche, agenda, menu mobile et compte en attente OK.');
+  } finally {
+    if (browser) await browser.close();
+    await app.close();
+  }
+})().catch(error => { console.error(error.stack || error); process.exitCode = 1; });

@@ -1,0 +1,106 @@
+/* Illustrated library. The swatches in serments.jpg are arranged in four rows of three. */
+#s-app #app-root :is(#serments,#bestiaire,#combat,#reglement,#synopsis,#premiers-pas) {
+  --book-line:1px solid var(--tm-border);
+  --book-ice:linear-gradient(135deg,color-mix(in srgb,var(--tm-bg3) 87%,transparent),var(--au-panel) 75%);
+  --book-space:clamp(16px,2.4vw,36px);
+}
+html[data-np-design] #s-app #app-root :is(#serments,#bestiaire,#combat,#reglement,#synopsis,#premiers-pas) > .tab-popup-close {
+  position:absolute!important;float:none!important;top:clamp(12px,1.3vw,24px)!important;right:clamp(12px,1.3vw,24px)!important;
+}
+html[data-np-design] #s-app #app-root :is(#p-serments-c,#p-synopsis-c,#p-regles-c,#p-combat-c,#p-first-steps-c){
+  padding:0!important;max-width:none;min-width:0;
+}
+html[data-np-design] #s-app #app-root #bestiaire.tab-popup-active{max-width:none!important}
+html[data-np-design] #s-app #app-root :is(#p-serments-c .serm-rarity-copy>span,.au-library-cover,.np-steps-heading,.synopsis-hero){
+  position:relative;isolation:isolate;overflow:hidden;
+  display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
+  box-sizing:border-box;min-height:clamp(155px,14vw,218px);
+  padding:var(--book-space) max(54px,8%) var(--book-space) var(--book-space)!important;
+  margin:0 0 22px; border-radius:21px!important; border:1px solid var(--au-edge)!important;
+  background:linear-gradient(90deg,#020b19e8 0%,#030f219e 55%,#030f2121),var(--book-image,var(--au-sky)) center/cover!important;
+  color:var(--au-photo)!important;text-shadow:0 1px 5px #000b;
+}
+#s-app .synopsis-hero{--book-image:url('../images/nuages-polaires-horizon.jpg')}
+#s-app .np-steps-heading{--book-image:url('../images/nuages-polaires-depths-v2.jpg')}
+html[data-np-design] #s-app #app-root #bestiaire div.au-library-cover,
+html[data-np-design] #s-app #app-root #p-serments-c .serm-rarity-copy>span {
+  background:linear-gradient(90deg,#020b19e8,#08172a9c 47%,#09172720),var(--au-art) var(--book-art) / 300% auto no-repeat!important;
+}
+#p-serments-c .serm-rarity-copy>span{--book-art:50% 49%}
+#s-app .au-library-cover{--book-art:100% 48%}
+#s-app .au-library-cover span{font:600 10px/1.6 var(--au-sans);letter-spacing:.24em;text-transform:uppercase}
+html[data-np-design] #s-app #app-root :is(.np-steps-heading,.synopsis-hero) :is(p,span,div){color:#eaf4ff!important}
+html[data-np-design] #s-app #app-root :is(.au-library-cover h1,.np-steps-heading h1,.synopsis-hero h1,#serments .serm-rarity-copy>span) {
+  color:var(--au-photo)!important;font:500 clamp(36px,4.1vw,68px)/1.02 var(--au-serif);letter-spacing:-.036em;
+}
+html[data-np-design] #s-app #app-root #serments .serm-rarity-copy p{max-width:95ch}
+html[data-np-design] #s-app #app-root #serments .serm-shell{gap:20px}
+html[data-np-design] #s-app #app-root #serments .serm-toolbar{padding:0 0 19px}
+html[data-np-design] #s-app #app-root :is(#serments .serm-filter button,#beast-filters .bfilt,.np-steps-button){
+  border-radius:30px!important;min-height:44px!important;padding:9px 16px!important;
+  font:500 13px/1.3 var(--au-sans)!important;letter-spacing:0!important;
+}
+html[data-np-design] #s-app #app-root #bestiaire #beast-search-input {
+  border-radius:38px!important;padding:13px 20px!important;
+}
+html[data-np-design] #s-app #app-root :is(#serments-grid .scrd,#p-bgrd .bcrd,.np-steps-card,.np-steps-status,.np-steps-cards article,.np-steps-list li) {
+  overflow:hidden;border-radius:20px!important;box-shadow:var(--au-shadow)!important;
+  border:var(--book-line)!important;background-color:var(--tm-bg2)!important;
+}
+html[data-np-design] #s-app #app-root #serments-grid .scrd {
+  padding:var(--serm-space)!important;--serm-space:clamp(16px,1.6vw,26px);scroll-margin-top:24px;
+}
+#s-app{--au-portraits:url('../images/serments.jpg')}
+#serments-grid .scrd[data-oath="Duelliste"]{--portrait:var(--au-portraits) 0% 0% / 300% 400% no-repeat}
+#serments-grid .scrd[data-oath="Sauvageon"]{--portrait:var(--au-portraits) 50% 0% / 300% 400% no-repeat}
+#serments-grid .scrd[data-oath="Croisé"]{--portrait:var(--au-portraits) 100% 0% / 300% 400% no-repeat}
+#serments-grid .scrd[data-oath="Rôdeur"]{--portrait:var(--au-portraits) 0% 33.333% / 300% 400% no-repeat}
+#serments-grid .scrd[data-oath="Traqueur"]{--portrait:var(--au-portraits) 50% 33.333% / 300% 400% no-repeat}
+#serments-grid .scrd[data-oath="Flécheur"]{--portrait:var(--au-portraits) 100% 33.333% / 300% 400% no-repeat}
+#serments-grid .scrd[data-oath="Elementaliste"]{--portrait:var(--au-portraits) 0% 66.667% / 300% 400% no-repeat}
+#serments-grid .scrd[data-oath="Evocateur"]{--portrait:var(--au-portraits) 50% 66.667% / 300% 400% no-repeat}
+#serments-grid .scrd[data-oath="Conjurateur"]{--portrait:var(--au-portraits) 100% 66.667% / 300% 400% no-repeat}
+#serments-grid .scrd[data-oath="Arcaniste"]{--portrait:var(--au-portraits) 0% 100% / 300% 400% no-repeat}
+html[data-np-design] #s-app #app-root #serments-grid .scrd[data-oath]::before,
+html[data-np-design] #s-app #app-root .au-wolf {
+  content:'';position:relative!important;display:block!important;inset:auto!important;
+  transform:none!important;opacity:1!important;filter:none!important;pointer-events:none;
+  width:auto!important; height:auto!important; aspect-ratio:2.08;
+  margin:calc(-1 * var(--serm-space)) calc(-1 * var(--serm-space)) 19px;
+  background:var(--portrait, var(--au-sky) center / cover)!important;
+}
+html[data-np-design] #s-app #app-root .au-wolf{--portrait:var(--au-portraits) 50% 100% / 300% 400% no-repeat;margin:0;width:100%!important}
+html[data-np-design] #s-app #app-root #serments-grid .scrd .serm-cat {
+  position:static!important;display:inline-flex!important; margin:4px 0 8px; border-radius:12px!important;
+}
+html[data-np-design] #s-app #app-root #serments-grid .serm-head {padding-right:0!important}
+html[data-np-design] #s-app #app-root #serments-grid .serm-branch{border-radius:14px!important}
+html[data-np-design] #s-app #app-root :is(#p-combat-c,#p-regles-c) .premium-doc {
+  max-width:1100px!important;margin-inline:auto;clear:both;
+}
+html[data-np-design] #s-app #app-root :is(#p-combat-c,#p-regles-c) .rsec {
+  padding:var(--book-space)!important; margin:0 0 22px!important; line-height:1.75;
+  border-radius:20px!important; border:var(--book-line)!important;
+}
+html[data-np-design] #s-app #app-root :is(#p-combat-c,#p-regles-c) .rsec:first-child {
+  background-image:linear-gradient(100deg,var(--tm-bg2) 12%,color-mix(in srgb,var(--tm-bg2) 74%,transparent)),linear-gradient(transparent,var(--tm-bg2) 265px),var(--au-sky)!important;
+  background-size:100% 265px!important;background-repeat:no-repeat!important;
+}
+html[data-np-design] #s-app #app-root :is(#p-combat-c,#p-regles-c) .rsec h2 {
+  font:500 clamp(30px,3vw,52px)/1.1 var(--au-serif)!important;letter-spacing:-.024em!important;text-transform:none!important;margin:6px 0 18px;
+}
+html[data-np-design] #s-app #app-root :is(#p-combat-c,#p-regles-c) .rsec h3 {
+  font:600 clamp(23px,2vw,32px)/1.13 var(--au-serif)!important;letter-spacing:-.02em!important;text-transform:none!important;
+}
+html[data-np-design] #s-app #app-root :is(#p-combat-c,#p-regles-c) .rsec :is(p,li) {
+  font:400 clamp(14px,1.02vw,17px)/1.72 var(--au-sans)!important;max-width:88ch;
+}
+html[data-np-design] #s-app #app-root :is(#p-combat-c,#p-regles-c) :is(.hlbox,.quote){border-radius:14px!important}
+html[data-np-design] #s-app #app-root .synopsis-shell {margin-inline:auto}
+@media(max-width:760px){
+  html[data-np-design] #s-app #app-root :is(.au-library-cover h1,.np-steps-heading h1,.synopsis-hero h1,#serments .serm-rarity-copy>span){font-size:34px!important}
+  html[data-np-design] #s-app #app-root :is(#serments .serm-filter button,#beast-filters .bfilt){padding:8px 13px!important;font-size:12px!important}
+  html[data-np-design] #s-app #app-root :is(#serments .serm-rarity-copy>span,.au-library-cover){min-height:142px}
+  html[data-np-design] #s-app #app-root #bestiaire #beast-search-input{font-size:16px!important}
+  html[data-np-design] #s-app #app-root :is(#p-regles-c,#p-combat-c) .rsec:first-child h2{padding-right:23px}
+}

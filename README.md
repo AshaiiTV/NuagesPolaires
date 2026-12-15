@@ -17,6 +17,8 @@ npm run build
 
 `check` vérifie tous les scripts applicatifs et de test. `test` exécute les scénarios serveur et les requêtes PostgreSQL sur une base PGlite en mémoire, sans identifiants ni données réelles. `build` exécute ces contrôles puis copie uniquement l'HTML et les assets dans `dist/`.
 
+Pour [découvrir la refonte Aurore](docs/refonte-aurore.md) avec des personnages fictifs et une base éphémère, lancer `npm run preview:local`. L’adresse locale et les accès de démonstration s’affichent dans le terminal.
+
 Pour vérifier les parcours dans Chromium :
 
 ```bash
