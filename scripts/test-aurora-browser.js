@@ -59,6 +59,12 @@ const { createLocalApp } = require('./helpers/local-app');
     const identity = find('.au-tile[data-au-route="fiche"]');
     assert.equal(await identity.locator('.au-monogram').innerText(), 'A');
     assert.equal(await identity.locator('img, .au-art').count(), 0);
+    assert.equal(await find('#p-accueil-c .au-tile .au-engraving').count(), 9);
+    for (const route of ['journal', 'inventory', 'serments']) {
+      const tile = find('.au-tile[data-au-route="' + route + '"] .au-engraving svg');
+      const chapter = find('#fiche [data-emblem="' + route + '"] svg');
+      assert.equal(await chapter.innerHTML(), await tile.innerHTML(), 'Même dessin pour ' + route);
+    }
     for (const [width, height] of [[320,640], [568,320], [667,320], [844,390], [1440,1000]]) {
       await page.setViewportSize({width,height});
       const bounds = await page.evaluate(async () => {
@@ -129,6 +135,8 @@ const { createLocalApp } = require('./helpers/local-app');
     await page.context().addCookies([{ name: 'np_session', value: (await app.cookie('bob')).slice('np_session='.length), url: app.origin, httpOnly: true }]);
     await page.goto(app.origin);
     await find('#s-app.is-pending .au-primary[data-au-route="premiers-pas"]').waitFor();
+    assert.equal(await find('#p-accueil-c [data-au-route="premiers-pas"]').count(), 1);
+    assert.equal(await find('#pending-banner button:visible').count(), 0);
     assert.equal(await find('.au-tile[data-au-route="profil"] .au-monogram').innerText(), 'B');
     assert.equal(await find('.au-has-sheet:visible, [data-au-route="journal"]:visible, [data-au-route="inventory"]:visible').count(), 0);
     await openDrawer();

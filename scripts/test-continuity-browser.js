@@ -54,7 +54,7 @@ async function slowLandscape(browser,app,errors){
   const p=await pageFor(browser,app,errors,{account:'alice'});
   let release,requested=false;
   const gate=new Promise(resolve=>{release=resolve;});
-  await p.route('**/aurore.jpg',async route=>{
+  await p.route(/\/aurore(?:-mobile)?\.(?:jpg|webp)$/,async route=>{
     requested=true;
     await gate;
     await route.continue();

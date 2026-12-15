@@ -23,6 +23,19 @@ window.NPLibrary = (function () {
     arcaniste: ['#d4e5ff', '#323c78', 'Une constellation ouverte',
       '<path d="M40 89L56 61 85 77 103 47 116 96 77 108 56 61M51 111L85 77 116 96" stroke-width="1.1"/><circle cx="40" cy="89" r="3" fill="#0c1a29"/><circle cx="56" cy="61" r="3" fill="#0c1a29"/><circle cx="85" cy="77" r="3" fill="#0c1a29"/><circle cx="103" cy="47" r="3" fill="#0c1a29"/><circle cx="116" cy="96" r="3" fill="#0c1a29"/><circle cx="77" cy="108" r="3" fill="#0c1a29"/><circle cx="51" cy="111" r="3" fill="#0c1a29"/><path d="M85 62L88 74 99 77 88 80 85 92 82 80 71 77 82 74Z" fill="currentColor"/>']
   };
+  // Chaque signe garde sa silhouette en monochrome, même sans le relief du fond.
+  const outlines = {
+    duelliste: 'M105 20C24 7 3 109 54 133C8 93 43 23 105 20ZM55 140C136 153 157 51 106 27C152 67 117 137 55 140Z',
+    sauvageon: 'M11 108L43 49 56 60 80 14 99 53 115 42 149 108 93 136M78 140L25 116M30 90L44 65 51 71M109 59L115 54 136 92',
+    croise: 'M19 111V79Q19 37 80 13Q141 37 141 79V111M26 96V79Q26 42 80 21Q134 42 134 79V96M21 117H139M40 124H120M61 131H99',
+    rodeur: 'M82 141Q28 135 24 72Q7 89 20 110L27 113M35 126Q13 127 11 109Q25 109 35 126M46 133Q47 107 45 105Q33 115 46 133M60 138Q44 152 33 137Q43 133 60 138M77 141Q135 126 134 63M132 84Q117 76 125 57Q136 69 132 84M135 61Q151 53 136 26Q125 48 135 61M127 102Q148 102 146 78Q130 85 127 102M111 122Q113 111 106 103Q99 119 111 122M117 118Q132 114 143 116Q135 132 117 118M126 43Q104 17 74 28Q101 39 126 43',
+    traqueur: 'M112 21C146 34 154 86 122 110Q102 125 72 135L45 144M123 25L131 15M134 39L147 36M136 94L145 100M114 116L121 126M59 139L60 148',
+    flecheur: 'M80 123Q33 108 12 50L56 54 30 39 68 47M80 123Q127 108 148 50L104 54 130 39 92 47M24 89L56 119 64 119 80 135 96 119 104 119 136 89',
+    elementaliste: 'M82 136C5 113 53 62 35 45Q60 47 66 26L66 11Q109 25 113 67Q123 67 126 53Q151 115 82 136ZM38 94Q44 118 63 121M124 87Q126 109 109 119',
+    evocateur: 'M27 107Q2 54 67 13L80 26 93 13Q158 54 133 107L119 108 119 123Q80 142 41 123L41 108ZM54 132L80 145 106 132',
+    conjurateur: 'M80 12L103 51H133L117 80 133 109H103L80 148 57 109H27L43 80 27 51H57ZM21 60L32 80 21 100M139 60L128 80 139 100',
+    arcaniste: 'M11 105C16 65 97 5 137 25C173 44 105 134 34 134C20 134 9 128 11 115M57 123Q127 104 143 49'
+  };
   function oathHeader(name,content) {
     const key = normalizeFilterText(name);
     const mark = Object.hasOwn(seals,key) ? seals[key] : null;
@@ -33,10 +46,7 @@ window.NPLibrary = (function () {
     return '<div class="serm-head" style="--seal-color:'+color+';--seal-sky:'+hue+'">'+
       '<svg class="serm-seal" viewBox="0 0 160 160" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+
       '<title>'+ (mark ? mark[2] : 'Monogramme') +'</title>'+
-      '<g opacity=".65" stroke-width="1"><circle cx="80" cy="80" r="52"/>'+
-      '<circle class="serm-outer-ring" cx="80" cy="80" r="60" stroke-dasharray=".1 5" stroke-width="1.6"/>'+
-      '<path d="M80 13V31M80 129V147M13 80H31M129 80H147"/></g>'+
-      '<path fill="currentColor" stroke="none" d="M80 4L82 11 80 16 78 11ZM147 78L155 80 147 82 143 80ZM80 144L82 149 80 156 78 149ZM17 80L12 82 5 80 12 78Z"/>'+
+      (mark ? '<path class="serm-outline" opacity=".8" d="'+outlines[key]+'"/>' : '')+
       symbol+'</svg><div class="serm-head-copy">'+content+'</div></div>';
   }
 
@@ -48,6 +58,70 @@ window.NPLibrary = (function () {
     return '<details class="serm-lore"><summary>'+esc(lead)+
       ' <span>Lire la suite</span><span>Réduire</span></summary><p>'+
       esc(text.slice(lead.length).trim())+'</p></details>';
+  }
+
+  function beastCard(b) {
+    const raw = b.beh || b.behavior || b.comportement;
+    const badge = cBehaviorTag(raw,{fontSize:12,padding:'3px 9px',letterSpacing:'.2px',radius:'8px'});
+    const img = _imageAttr(b.img);
+    const initial = (Array.from(String(b.nom||'').trim())[0] || '✦').toLocaleUpperCase('fr');
+    const media = img ?
+      '<img src="'+img+'" alt="" class="bimg" onerror="this.remove()">' :
+      '<div class="bimg-ph" aria-hidden="true"><div>'+esc(initial)+'</div></div>';
+    // Garder les mots du créateur, sans réénumérer frappe, compétence et butin.
+    const text = _cleanBeastText(b.desc);
+    const behavior = _beastBehaviorBlurb(raw);
+    const intro = text || behavior;
+    const start = intro.slice(0,175);
+    const lead = intro.length <= 180 ? intro :
+      (start.match(/^.*[.!?](?=\s)/)?.[0] || start.replace(/\s+\S*$/,'') || start)+'…';
+    const description = [intro===lead ? '' : text, text && text!==behavior ? behavior : '', b.style].filter(Boolean);
+    const value = (name,amount) => '<div><dt>'+name+'</dt><dd>'+esc(String(amount))+'</dd></div>';
+    return '<article class="bcrd">'+media+'<div class="bbody">'+
+      '<div class="bnm">'+esc(b.nom)+'</div><div class="bsub">'+esc(b.sub||'')+'</div>'+
+      '<div class="beast-level">'+badge+'<span>Niv. '+esc(String(b.niv||1))+'</span></div>'+
+      (lead ? '<p class="bdesc">'+esc(lead)+'</p>' : '')+
+      '<dl class="beast-values">'+value('PV',b.pv??0)+value('EP',b.ep??0)+value('Frappe',b.frappe||'—')+'</dl>'+
+      (b.comp ? '<div class="bcomp"><span class="bclbl">Compétence</span>'+esc(b.comp)+'</div>' : '')+
+      '<div class="bdrop"><span>Butin</span>'+esc(b.drops||'—')+'</div>'+
+      '<div class="bdrop"><span>Gemme (D100)</span>'+esc(b.gem||'—')+'</div>'+
+      '<details class="beast-notes"><summary>Description complète</summary>'+
+      '<strong>'+esc(_beastThreatBand(b))+'</strong>'+description.map(line=>'<p>'+esc(line)+'</p>').join('')+
+      '</details></div></article>';
+  }
+
+  function labelTables(root) {
+    // Les rôles restent explicites lorsque la grille mobile remplace le rendu tabulaire.
+    for (const table of root.querySelectorAll('table.rtbl')) {
+      const headings = table.tHead.rows[0].cells;
+      table.setAttribute('role','table');
+      for (const group of table.children) group.setAttribute('role','rowgroup');
+      for (const row of table.rows) {
+        row.setAttribute('role','row');
+        for (const cell of row.cells) {
+          if (cell.tagName==='TH') {
+            cell.scope='col';
+            cell.setAttribute('role','columnheader');
+          } else {
+            cell.setAttribute('role','cell');
+            if (cell.colSpan > 1) continue;
+            const label = document.createElement('span');
+            label.className = 'rule-label';
+            label.setAttribute('aria-hidden','true');
+            label.textContent = headings[cell.cellIndex].textContent;
+            cell.prepend(label);
+          }
+        }
+      }
+    }
+  }
+
+  function commandGroup(id) {
+    if (['synopsis','serments','bestiaire','reglement','combat'].includes(id)) return 'Univers et règles';
+    if (['evenements','profil','collection','fiche','journal','inventory'].includes(id)) return 'Mes outils';
+    if (['joueurs','apparitions','panel-mj','combat-mj','bestiaire-admin','serments-admin','database'].includes(id)) return 'Équipe';
+    if (['serment','branche','creature'].includes(id)) return 'Dans la bibliothèque';
+    return 'Accès rapides';
   }
 
   function sort(value) {
@@ -85,5 +159,5 @@ window.NPLibrary = (function () {
     ge('beast-count').textContent=total+' créature'+(total>1?'s':'');
     ge('beast-reset').hidden=!_beastSearch && _beastFilter==='all' && sortKey==='name-asc';
   }
-  return {oathHeader,story,sort,resetBestiary,updateBestiary};
+  return {oathHeader,story,beastCard,labelTables,commandGroup,sort,resetBestiary,updateBestiary};
 })();

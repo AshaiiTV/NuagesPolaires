@@ -8,10 +8,16 @@ html[data-np-design="polar"] #s-app #fiche .np-sheet-section-heading .np-eyebrow
 html[data-np-design="polar"] #s-app #fiche .np-sheet-section-heading h2{margin:0 0 7px;font:500 clamp(30px,3vw,40px)/1.15 'Cormorant Garamond',serif;color:var(--text);letter-spacing:-.01em;text-transform:none}
 html[data-np-design="polar"] #s-app #fiche .np-sheet-section-heading p:not(.np-eyebrow){margin:0;color:var(--dim);font:400 14px/1.8 var(--fb)}
 html[data-np-design="polar"] #s-app #fiche .np-sheet-chapter-mark {
-  position:relative; flex:none; width:min(35%,360px); height:122px;
-  border-radius:var(--player-radius); mask-image:linear-gradient(90deg,transparent,black 65%);
-  -webkit-mask-image:linear-gradient(90deg,transparent,black 65%);
+  position:relative; flex:none; width:min(35%,312px); height:112px;
+  pointer-events:none; color:var(--tm-link);
+  background:url('../images/courbes.svg') center/cover;
+  mask-image:linear-gradient(90deg,transparent,black 63%);
 }
+#fiche .np-sheet-chapter-mark .au-engraving {
+  display:flex; align-items:center; justify-content:flex-end; padding-right:12%; height:100%;
+  background:linear-gradient(90deg,transparent,var(--tm-bg) 57%);
+}
+#fiche .np-sheet-chapter-mark svg { width:92px; height:92px; }
 html[data-np-design="polar"] #s-app #fiche :is(.np-sheet-status-grid,.np-sheet-inventory-grid,.np-sheet-stories-grid){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px!important;align-items:stretch}
 html[data-np-design="polar"] #s-app #fiche :is(.np-sheet-status-grid,.np-sheet-inventory-grid,.np-sheet-stories-grid)>*{min-width:0}
 html[data-np-design="polar"] #s-app #fiche .np-sheet-status-grid{margin-top:20px}

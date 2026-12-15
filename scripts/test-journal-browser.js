@@ -51,6 +51,8 @@ async function run(){
     await page.goto(app.origin);
     await page.locator('.au-primary[data-au-route=fiche]').tap();
     const resources = page.locator('#np-sheet-resources');
+    assert.equal(await page.locator('#fiche > .tab-popup-close').count(),0);
+    assert.equal(await page.locator('#hdr-back').getAttribute('aria-label'),'Page précédente');
     await resources.waitFor();
     const box = await resources.boundingBox();
     assert.ok(box.y >= 0 && box.y + box.height < 762);
@@ -93,7 +95,7 @@ async function run(){
     assert.match(await page.innerText('#p-cerr'),/Choisis/);
     await select.selectOption('potion');
     assert.equal(await page.innerText('#p-cerr'),'');
-    for(const filter of ['Items','Tous']){
+    for(const filter of ['Objets','Tous']){
       await filters.getByRole('button',{name:new RegExp(filter)}).click();
       assert.equal(await select.inputValue(),'potion');
       assert.equal(await reason.inputValue(),'Une pause au camp');
@@ -123,6 +125,8 @@ async function run(){
     assert.equal(await page.locator('#np-api-status-banner.show').count(),0);
     assert.equal(await page.inputValue(field),note);
     await shot(page,'reseau');
+    const privacy = await page.locator('#journal-privacy').boundingBox();
+    assert.ok(privacy.y>=0 && privacy.y+privacy.height <= (await page.locator(field).boundingBox()).y);
     await context.setOffline(false);
     const index = app.requests.length;
     await page.click(save);
@@ -207,7 +211,24 @@ async function run(){
     assert.equal(await page.inputValue(field),first);
     await other.click('#journal-compare summary');
     assert.equal(await other.innerText('#journal-remote'),first);
+    assert.match(await other.innerText('#journal-remote mark'),/Le camp est prêt/);
+    assert.match(await other.innerText('#journal-draft-label'),/Mon brouillon/);
     await shot(other,'conflit');
+    // Measure both destinations before clicking. Playwright would scroll them
+    // into view automatically and miss a fixed menu covering either choice.
+    for (const [width,height] of [[390,844],[320,640]]) {
+      await other.click('#journal-compare summary');
+      await other.setViewportSize({width,height});
+      await other.locator('#np-sheet-stories').evaluate(el=>{el.focus({preventScroll:true});el.scrollIntoView({block:'start',behavior:'instant'});});
+      await other.click('#journal-compare summary');
+      await other.waitForFunction(()=>['journal-merge','journal-keep'].every(id=>{
+        const button=document.getElementById(id);
+        const r=button.getBoundingClientRect();
+        return r.height>=44 && r.top>=0 && r.bottom<=document.getElementById('main-tabs').getBoundingClientRect().top-10 &&
+          button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      }));
+      await shot(other,'conflit-'+width);
+    }
     await other.click('#journal-merge');
     const merged = first+'\nLes ravitaillements sont arrivés.';
     assert.equal(await other.inputValue(field),merged);

@@ -68,7 +68,13 @@ const {createLocalApp} = require('./helpers/local-app');
     assert.equal(await title.inputValue(), 'Sous les nuages');
     await p.locator('#ev-save').tap();
     await modal.waitFor({state:'hidden'});
-    await p.locator('#p-events-c button[onclick="openEventModal()"]:focus').waitFor();
+    const saved = p.locator('#p-events-c .np-agenda-card').filter({hasText:'Sous les nuages'});
+    await saved.locator('h3:focus').waitFor();
+    await saved.getByRole('status').filter({hasText:'Brouillon enregistré'}).waitFor();
+    for (const locator of [saved.locator('h3'),saved.getByRole('status')]){
+      const box = await locator.boundingBox();
+      assert.ok(box.y>=0 && box.y+box.height<(await p.locator('#main-tabs').boundingBox()).y);
+    }
     assert.equal((await app.read('events')).value[0].desc, text);
     await create.tap();
     await title.fill('À abandonner');
@@ -80,7 +86,7 @@ const {createLocalApp} = require('./helpers/local-app');
     await create.tap();
     assert.equal(await title.inputValue(),'');
     await key('Escape');
-    await create.waitFor();
+    await p.locator('#p-events-c button[onclick="openEventModal()"]:focus').waitFor();
     assert.equal(await modal.isVisible(),false);
     await p.close();
     console.log('Agenda · validation, clavier, refus et confirmation du retour, sauvegarde et restauration du focus.');

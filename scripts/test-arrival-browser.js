@@ -4,6 +4,35 @@ const path = require('node:path');
 const { engine, touchOptions } = require('./helpers/ux-browser');
 const { createLocalApp } = require('./helpers/local-app');
 
+async function offlinePortal(browser, app, errors) {
+  const page = await browser.newPage({viewport:{width:390,height:844}, ...touchOptions(), locale:'fr-FR'});
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('https://**/*', route => route.abort());
+  const db = '**/.netlify/functions/db';
+  await page.route(db, route => route.abort('internetdisconnected'));
+  await page.goto(app.origin);
+  const banner = page.locator('#np-api-status-banner');
+  await banner.locator('[data-api-action=hide]').waitFor();
+  await page.waitForFunction(() => window._dbOffline && !document.getElementById('db-loader'));
+  const login = page.locator('.np-nav-login');
+  assert.ok(await login.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2));
+  }), 'Le bandeau doit laisser accessible le bouton Espace joueur');
+  await page.unroute(db);
+  await banner.locator('[data-api-action=retry]').tap();
+  await page.waitForFunction(() => !window._dbOffline && window._dbCache.public_stats);
+  const counts = await page.evaluate(() => {
+    const all = Object.values(getAllSD());
+    return [all.length, all.filter(oath => !oath.hidden).length, Number(document.getElementById('hf-serments').textContent)];
+  });
+  assert.ok(counts[0]>counts[1]);
+  assert.equal(counts[1],counts[2]);
+  await login.tap();
+  await page.locator('#s-login.active').waitFor();
+  await page.close();
+}
+
 async function exercise(browser, app, width, height, errors) {
   const mobile = width < 700;
   const page = await browser.newPage({ viewport:{ width,height }, ...touchOptions(mobile), locale:'fr-FR' });
@@ -16,6 +45,10 @@ async function exercise(browser, app, width, height, errors) {
     await page.screenshot({path:path.join(process.env.NP_TEST_OUTPUT, 'arrivee-' + name + '.png'),animations:'disabled'});
   };
   await page.goto(app.origin);
+  if (!mobile) {
+    const title = await el('#np-home-title').boundingBox();
+    assert.ok(title.x + title.width < width / 2, 'Le titre laisse le voyageur visible au milieu du lac');
+  }
   if (width === 390) {
     // 01 & 02 – Discover the game and request an invitation without an account.
     await el('.np-start-card').click();
@@ -41,6 +74,8 @@ async function exercise(browser, app, width, height, errors) {
     // 04 – The help flow keeps the original sign-in form intact after a rejection.
     await el('.np-nav-login').click();
     await el('#login-help').click();
+    await el('#help-forgotten summary').click();
+    assert.match(await el('#help-forgotten p').innerText(),/ticket privé/);
     await el('#help-close').click();
     await el('#login-id').fill('Alice');
     await el('#login-pass').fill('MotDePasseErrone!');
@@ -48,6 +83,7 @@ async function exercise(browser, app, width, height, errors) {
     await el('#err-login').filter({ hasText:'incorrect' }).waitFor();
     await el('#login-pass:focus').waitFor();
     await el('#login-help').click();
+    assert.ok(await el('#help-forgotten p').isHidden());
     assert.equal(await el('#help-pseudo').inputValue(), 'Alice');
     assert.equal(await el('#help-discord').inputValue(), '');
     await el('#help-discord').fill('@aide_fictive');
@@ -67,9 +103,14 @@ async function exercise(browser, app, width, height, errors) {
   await el('#hrp-section').waitFor();
   assert.equal(await el('#hrp-section option').count(), 8);
   assert.equal(await el('#hrp-content .rsec').count(), 8);
+  assert.ok(await el('#hrp-content .rules-essentials').isVisible());
   assert.ok((await el('#hrp-content').innerText()).length > 28000);
   await el('#s-hrp [data-np-help]').click();
   await el('#help-close').click();
+  await el('#hrp-next').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await el('#hrp-section').inputValue(), '1');
+  assert.ok(await el('#hrp-content:focus').isVisible());
   for (const index of [1,2,3,4,5,6,7,0,3]) {
     await el('#hrp-section').selectOption({index});
     const heading = el('#hrp-content .rsec h2').nth(index);
@@ -229,6 +270,8 @@ async function inbox(browser, app) {
       console.log('Arrivée, inscription et compte en attente OK',width,height);
     }
     await inbox(browser,app);
+    await app.seed('serments_custom', { Brume: {hidden:true} });
+    await offlinePortal(browser,app,errors);
     assert.deepEqual(errors,[]);
     assert.deepEqual(app.errors,[]);
     console.log('Administration des demandes OK');

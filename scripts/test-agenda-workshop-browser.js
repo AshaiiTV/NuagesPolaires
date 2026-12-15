@@ -86,6 +86,7 @@ const { createLocalApp } = require('./helpers/local-app');
   }
   async function eventEditor(motion) {
     await app.seed('events', []);
+    await app.seed('np_syslog',[{action:'fixture',detail:'Entrée précédente',ts:1}]);
     await app.seed('players', app.players);
     const page = await visit('mj','evenements',375,667,motion);
     const modal = page.locator('#m-event');
@@ -133,6 +134,10 @@ const { createLocalApp } = require('./helpers/local-app');
     }
     await capture(page, '13-publication');
     await save('Garder en brouillon');
+    await page.waitForFunction(()=>_dbVersions.np_syslog && !_DB_WRITE_QUEUE.np_syslog);
+    const log=(await app.read('np_syslog')).value;
+    assert.equal(log[0].action,'event_cree');
+    assert.equal(log.at(-1).action,'fixture');
     assert.ok((await events())[0].hidden);
     assert.equal((await notifications()).length,0);
     await page.reload();
@@ -143,6 +148,14 @@ const { createLocalApp } = require('./helpers/local-app');
     assert.equal((await notifications()).length,1);
     await form('Expédition silencieuse',nextYear + '-02-08T21:30');
     await save('Publier sans notifier');
+    const confirmed=page.locator('.np-agenda-card').filter({hasText:'Expédition silencieuse'});
+    await confirmed.getByRole('status').filter({hasText:'Événement publié'}).waitFor();
+    for(const entry of [confirmed.locator('h3'),confirmed.getByRole('status')]){
+      const box=await entry.boundingBox();
+      assert.ok(box.y>=0 && box.y+box.height<(await page.locator('#main-tabs').boundingBox()).y);
+    }
+    assert.equal(await page.locator('#notif.show').count(),0);
+    assert.equal(app.requests.filter(r=>r.key==='np_syslog' && r.status>=400).length,0);
     await form('Au phare','2026-01-08T21:30');
     assert.equal(await page.locator('#ev-notify').isVisible(), false);
     await capture(page, '13-archive');
@@ -158,8 +171,8 @@ const { createLocalApp } = require('./helpers/local-app');
     await player.close();
     console.log('13 · Brouillon, publication avec ou sans alerte, archivage et cloche joueur · ' + motion);
   }
-  async function panel() {
-    const page = await visit('mj','panel-mj');
+  async function panel(width,height) {
+    const page = await visit('mj','panel-mj',width,height);
     await page.locator('.mj-welcome').filter({hasText:'#le-phare'}).waitFor();
     assert.doesNotMatch(await page.locator('.mj-welcome').evaluate(el=>getComputedStyle(el).backgroundImage),/url\(/);
     await page.getByRole('button',{name:'Essayer une scène'}).click();
@@ -173,7 +186,10 @@ const { createLocalApp } = require('./helpers/local-app');
     const dialog = page.getByRole('dialog');
     assert.match(await dialog.innerText(), /#le-phare/);
     await dialog.getByText(text).waitFor();
-    await capture(page, '14-apercu');
+    const back=await dialog.getByRole('button',{name:'Retour'}).boundingBox();
+    const submit=await dialog.getByRole('button',{name:'Simuler l’envoi'}).boundingBox();
+    assert.ok(width<761 ? back.y+back.height<=submit.y : back.x+back.width<=submit.x);
+    await capture(page, '14-apercu-'+width);
     await page.keyboard.press('Escape');
     assert.equal(await response.inputValue(), text);
     await preview.click();
@@ -204,7 +220,9 @@ const { createLocalApp } = require('./helpers/local-app');
     await page.locator('#db-loader').waitFor({state:'detached'});
     await page.waitForTimeout(450);
     const topBar = await page.locator('#main-tabs').boundingBox();
-    for (const selector of ['.np-agenda-date','h3']) {
+    assert.equal(await join.innerText(),'Participer');
+    assert.match(await card.locator('.np-agenda-meta .np-agenda-places').innerText(),/3 places libres/);
+    for (const selector of ['.np-agenda-date','.np-agenda-places','h3']) {
       const rect = await card.locator(selector).boundingBox();
       assert.ok(rect.y>=0 && rect.y+rect.height<=topBar.y, selector+' visible à l’ouverture · '+width);
     }
@@ -291,7 +309,8 @@ const { createLocalApp } = require('./helpers/local-app');
     }
     await withdraw();
     await dates();
-    await panel();
+    await panel(1366,768);
+    await panel(390,844);
     assert.deepEqual(errors,[]);
     assert.deepEqual(app.errors,[]);
   } finally {

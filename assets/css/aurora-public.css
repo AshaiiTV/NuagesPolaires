@@ -6,10 +6,10 @@ html[data-np-design="polar"] body :is(#s-home,#s-first-steps,#s-hrp,#s-login,#s-
   --public-edge:#d7eaff4a;
   --public-pane:linear-gradient(137deg,#223653d9,#091625ed 75%,#15334ae6);
   --public-button:linear-gradient(130deg,#d9e3ff35,transparent 58%,#c3d6fd20),#2e415b7a;
-  --public-accent:radial-gradient(ellipse 42% 95% at 1% 77%,#aa94ff9e,transparent),
-    radial-gradient(ellipse 32% 115% at 10% 12%,#54e6d9cd,transparent),
-    linear-gradient(110deg,#5b92b9dc,#193451be);
-  --public-glow:inset 1px 2px 9px #e1fbff87,inset 0 -3px 11px #87b6ff6b,0 0 11px #81d8ff6e;
+  --public-accent:radial-gradient(ellipse 31% 95% at 1% 97%,#aa94ff55,transparent),
+    radial-gradient(ellipse 27% 115% at 4% 1%,#54e6d957,transparent),
+    linear-gradient(110deg,#30647e,#183653);
+  --public-glow:inset 1px 2px 9px #e1fbff45,inset 0 -3px 11px #87b6ff40,0 0 10px #81d8ff3b;
   --public-sheen:inset 0 0 15px #d6e5ff18,0 6px 24px #0003;
   --public-shadow:0 2px 10px #02091388;
   --public-blur:blur(20px) saturate(120%);
@@ -135,15 +135,15 @@ html[data-np-design="polar"] #s-home .np-public-nav button {
 #s-home .np-public-nav svg { width:clamp(22px,1.66vw,28px);stroke-width:1.32 }
 html[data-np-design="polar"] #s-home .np-public-nav button[aria-current] {
   align-self:flex-start;width:119%;max-width:none!important;
-  background:radial-gradient(ellipse 52% 84% at 2% 46%,#74ffe5b5,#71b9ff38 65%,transparent),
+  background:radial-gradient(ellipse 52% 84% at 2% 46%,#74ffe561,#71b9ff28 65%,transparent),
     linear-gradient(145deg,#8c9bef77,#202f59a3 74%,#798bff7a)!important;
   border:1px solid #e6f4ff85!important;
-  box-shadow:inset 2px 1px 6px #dcfaff9e,inset 0 -7px 15px #8198f25c,0 0 23px #849ffa70;
+  box-shadow:inset 2px 1px 6px #dcfaff60,inset 0 -7px 15px #8198f233,0 0 10px #849ffa36;
   -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
   color:white;font-weight:700;
 }
 #s-home .np-public-nav [aria-current] svg {
-  filter:drop-shadow(0 0 4px #6ef6ff) drop-shadow(0 0 10px #6ef6ff);stroke-width:1.9;
+  filter:drop-shadow(0 0 4px #6ef6ff94);stroke-width:1.9;
 }
 #s-home .np-public-nav [aria-current]:first-child svg { fill:currentColor }
 html[data-np-design="polar"] #s-home .np-public-nav button:not([aria-current]):hover { background:#cae1ff20!important }
@@ -167,7 +167,8 @@ body[data-np-authenticated="true"] #s-home .np-public-nav [aria-current] svg { f
     radial-gradient(ellipse 38% 30% at 84% 39%,#817cd884,transparent),
     linear-gradient(168deg,#071322 9%,#193659 50%,#13263a 61%,#070f18 87%);
 }
-#s-home .np-hero-landscape[hidden],#s-home .np-world-scenery img[hidden] { display:none!important }
+#s-home .np-hero picture { position:absolute;inset:0;pointer-events:none }
+#s-home .np-hero-landscape[hidden],#s-home .np-world-scenery img:is([hidden],:not([src])) { display:none!important }
 #s-home .np-hero-landscape,#s-home .np-hero-shade {
   position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 }
@@ -244,8 +245,6 @@ html[data-np-design="polar"] #s-home .np-start-card {
   position:absolute;inset:0;overflow:hidden;
   background:radial-gradient(ellipse at 68% 32%,var(--cover-light),#0b1c2f 80%);
 }
-html[data-wait-landscape] #s-home .np-cover-world::before,
-html[data-wait-landscape] #s-home .np-world-scenery img { display:none }
 #s-home .np-cover::before {
   content:"";position:absolute;inset:0;
   background:url('../images/portail/relief.svg') center / cover no-repeat;
@@ -266,8 +265,6 @@ html[data-wait-landscape] #s-home .np-world-scenery img { display:none }
   position:relative;inset:auto;width:90%;height:90%;max-height:184px;stroke-width:1.1;
 }
 #s-home .np-cover-world { --cover-light:#435c67;--engraving:#cae2ef }
-#s-home .np-cover-world::before { z-index:1;background:url('../images/nuages-polaires-horizon.jpg') 85% 50% / cover }
-#s-home .np-cover-world::after { z-index:2 }
 #s-home .np-cover-oath { --cover-light:#343d71;--engraving:#e6eeff }
 #s-home .np-cover-community { --cover-light:#51594d;--engraving:#ffdf9a }
 #s-home .np-cover-rules { --cover-light:#27495a;--engraving:#c3edf6 }
@@ -286,9 +283,6 @@ html[data-np-design="polar"] #s-home .np-discover-grid button {
 #s-home .np-discover-grid .np-cover { z-index:-1 }
 #s-home .np-discover-grid .np-cover::after {
   content:"";position:absolute;inset:0;
-  background:linear-gradient(0deg,#020914ea,transparent 80%),linear-gradient(55deg,#02071494,transparent 65%);
-}
-#s-home .np-discover-grid .np-cover:not(.np-cover-world)::after {
   background:linear-gradient(29deg,#061321 2%,transparent 71%);
 }
 #s-home .np-discover-grid strong {
@@ -315,7 +309,8 @@ html[data-np-design="polar"] #s-home :is(.np-start-card,.np-discover-grid button
   font:500 clamp(20px,1.52vw,28px)/1.1 var(--public-title);
   display:block;margin-top:7px;letter-spacing:-.02em;
 }
-#s-home .np-metrics { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px }
+#s-home .np-metrics { display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:18px }
+#s-home .np-metric[hidden] { display:none }
 #s-home .np-metric { display:flex;flex-direction:column;gap:5px;min-width:0 }
 #s-home .np-metric>span:first-child { font:500 clamp(28px,2.1vw,38px)/1 var(--public-title) }
 #s-home .np-metric>span:last-child { font:400 12px/1.5 var(--public-body);color:var(--dim) }
@@ -346,15 +341,13 @@ html[data-np-design="polar"] #s-home :is(.np-start-card,.np-discover-grid button
   margin:26px 0 0;padding:0;border:0;
 }
 #s-home .np-oath-visual { position:relative;display:grid;place-items:center;min-height:320px }
-#s-home .np-oath-visual img { width:min(80%,275px);height:auto;grid-area:1/1;filter:drop-shadow(0 0 34px #8ce2ff75) }
+#s-home .np-oath-visual img { width:min(80%,275px);height:auto;grid-area:1/1;filter:drop-shadow(0 0 14px #8ce2ff35) }
 #s-home .np-oath-orbit { grid-area:1/1;width:min(95%,360px);aspect-ratio:1;border:1px solid var(--public-edge);border-radius:50% }
 #s-home .np-oath-orbit::before {
   content:"";position:absolute;left:50%;top:50%;
   width:min(87%,320px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;
   background:radial-gradient(circle,#a8f3ff12,transparent 68%);
 }
-#s-home .np-oath-visual>span { position:absolute;bottom:0;color:var(--dim);font-size:10px;letter-spacing:.22em }
-#s-home .np-oath-copy>.np-eyebrow { margin-bottom:22px }
 #s-home .np-oath-copy blockquote { margin-bottom:20px }
 html[data-np-design="polar"] #s-home .np-text-link {
   display:inline-flex;align-items:center;justify-content:space-between;gap:24px;
@@ -362,7 +355,7 @@ html[data-np-design="polar"] #s-home .np-text-link {
   border-radius:44px;
 }
 #s-home .np-section.np-invitation { display:block;margin-bottom:0;text-align:center;background:none;border:0;box-shadow:none }
-#s-home .np-invitation>.np-eyebrow { margin-bottom:18px }
+#s-home .np-invitation h2 { text-wrap:balance }
 #s-home .np-invitation p { margin:18px auto 26px;max-width:440px }
 #s-home .np-colophon {
   position:relative;display:flex;align-items:center;justify-content:space-between;
@@ -432,15 +425,14 @@ html[data-np-design="polar"] #s-home .np-colophon button {
   #s-home .np-community { padding:22px 18px }
   #s-home .np-community>div:first-child { display:block }
   #s-home .np-community-title>span:last-child { margin-top:8px }
-  #s-home .np-metrics { grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 12px }
+  #s-home .np-metrics { grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 12px }
   #s-home .np-section { display:block;margin-bottom:34px;padding:32px 22px }
   #s-home .np-section-label { margin-bottom:32px }
   #s-home .np-story-marginal { font-size:21px;margin:24px 0 30px }
   #s-home .np-story-text .np-story-end,#s-home .np-oath-copy blockquote { font-size:23px }
-  #s-home .np-oath-visual { min-height:0;margin-bottom:42px;padding-bottom:38px }
+  #s-home .np-oath-visual { min-height:0;margin-bottom:28px }
   #s-home .np-oath-visual img { width:170px }
   #s-home .np-oath-orbit { width:210px }
-  #s-home .np-oath-visual>span { font-size:9px }
   #s-home .np-colophon { padding-bottom:calc(110px + env(safe-area-inset-bottom)) }
 }
 @media(max-width:620px) {
@@ -610,6 +602,7 @@ html[data-np-design="polar"] body :is(#s-login,#s-register,#s-reset,#s-pending,#
 html[data-np-design="polar"] body :is(#s-login,#s-register,#s-reset,#s-pending,#s-hrp) .btn {
   border-color:#d5faffb0!important;background:var(--public-accent)!important;box-shadow:var(--public-glow)!important;
 }
+html[data-np-design="polar"] body #s-hrp .hrp-actions .btn { box-shadow:none!important }
 html[data-np-design="polar"] body :is(#s-login,#s-register,#s-reset,#s-pending,#s-hrp) .btn span {
   color:inherit!important;font:inherit!important;letter-spacing:inherit!important;text-transform:inherit!important;
 }
@@ -634,8 +627,30 @@ html[data-np-design="polar"] body #s-register form input[aria-invalid="true"] { 
 #s-pending .login-card h2 { font:500 32px/1.1 var(--public-title);margin:0 0 22px }
 #s-hrp .hrp-shell { max-width:1080px;padding-block:22px 22px }
 #s-hrp .np-rules-nav {
-  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 12px;
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px 12px;
   margin:0 auto 10px;font:500 14px/1.4 var(--public-body);color:var(--text);
+}
+html[data-np-design="polar"] #s-hrp #hrp-next {
+  padding:6px 14px;min-height:44px;background:var(--public-button);border:1px solid var(--public-edge);
+  color:var(--text);border-radius:14px;cursor:pointer;font:600 14px/1.3 var(--public-body);
+}
+#s-hrp #hrp-next:focus-visible,#np-access-help summary:focus-visible { outline:2px solid var(--public-focus);outline-offset:2px }
+#s-hrp #hrp-content .rules-essentials ul { margin:6px 0 0;padding-left:1.2em }
+#s-hrp #hrp-content .rules-essentials li { margin:0;line-height:1.5 }
+@media(max-width:640px) {
+  #s-hrp .np-rules-nav { grid-template-columns:minmax(0,1fr) auto;gap:6px }
+  #s-hrp .np-rules-nav label { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%) }
+  html[data-np-design="polar"] #s-hrp #hrp-next { font-size:13px;padding:5px 9px }
+  html[data-np-design="polar"] body #s-hrp .np-rules-nav select { min-width:0;text-overflow:ellipsis }
+}
+@media(max-width:760px) {
+  html[data-np-design="polar"] body .premium-doc-rules .rsec :is(table,tbody,tr,td) {
+    display:block!important;width:100%!important;min-width:0!important;white-space:normal!important;
+    overflow-wrap:anywhere;line-height:1.5;
+  }
+  .premium-doc-rules .rtbl thead { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%) }
+  .premium-doc-rules .rsec table tr { margin-bottom:12px }
+  .premium-doc-rules .rsec .rtbl td:nth-child(3)::before { content:"Infractions typiques · ";font-weight:700 }
 }
 html[data-np-design="polar"] body #s-hrp .np-rules-nav select {
   width:100%;min-height:44px;font:500 16px/1.4 var(--public-body);appearance:auto!important;
@@ -675,6 +690,8 @@ html[data-np-design="polar"] body :is(#np-access-help,#np-signout) {
 #np-access-help #help-title,#np-signout #signout-title { font:500 32px/1.1 var(--public-title);margin:0 0 14px }
 #np-access-help :is(#help-title,#help-result):focus-visible { outline:2px solid var(--public-focus);outline-offset:3px }
 #np-access-help #help-contact { font-size:13px;color:var(--dim);margin-top:8px }
+#np-access-help #help-forgotten { font-size:14px }
+#np-access-help #help-forgotten summary { cursor:pointer;color:var(--glacier);padding:11px 0 }
 #np-access-help #help-result:not(:empty) { color:var(--glacier);margin-top:12px }
 #np-access-help label { display:block;margin:14px 0 6px }
 html[data-np-design="polar"] body :is(#np-access-help,#np-signout) :is(input,button) {
@@ -725,6 +742,9 @@ html[data-np-design="polar"] #s-first-steps .np-steps-button {
 }
 html[data-np-design="polar"] #s-first-steps .np-steps-button.is-primary {
   background:var(--public-accent)!important;color:var(--text)!important;box-shadow:var(--public-glow)!important;
+}
+html[data-np-design="polar"] #s-first-steps [data-onboarding-state="guest"] .np-steps-button {
+  justify-content:center;text-align:center;text-wrap:balance;gap:8px;
 }
 html[data-np-design="polar"] #s-first-steps .np-steps-button:hover { border-color:var(--public-focus)!important;color:var(--text)!important }
 #s-first-steps .np-steps-step p,#s-first-steps .np-steps-cards p,#s-first-steps .np-steps-faq details p,#s-first-steps .np-steps-status p:not(.np-steps-eyebrow) { font-size:14px }

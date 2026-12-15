@@ -159,10 +159,10 @@ html[data-np-design] body #s-app #main-tabs :is(.nav-dropdown-btn,.au-nav-btn):h
 html[data-np-design] body #s-app #main-tabs :is(.nav-dropdown-btn.open,.au-nav-btn.active,.nav-dropdown-btn.has-active:not(:where(#main-tabs:has(.au-nav-btn.active) *))) {
   background:radial-gradient(ellipse 52% 84% at 2% 46%,#74ffe5b5,#71b9ff38 65%,transparent),linear-gradient(145deg,#8c9bef77,#202f59a3 74%,#798bff7a)!important;
   border:1px solid #e6f4ff85!important; align-self:flex-start; width:117%!important;
-  box-shadow:inset 2px 1px 6px #dcfaff9e,inset 0 -7px 15px #8198f25c,0 0 23px #849ffa70!important;
+  box-shadow:inset 1px 1px 5px #dcfaff72,inset 0 -6px 12px #8198f242,0 0 10px #849ffa55!important;
   font-weight:700!important;
 }
-#main-tabs :is(.active,.open) > svg.au-icon{filter:drop-shadow(0 0 4px #6ef6ff) drop-shadow(0 0 10px #6ef6ff);stroke-width:1.8}
+#main-tabs :is(.active,.open) > svg.au-icon{filter:drop-shadow(0 0 4px #6ef6ff);stroke-width:1.8}
 #main-tabs [data-app-tab=accueil].active svg{fill:white}
 #s-app #main-tabs #hdr-settings-btn {margin-top:3svh}
 #main-tabs #hdr-settings-btn:before{content:'';position:absolute;top:-1.35svh;width:50%;height:1px;background:var(--au-edge)}
@@ -289,7 +289,7 @@ html[data-np-design] body[data-theme-tone="light"].tab-popup-open #s-app .app-he
   html[data-np-design] body #s-app .app-header .np-app-wordmark{font-size:8px!important;letter-spacing:.1em!important}
 }
 @media(prefers-reduced-motion:reduce) {
-  #s-app .au-art::before, #s-app :is(.au-icon,.au-tile,.au-spot,.au-round,.au-primary,#mobile-drawer) {transition:none!important}
+  #s-app :is(.au-icon,.au-tile,.au-spot,.au-round,.au-primary,#mobile-drawer) {transition:none!important}
 }
 html[data-np-design] body[data-np-authenticated] #s-app.screen.active .app-header {
   background:transparent!important; border:0!important;

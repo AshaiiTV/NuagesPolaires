@@ -6,11 +6,13 @@
   const form = field('form'), result = field('result'), submit = field('submit');
   const pseudo = field('pseudo'), discord = field('discord');
   let turn = 0;
+  let opener = null;
 
   document.addEventListener('click', event => {
     const trigger = event.target.closest('[data-np-help]');
     if (!trigger || dialog.open) return;
     const access = trigger.dataset.npHelp === 'access';
+    opener = trigger;
     window.NPPortal?.openingHelp(trigger);
     // Un retour suivi immédiatement de « Suivant » peut précéder l'événement close.
     turn++;
@@ -21,9 +23,13 @@
       : 'Le jeu se déroule sur invitation. Tu peux contacter l’équipe ici, même sans compte sur le Compagnon.';
     field('close').textContent = access ? 'Retour à la connexion' : 'Retour';
     field('account').hidden = pseudo.disabled = !access;
+    field('forgotten').open = false;
     pseudo.value = access ? document.getElementById('login-id').value.trim() : '';
     form.hidden = submit.disabled = pseudo.readOnly = discord.readOnly = false;
     result.textContent = '';
+    // Record the correct native return target even on browsers that don't
+    // focus a tapped button. The close event can run after the next keypress.
+    trigger.focus({preventScroll:true});
     dialog.showModal();
     field('title').focus();
     dialog.scrollTop = 0;
@@ -34,6 +40,9 @@
     turn++;
     form.reset();
     result.textContent = '';
+    if ((document.activeElement === document.body || dialog.contains(document.activeElement)) &&
+        opener?.isConnected && opener.getClientRects().length) opener.focus({preventScroll:true});
+    opener = null;
   });
   function invalid(input, message) {
     result.textContent = message;

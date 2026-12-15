@@ -42,7 +42,7 @@ async function home(page, app) {
     assert.equal(await page.inputValue('#login-pass'), '');
     assert.ok(await card.evaluate(el => document.activeElement === el));
   }
-  await page.locator('#s-home [data-np-help]').tap();
+  await page.locator('#np-communaute [data-np-help]').tap();
   assert.equal(await canRestore(page), false);
   await page.goBack();
   await page.locator('#np-access-help').waitFor({ state: 'hidden' });

@@ -313,25 +313,19 @@
 
   window.bCard = function(b,staff){
     _beastAdminNormalizeMeta(b);
+    if(!staff || !can('manage_beasts')) return NPLibrary.beastCard(b);
     var usage=_beastUsageFor(b.id), completeness=_beastCompleteness(b);
     var col=(window.cBehaviorColor?window.cBehaviorColor(b.beh||b.behavior||b.comportement):'var(--glacier)');
     var lbl=(window.cBehaviorLabel?window.cBehaviorLabel(b.beh||b.behavior||b.comportement):String((b.beh||b.behavior||b.comportement)||'').replace(/^./,function(m){return m.toUpperCase();}));
     var canEdit=staff&&can('manage_beasts');
     var canDel=staff&&can('delete_beast');
-    var isPublicView=!canEdit;
     var _imgSrc=(typeof _normalizeImageDataUrl==='function'?_normalizeImageDataUrl(b.img):String(b.img||'').trim());
     var placeholder='<div class="bimg-ph" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;"><div style="font-family:var(--fd);font-size:28px;color:var(--faint);letter-spacing:2px;">'+esc(String((b.nom||'C').charAt(0).toUpperCase()))+'</div><div style="font-family:var(--fd);font-size:7px;letter-spacing:3px;color:var(--faint);opacity:.6;">'+esc(String((b.sub||'Créature').split(' — ')[0]).toUpperCase())+'</div></div>';
     var img=_imgSrc ? '<img src="'+esc(_imgSrc)+'" alt="" class="bimg" onerror="this.remove();">' : '';
-    if(isPublicView && String(b.nom||'').trim().toLowerCase()==='loup'){
-      placeholder='<div class="au-wolf" aria-hidden="true"></div>';
-    }
     var mediaInner=_imgSrc ? img : placeholder;
     var media = canEdit
       ? '<div class="bimg-wrap" onclick="openBeastImgCrop(\''+jsesc(b.id)+'\')" title="Importer / recadrer une image">'+mediaInner+'<div class="bimg-edit-ov">✎</div></div>'
       : mediaInner;
-    if(isPublicView){
-      return '<div class="bcrd">'+media+'<div class="bbody"><div class="bnm">'+esc(b.nom)+'</div><div class="bsub">'+esc(b.sub||'')+'</div><div style="display:flex;align-items:center;gap:8px;margin-bottom:7px;">'+(lbl?window.cBehaviorTag(b.beh,{fontSize:8,padding:'2px 8px',letterSpacing:'1.5px',radius:'2px'}):'')+'<span style="color:var(--faint);font-size:10px;">Niv. '+esc(String(b.niv||1))+'</span></div><div class="bdesc">'+esc(_beastExtendedDesc(b)||b.desc||'')+'</div><table class="btbl"><tbody><tr><td>PV</td><td style="color:var(--green);font-family:var(--fm)">'+esc(String(b.pv||0))+'</td><td>EP</td><td style="color:var(--gold);font-family:var(--fm)">'+esc(String(b.ep||0))+'</td></tr><tr><td colspan="2">Frappe</td><td colspan="2" style="font-family:var(--fm);font-size:13px">'+esc(String(b.frappe||''))+'</td></tr></tbody></table><div class="bcomp"><span class="bclbl">COMPÉTENCE</span>'+esc(b.comp||'')+'</div><div class="bdrop"><span>BUTIN</span>'+esc(b.drops||'')+'</div><div class="bdrop"><span>DROP GEMME (D100)</span>'+esc(b.gem||'')+'</div></div></div>';
-    }
     var editBtn = canEdit ? '<button class="btn btn-sm" onclick="openEditBeast(\''+jsesc(b.id)+'\')"><span>Éditer</span></button>' : '';
     var quickBtns = canEdit ? '<button class="btn btn-sm btn-grn" onclick="bestiaryAddToCombat(\''+jsesc(b.id)+'\',1)"><span>+ Combat</span></button>' : '';
     var moreActions = canEdit ? '<details class="beast-card-more"><summary>Plus</summary><div><button class="btn btn-sm" onclick="previewBeastAdmin(\''+jsesc(b.id)+'\')"><span>Aperçu</span></button><button class="btn btn-sm" onclick="duplicateBeast(\''+jsesc(b.id)+'\')"><span>Dupliquer</span></button><button class="btn btn-sm" onclick="beastExportJson(\''+jsesc(b.id)+'\')"><span>JSON</span></button><button class="btn btn-sm" onclick="toggleBeastArchived(\''+jsesc(b.id)+'\')"><span>'+(b.archived?'Restaurer':'Archiver')+'</span></button>'+(canDel?'<button class="btn btn-sm btn-red" onclick="delBeast(\''+jsesc(b.id)+'\')"><span>Purger</span></button>':'')+'</div></details>' : '';

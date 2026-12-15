@@ -7,6 +7,22 @@
   var depths = home && home.querySelector('.np-world-depths');
   if (!home || !hero || !depths) return;
 
+  // Le décor couvre tout le bas de la page. Sa boîte commence au niveau des
+  // raccourcis, bien avant le texte illustré, d’où une sonde sur les chapitres.
+  var scenery = depths.querySelector('.np-world-scenery img[data-src]');
+  if (scenery) {
+    if ('IntersectionObserver' in window) {
+      var nearby = new IntersectionObserver(function (entries) {
+        if (!entries.some(function (entry) { return entry.isIntersecting; })) return;
+        nearby.disconnect();
+        scenery.src = scenery.dataset.src;
+      }, { rootMargin: '100px 0px' });
+      depths.querySelectorAll('.np-section').forEach(function (section) { nearby.observe(section); });
+    } else {
+      scenery.src = scenery.dataset.src;
+    }
+  }
+
   var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   var narrowViewport = window.matchMedia('(max-width: 760px)');
   var rail = Array.from(home.querySelectorAll('.np-public-nav [data-public-section]'));

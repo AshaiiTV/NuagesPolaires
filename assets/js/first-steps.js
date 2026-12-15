@@ -34,12 +34,12 @@
   function statusCopy(current) {
     if (current.kind === 'pending') return {
       label: 'Compte créé · liaison à venir',
-      title: 'Ton histoire peut déjà prendre forme.',
-      text: 'Ton compte est bien enregistré. Un administrateur doit maintenant le lier à ton personnage. Transmets-lui ton pseudo de compte sur le serveur Discord ; tu peux déjà lire l’univers, les règles et les serments.',
+      title: 'Comment faire lier ta fiche ?',
+      text: 'Ton compte est enregistré. Un administrateur doit maintenant le lier à ton personnage. Transmets-lui ton pseudo de compte sur Discord. En attendant, tu peux explorer l’univers, les règles et les Serments.',
       action: 'serments', actionLabel: 'Découvrir les serments'
     };
     if (current.kind === 'linked') return {
-      label: 'Personnage lié', title: current.name + ', la suite t’appartient.',
+      label: 'Personnage lié', title: current.name + ', ta fiche est prête.',
       text: 'Ta fiche est disponible. Retrouve ton serment, ton équipement et ton journal, puis consulte les événements pour préparer la prochaine aventure.',
       action: 'character', actionLabel: 'Ouvrir mon personnage'
     };
@@ -56,7 +56,7 @@
     return {
       label: 'Bienvenue dans Nuages Polaires', title: 'Où joue-t-on ?',
       text: 'Nuages Polaires se joue en roleplay textuel sur Discord. Le Compagnon réunit les règles, ta fiche et tes rendez-vous.',
-      action: 'register', actionLabel: 'Lire le règlement et m’inscrire'
+      action: 'register', actionLabel: 'J’ai déjà une invitation · M’inscrire'
     };
   }
 
@@ -67,14 +67,16 @@
     if (current.kind === 'pending' && current.pseudo) html += '<p class="np-steps-account">Pseudo à transmettre : <strong>' + escapeText(current.pseudo) + '</strong></p>';
     if (current.kind === 'pending' && !compact) html += '<p class="np-steps-note">Après la confirmation de l’administrateur, recharge la page pour retrouver ta fiche.</p>';
     html += '</div><div class="np-steps-actions">';
-    html += compact ? button('Consulter les premiers pas', 'guide', true) : button(copy.actionLabel, copy.action, true);
+    if (compact) html += button('Consulter les premiers pas', 'guide', true);
+    else if (current.kind === 'guest') html += inviteButton(true) + button(copy.actionLabel, copy.action);
+    else html += button(copy.actionLabel, copy.action, true);
     if (current.kind === 'pending' && !compact) html += button('La liaison est faite ? Recharger', 'reload');
     if (!compact && current.kind === 'pending') html += inviteButton();
     return html + '</div></section>';
   }
 
-  function inviteButton() {
-    return '<button type="button" class="np-steps-button" data-np-help="invite" aria-haspopup="dialog">Demander une invitation Discord</button>';
+  function inviteButton(primary) {
+    return '<button type="button" class="np-steps-button' + (primary ? ' is-primary' : '') + '" data-np-help="invite" aria-haspopup="dialog">Demander une invitation Discord</button>';
   }
 
   function step(number, title, description, action) {
@@ -100,7 +102,7 @@
       html += step(1, 'Découvrir le cadre', 'Lis le règlement HRP et le système de jeu. Le synopsis et les serments t’aident à imaginer un personnage qui trouve sa place dans un monde où les constructions ont presque toutes disparu.', button('Lire le règlement HRP', 'rules') + button('Comprendre le système de jeu', 'system'));
       html += step(2, 'Créer ton compte', 'L’inscription vient après la lecture du règlement. Ton compte te permet de te connecter au site ; il ne crée pas automatiquement ta fiche de personnage.', button('Consulter mon compte', 'account'));
     } else {
-      html += step(1, 'Rejoindre le serveur', 'Le serveur Discord se rejoint sur invitation. Tu peux en demander une à l’équipe dès maintenant, même sans compte sur le Compagnon.', '<div class="np-steps-actions">' + inviteButton() + '</div>');
+      html += step(1, 'Rejoindre le serveur', 'Avec le lien de ton parrain ou celui envoyé par l’équipe, rejoins le serveur Discord. Tu peux demander une invitation sans compte sur le Compagnon.');
       html += step(2, 'Créer ton compte', 'Lis le règlement hors roleplay (HRP) puis choisis ton pseudo. Ce compte te permettra de retrouver ta fiche et ton journal sur le site.', button('Lire le règlement HRP', 'rules') + button('J’ai déjà un compte', 'login'));
     }
     html += step(3, 'Faire lier ton personnage', 'Échange avec un administrateur sur le serveur Discord et communique ton pseudo de compte. L’administrateur réalise la liaison avec ta fiche. Une fois la liaison confirmée, recharge le site.', current.kind === 'linked' ? button('Retrouver ma fiche', 'character') : '');

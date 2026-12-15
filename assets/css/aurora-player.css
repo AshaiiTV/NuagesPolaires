@@ -29,9 +29,8 @@ html[data-np-design] #s-app #app-root :is(#fiche,#profil,#evenements,#archives) 
 
 /* Identity and progress share the left column. Only the original bars are
    rendered, so changing a theme or updating stats never duplicates a value. */
-html[data-np-design] #s-app #fiche > .tab-popup-close { top: 0; right: 0 }
 html[data-np-design] #s-app #fiche .np-sheet-back {
-  display: inline-flex; gap: 12px; align-items: center;
+  display: inline-flex; gap: 10px; align-items: center; min-height:44px;
   font: 600 14px/1.5 var(--au-sans); color: var(--tm-text);
   padding: 0; background: none !important; border: 0 !important; box-shadow: none !important; cursor: pointer;
 }
@@ -193,7 +192,6 @@ html[data-np-design] #s-app #fiche:has(#p-av > .savph) #p-nom { font-size: clamp
   html[data-np-design] #s-app #fiche #p-cls { font-size: 10px; }
   html[data-np-design] #s-app #fiche #p-nom { font-size: clamp(48px,15vw,68px) !important; margin-bottom: 14px; }
   html[data-np-design] #s-app #fiche .np-sheet-label { font-size: 13px; }
-  html[data-np-design] #s-app #fiche .np-sheet-experience .np-sheet-label { font-size: 12px; }
   html[data-np-design] #s-app #fiche .np-sheet-nav { gap: 0; padding-block: 0; grid-template-columns: minmax(0,1fr); }
   html[data-np-design] #s-app #fiche .np-sheet-nav > div { padding-block: 12px 18px; }
   html[data-np-design] #s-app #fiche .np-sheet-nav > div + div { border-left: 0; border-top: 1px solid var(--tm-border); }
@@ -282,21 +280,26 @@ html[data-np-design] #s-app #app-root #evenements .np-agenda-attendance-heading 
 }
 html[data-np-design] #s-app #app-root #evenements .np-agenda-attendance-heading strong span { font-size: 13px; }
 html[data-np-design] #s-app #app-root #evenements :is(.np-agenda-state,.np-agenda-month,.np-agenda-weekday) { font-size: 12px; }
-html[data-np-design] #s-app #app-root #evenements .np-agenda-card { --scene: 50% 99.5%; }
-html[data-np-design] #s-app #app-root #evenements .np-agenda-type-exploration { --scene: 8% 0.5%; }
-html[data-np-design] #s-app #app-root #evenements .np-agenda-type-combat { --scene: 92% 50%; }
-html[data-np-design] #s-app #app-root #evenements .np-agenda-type-social { --scene: 8% 50%; }
-html[data-np-design] #s-app #app-root #evenements .np-agenda-type-evenement { --scene: 50% 50%; }
 html[data-np-design] #s-app #app-root #evenements .np-agenda-date {
   min-height: 180px; justify-content: flex-end; padding-top: 24px;
   border: 1px solid var(--au-edge); border-radius: 15px; overflow: hidden;
   color: var(--au-photo); text-shadow: 0 2px 6px #051120, 0 3px 26px #011025;
-  background: linear-gradient(180deg,#0713244f,#041021a8 40%,#030f1fee), var(--au-art) var(--scene)/auto 309% no-repeat;
+  background: linear-gradient(180deg,#07132469,#041021ad 40%,#030f1fee), #142c40 url('../images/carte-col.svg') 32% 42% / cover no-repeat;
 }
 html[data-np-design] #s-app #app-root #evenements .np-agenda-date::before { display:none; }
 html[data-np-design] #s-app #app-root #evenements .np-agenda-date > :is(strong,span,time) { color: inherit; }
 html[data-np-design] #s-app #app-root #evenements .np-agenda-date time { border-color: var(--au-edge); font-size: 13px; }
 html[data-np-design] #s-app #app-root #evenements .np-agenda-hidden { border-style: dashed; }
+html[data-np-design] #s-app #app-root #evenements .np-agenda-card {scroll-margin-block-start:18px}
+html[data-np-design] #s-app #app-root #evenements .np-agenda-places {
+  margin:0;font:600 13px/1.45 var(--au-sans);color:var(--tm-text-soft)
+}
+html[data-np-design] #s-app #app-root #evenements .np-agenda-saved {
+  font:700 14px/1.4 var(--au-sans);color:var(--tm-link)
+}
+html[data-np-design] #s-app #app-root #evenements .np-agenda-state-joined::before {
+  content:"✓";background:none;width:auto;height:auto;color:var(--tm-link)
+}
 html[data-np-design] #s-app #app-root #evenements .np-agenda-type > span { display: none; }
 html[data-np-design] #s-app #app-root #evenements .np-agenda-type::before {
   content: ''; display: inline-block; vertical-align: middle; width: 7px; height: 7px; margin: 0 7px 2px 0;
@@ -325,7 +328,7 @@ html[data-np-design] #s-app #app-root #evenements .np-agenda-actions { justify-c
 }
 @media(max-width:360px) {
   html[data-np-design] #s-app #app-root #evenements .np-agenda-card { grid-template-columns: 84px minmax(0,1fr); gap: 12px; }
-  html[data-np-design] #s-app #app-root #evenements .np-agenda-meta { overflow-wrap: anywhere; min-width: 0; }
+  html[data-np-design] #s-app #app-root #evenements .np-agenda-meta { overflow-wrap: anywhere; min-width: 0; margin-bottom:0; }
   html[data-np-design] #s-app #app-root #evenements .np-agenda-state { overflow-wrap: anywhere; max-width: 100%; }
 }
 
@@ -342,6 +345,19 @@ html[data-np-design] #s-app #app-root #archives .np-archive-detail header {
 html[data-np-design] #s-app #app-root #archives .np-archive-detail { scroll-margin-block-start: 20px; }
 
 /* Journal and inventory. Keep recovery actions next to the affected entry. */
+html[data-np-design]:has(#s-app.active #np-sheet-stories:focus) {scroll-padding-top:0}
+html[data-np-design] #s-app #fiche #np-sheet-stories {scroll-margin-block-start:0}
+html[data-np-design] #s-app #fiche #np-sheet-inventory {align-items:start;scroll-margin-block-start:16px}
+/* A single item needs one row, not a row of tiles and a category heading. */
+#s-app #fiche #p-inv-c:has(.isec:only-child .iitm:only-child),
+#s-app #fiche #p-inv-c .isec:only-child:has(.iitm:only-child) {padding:0;margin:0}
+#s-app #fiche #p-inv-c .isec:only-child:has(.iitm:only-child) .iset {display:none}
+#s-app #fiche #p-inv-c .isec:only-child .igrd:has(.iitm:only-child) {grid-template-columns: minmax(0,1fr)}
+#s-app #fiche #p-inv-c .isec:only-child .iitm:only-child {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px
+}
+#s-app #fiche #p-inv-c .isec:only-child .iitm:only-child .iiqty {grid-area:1/2/3/3;margin:0;font-size:15px}
+#s-app #fiche #p-inv-c .isec:only-child .iitm:only-child .iitype {margin:0}
 html[data-np-design] #s-app #fiche .np-sheet-stories-grid:has(#p-combat-hist-content > p:only-child),
 html[data-np-design] #s-app #fiche .np-sheet-stories-grid:has(#journal-compare[open]) {
   grid-template-columns:minmax(0,1fr);
@@ -353,7 +369,15 @@ html[data-np-design] #s-app #fiche .np-sheet-stories-grid:has(#journal-compare[o
 }
 #np-item-review strong {color:var(--tm-text);font-size:14px}
 #s-app #fiche #p-hist-filters button { min-height:36px;font-size:12px!important;font-family:var(--au-sans)!important;letter-spacing:normal!important }
-#s-app #fiche #p-journal-fiche-content {max-width:none;min-width:0}
+#s-app #fiche #p-journal-fiche-content {min-width:0;max-width:72ch;margin-inline:auto;font-size:16px}
+#s-app #fiche #journal-privacy {margin:0 0 12px;font-size:14px;line-height:1.5;color:var(--tm-text-soft)}
+html[data-np-design] #s-app #fiche #journal-fiche-text {font-size:16px!important;line-height:1.6}
+#s-app #fiche #journal-draft-label {display:none}
+#s-app #fiche #p-journal-fiche-content:has(#journal-compare[open]) #journal-draft-label {
+  display:block;margin:0 0 8px;font:700 14px/1.5 var(--au-sans);color:var(--tm-link)
+}
+#s-app #fiche #journal-remote-label {font:700 14px/1.5 var(--au-sans);color:var(--tm-text)}
+#s-app #fiche #journal-remote mark {background:color-mix(in srgb,var(--tm-link) 20%,transparent);color:var(--tm-text)}
 #s-app #fiche #journal-feedback {display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:8px;flex-wrap:wrap}
 #s-app #fiche #journal-status {margin:0; flex:1 1 14em;font-size:14px}
 #s-app #fiche #journal-status:is([data-kind="conflict"],[data-kind="warning"]):not(:empty) {
@@ -376,20 +400,26 @@ html[data-np-design] #s-app #fiche #p-journal-fiche :is(.journal-retry,#journal-
 #s-app #fiche #journal-compare summary {font-size:16px;font-weight:600;min-height:44px}
 @media(min-width:970px){
   #s-app #fiche #p-journal-fiche-content:has(#journal-compare[open]) {
-    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;
-    grid-template-areas:"status status" "draft comparison" "count comparison" "actions comparison" "privacy privacy";
-    grid-template-rows:auto auto auto 1fr auto;
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;max-width:none;
+    grid-template-areas:"privacy privacy" "status status" "label comparison" "draft comparison" "count comparison" "actions comparison";
+    grid-template-rows:auto auto auto auto auto 1fr;
   }
   #p-journal-fiche-content:has(#journal-compare[open]) #journal-feedback {grid-area:status;margin:0 0 14px}
   #journal-compare[open] {grid-area:comparison;min-width:0;padding:0 16px 16px;border:1px solid var(--tm-border-strong);border-radius:16px}
   #s-app #fiche #journal-compare[open] summary {padding-bottom:4px}
   #journal-compare[open] #journal-remote {max-height:17rem}
+  #journal-draft-label {grid-area:label}
   #journal-fiche-text {grid-area:draft}
   #journal-length {grid-area:count}
   #journal-actions {grid-area:actions;align-self:start}
   #journal-privacy {grid-area:privacy}
 }
 @media(max-width:760px){
+  html[data-np-design] #s-app #fiche #np-sheet-stories {padding-top:16px!important}
+  html[data-np-design] #s-app #fiche #np-sheet-stories .np-sheet-section-heading {margin-bottom:10px}
+  html[data-np-design] #s-app #fiche #np-sheet-stories .np-sheet-section-heading p {display:none}
+  html[data-np-design] #s-app #fiche #np-sheet-stories-title {margin:0}
+  html[data-np-design] #s-app #fiche #np-sheet-inventory .frow .flbl {font-size:13px!important}
   html[data-np-design] #s-app #fiche #journal-fiche-text {min-height:155px!important;height:clamp(155px,24svh,240px);font-size:16px!important}
   html[data-np-design] #s-app #fiche #p-journal-fiche-content:has(#journal-compare[open]) #journal-fiche-text {height:133px;min-height:122px!important}
   #s-app #fiche #journal-feedback {gap:8px}

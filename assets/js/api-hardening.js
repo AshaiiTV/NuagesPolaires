@@ -56,6 +56,11 @@
   line-height:1.35;
 }
 #${BANNER_ID}.show{display:flex;}
+body:has(.screen.active:not(#s-app)) #${BANNER_ID}{
+  position:relative;inset:auto;transform:none;margin:0 auto;
+  z-index:auto;border-radius:0 0 14px 14px;box-shadow:none;
+}
+#${BANNER_ID}.ok [data-api-action="retry"]{display:none;}
 #${BANNER_ID}.bad{
   border-color:rgba(227,76,98,.26);
   background:linear-gradient(135deg,rgba(42,9,16,.95),rgba(18,6,9,.95));
@@ -83,7 +88,7 @@
   border:1px solid rgba(255,255,255,.14);
   background:rgba(255,255,255,.07);
   color:inherit;
-  font-weight:850;
+  font:700 13px/1.3 var(--fb,sans-serif);
   cursor:pointer;
 }
 #${TOAST_ID}{
@@ -113,9 +118,12 @@
 .np-api-toast.ok{border-color:rgba(82,210,122,.20);color:#dcffe7;}
 @keyframes npApiToastIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @media(max-width:640px){
-  #${BANNER_ID}{top:8px;font-size:12px;padding:9px 10px;}
+  #${BANNER_ID}{top:8px;font-size:13px;padding:9px 10px;flex-wrap:wrap;gap:7px;}
   #${TOAST_ID}{right:8px;top:62px;width:calc(100vw - 16px);}
-  .np-api-banner-actions{display:none;}
+  .np-api-banner-actions{margin-left:auto;}
+  .np-api-banner-btn{min-height:44px;min-width:44px;}
+  #${BANNER_ID} [data-api-action="diag"]{display:none;}
+  #${BANNER_ID}:not(.ok) .np-api-banner-text{flex-basis:calc(100% - 24px);}
 }
     `;
     var st = document.createElement('style');
@@ -173,8 +181,8 @@
       '<span class="np-api-banner-text"></span>',
       '<span class="np-api-banner-actions">',
         '<button class="np-api-banner-btn" type="button" data-api-action="retry">Réessayer</button>',
-        '<button class="np-api-banner-btn" type="button" data-api-action="diag">Diag</button>',
-        '<button class="np-api-banner-btn" type="button" data-api-action="hide">×</button>',
+        '<button class="np-api-banner-btn" type="button" data-api-action="diag">Diagnostic</button>',
+        '<button class="np-api-banner-btn" type="button" data-api-action="hide" aria-label="Fermer le message">×</button>',
       '</span>'
     ].join('');
     banner.addEventListener('click', function(e){
@@ -185,7 +193,7 @@
         try{
           btn.disabled = true;
           btn.textContent = 'Vérification…';
-          hideBanner();
+          banner.querySelector('.np-api-banner-text').textContent = 'Vérification de la connexion…';
         }catch(_e){}
         checkServices(true).finally(function(){
           try{
@@ -202,7 +210,7 @@
       }
       if(action === 'hide') hideBanner();
     });
-    document.body.appendChild(banner);
+    document.body.prepend(banner);
     return banner;
   }
 
@@ -409,7 +417,7 @@
 
   async function checkServices(manual){
     STATE.lastCheckAt = Date.now();
-    if(manual) toast('Vérification des services…', 'warn', 2200);
+    if(manual && !document.getElementById(BANNER_ID)?.classList.contains('show')) toast('Vérification des services…', 'warn', 2200);
 
     // v274: before login, stay passive. Do not call auth verify/session-like endpoints
     // automatically because they can clear cookies or pollute the login flow.
@@ -438,6 +446,19 @@
       }
     }else{
       STATE.auth = 'idle';
+    }
+
+    // Un ping positif ne met pas à jour les compteurs d'une arrivée hors ligne.
+    // Ne jamais réémettre une action de compte ou une demande d'invitation.
+    if(manual && STATE.db==='ok' && window._dbOffline && !window.CU &&
+       document.querySelector('#s-home.active') && typeof window._loadPublicBundle==='function'){
+      var generation = apiSessionGeneration();
+      try{
+        await window._loadPublicBundle();
+        if(!apiSessionIsStale(generation)) window.updateHomeCounters?.();
+      }catch(err){
+        if(!apiSessionIsStale(generation)) handleFailure('db',0,err.message,true);
+      }
     }
 
     if(STATE.db === 'ok' && (STATE.auth === 'ok' || STATE.auth === 'warn' || STATE.auth === 'idle')){

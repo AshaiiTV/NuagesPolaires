@@ -13,7 +13,7 @@
 #s-home .np-world-scenery {
   position:absolute;inset:30px 0 -120px;z-index:-2;pointer-events:none;
   transform:translate3d(0,var(--np-depth-shift),0);
-  mask-image:linear-gradient(transparent,#000 440px,#000 calc(100% - 340px),transparent calc(100% - 80px));
+  mask-image:linear-gradient(transparent 340px,#000 710px,#000 calc(100% - 340px),transparent calc(100% - 80px));
 }
 #s-home .np-world-scenery img {
   display:block;width:100%;height:100%;object-fit:cover;object-position:center;
@@ -23,7 +23,7 @@
   background:color-mix(in srgb,var(--bg) 42%,transparent);
 }
 #s-home .np-world-mist {
-  position:absolute;inset:0 -12%;z-index:-1;pointer-events:none;opacity:.55;
+  position:absolute;inset:0 -12%;z-index:-1;pointer-events:none;opacity:.28;
   background:radial-gradient(ellipse 65% 8% at 68% 18%,#859dff35,transparent 75%),radial-gradient(ellipse 70% 10% at 20% 52%,#a7d1c821,transparent 75%),radial-gradient(ellipse 45% 7% at 80% 78%,#a7d1c814,transparent 75%);
   transform:translate3d(0,var(--np-mist-shift),0);
 }
@@ -41,7 +41,10 @@ body[data-np-authenticated="true"][data-theme-engine] #s-home .np-world-scenery:
   background:color-mix(in srgb,var(--tm-bg) 76%,transparent);
 }
 @media(max-width:760px) {
-  #s-home .np-world-scenery { inset:-90px -36% -90px }
+  #s-home .np-world-scenery {
+    inset:-90px -36% -90px;
+    mask-image:linear-gradient(transparent 750px,#000 1100px,#000 calc(100% - 420px),transparent calc(100% - 80px));
+  }
   #s-home .np-world-scenery img { object-position:62% center }
   #s-home .np-world-mist { opacity:.25 }
 }

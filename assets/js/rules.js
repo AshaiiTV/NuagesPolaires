@@ -6,6 +6,12 @@ function renderRegles(tid){
   h+='<div class="rsec">';
   h+='<div style="font-family:var(--fd);font-size:8px;letter-spacing:4px;color:var(--glacier);margin-bottom:8px;">NUAGES POLAIRES ☁️</div>';
   h+='<h2>Règlement Officiel du Serveur</h2>';
+  if(tid==='hrp-content'){
+    h+='<div class="hlbox rules-essentials"><strong>L’essentiel avant de jouer</strong>';
+    h+='<ul><li>Respecte les autres joueurs et leur vie privée.</li>';
+    h+='<li>Distingue ce que tu sais de ce que ton personnage connaît.</li>';
+    h+='<li>En cas de conflit, ouvre un ticket privé auprès du staff.</li></ul></div>';
+  }
   h+='<div class="quote">« Nul ne choisit son Serment. C\'est le Serment qui reconnaît son porteur. »</div>';
   h+='<div class="hlbox" style="margin-bottom:20px;"><strong>Ce document constitue la référence absolue pour tout membre du serveur Nuages Polaires.</strong> Il est mis à jour par l\'équipe staff. Toute modification fait l\'objet d\'une annonce officielle. L\'ignorance des règles ne constitue pas une excuse recevable.</div>';
   h+='<p>Nuages Polaires est un serveur de roleplay textuel sur Discord, construit autour d\'un univers original post-apocalyptique. L\'humanité a été projetée dans un futur lointain par le Dimenséa, une relique aux pouvoirs dimensionnels. Ceux qui ont survécu portent en eux une marque — un Serment — qui leur confère des capacités de combat uniques et évolutives.</p>';
@@ -325,8 +331,9 @@ function renderRegles(tid){
 
 function initRulesNavigation(panel){
   var menu=document.getElementById('hrp-section'), progress=document.getElementById('hrp-progress');
+  var next=document.getElementById('hrp-next');
   var headings=Array.from(panel.querySelectorAll('.rsec h2'));
-  var titles=['Préambule','Hors roleplay','Roleplay','Sanctions et modération','Dispositions finales','Glossaire','Mentions légales','Confidentialité'];
+  var titles=['Préambule','Hors roleplay','Roleplay','Sanctions','Dispositions','Glossaire','Mentions légales','Confidentialité'];
   headings.forEach(function(heading,index){
     var title=titles[index] || heading.textContent;
     menu.add(new Option((index+1)+'/'+headings.length+' · '+title, String(index)));
@@ -344,14 +351,22 @@ function initRulesNavigation(panel){
       if(position(heading)<=top) last=index;
     });
     menu.selectedIndex=last;
+    var title=last===headings.length-1 ? 'Revenir au début' : 'Section suivante';
+    if(next.textContent!==title) next.textContent=title;
     progress.value=100*panel.scrollTop/Math.max(1,panel.scrollHeight-panel.clientHeight);
   }
-  menu.onchange=function(){
+  function navigate(){
     panel.scrollTop=menu.selectedIndex ? position(headings[menu.selectedIndex])-parseFloat(getComputedStyle(panel).paddingTop) : 0;
     if(panel.parentElement.querySelector('.hrp-actions').getBoundingClientRect().bottom>innerHeight){
       menu.closest('nav').scrollIntoView({block:'start',behavior:'instant'});
     }
     update();
+  }
+  menu.onchange=navigate;
+  next.onclick=function(){
+    menu.selectedIndex=(menu.selectedIndex+1)%headings.length;
+    navigate();
+    panel.focus({preventScroll:true});
   };
   panel.addEventListener('scroll',update,{passive:true});
 }

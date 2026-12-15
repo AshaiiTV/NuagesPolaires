@@ -70,7 +70,7 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
     const relative=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname).slice(1);
     const file=path.resolve(ROOT,relative);
     if(!(relative==='index.html'||relative.startsWith('assets/'))||!file.startsWith(ROOT+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}
-    const type=file.endsWith('.js')?'application/javascript':file.endsWith('.svg')?'image/svg+xml':file.endsWith('.css')?'text/css':file.endsWith('.jpg')?'image/jpeg':file.endsWith('.woff2')?'font/woff2':'text/html';
+    const type=file.endsWith('.js')?'application/javascript':file.endsWith('.svg')?'image/svg+xml':file.endsWith('.css')?'text/css':file.endsWith('.jpg')?'image/jpeg':file.endsWith('.webp')?'image/webp':file.endsWith('.woff2')?'font/woff2':'text/html';
     const headers={'Content-Type':type};
     if(file.endsWith('.html')){
       const match=fs.readFileSync(path.join(ROOT,'netlify.toml'),'utf8').match(/Content-Security-Policy = "([^"]+)"/);

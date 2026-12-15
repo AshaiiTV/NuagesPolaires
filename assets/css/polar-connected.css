@@ -121,7 +121,9 @@ html[data-np-design="polar"] #nav-dropdown-root :is(.nav-section-header,.nav-sec
 }
 html[data-np-design="polar"] #s-app #mobile-drawer > div:first-child button { min-width: 44px; min-height: 44px; }
 html[data-np-design="polar"] #s-app #mobile-drawer { border-radius: 0 !important; }
-html[data-np-design="polar"] #s-app #pending-banner { font-family: var(--fb) !important; font-size: 12px !important; letter-spacing: 0 !important; line-height: 1.6; }
+html[data-np-design="polar"] #s-app #pending-banner { font-family: var(--fb) !important; font-size: 13px !important; letter-spacing: 0 !important; line-height: 1.5; text-transform:none; }
+#s-app #pending-banner button { font:inherit; font-weight:700; color:inherit; background:none; border:none; text-decoration:underline; text-underline-offset:3px; cursor:pointer; padding:6px; min-height:40px }
+#s-app:has(#accueil.active,#premiers-pas.active) #pending-banner button { display:none }
 html[data-np-design="polar"] #s-app .app-body { max-width: 1320px; padding: 36px 36px 60px !important; }
 html[data-np-design="polar"] #s-app .tab-content.tab-popup-active { position: relative !important; top: auto !important; bottom: auto !important; width: 100% !important; max-width: 100% !important; max-height: none !important; margin: 0 auto 24px !important; background: var(--bg) !important; border-color: var(--border2) !important; border-radius: 4px !important; box-shadow: 0 20px 60px rgba(0,0,0,.3) !important; }
 html[data-np-design="polar"] #s-app .tab-content.tab-popup-active::before { display: none !important; }

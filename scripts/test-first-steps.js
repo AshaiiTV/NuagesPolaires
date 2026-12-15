@@ -33,6 +33,8 @@ test('The guest guide preserves the rules-first registration flow and never open
   f.context.openFirstSteps();
   assert.ok(f.calls.some(call => call[0] === 'screen' && call[1] === 's-first-steps'));
   assert.match(f.target.innerHTML, /data-onboarding-state="guest"/);
+  assert.match(f.target.innerHTML, /is-primary" data-np-help="invite"/);
+  assert.match(f.target.innerHTML, /J’ai déjà une invitation · M’inscrire/);
   assert.equal((f.target.innerHTML.match(/<article>/g) || []).length, 2);
   f.calls.length = 0;
   for (const action of ['register', 'rules', 'character', 'account', 'events']) f.context.npFirstStepsGo(action);
@@ -63,7 +65,7 @@ test('Current account linking wins over a stale session and every render reflect
   assert.doesNotMatch(f.target.innerHTML, /data-onboarding-state="pending"/);
   f.context.characters.push({ id: 'linked', name: 'Aurore' });
   assert.match(f.render(), /data-onboarding-state="linked"/);
-  assert.match(f.target.innerHTML, /Aurore, la suite t’appartient/);
+  assert.match(f.target.innerHTML, /Aurore, ta fiche est prête/);
   f.context.account.pid = null;
   f.context.CU.pid = 'linked';
   assert.match(f.render(), /data-onboarding-state="pending"/, 'The authoritative unlinked account must beat the stale CU.pid');

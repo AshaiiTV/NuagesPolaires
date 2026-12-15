@@ -5,18 +5,6 @@
 .au-hero,.au-tile,.au-spot,.au-primary,.au-round {color:var(--au-photo)}
 .au-intro,.au-spot,.au-tile {overflow-wrap:anywhere;min-width:0}
 .au-intro{max-width:48%}
-.au-art {position:absolute;inset:0;pointer-events:none;overflow:hidden;container-type:size;background:#172734}
-.au-art:before {
-  content:'';position:absolute;left:50%;top:50%;translate:-50% -50%;
-  width:max(103cqw,154.5cqh);height:max(103cqh,68.67cqw);
-  background:var(--au-art) var(--x,100%) var(--y,100%) / 300% 300% no-repeat;
-  transition:transform .65s ease;
-}
-/* Only the journal, dice, stag and compass are used from the original sheet. */
-[data-au-route="journal"] .au-art{--x:50%;--y:0%}
-[data-au-route="bestiaire"] .au-art{--y:50%}
-:is([data-au-route="combat"],[data-au-route="combat-mj"]) .au-art{--x:0%}
-[data-au-route="synopsis"] .au-art:before{background:url('../images/nuages-polaires-horizon.jpg') 86% 50% / cover}
 .au-tile-portrait{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 35%;border-radius:inherit;background:#122437}
 .au-round,.au-ball{border-radius:100%;display:grid;place-items:center;flex:none}
 .au-round,.au-spot,.au-primary{background-color:#46536d4f;border:1px solid var(--au-edge);box-shadow:var(--au-glass);backdrop-filter:blur(20px) saturate(120%);-webkit-backdrop-filter:blur(20px) saturate(120%)}
@@ -39,13 +27,12 @@
 .au-hero h1{font:500 clamp(88px,7.75vw,157px)/.935 var(--au-serif);letter-spacing:-.042em;margin-left:-.035em;color:#fff}
 .au-intro p{margin:1.23vw 0 0 .14vw;font:500 clamp(20px,1.46vw,28px)/1.14 var(--au-serif);letter-spacing:.012em}
 .au-actions{display:flex;gap:14px;align-items:center;margin:.99vw 0 0 .25vw}
-.au-primary{display:flex;align-items:center;gap:13px;border-radius:40px;padding:0 26px 0 17px;font-size:clamp(14px,.97vw,18px);font-weight:600;min-height:clamp(48px,3.56vw,64px);background:radial-gradient(ellipse 43% 96% at 1% 77%,#a490ffa6,transparent),radial-gradient(ellipse 35% 110% at 12% 9%,#5de1d6c9,transparent),linear-gradient(105deg,#74b7dca3,#3555754d);box-shadow:inset 1px 2px 9px #e1fbff87,inset 0 -3px 11px #87b6ff6b,0 0 11px #81d8ff6e;border-color:#d5faffc4}
-.au-primary .au-ball{width:clamp(30px,2.06vw,37px);aspect-ratio:1;background:white;color:#48839c;box-shadow:0 0 10px #bdfcff,0 0 24px #57dbfc}
+.au-primary{display:flex;align-items:center;gap:13px;border-radius:40px;padding:0 26px 0 17px;font-size:clamp(14px,.97vw,18px);font-weight:600;min-height:clamp(48px,3.56vw,64px);background:radial-gradient(ellipse 43% 96% at 1% 77%,#a490ffa6,transparent),radial-gradient(ellipse 35% 110% at 12% 9%,#5de1d6c9,transparent),linear-gradient(105deg,#74b7dca3,#3555754d);box-shadow:inset 0 0 8px #bbe0f633;border-color:#d5faffc4}
+.au-primary .au-ball{width:clamp(30px,2.06vw,37px);aspect-ratio:1;background:white;color:#48839c;box-shadow:0 0 9px #bdfcff7a}
 .au-primary .au-ball svg{width:19px;height:19px;stroke-width:2}
 .au-actions .au-round{width:clamp(45px,3.4vw,61px);background-color:#a2abb63b}
 .au-actions svg{width:21px}
-.au-spot{display:flex;flex-direction:column;position:relative;width:clamp(239px,17.55vw,338px);border-radius:19px;border-color:#d8e6ff72;padding:clamp(16px,1.3vw,26px);background:radial-gradient(ellipse at 107% 110%,#55f9bb70,transparent 33%),radial-gradient(ellipse 95% 70% at -14% 12%,#a5adff80,transparent 71%),linear-gradient(130deg,#28345099,#0a1422b3 68%,#1f355093);box-shadow:inset 4px 3px 16px #a0b7ff52,inset -2px -1px 10px #86ffd847,0 14px 50px #01081759}
-.au-spot:after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:radial-gradient(ellipse 27% 2% at 81% 100%,#89ffde8a,transparent),radial-gradient(ellipse 3% 31% at 0% 19%,#abc0ff9c,transparent)}
+.au-spot{display:flex;flex-direction:column;position:relative;width:clamp(239px,17.55vw,338px);border-radius:19px;border-color:#d8e6ff72;padding:clamp(16px,1.3vw,26px);background:linear-gradient(145deg,#244153f5,#0e2031f5);box-shadow:inset 0 0 8px #bbe0f633}
 .au-spot-picture{display:block;position:relative;aspect-ratio:1.16;width:100%;border-radius:16px;overflow:hidden;mask-image:linear-gradient(#000 73%,transparent 100%)}
 .au-spot .au-kicker{margin:-.2vw 0 .65vw .3vw;z-index:1;letter-spacing:.25em;font-size:clamp(9px,.61vw,12px)}
 .au-spot strong{display:block;font:500 clamp(29px,2.09vw,39px)/.96 var(--au-serif);letter-spacing:-.036em;padding-left:.25vw}
@@ -56,7 +43,6 @@
 .au-spot .au-ball{width:clamp(39px,2.9vw,53px);background-color:#72e4ce27}
 .au-spot:hover,.au-tile:hover{border-color:#dcffffb0;box-shadow:inset 0 0 18px #e3f7ff42,0 0 24px #83ddff29}
 .au-spot:hover .au-ball,.au-tile:hover .au-ball{transform:translateX(2px);background-color:#d4ffff34}
-.au-tile:hover .au-art:before{transform:scale(1.05)}
 .au-section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:clamp(7px,.59vw,12px);min-height:2.45vw}
 .au-section-head h2{font:500 clamp(27px,1.9vw,38px)/1.1 var(--au-serif);letter-spacing:-.027em}
 .au-link{display:inline-flex;align-items:center;gap:10px;font-size:clamp(12px,.85vw,16px);padding:9px 3px;color:var(--tm-text-soft)}
@@ -66,7 +52,6 @@
 .au-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(12px,1.08vw,23px)}
 .au-world .au-tiles{grid-template-columns:repeat(5,1fr);gap:clamp(10px,.9vw,19px)}
 .au-tile{position:relative;border-radius:15px;border:1px solid #d0e6f947;min-width:0;height:clamp(140px,9.3vw,190px);overflow:hidden;display:flex;align-items:end;justify-content:space-between;gap:5px;padding:clamp(13px,1.03vw,20px);isolation:isolate}
-.au-tile .au-art{z-index:-2}
 .au-tile:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#020914e8,transparent 70%),linear-gradient(55deg,#02071494,transparent 66%)}
 .au-tile strong,.au-tile .au-meta{display:block;text-shadow:0 1px 6px #0008}
 .au-tile strong{font:500 clamp(21px,1.4vw,28px)/1.04 var(--au-serif);letter-spacing:-.033em}
@@ -222,7 +207,7 @@ html[data-np-design] #s-app #app-root #p-accueil-c {display:block;padding:0!impo
   border-radius:50%!important;border-color:var(--au-edge)!important;
 }
 #p-accueil-c .au-spot {
-  background:radial-gradient(ellipse at 107% 110%,#55f9bb70,transparent 33%),radial-gradient(ellipse 95% 70% at -14% 12%,#a5adff80,transparent 71%),linear-gradient(130deg,#28345099,#0a1422b3 68%,#1f355093)!important;
+  background:linear-gradient(145deg,#244153f5,#0e2031f5)!important;
   border-radius:19px!important;border-color:#d8e6ff72!important;
 }
 #p-accueil-c .au-link {background:transparent!important;color:var(--tm-text-soft)!important;min-height:40px}
@@ -239,10 +224,10 @@ html[data-np-design] #s-app #app-root #p-accueil-c {display:block;padding:0!impo
   #s-app #p-accueil-c .au-link{font-size:12px}
 }
 
-/* Etchings and a trail map sit alongside the existing still lifes. */
+/* Route emblems and the trail map use the same lines as the chapter headings. */
 #p-accueil-c .au-spot-picture {
   background: #19304b url('../images/carte-col.svg') center / cover no-repeat;
-  border: 1px solid #d5faff24;
+  border: 1px solid #d5faff24; border-radius:11px;
 }
 #p-accueil-c .au-spot .au-meta,
 #p-accueil-c .au-tile .au-meta {
@@ -259,12 +244,27 @@ html[data-np-design] #s-app #app-root #p-accueil-c {display:block;padding:0!impo
   justify-content:flex-end; padding: 0 6% 14px 0; pointer-events:none; color:var(--ink);
   background:radial-gradient(ellipse at 86% 37%,var(--dye),transparent 90%),#0c2135;
 }
+#p-accueil-c [data-au-route="journal"] .au-engraving { --ink:#f3d9b2; --dye:#714a38 }
+#p-accueil-c [data-au-route="inventory"] .au-engraving { --ink:#f2dfb6; --dye:#745936 }
+#p-accueil-c [data-au-route="synopsis"] .au-engraving { --ink:#c3dff1; --dye:#345476 }
+#p-accueil-c [data-au-route="bestiaire"] .au-engraving { --ink:#c7e9d9; --dye:#27595d }
+#p-accueil-c [data-au-route="combat"] .au-engraving { --ink:#dfd5fa; --dye:#514674 }
+#p-accueil-c [data-au-route="premiers-pas"] .au-engraving { --ink:#b2eee2; --dye:#325760 }
 #p-accueil-c [data-au-route="serments"] .au-engraving { --ink:#e0e1ff; --dye:#404c81 }
 #p-accueil-c [data-au-route="reglement"] .au-engraving { --ink:#fae3c3; --dye:#655347 }
 #p-accueil-c [data-au-route="archives"] .au-engraving { --ink:#d1e5f4; --dye:#2c5363 }
 #p-accueil-c :is([data-au-route="fiche"],[data-au-route="profil"]) .au-engraving { --ink:#c4fff2; --dye:#2c685e }
 #p-accueil-c .au-engraving::before { content:""; position:absolute; inset:0; opacity:.2; background:url('../images/courbes.svg') center/cover; mask-image:linear-gradient(115deg,transparent 4%,#000 55%,#0006) }
-#p-accueil-c .au-engraving svg { width:auto; height:75%; filter:drop-shadow(0 0 7px #b4f9ff42) }
+#p-accueil-c .au-engraving svg { width:auto; height:75%; opacity:.98 }
+#p-accueil-c .au-tile .au-ball {background:none; border:none; box-shadow:none; width:29px; color:#e8f4ff; backdrop-filter:none}
+#p-accueil-c .au-tile .au-ball svg {width:64%}
+@media(min-width:761px) {
+  #p-accueil-c .au-world .au-tile .au-engraving {padding-right:7%}
+  #p-accueil-c .au-tiles:has(> :nth-child(3):last-child) {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:760px) {
+  #p-accueil-c .au-tiles > :nth-child(3):last-child {grid-column:1/-1}
+}
 #p-accueil-c .au-monogram { position:relative; font:500 66px/1 var(--au-serif); width:1.28em; aspect-ratio:1; border-radius:50%; text-align:center; display:grid;place-items:center; background:#0b28384d; border:1px solid #befff4a8; box-shadow:0 0 26px #91fff22b,inset 0 0 18px #98efe126 }
 #p-accueil-c .au-monogram::before { content:'';position:absolute;inset:-6px;border:1px dashed #b5fff463;border-radius:inherit }
 #p-accueil-c .au-monogram::after { content:'✦';position:absolute;top:-.66em;left:calc(50% - .5em);font:16px/1 sans-serif;color:#d6fffa;text-shadow:0 0 5px #8af3ff }

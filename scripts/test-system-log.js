@@ -6,6 +6,43 @@ const path=require('node:path');
 const vm=require('node:vm');
 const source=fs.readFileSync(path.resolve(__dirname,'../assets/js/main.js'),'utf8');
 const handler=source.slice(source.indexOf('async function archiveSysLog(){'),source.indexOf('function downloadArchive('));
+const appendLog=source.slice(source.indexOf('var _staffLogRead='),source.indexOf('async function archiveSysLog(){'));
+function appendFixture(){
+  const reads=[],writes=[],errors=[];
+  let log;
+  const context={
+    CU:{role:'mj',name:'Maître'},roleKey:account=>account.role,
+    _dbSessionGeneration:1,_dbVersions:{},_LOG_KEY:'np_syslog',
+    _dbCall:()=>new Promise(resolve=>reads.push(resolve)),
+    _reportDbWriteError:key=>errors.push(key),getSysLog:()=>log,
+    saveSysLog:entries=>{log=entries;writes.push(entries);}
+  };
+  context.window=context;
+  vm.createContext(context);vm.runInContext(appendLog,context);
+  return {context,reads,writes,errors,resolve:async value=>{
+    context._dbVersions.np_syslog='rev';
+    log=value;
+    reads.at(-1)({status:200,value});
+    await new Promise(resolve=>setImmediate(resolve));
+  }};
+}
+test('Staff entries share the first read and keep existing history after reload',async()=>{
+  const f=appendFixture();
+  f.context.sysLog('event_cree');f.context.sysLog('event_notif');
+  assert.equal(f.reads.length,1);assert.equal(f.writes.length,0);
+  await f.resolve([{action:'history'}]);
+  assert.deepEqual(Array.from(f.writes.at(-1),e=>e.action),['event_notif','event_cree','history']);
+  f.context.sysLog('event_modif');
+  assert.equal(f.reads.length,1);assert.equal(f.writes.at(-1).length,4);
+});
+test('A pending staff log read cannot write after a session change or replace malformed history',async()=>{
+  const previous=appendFixture();previous.context.sysLog('event_cree');
+  previous.context._dbSessionGeneration++;
+  await previous.resolve([]);assert.equal(previous.writes.length,0);
+  const malformed=appendFixture();malformed.context.sysLog('event_cree');
+  await malformed.resolve({legacy:true});malformed.context.sysLog('event_modif');
+  assert.equal(malformed.writes.length,0);assert.equal(malformed.errors.length,1);
+});
 function fixture(){
  const state={log:[{ts:1,detail:'Archived log'}],players:[{id:'p',name:'Player',classe:'Mizu',history:[{ts:1,text:'Archived history'}]}],archives:[],notices:[],writes:[]};
  const clone=v=>JSON.parse(JSON.stringify(v));

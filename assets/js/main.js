@@ -570,6 +570,10 @@ function _reportDbWriteError(key, err){
   if(key === 'players' && window.npJournal && npJournal.saving()) return;
   if(typeof notif === 'function' && (_DB_WRITE_STATUS.lastErrAt - (_DB_WRITE_STATUS.lastErrToastAt || 0) > 6000)){
     _DB_WRITE_STATUS.lastErrToastAt = _DB_WRITE_STATUS.lastErrAt;
+    if(key==='np_syslog'){
+      notif('Le journal technique du staff n’a pas pu être mis à jour. Recharge la page avant la prochaine modification.','err');
+      return;
+    }
     try{ notif('Sauvegarde non enregistrée (' + _DB_WRITE_STATUS.lastErrKey + '). ' + ((err && err.message) || 'Réessaie après rechargement. Copie ton travail avant de quitter cette page.'), 'err'); }catch(e){}
   }
 }
@@ -840,14 +844,42 @@ function getSysLog(){ return sto(_LOG_KEY)||[]; }
 function saveSysLog(arr){ return sv(_LOG_KEY,arr); }
 function getSysLogArchive(){ return sto(_LOG_ARCHIVE_KEY)||[]; }
 function saveSysLogArchive(arr){ return sv(_LOG_ARCHIVE_KEY,arr); }
+var _staffLogRead=null;
 function sysLog(action,detail,actor){
   // Authentication and own-player actions are already audited by the server.
   // Only the roles allowed to maintain the staff log may write this collection.
   if(!CU || ['admin','mj'].indexOf(roleKey(CU))<0) return;
   var entry={ts:Date.now(),action:action||"",detail:detail||"",actor:actor||(window.CU?CU.name:"Système")};
-  var log=getSysLog(); log.unshift(entry);
-  if(log.length>2000) log=log.slice(0,2000);
-  saveSysLog(log);
+  var generation=_dbSessionGeneration;
+  function append(){
+    if(generation!==_dbSessionGeneration || window.__logoutBusy) return;
+    saveSysLog([entry].concat(getSysLog()).slice(0,500));
+  }
+  // The session bundle does not preload the staff log. Share its first read
+  // across simultaneous actions, then use the normal revision-checked queue.
+  if(Object.prototype.hasOwnProperty.call(_dbVersions,_LOG_KEY)) return append();
+  if(!_staffLogRead || _staffLogRead.generation!==generation){
+    var pending={generation:generation,request:_dbCall({action:'get',key:_LOG_KEY},{silent:true})};
+    _staffLogRead=pending;
+    function clear(){ if(_staffLogRead===pending) _staffLogRead=null; }
+    pending.request.then(clear,clear);
+  }
+  _staffLogRead.request.then(function(response){
+    if(generation!==_dbSessionGeneration || window.__logoutBusy) return;
+    if(!response || response.ok===false || response.status>=400 || !Object.prototype.hasOwnProperty.call(_dbVersions,_LOG_KEY)){
+      _reportDbWriteError(_LOG_KEY);
+      return;
+    }
+    if(response.value!==null && !Array.isArray(response.value)){
+      // Never overwrite an unknown legacy shape with the normalized empty list.
+      delete _dbVersions[_LOG_KEY];
+      _reportDbWriteError(_LOG_KEY);
+      return;
+    }
+    append();
+  },function(error){
+    if(generation===_dbSessionGeneration && !window.__logoutBusy) _reportDbWriteError(_LOG_KEY,error);
+  });
 }
 async function archiveSysLog(){
   // Collecter TOUT : syslog global + history de tous les personnages
@@ -1800,7 +1832,11 @@ function updateHomeCounters(){
     joueurs=publicStats.linkedPlayers;
   }
 
-  var serments=Object.keys(getAllSD()||{}).length;
+  var catalogue=getAllSD()||{};
+  var serments=Object.keys(catalogue).filter(function(nom){
+    return isSermVisibleInLibrary(nom,catalogue[nom]);
+  }).length;
+  if(!CU && !_dbCache.serments_custom && (!_dbReady || _dbOffline)) serments="—";
 
   var creatures="—";
   if(publicStats && typeof publicStats.creatureKills !== "undefined") {
@@ -1836,21 +1872,20 @@ function updateHomeCounters(){
     totalGemmes=publicStats.totalGemmes;
   }
 
-  function animUpdate(el,val){
+  function updateMetric(el,val,singular,plural,optional){
     if(!el) return;
     var next=String(val);
-    var cur=String(el.textContent||"");
-    if(cur!==next){
-      el.style.transition="opacity .2s";
-      el.style.opacity="0";
-      setTimeout(function(){el.textContent=next;el.style.opacity="1";},200);
-    }
+    if(el.textContent!==next) el.textContent=next;
+    var label=el.nextElementSibling;
+    var copy=Number(val)===1 ? singular : plural;
+    if(label.textContent!==copy) label.textContent=copy;
+    if(optional) el.parentElement.hidden=!(Number(val)>0);
   }
-  animUpdate(hfJ,joueurs);
-  animUpdate(hfS,serments);
-  animUpdate(hfC,creatures);
-  animUpdate(hfA,actifs);
-  animUpdate(hfG,totalGemmes);
+  updateMetric(hfJ,joueurs,"Élève invoqué","Élèves invoqués");
+  updateMetric(hfS,serments,"Serment","Serments");
+  updateMetric(hfC,creatures,"Créature vaincue","Créatures vaincues",true);
+  updateMetric(hfA,actifs,"Actif cette semaine","Actifs cette semaine");
+  updateMetric(hfG,totalGemmes,"Gemme distribuée","Gemmes distribuées",true);
 }
 
 function initHomePage(){
@@ -5445,7 +5480,8 @@ function _applyTabPopupState(id, prevId){
   var el=ge(id);
   if(usePopup && el){
     el.classList.add('tab-popup-active');
-    _ensurePopupCloseButton(el);
+    // The sheet already has a labelled control for returning to the dashboard.
+    if(id!=='fiche') _ensurePopupCloseButton(el);
     try{ el.scrollTop=0; }catch(_e){}
     try{ window.scrollTo({top:0,left:0,behavior:'auto'}); }catch(_e){ try{ window.scrollTo(0,0); }catch(__e){} }
   }
@@ -5988,7 +6024,7 @@ function renderInventoryHistory(p){
     "xp":{label:"XP",icon:"✦"},
     "gemme":{label:"Gemmes",icon:"💎"},
     "combat":{label:"Combats",icon:"⚔"},
-    "item":{label:"Items",icon:"◎"},
+    "item":{label:"Objets",icon:"◎"},
     "stat":{label:"Stats",icon:"📊"},
     "serment":{label:"Serment",icon:"⚜"},
     "de":{label:"Dés",icon:"🎲"},
@@ -8177,6 +8213,7 @@ function _beastExtendedDesc(b){
 }
 
 function bCard(b,staff){
+  if(!staff) return NPLibrary.beastCard(b);
   var lbl=cBehaviorLabel(b.beh)||String(b.beh||'').replace(/^./,function(m){return m.toUpperCase();});
   var canEdit=staff&&can("manage_beasts");
   var canDel=staff&&can("delete_beast");
@@ -8656,7 +8693,7 @@ function renderCombat(tid){
   ];
   h+='<div style="display:flex;flex-direction:column;gap:6px;">';
   behs.forEach(function(b){
-    h+='<div style="display:flex;align-items:flex-start;gap:16px;padding:12px 16px;background:var(--bg3);border:1px solid var(--border);border-left:3px solid '+b.col+';">';
+    h+='<div class="rule-behavior" style="border-left:3px solid '+b.col+';">';
     h+='<span style="font-family:var(--fd);font-size:11px;letter-spacing:2px;text-transform:uppercase;color:'+b.col+';min-width:120px;flex-shrink:0;padding-top:2px;">'+esc(b.nom)+'</span>';
     h+='<span style="font-size:13px;color:var(--dim);line-height:1.6;">'+esc(b.desc)+'</span>';
     h+='</div>';
@@ -8665,6 +8702,7 @@ function renderCombat(tid){
   h+='</div>';
 
   ge(tid).innerHTML=h;
+  NPLibrary.labelTables(ge(tid));
 }
 
 // ==========================================
@@ -15033,6 +15071,25 @@ function renderEvents(tid,confirmation){
   h+='</div>';
   el.innerHTML=h;
   if(!confirmation || !el.getClientRects().length) return;
+  if(confirmation.staff && canEdit){
+    var card=Array.from(el.querySelectorAll('.np-agenda-card')).find(function(entry){
+      return entry.dataset.eventId===String(confirmation.id);
+    });
+    if(!card) return;
+    var heading=card.querySelector('h3');
+    var saved=document.createElement('span');
+    saved.className='np-agenda-saved';
+    saved.setAttribute('role','status');
+    card.querySelector('.np-agenda-meta').append(saved);
+    requestAnimationFrame(function(){
+      if(!card.isConnected || !card.getClientRects().length) return;
+      saved.textContent=confirmation.message;
+      heading.tabIndex=-1;
+      heading.focus({preventScroll:true});
+      card.scrollIntoView({block:'start',behavior:'instant'});
+    });
+    return true;
+  }
   var button=Array.from(el.querySelectorAll('[data-own-player-action]')).find(function(entry){
     return entry.dataset.ownPlayerAction==='event:'+confirmation.id;
   });
@@ -15045,6 +15102,7 @@ function renderEvents(tid,confirmation){
     status.textContent=confirmation.message;
     status.classList.add('is-confirmed');
     if(document.activeElement===document.body) button.focus({preventScroll:true});
+    button.parentElement.scrollIntoView({block:'nearest',behavior:'instant'});
   });
   return true;
 }
@@ -15068,7 +15126,7 @@ function renderEventCard(ev,canEdit,isStaff,isPast){
   var stateLabel={hidden:'Masqué · staff',past:'Passé',undated:'Date à confirmer',joined:'Tu participes',full:'Complet',open:'Inscriptions ouvertes'}[state];
   if(isHidden&&ev.draft) stateLabel='Brouillon · staff';
 
-  var h='<article class="np-agenda-card np-agenda-type-'+typeKey+(isPast?' np-agenda-past':'')+(isHidden?' np-agenda-hidden':'')+'">';
+  var h='<article data-event-id="'+escAttr(ev.id)+'" class="np-agenda-card np-agenda-type-'+typeKey+(isPast?' np-agenda-past':'')+(isHidden?' np-agenda-hidden':'')+'">';
   h+='<div class="np-agenda-date" role="group" aria-label="'+escAttr(dateStr)+'">';
   if(date){
     h+='<span class="np-agenda-weekday" aria-hidden="true">'+date.toLocaleDateString('fr-FR',{weekday:'short'})+'</span>';
@@ -15078,19 +15136,23 @@ function renderEventCard(ev,canEdit,isStaff,isPast){
     h+='<span class="np-agenda-weekday">Date</span><strong aria-hidden="true">—</strong><span class="np-agenda-month">À confirmer</span>';
   }
   h+='</div>';
-  h+='<div class="np-agenda-content"><div class="np-agenda-meta"><span class="np-agenda-type"><span aria-hidden="true">'+type.icon+'</span> '+type.label+'</span><span class="np-agenda-state np-agenda-state-'+state+'">'+stateLabel+'</span></div>';
+  h+='<div class="np-agenda-content"><div class="np-agenda-meta"><span class="np-agenda-type"><span aria-hidden="true">'+type.icon+'</span> '+type.label+'</span><span class="np-agenda-state np-agenda-state-'+state+'">'+stateLabel+'</span>';
+  if(!isPast && state!=='full'){
+    var remaining=max-inscrits.length;
+    h+='<span class="np-agenda-places">'+(!max?'Sans limite de places':isFull?'Complet':remaining+' '+(remaining>1?'places libres':'place libre'))+'</span>';
+  }
+  h+='</div>';
   h+='<h3>'+escHtml(ev.nom||'Sans titre')+'</h3>';
   if(ev.desc) h+='<p class="np-agenda-description">'+escHtml(ev.desc).replace(/\n/g,'<br>')+'</p>';
   h+='<div class="np-agenda-attendance"><div class="np-agenda-attendance-heading"><span>Le groupe</span><strong>'+inscrits.length+(max?' / '+max:'')+' <span>'+((max||inscrits.length)>1?'participants':'participant')+'</span></strong></div>';
   if(max){
     h+='<div class="np-agenda-capacity" aria-hidden="true"><span style="width:'+Math.min(100,Math.round(inscrits.length/max*100))+'%"></span></div>';
-    if(!isPast) h+='<p class="np-agenda-places">'+(isFull?'Toutes les places sont prises.':(max-inscrits.length)+' '+(max-inscrits.length>1?'places disponibles.':'place disponible.'))+'</p>';
-  } else h+='<p class="np-agenda-places">Sans limite de places.</p>';
+  }
   if(inscrits.length){
     h+='<ul class="np-agenda-participants" aria-label="Personnages inscrits">';
     inscrits.forEach(function(n){h+='<li'+(myName&&n===myName?' class="np-agenda-participant-own"':'')+'>'+escHtml(n)+(myName&&n===myName?' <span>· toi</span>':'')+'</li>';});
     h+='</ul>';
-  } else h+='<p class="np-agenda-no-participants">Aucun participant pour le moment.</p>';
+  }
   h+='</div></div>';
   h+='<div class="np-agenda-actions">';
   if(!isPast&&!isStaff&&!isHidden){
@@ -15101,7 +15163,7 @@ function renderEventCard(ev,canEdit,isStaff,isPast){
     } else if(isInscrit){
       h+='<span class="np-agenda-action-label" role="status" aria-atomic="true">Ta place est réservée</span><button'+participationAttrs+' onclick="eventDesinscrit(\''+jsesc(ev.id)+'\')" class="btn btn-sm np-agenda-secondary"><span>Se désinscrire</span></button>';
     } else if(!isFull){
-      h+='<span class="np-agenda-action-label" role="status" aria-atomic="true">Rejoins le groupe</span><button'+participationAttrs+' onclick="eventInscrit(\''+jsesc(ev.id)+'\')" class="btn btn-sm btn-grn np-agenda-primary"><span>✓ Participer</span></button>';
+      h+='<span class="np-agenda-action-label" role="status" aria-atomic="true">Rejoins le groupe</span><button'+participationAttrs+' onclick="eventInscrit(\''+jsesc(ev.id)+'\')" class="btn btn-sm btn-grn np-agenda-primary"><span>Participer</span></button>';
     } else h+='<p class="np-agenda-action-note">Ce rendez-vous est complet.</p>';
   }
   if(canEdit){
@@ -15251,12 +15313,16 @@ async function saveEvent(action){
     }
     _assertDbSessionGeneration(generation);
     closeModal("m-event");
-    renderEvents("p-events-c");
     if(notificationError){
+      renderEvents("p-events-c");
       notif('Événement enregistré — '+nom+'. Les notifications n’ont pas été confirmées. Recharge la page pour vérifier avant toute nouvelle tentative.','err');
     }else{
       var resultLabel=ev.draft?'Brouillon enregistré':isHidden?'Événement masqué':isPast?'Événement archivé':(isNew||previous.hidden)?'Événement publié':'Événement modifié';
-      notif(resultLabel+' — '+nom+(shouldNotify?' · Joueurs notifiés ✓':''),'ok');
+      var resultMessage=resultLabel+(shouldNotify?' · Joueurs notifiés ✓':'');
+      if(renderEvents('p-events-c',{staff:true,id:id,message:resultMessage})!==true){
+        // The user left the agenda, or this event predates the last eight archives.
+        notif(resultMessage+' — '+nom,'ok');
+      }
     }
     return true;
   });
@@ -15273,8 +15339,8 @@ async function toggleEventHidden(id){
     await saveEvents(arr);
     _assertDbSessionGeneration(generation);
     sysLog("event_visibilite","Événement '"+ev.nom+"' "+(ev.hidden?"masqué":"publié"),actor);
-    notif(ev.hidden?"Événement masqué aux joueurs.":"Événement publié.","ok");
-    renderEvents("p-events-c");
+    var message=ev.hidden?'Événement masqué aux joueurs':'Événement publié';
+    if(renderEvents('p-events-c',{staff:true,id:id,message:message})!==true) notif(message+' — '+ev.nom,'ok');
     return true;
   });
 }
@@ -16604,10 +16670,10 @@ function getCommandItems(){
   push("synopsis","Synopsis","Univers et contexte",function(){ switchTab("synopsis",null); },"S");
   push("serments","Serments","Explorer les serments",function(){ switchTab("serments",null); },"S");
   push("bestiaire","Bestiaire","Voir les créatures",function(){ switchTab("bestiaire",null); },"B");
-  push("evenements","Événements","Agenda et inscriptions",function(){ switchTab("evenements",null); },"E");
   push("reglement","Règlement","Consulter le cadre HRP",function(){ switchTab("reglement",null); },"R");
-  if(CU) push("profil","Paramètres","Compte, collection et apparence",function(){ switchTab("profil",null); },"P");
   push("combat","Système de jeu","Règles et combat",function(){ switchTab("combat",null); });
+  push("evenements","Événements","Agenda et inscriptions",function(){ switchTab("evenements",null); },"E");
+  if(CU) push("profil","Paramètres","Compte, collection et apparence",function(){ switchTab("profil",null); },"P");
   push("collection","Ma collection","Thèmes et apparence",function(){ openSettings('collection'); });
   if(CU.pid){
     push("fiche","Ma fiche","Ouvrir mon personnage",function(){ forceOpenOwnProfile(); },"F");
@@ -16707,8 +16773,12 @@ function renderCommandPalette(query){
     return;
   }
   if(_cmdkIndex>=items.length) _cmdkIndex=items.length-1;
+  var section='';
   list.innerHTML=items.map(function(it,idx){
-    return '<button type="button" class="cmdk-item'+(idx===_cmdkIndex?' active':'')+'" data-cmdk-index="'+idx+'" onclick="runCommandPaletteAction('+idx+')">'
+    var group=NPLibrary.commandGroup(it.id);
+    var heading=idx && group!==section ? '<div class="cmdk-section">'+group+'</div>' : '';
+    section=group;
+    return heading+'<button type="button" class="cmdk-item'+(idx===_cmdkIndex?' active':'')+'" data-cmdk-index="'+idx+'" onclick="runCommandPaletteAction('+idx+')">'
       +'<span class="cmdk-item-main"><span class="cmdk-item-title">'+esc(it.title)+'</span><span class="cmdk-item-sub">'+esc(it.sub)+'</span></span>'
       +'<span class="cmdk-item-key" aria-hidden="true">↵</span>'
       +'</button>';

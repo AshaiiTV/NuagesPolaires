@@ -76,6 +76,48 @@ window.npJournal = (function(){
       saveLocal(state);
     }
   }
+  function updateComparison(state){
+    const {base, remote, text} = state;
+    const draftLabel = ge('journal-draft-label');
+    const serverLabel = ge('journal-remote-label');
+    const server = ge('journal-remote');
+    // Both tabs can append to the same entry. Keep the original text editable
+    // and mark only the server addition, without injecting any journal HTML.
+    const appended = remote.startsWith(base) && text.startsWith(base);
+    const describe = (label, value) => {
+      if(!appended) return label;
+      const size = value.length - base.length;
+      return label + ' · +' + size.toLocaleString('fr-FR') + (size===1 ? ' caractère' : ' caractères');
+    };
+    draftLabel.textContent = describe('Mon brouillon', text);
+    serverLabel.textContent = describe('Version enregistrée sur le serveur', remote);
+    const saved = remote || 'Journal vide.';
+    if(server.textContent !== saved || !!server.firstElementChild !== appended){
+      if(appended){
+        const addition = document.createElement('mark');
+        addition.textContent = remote.slice(base.length);
+        server.replaceChildren(base, addition);
+      } else server.textContent = saved;
+    }
+  }
+  function visibleBottom(){
+    const bar = ge('main-tabs').getBoundingClientRect();
+    return bar.width > bar.height && bar.height ? bar.top : innerHeight;
+  }
+  function revealRetry(state){
+    if(active !== state || !state.retry || !state.saveButton.getClientRects().length) return;
+    const limit = visibleBottom();
+    const button = state.saveButton.getBoundingClientRect();
+    const privacy = ge('journal-privacy').getBoundingClientRect();
+    // Keep an active editor in view when the warning adds lines. Do not yank
+    // the reader back after they have left this part of the sheet.
+    if(button.bottom<0 || privacy.top>limit) return;
+    if(button.bottom>limit-16){
+      window.scrollBy({top:button.bottom-limit+16,behavior:'instant'});
+    }else if(privacy.top<12 && button.bottom-privacy.top<=limit-28){
+      window.scrollBy({top:privacy.top-12,behavior:'instant'});
+    }
+  }
   function update(state){
     if(active !== state || !state.field.isConnected) return;
     const {field, saveButton, text, pending, message, retry} = state;
@@ -98,7 +140,8 @@ window.npJournal = (function(){
     const comparison = ge('journal-compare');
     comparison.hidden = !conflict;
     if(!conflict) comparison.open = false;
-    ge('journal-remote').textContent = conflict ? state.remote || 'Journal vide.' : '';
+    if(conflict) updateComparison(state);
+    else ge('journal-remote').textContent = '';
     saveButton.disabled = pending || conflict || tooLong || !state.account;
     saveButton.hidden = conflict;
     saveButton.classList.toggle('journal-retry', retry);
@@ -114,14 +157,16 @@ window.npJournal = (function(){
     }
     active = state;
     content.innerHTML = [
+      '<p id="journal-privacy" class="journal-meta"></p>',
+      '<label id="journal-draft-label" for="journal-fiche-text">Mon brouillon</label>',
       '<textarea id="journal-fiche-text" aria-label="Journal de bord" aria-describedby="journal-length journal-status journal-privacy" placeholder="Notes personnelles, lore, secrets…" style="width:100%;resize:vertical"></textarea>',
       '<div id="journal-length" class="journal-meta"></div>',
       '<div id="journal-feedback"><p id="journal-status" role="status" aria-live="polite"></p>',
       '<div id="p-journal-fiche-btns"><button type="button" class="btn btn-sm btn-grn"><span>Sauvegarder</span></button></div></div>',
       '<details id="journal-compare" hidden>',
       '<summary>Comparer les versions</summary>',
-      '<p>Version enregistrée sur le serveur</p>',
-      '<div id="journal-remote" tabindex="0"></div>',
+      '<p id="journal-remote-label">Version enregistrée sur le serveur</p>',
+      '<div id="journal-remote" tabindex="0" role="group" aria-labelledby="journal-remote-label"></div>',
       '<p>Vérifie le résultat avant de sauvegarder.</p>',
       '<div class="fx">',
       '<button type="button" class="btn btn-sm" id="journal-merge"><span>Réunir les textes</span></button>',
@@ -130,12 +175,32 @@ window.npJournal = (function(){
       '<div id="journal-actions" hidden><div class="fx">',
       '<button type="button" class="btn btn-sm" id="journal-copy"><span>Copier mon texte</span></button>',
       '<button type="button" class="btn btn-sm" id="journal-discard"><span>Abandonner</span></button>',
-      '</div></div>',
-      '<p id="journal-privacy" class="journal-meta"></p>'
+      '</div></div>'
     ].join('');
     ge('journal-privacy').textContent = owner ? 'Visible par toi, les maîtres du jeu et les administrateurs.' :
       'Tu modifies le journal de ' + player.name + ' en tant qu’administrateur.';
     const field = state.field = ge('journal-fiche-text');
+    ge('journal-compare').ontoggle = event => {
+      const panel = event.currentTarget;
+      if(!panel.open) return;
+      // Wait until the comparison grid has settled. Respect the real tab bar
+      // position (including the phone safe area) and leave keyboard focus alone.
+      requestAnimationFrame(() => {
+        if(!panel.open || !panel.getClientRects().length) return;
+        const limit = visibleBottom();
+        const actions = panel.querySelector('.fx').getBoundingClientRect();
+        const secondary = ge('journal-actions').getBoundingClientRect();
+        const draft = field.getBoundingClientRect();
+        const end = secondary.bottom-draft.top < limit-32 ? Math.max(actions.bottom,secondary.bottom) : actions.bottom;
+        if(end > limit-16) window.scrollBy({top:end-limit+16,behavior:'instant'});
+        const addition = ge('journal-remote').querySelector('mark');
+        if(addition){
+          field.scrollTop = field.scrollHeight;
+          const remote = addition.parentElement;
+          remote.scrollTop += addition.getBoundingClientRect().top - remote.getBoundingClientRect().top - 32;
+        }
+      });
+    };
     field.oninput = () => {
       state.text = field.value;
       if(!state.retry) state.message = '';
@@ -243,6 +308,7 @@ window.npJournal = (function(){
       if(current(state)){
         saveLocal(state);
         update(state);
+        if(state.retry) requestAnimationFrame(() => revealRetry(state));
       }
     }
   }

@@ -138,8 +138,10 @@ async function delayedServer(browser,app,errors,action){
       await p.locator('.np-hero-actions .np-action-primary').tap();
       await p.selectOption('#hrp-section','3');
     }
-  }finally{release();}
-  await response;
+  }finally{
+    release();
+    await response;
+  }
   if(action==='session_bundle'){
     await p.locator('.au-intro').filter({hasText:'Alice'}).waitFor();
   }else{
