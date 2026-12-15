@@ -10,7 +10,9 @@ async function preview() {
     Object.assign(player, {
       classe: 'Duelliste', branch: 'Branche A — L’Élan Tranchant',
       level: 4, xp: 105, xpMax: 120, pvCur: 32, pvMax: 48, epCur: 42, epMax: 68, emCur: 19, emMax: 26,
-      inventory: [{ id: 'potion', name: 'Potion boréale', category: 'Consommable', qty: 3 }]
+      inventory: [{ id: 'potion', name: 'Potion boréale', category: 'Consommable', qty: 3 }],
+      history: [{ ts: Date.now() - 400000, type: 'item', text: 'Potion boréale reçue', by: 'Maître du jeu' }],
+      journal: 'Nous avons franchi le col au crépuscule. La tempête a effacé les traces du groupe.'
     });
     await app.seed('players', app.players);
     const date = new Date();

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 150" preserveAspectRatio="none" fill="none" stroke="#fff" stroke-width=".66">
+<defs><linearGradient id="depth"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".58" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity=".48"/></linearGradient></defs>
+<g stroke="url(#depth)">
+  <path d="M-5 107 C110 95 135 -28 235 20 S326 127 414 65 S482 9 552 6"/>
+  <path d="M-5 111 C110 97 135 -18 235 26 S326 130 414 70 S482 14 552 13"/>
+  <path d="M-5 115 C110 99 135 -8 235 32 S326 133 414 75 S482 19 552 20"/>
+  <path d="M-5 119 C110 101 135 2 235 38 S326 136 414 80 S482 24 552 27"/>
+  <path d="M-5 123 C110 103 135 12 235 44 S326 139 414 85 S482 29 552 34"/>
+  <path d="M-5 127 C110 105 135 22 235 50 S326 142 414 90 S482 34 552 41"/>
+  <path d="M-5 131 C110 107 135 32 235 56 S326 145 414 95 S482 39 552 48"/>
+  <path d="M-5 135 C110 109 135 42 235 62 S326 148 414 100 S482 44 552 55"/>
+  <path d="M-5 139 C110 111 135 52 235 68 S326 151 414 105 S482 49 552 62"/>
+  <path d="M-5 143 C110 113 135 62 235 74 S326 154 414 110 S482 54 552 69"/>
+  <path d="M-5 147 C110 115 135 72 235 80 S326 157 414 115 S482 59 552 76"/>
+  <path d="M-5 151 C110 117 135 82 235 86 S326 160 414 120 S482 64 552 83"/>
+  <path d="M-5 155 C110 119 135 92 235 92 S326 163 414 125 S482 69 552 90"/>
+</g></svg>

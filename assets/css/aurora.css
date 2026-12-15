@@ -1,6 +1,6 @@
 /* Aurore — shared typography and artwork. Theme preferences stay in the catalogue. */
 :root {
-  --au-sky: url('../images/aurore.jpg');
+  --au-sky: url('../images/passage-nord.svg');
   --au-art: url('../images/univers.jpg');
   --au-serif: 'Cormorant Garamond', Georgia, serif;
   --au-sans: Manrope, Arial, sans-serif;
@@ -51,6 +51,11 @@ html[data-np-design] body #s-app.screen::before {
     linear-gradient(90deg,#00071154,transparent 46%,#10163014), var(--au-sky) center 52% / cover no-repeat;
 }
 html[data-np-design] body #s-app:has(.tab-popup-active)::before {opacity:.55}
+/* A more subdued skyline leaves room for stats and chapter headings. */
+html[data-np-design] body #s-app:has(#fiche.active,#profil.active)::before {
+  --au-sky: url('../images/nuages-polaires-horizon.jpg');
+  opacity:.64;
+}
 html[data-np-design] body[data-theme-tone="light"] #s-app:has(.tab-popup-active)::before {opacity:.28}
 html[data-np-design] body #s-app .app-header,
 html[data-np-design] body #s-app #app-root.app-body {
@@ -298,4 +303,37 @@ html[data-np-design] body #s-app .app-header #hdr-av {
 html[data-np-design] body #s-app .app-header button.au-search{justify-content:flex-start!important}
 @media(max-width:760px){
   html[data-np-design] body #s-app .app-header button.au-search{justify-content:center!important}
+}
+
+/* The drawer repeats the desktop destinations, including their active state. */
+html[data-np-design] body #s-app #mobile-drawer .drawer-item::before {content:none!important}
+#s-app #mobile-drawer .drawer-item .au-icon {width:20px;height:20px;color:var(--tm-link);stroke-width:1.55}
+html[data-np-design] body #s-app #mobile-drawer .drawer-item[aria-current] {background:var(--tm-control-bg-hover)!important;color:var(--tm-text)!important;border-color:var(--tm-link)!important}
+html[data-np-design] body #s-app #mobile-drawer > div > div:first-child {
+  font:700 11px/1.4 var(--au-sans)!important;letter-spacing:.14em!important;color:var(--tm-link)!important;
+}
+html[data-np-design] body #s-app #mobile-drawer .drawer-item {gap:12px!important;font:550 14px/1.35 var(--au-sans)!important;letter-spacing:0!important;padding-block:10px!important;}
+html[data-np-design] body #s-app #mobile-drawer > div:first-child {position:sticky;top:0;z-index:2;background:var(--tm-bg2)!important}
+html[data-np-design] body #s-app #mobile-drawer {padding-bottom:max(16px,env(safe-area-inset-bottom))!important}
+html[data-np-design] body #cmdk {font:500 14px/1.45 var(--au-sans)}
+html[data-np-design] body[data-theme-active="dark"] #cmdk {
+  --tm-bg2:#101d2e; --tm-bg3:#192c42; --tm-bg4:#243d55; --tm-border-strong:#bad9ef54;
+  --tm-text:#f6fbff; --tm-text-muted:#c1d5e5; --tm-input-bg:#091624; --tm-link:#a1f2ef;
+}
+html[data-np-design] body #cmdk .cmdk-modal {background:var(--tm-bg2)!important;color:var(--tm-text)!important;max-height:min(86dvh,820px)}
+html[data-np-design] body #cmdk .cmdk-item:not(.active,:hover) {background:var(--tm-bg3)!important;border-color:var(--tm-border)!important}
+html[data-np-design] body #cmdk .cmdk-item-title {color:var(--tm-text)!important;font-size:15px}
+html[data-np-design] body #cmdk .cmdk-item-key {color:var(--tm-link)!important;font-size:18px;border:0!important;background:none!important}
+html[data-np-design] body #cmdk .cmdk-item:not(.active) .cmdk-item-key {visibility:hidden}
+html[data-np-design] body #cmdk :is(.cmdk-item-sub,.cmdk-hint) {color:var(--tm-text-muted)!important;font-size:13px}
+html[data-np-design] body #cmdk .cmdk-input {font:500 16px/1.4 var(--au-sans)!important;color:var(--tm-text)!important;background:var(--tm-input-bg)!important}
+html[data-np-design] body #cmdk .cmdk-top .btn {color:var(--tm-text)!important;background:var(--tm-bg3)!important;font:600 14px var(--au-sans)!important}
+html[data-np-design] body #cmdk :is(.cmdk-item.active,.cmdk-input:focus) {border-color:var(--tm-link)!important}
+@media(max-width:760px),(max-height:510px) {
+  html[data-np-design] body #cmdk .cmdk-top {flex-direction:row;align-items:center;padding:11px;gap:8px}
+  html[data-np-design] body #cmdk .cmdk-hint {display:none}
+  html[data-np-design] body #cmdk .cmdk-top .btn {flex:0 0 44px;width:44px;height:44px;min-width:0!important;padding:0!important;border-radius:50%!important}
+  html[data-np-design] body #cmdk .cmdk-top .btn span {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+  html[data-np-design] body #cmdk .cmdk-top .btn::after {content:"×";font:400 25px/1 var(--au-sans);position:static;background:none}
+  html[data-np-design] body #cmdk .cmdk-list {max-height:calc(86dvh - 74px)}
 }

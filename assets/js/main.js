@@ -2361,7 +2361,7 @@ function updateHdrProfile(){
   var av=ge("hdr-av"); var avTxt=ge("hdr-av-txt");
   var p=CU.pid?gpid(CU.pid):null;
   if(av){
-    var initial = String((p && p.name) || CU.name || '?').charAt(0).toUpperCase();
+    var initial = NPAurora.avatarInitial(p);
     var fallback = document.createElement('span');
     fallback.className = 'hdr-av-txt';
     fallback.textContent = initial;
@@ -2925,6 +2925,12 @@ async function cropApply(){
 }
 
 var _settingsTab="compte";
+function focusAccountSection(section){
+  var heading=ge('np-account-'+section+'-title');
+  if(!heading) return;
+  heading.focus({preventScroll:true});
+  heading.scrollIntoView({block:'start',behavior:'instant'});
+}
 function switchSettingsTab(tab){
   if(tab !== 'collection') cancelThemePreview(true);
   _settingsTab=(tab==="collection"?"collection":"compte");
@@ -3028,10 +3034,9 @@ function renderProfil(){
   var hasPerso=!!CU.pid;
   var p2=hasPerso?gpid(CU.pid):null;
   var name=String((account&&account.pseudo)||CU.pseudo||CU.name||'Voyageur');
-  var initial=esc(name.charAt(0).toUpperCase()||'?');
-  var avInner=p2&&p2.avatar
-    ?'<img src="'+_imageAttr(p2.avatar)+'" alt="" width="88" height="100">'
-    :'<span class="np-account-initial" aria-hidden="true">'+initial+'</span>';
+  var avatarUrl=_normalizeImageDataUrl(p2&&p2.avatar);
+  var avInner='<span class="np-account-initial" aria-hidden="true">'+esc(NPAurora.avatarInitial(p2))+'</span>';
+  if(avatarUrl) avInner+='<img src="'+_imageAttr(avatarUrl)+'" alt="" width="88" height="100" onerror="this.remove()">';
 
   var h='<div class="np-account-view '+(isCollectionTab?'profile-collection-shell':'np-account-shell')+'">';
   h+='<div class="np-account-heading"><p class="np-account-eyebrow">Espace personnel <span aria-hidden="true">/</span> '+(isCollectionTab?'Collection':'Compte')+'</p>';
@@ -3056,14 +3061,15 @@ function renderProfil(){
   h+='</div></section>';
 
   if(!isCollectionTab&&hasPerso&&p2){
-    h+='<section class="np-account-export" aria-labelledby="np-account-export-title"><div><p class="np-account-eyebrow">Une trace à emporter</p><h2 id="np-account-export-title">Ta fiche, avec toi.</h2><p>Télécharge la fiche complète de ton personnage au format PDF.</p></div>';
+    h+='<section class="np-account-export" aria-labelledby="np-account-export-title"><div><h2 id="np-account-export-title">Fiche de personnage</h2><p>Une copie de ta fiche complète au format PDF.</p></div>';
     h+='<button type="button" class="btn np-account-secondary" onclick="exportFichePDF()"><span>Télécharger le PDF</span><span aria-hidden="true">↓</span></button></section>';
   }
   h+='</div>';
 
   if(!isCollectionTab){
+    h+='<nav class="np-account-jumps" aria-label="Accès et session"><button type="button" onclick="focusAccountSection(\'password\')">Mot de passe ↓</button><button type="button" onclick="focusAccountSection(\'session\')">Session ↓</button></nav>';
     h+='<div class="np-account-settings-grid"><section class="np-account-panel np-account-password-card" aria-labelledby="np-account-password-title">';
-    h+='<div class="np-account-section-head"><span class="np-account-section-number" aria-hidden="true">01</span><div><p class="np-account-eyebrow">Mot de passe</p><h2 id="np-account-password-title">Sécuriser l’accès.</h2></div></div>';
+    h+='<div class="np-account-section-head"><span class="np-account-section-number" aria-hidden="true">01</span><h2 id="np-account-password-title" tabindex="-1">Mot de passe</h2></div>';
     h+='<p class="np-account-description">Pour modifier ton mot de passe, confirme d’abord celui que tu utilises actuellement.</p>';
     h+='<div class="np-account-password-grid">';
     h+='<div class="frow"><label class="flbl" for="mp-old">Mot de passe actuel</label><input type="password" id="mp-old" autocomplete="current-password" placeholder="Ton mot de passe actuel"></div>';
@@ -3072,7 +3078,7 @@ function renderProfil(){
     h+='<div class="np-account-password-footer"><p class="errmsg" id="mp-err" role="status"></p><button type="button" class="btn np-account-primary" onclick="saveMyPass()"><span>Enregistrer le mot de passe</span><span aria-hidden="true">↗</span></button></div></section>';
 
     var hasSession=window._npRemember===true;
-    h+='<section class="np-account-panel np-account-session-card" aria-labelledby="np-account-session-title"><div class="np-account-section-head"><span class="np-account-section-number" aria-hidden="true">02</span><div><p class="np-account-eyebrow">Session</p><h2 id="np-account-session-title">Revenir simplement.</h2></div></div>';
+    h+='<section class="np-account-panel np-account-session-card" aria-labelledby="np-account-session-title"><div class="np-account-section-head"><span class="np-account-section-number" aria-hidden="true">02</span><h2 id="np-account-session-title" tabindex="-1">Session</h2></div>';
     h+='<div class="np-account-session-row"><div><h3 id="np-session-label">Rester connecté</h3><p>Se souvenir de moi pendant 30 jours sur ce navigateur.</p></div><label class="toggle-sw" id="tog-session"><input type="checkbox" aria-labelledby="np-session-label" '+(hasSession?'checked':'')+' onchange="toggleSession(this)"><div class="toggle-track"></div><div class="toggle-knob"></div></label></div>';
     h+='<div class="np-account-session-footer"><p>Tu peux fermer ta session à tout moment.</p><button type="button" class="btn np-account-secondary" onclick="logout(true)"><span>Se déconnecter</span><span aria-hidden="true">↗</span></button></div></section></div>';
 
@@ -3266,9 +3272,9 @@ function _buildStaffModals(){
     +'<div class="frow"><label class="flbl">Gemmes</label><textarea id="ab-gm" style="min-height:68px;" placeholder="Gemmes potentielles..."></textarea></div>'
   +'</div>'
   +'<div class="frow"><label class="flbl">Description</label><textarea id="ab-de" style="min-height:96px;" placeholder="Description narrative..."></textarea></div>'
-  +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">'
+  +'<div class="beast-note-row">'
     +'<div class="frow"><label class="flbl" for="ab-note">Notes admin</label><textarea id="ab-note" style="min-height:86px;" placeholder="Indications pour le MJ…"></textarea></div>'
-    +'<div class="frow" style="display:flex;flex-direction:column;justify-content:flex-end;gap:10px;padding-top:24px;">'
+    +'<div class="frow beast-visibility">'
       +'<label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="ab-hidden"> <span>Masquée côté joueurs</span></label>'
       +'<label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="ab-archived"> <span>Archivée</span></label>'
     +'</div>'
@@ -3305,9 +3311,9 @@ function _buildStaffModals(){
     +'<div class="frow"><label class="flbl">Gemmes</label><textarea id="eb-gm" style="min-height:68px;" placeholder="Gemmes potentielles..."></textarea></div>'
   +'</div>'
   +'<div class="frow"><label class="flbl">Description</label><textarea id="eb-de" style="min-height:110px;" placeholder="Description narrative..."></textarea></div>'
-  +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">'
+  +'<div class="beast-note-row">'
     +'<div class="frow"><label class="flbl" for="eb-note">Notes admin</label><textarea id="eb-note" style="min-height:86px;" placeholder="Indications pour le MJ…"></textarea></div>'
-    +'<div class="frow" style="display:flex;flex-direction:column;justify-content:flex-end;gap:10px;padding-top:24px;">'
+    +'<div class="frow beast-visibility">'
       +'<label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="eb-hidden"> <span>Masquée côté joueurs</span></label>'
       +'<label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="eb-archived"> <span>Archivée</span></label>'
     +'</div>'
@@ -3463,18 +3469,20 @@ function _buildStaffModals(){
   +'<div class="mtit" id="m-event-title" tabindex="-1">Événement</div>'
   +'<input type="hidden" id="ev-id">'
   +'<div class="frow"><label class="flbl" for="ev-nom">Titre</label><input type="text" id="ev-nom" required placeholder="Nom de l’événement"></div>'
+  +'<div class="frow"><label class="flbl" for="ev-date">Date et heure locales</label><input type="datetime-local" id="ev-date" oninput="updateEventActions()"></div>'
+  +'<div class="event-options">'
   +'<div class="frow"><label class="flbl" for="ev-type">Type</label>'
     +'<select id="ev-type"><option value="combat">Combat</option><option value="exploration">Exploration</option><option value="social">Social</option><option value="evenement">Événement majeur</option><option value="autre">Autre</option></select>'
   +'</div>'
-  +'<div class="frow"><label class="flbl" for="ev-date">Date et heure locales</label><input type="datetime-local" id="ev-date" oninput="updateEventActions()"></div>'
-  +'<div class="frow"><label class="flbl" for="ev-max">Places disponibles</label><input type="number" id="ev-max" min="0" step="1" value="0" aria-describedby="ev-max-help"><small id="ev-max-help" style="color:var(--dim);">0 = sans limite. Les inscriptions existantes sont conservées.</small></div>'
+  +'<div class="frow"><label class="flbl" for="ev-max">Places</label><input type="number" id="ev-max" min="0" step="1" value="0" aria-describedby="ev-max-help"></div>'
+  +'<small id="ev-max-help">0 = sans limite. Les inscrits gardent leur place.</small></div>'
   +'<div class="frow"><label class="flbl" for="ev-desc">Description</label><textarea id="ev-desc" style="min-height:72px;" placeholder="Lieu, préparatifs…"></textarea></div>'
   +'<div class="factions">'
     +'<p id="ev-audience" role="status" aria-live="polite" aria-atomic="true"></p>'
     +'<button class="btn btn-sm" data-event-staff-action onclick="closeModal(\'m-event\')"><span>Annuler</span></button>'
-    +'<button class="btn btn-sm" id="ev-save" data-event-staff-action onclick="saveEvent()"><span id="ev-save-label"></span></button>'
-    +'<button class="btn btn-sm btn-grn" id="ev-publish" data-event-staff-action onclick="saveEvent(\'publish\')"><span id="ev-publish-label"></span></button>'
-    +'<button class="btn btn-sm btn-grn" id="ev-notify" data-event-staff-action onclick="saveEvent(\'notify\')"><span>Publier et notifier</span></button>'
+    +'<button class="btn btn-sm btn-grn" id="ev-save" data-event-staff-action onclick="saveEvent()"><span id="ev-save-label"></span></button>'
+    +'<button class="btn btn-sm" id="ev-publish" data-event-staff-action onclick="saveEvent(\'publish\')"><span id="ev-publish-label"></span></button>'
+    +'<button class="btn btn-sm" id="ev-notify" aria-describedby="ev-audience" data-event-staff-action onclick="saveEvent(\'notify\')"><svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10a7 7 0 0 1 14 0c0 3 1 5 2 7H3c1-2 2-4 2-7Zm5 10a2.5 2.5 0 0 0 4 0"/></svg><span>Publier et notifier</span></button>'
   +'</div>'
   +'</div></div>'
 
@@ -5736,7 +5744,7 @@ function renderView(){
     if(!ge("p-av")||!ge("p-nom")) return;
     updateHdrProfile();
     var av=ge("p-av");
-    var avContent='<span class="np-sheet-avatar-frame" role="img" aria-label="Portrait de '+escAttr(p.name)+'"><span class="savph" aria-hidden="true">'+esc((p.name||'?')[0])+'</span>'+(p.avatar?'<img src="'+_imageAttr(p.avatar)+'" class="sav" alt="" onerror="this.style.display=\'none\'">':'')+'</span>';
+    var avContent='<span class="np-sheet-avatar-frame" role="img" aria-label="Portrait de '+escAttr(p.name)+'"><span class="savph" aria-hidden="true">'+esc(NPAurora.avatarInitial(p))+'</span>'+(p.avatar?'<img src="'+_imageAttr(p.avatar)+'" class="sav" alt="" onerror="this.style.display=\'none\'">':'')+'</span>';
     if(can("manage_stats")){
       av.innerHTML='<button type="button" class="np-sheet-avatar-edit" onclick="openAvatarCropFor(\''+jsesc(p.id)+'\')" aria-label="Modifier le portrait de '+escAttr(p.name)+'" title="Recadrer l\'avatar">'+avContent+'<span class="av-overlay" aria-hidden="true">✎</span></button>';
     }else{
@@ -5802,7 +5810,6 @@ function renderView(){
 
 
 function renderJournalFiche(p){
-  var btnsEl=ge("p-journal-fiche-btns");
   var contentEl=ge("p-journal-fiche-content");
   if(!contentEl) return;
 
@@ -5815,21 +5822,19 @@ function renderJournalFiche(p){
 
   if(!canRead){
     contentEl.innerHTML='<p style="color:var(--faint);font-style:italic;font-size:13px;">Accès restreint.</p>';
-    if(btnsEl) btnsEl.innerHTML="";
     return;
   }
 
   var journal=p.journal||"";
 
   if(canEdit){
-    npJournal.render(p, contentEl, btnsEl, isOwner);
+    npJournal.render(p, contentEl, isOwner);
   } else {
     // Lecture seule pour MJ
     contentEl.innerHTML=journal
       ?'<div style="font-size:14px;color:var(--dim);font-style:italic;line-height:1.8;white-space:pre-wrap;padding:4px 0;">'+escHtml(journal)+'</div>'
         +'<p style="font-size:11px;color:var(--faint);margin-top:8px;">Journal en lecture seule.</p>'
       :'<p style="color:var(--faint);font-style:italic;font-size:13px;">Aucune entrée.</p>';
-    if(btnsEl) btnsEl.innerHTML="";
   }
 }
 
@@ -5933,15 +5938,45 @@ function renderInv(p){
   sel.dataset.pid=String(p.id);
   if(!samePlayer) note.value='';
   sel.innerHTML='<option value="">— Choisir —</option>';
-  inv.filter(function(i){return i.qty>0;}).forEach(function(i){sel.innerHTML+='<option value="'+escAttr(i.id)+'">'+i.name+' (×'+i.qty+')</option>';});
+  inv.filter(function(i){return i.qty>0;}).forEach(function(i){sel.add(new Option(i.name+' (×'+i.qty+')',i.id));});
   if(vis.some(function(item){return String(item.id)===selected;})) sel.value=selected;
   error.textContent='';
   error.setAttribute('role','status');
-  sel.onchange=note.oninput=function(){
+  note.oninput=function(){
     if(sel.value && note.value.trim().length<=2000) error.textContent='';
   };
+  sel.onchange=function(){
+    note.oninput();
+    showItemReview(p,sel.value);
+  };
+  showItemReview(p,sel.value);
   _refreshOwnPlayerActionControls();
   renderInventoryHistory(p);
+}
+// Older inventory entries have no ID. Match the complete name in the action,
+// never a word in the player's free-form note or a similarly named item.
+function showItemReview(player,id){
+  var panel=ge('np-item-review');
+  if(!panel) return;
+  var item=id&&(player.inventory||[]).find(function(it){return String(it.id)===id&&it.qty>0;});
+  panel.hidden=!item;
+  panel.textContent='';
+  if(!item) return;
+  var last=(player.history||[]).slice().reverse().find(function(entry){
+    if(entry.type!=='item')return false;
+    if(entry.itemId!=null)return String(entry.itemId)===id;
+    var title=String(entry.text||'').split(' — ')[0]
+      .replace(/^(?:Ajout|Retrait|Consommé)\s*:\s*(?:\d+×\s*)?/i,'')
+      .replace(/ reçue?$/i,'');
+    return title===String(item.name)||title===esc(item.name);
+  });
+  var stock=document.createElement('strong');
+  stock.textContent=item.name+' · '+item.qty+' en stock';
+  panel.append(stock);
+  if(last){
+    var summary=String(last.text||'').split(' — ')[0].replace(esc(item.name),function(){return item.name;});
+    panel.append(document.createTextNode((last.ts?fdt(last.ts)+' · ':'')+summary));
+  }
 }
 function renderInventoryHistory(p){
   var canDelHist=can("manage_players");
@@ -6103,6 +6138,7 @@ async function _recheckOwnPlayerAction(key,payload,operation,previous){
       if(String(getViewPid())===operation.pid){
         renderInv(player);
         ge('p-csel').value='';
+        ge('p-csel').onchange?.();
         ge('p-cerr').textContent=message;
         operation.reviewSelection=true;
       }
@@ -6289,21 +6325,21 @@ function renderAllSerments(tid){
   var el=ge(tid); if(!el) return;
   var all=getAllSD();
   var html='<div class="serm-shell">';
-  html+='<section class="serm-rarity-guide">';
-  html+='<div class="serm-rarity-copy">';
-  html+='<span role="heading" aria-level="1">Rangs et progression des serments</span>';
-  html+='<p>Les capacités se renforcent avec le niveau du personnage et son expérience commune. Les Serments du départ sont <strong>Basiques</strong>. Leur première évolution forme les <strong>Aguerris</strong>, actuellement gardés hors vitrine le temps d’être retravaillés. Plus loin, certains chemins deviennent <strong>Émérites</strong>, tandis que les voies <strong>Singulières</strong> peuvent tendre vers le <strong>Transcendé</strong> ou le <strong>Corrompu</strong>.</p>';
-  html+='</div>';
-  html+='</section>';
-  html+='<div class="serm-toolbar">';
-  html+='<div class="serm-filter-block"><span>Type</span><div class="serm-filter" id="serm-filter">';
+  html+='<header class="au-library-cover"><h1>Les Serments</h1></header>';
+  html+='<details class="serm-ranks"><summary>Comprendre les rangs</summary>';
+  html+='<p>Ton Serment grandit avec toi. Tes capacités progressent avec ton niveau et ton expérience commune.</p>';
+  html+='<p>Tu commences avec un Serment <strong>Basique</strong>. Le premier rang d’évolution, <strong>Aguerri</strong>, est en cours de révision et reste hors du catalogue. Certaines voies atteignent ensuite le rang <strong>Émérite</strong>.</p>';
+  html+='<p>Les voies <strong>Singulières</strong> peuvent évoluer vers le rang <strong>Transcendé</strong> ou <strong>Corrompu</strong>.</p></details>';
+  html+='<button type="button" class="serm-toggle" aria-expanded="false" aria-controls="serm-toolbar">Filtrer par type et rang</button>';
+  html+='<div class="serm-toolbar" id="serm-toolbar">';
+  html+='<div class="serm-filter-block"><span>Type</span><div class="serm-filter" id="serm-filter" role="group" aria-label="Type">';
   html+='<button class="btn btn-sm active" onclick="filterSerments(null,this)"><span>Tous</span></button>';
   ["melee","distance","magie","soutien"].forEach(function(c){
     html+='<button class="btn btn-sm" onclick="filterSerments(this.dataset.c,this)" data-c="'+c+'"><span>'+esc(getSermCatLabel(c))+'</span></button>';
   });
   html+='</div></div>';
-  html+='<div class="serm-filter-block"><span>Rang</span><div class="serm-filter" id="serm-level-filter">';
-  html+='<button class="btn btn-sm active" onclick="filterSermentLevel(null,this)"><span>Toutes</span></button>';
+  html+='<div class="serm-filter-block"><span>Rang</span><div class="serm-filter" id="serm-level-filter" role="group" aria-label="Rang">';
+  html+='<button class="btn btn-sm active" onclick="filterSermentLevel(null,this)"><span>Tous</span></button>';
   ["basic","emeritus","singular","transcended","corrupted"].forEach(function(level){
     html+='<button class="btn btn-sm" onclick="filterSermentLevel(this.dataset.level,this)" data-level="'+level+'"><span>'+esc(SERM_LEVELS[level])+'</span></button>';
   });
@@ -6642,20 +6678,17 @@ async function toggleSermVisibility(nomEnc){
 }
 
 function renderSermCard(nom,s){
-  var icon=WEAPON_ICONS[nom]||"✦";
-  var cat=SERM_CATS[nom]||s.cat||"melee";
+  var cat=normalizeSermCat(s.cat||SERM_CATS[nom]);
   var sermLevelKey=getSermLevelKey(nom,s);
   var sermLevel=getSermLevelLabel(nom,s);
   var isCustom=!SD[nom];
   var branches=getBranches(nom,s);
   var h='<article class="scrd serm-card-premium" tabindex="-1" data-oath="'+escAttr(nom)+'" data-cat="'+escAttr(cat)+'" data-level="'+sermLevelKey+'">';
-  if(isCustom) h+='<div class="serm-badge-new">Nouveau</div>';
-  h+='<div class="serm-head" style="padding-right:44px">';
-  h+='<div class="serm-icon">'+icon+'</div>';
-  h+='<div class="serm-head-copy"><div class="snm">'+esc(nom)+'</div><div class="swp">'+esc(s.arme)+'</div>'+renderSermLineage(nom,s,false)+'<div class="serm-level-pill '+escAttr(getSermLevelClass(nom,s))+'">'+esc(sermLevel)+'</div></div>';
-  h+='</div>';
-  h+='<div class="serm-cat" style="right:14px;">'+esc(getSermCatLabel(cat))+'</div>';
-  h+='<p class="serm-lore">'+esc(getSermLorePreview(s.lore))+'</p>';
+  var name=nom==="Elementaliste"?"Élémentaliste":nom==="Evocateur"?"Évocateur":nom;
+  h+=NPLibrary.oathHeader(nom,'<h2 class="snm">'+esc(name)+'</h2><div class="swp">'+esc(s.arme)+'</div>'+
+    renderSermLineage(nom,s,false)+'<div class="serm-badges"><span class="serm-level-pill '+escAttr(getSermLevelClass(nom,s))+'">'+esc(sermLevel)+'</span>'+
+    '<span class="serm-cat">'+esc(getSermCatLabel(cat))+'</span>'+(isCustom?'<span class="serm-badge-new">Nouveau</span>':'')+'</div>');
+  h+=NPLibrary.story(s.lore);
   h+='<div class="serm-stats">';
   h+='<div class="sst"><div class="sstv">'+s.pvN+'</div><div class="sstl">PV/niv</div></div>';
   h+='<div class="sst"><div class="sstv">'+s.epN+'</div><div class="sstl">EP/niv</div></div>';
@@ -6670,10 +6703,10 @@ function renderSermCard(nom,s){
       h+='<details class="serm-branch" data-branch="'+escAttr(br.nom)+'">';
       // En-tête branche
       h+='<summary class="serm-branch-head">';
-      h+='<span class="serm-branch-title">'+esc(br.nom)+'</span>';
-      h+='<span class="serm-branch-style" style="border-color:'+col+';color:'+col+';">'+esc(br.style)+'</span>';
+      h+='<span class="serm-branch-title"><span class="serm-branch-oath">'+esc(name)+'</span>'+esc(br.nom)+'</span>';
+      if(br.style) h+='<span class="serm-branch-style" style="border-color:'+col+';color:'+col+';">'+esc(br.style)+'</span>';
       h+='</summary>';
-      h+='<button type="button" class="btn btn-sm btn-out" data-copy-branch>Copier le lien</button>';
+      h+='<button type="button" class="btn btn-sm btn-out" data-copy-branch aria-label="Copier le lien de '+escAttr(br.nom)+'">Copier le lien</button>';
       // Description physique de la capacité (staff/lore visuel)
       if(br.descPhys) h+='<p class="serm-branch-phys">'+esc(br.descPhys)+'</p>';
       // Description narrative joueur
@@ -6736,13 +6769,15 @@ function applySermentFilters(){
     var cardCat=card.getAttribute("data-cat")||"";
     var cardLevel=card.getAttribute("data-level")||"";
     var show=(!_sermFilter||cardCat===_sermFilter)&&(!_sermLevelFilter||cardLevel===_sermLevelFilter);
-    card.style.display=show?"block":"none";
+    card.style.display=show?"":"none";
     if(show) visible++;
   });
   var count=ge('serm-count');
   if(count) count.textContent=visible===0?'Aucun Serment pour ces filtres.':visible+' Serment'+(visible>1?'s':'');
   var reset=ge('serm-reset');
-  if(reset) reset.hidden=!!visible;
+  if(reset) reset.hidden=!!visible && !_sermFilter && !_sermLevelFilter;
+  var toggle=document.querySelector('#serments .serm-toggle');
+  if(toggle) toggle.textContent=[_sermFilter&&getSermCatLabel(_sermFilter),_sermLevelFilter&&SERM_LEVELS[_sermLevelFilter]].filter(Boolean).join(' · ') || 'Filtrer par type et rang';
   document.querySelectorAll('.serm-filter .btn').forEach(function(b){
     b.setAttribute('aria-pressed',String(b.classList.contains('active')));
   });
@@ -8349,7 +8384,7 @@ function renderAccueil(tid){
   h+='<section class="card np-character-card" aria-labelledby="np-character-title">';
   h+='<p class="np-eyebrow">'+(myCharacter?(isStaff?'Personnage consulté':'Ton personnage'):isStaff?'Dans les coulisses':'Tes premiers pas')+'</p>';
   if(myCharacter){
-    h+='<div class="np-character-portrait"><span aria-hidden="true">'+esc(String(myCharacter.name||'?').charAt(0))+'</span>';
+    h+='<div class="np-character-portrait"><span aria-hidden="true">'+esc(NPAurora.avatarInitial(myCharacter))+'</span>';
     if(myCharacter.avatar) h+='<img src="'+_imageAttr(myCharacter.avatar)+'" alt="" onerror="this.style.display=\'none\'">';
     h+='</div><h2 id="np-character-title">'+esc(myCharacter.name)+'</h2>';
     h+='<p class="np-character-oath">'+esc(myCharacter.classe||'Serment à définir')+'</p>';
@@ -14884,6 +14919,26 @@ var EV_TYPES={
   autre:{icon:"☁️",col:"var(--faint)",label:"Autre"}
 };
 
+// WebKit can tab behind a staff editor's sticky action bar. Reveal the
+// focused control and label without moving the page.
+function _revealStaffEditorField(){
+  var field=document.activeElement;
+  if(!field?.matches('input, textarea, select, #m-addp button') || field.closest('.factions')) return;
+  var panel=field.closest(':is(#m-event,#m-addb,#m-editb,#m-addp) .modal');
+  if(!panel) return;
+  requestAnimationFrame(function(){
+    if(document.activeElement!==field) return;
+    var bounds=panel.getBoundingClientRect();
+    var footer=panel.querySelector('.factions').getBoundingClientRect();
+    var label=field.labels?.[0] || field;
+    var top=label.getBoundingClientRect().top - bounds.top - 10;
+    var bottom=field.getBoundingClientRect().bottom - Math.min(bounds.bottom,footer.top) + 10;
+    if(bottom>0 || top<0) panel.scrollTop+=bottom>0?bottom:top;
+  });
+}
+document.addEventListener('focusin',_revealStaffEditorField);
+window.addEventListener('resize',_revealStaffEditorField);
+
 function getEvents(){
   var stored=sto("events");
   return (Array.isArray(stored)?stored:[]).filter(function(ev){return ev&&typeof ev==='object'&&!Array.isArray(ev);}).map(function(ev){
@@ -14942,7 +14997,7 @@ async function _runEventStaffAction(work){
   }
 }
 
-function renderEvents(tid){
+function renderEvents(tid,confirmation){
   var el=ge(tid); if(!el) return;
   var canEdit=_canManageEvents();
   var isStaff=canEdit;
@@ -14954,25 +15009,18 @@ function renderEvents(tid){
 
   var h='<div class="np-events">';
   h+='<div class="np-events-intro">';
-  h+='<div class="np-events-intro-copy"><span class="np-events-eyebrow">Nuages Polaires · Le calendrier</span>';
-  h+='<h1>Les rendez-vous<br><em>du monde.</em></h1>';
-  h+='<p>Une expédition, une rencontre, une histoire à écrire ensemble. Retrouve ici les événements de Nuages Polaires.</p>';
+  h+='<div class="np-events-intro-copy"><h1>Les rendez-vous <em>du monde.</em></h1></div>';
   if(isStaff) h+='<button'+_eventStaffButtonAttrs()+' class="btn btn-sm btn-grn np-agenda-primary" onclick="openEventModal()"><span>+ Nouvel événement</span></button>';
-  h+='</div>';
-  h+='<div class="np-events-index" aria-label="Résumé du calendrier"><span class="np-events-index-mark" aria-hidden="true">✧</span>';
-  h+='<div><strong>'+upcoming.length+'</strong><span>À venir</span></div><div><strong>'+past.length+'</strong><span>Passés</span></div>';
-  h+='<p>'+(isStaff?'Les événements masqués restent visibles au staff.':'Choisis un rendez-vous et rejoins l’aventure.')+'</p></div>';
   h+='</div>';
 
   h+='<section class="np-events-section" aria-label="Événements à venir">';
-  h+='<div class="np-events-section-heading"><div><span class="np-events-eyebrow">Le prochain chapitre</span><h2>À venir <span>'+upcoming.length+'</span></h2></div><p>Les dates suivent l’heure de ton appareil.</p></div>';
+  h+='<div class="np-events-section-heading"><h2>À venir <span>'+upcoming.length+'</span></h2><p>Heure locale de ton appareil</p></div>';
   if(upcoming.length){
     h+='<div class="np-events-list">';
     upcoming.forEach(function(ev){ h+=renderEventCard(ev,canEdit,isStaff,false); });
     h+='</div>';
   } else {
     h+='<div class="np-events-empty"><span class="np-events-empty-mark" aria-hidden="true">✧</span><div><h3>Un horizon encore ouvert.</h3><p>Aucun événement à venir pour le moment. Les prochains rendez-vous apparaîtront ici.</p>';
-    if(isStaff) h+='<button'+_eventStaffButtonAttrs()+' class="btn btn-sm btn-grn np-agenda-primary" onclick="openEventModal()"><span>Créer le premier événement</span></button>';
     h+='</div></div>';
   }
   h+='</section>';
@@ -14984,6 +15032,21 @@ function renderEvents(tid){
   }
   h+='</div>';
   el.innerHTML=h;
+  if(!confirmation || !el.getClientRects().length) return;
+  var button=Array.from(el.querySelectorAll('[data-own-player-action]')).find(function(entry){
+    return entry.dataset.ownPlayerAction==='event:'+confirmation.id;
+  });
+  if(!button) return;
+  var status=button.parentElement.querySelector('[role=status]');
+  // The mutation unlocks the button after this render. Announce the confirmed
+  // state once the live region has been mounted and keep it until the next render.
+  requestAnimationFrame(function(){
+    if(!button.isConnected || !button.getClientRects().length) return;
+    status.textContent=confirmation.message;
+    status.classList.add('is-confirmed');
+    if(document.activeElement===document.body) button.focus({preventScroll:true});
+  });
+  return true;
 }
 
 function renderEventCard(ev,canEdit,isStaff,isPast){
@@ -15002,7 +15065,7 @@ function renderEventCard(ev,canEdit,isStaff,isPast){
   var participationBusy=_ownPlayerActionBusy('event:'+ev.id);
   var participationAttrs=' data-own-player-action="'+escAttr('event:'+ev.id)+'"'+(participationBusy?' disabled aria-busy="true"':'');
   var state=isHidden?'hidden':isPast?'past':!date?'undated':isInscrit?'joined':isFull?'full':'open';
-  var stateLabel={hidden:'Masqué · staff',past:'Passé',undated:'Date à confirmer',joined:'Vous participez',full:'Complet',open:'Inscriptions ouvertes'}[state];
+  var stateLabel={hidden:'Masqué · staff',past:'Passé',undated:'Date à confirmer',joined:'Tu participes',full:'Complet',open:'Inscriptions ouvertes'}[state];
   if(isHidden&&ev.draft) stateLabel='Brouillon · staff';
 
   var h='<article class="np-agenda-card np-agenda-type-'+typeKey+(isPast?' np-agenda-past':'')+(isHidden?' np-agenda-hidden':'')+'">';
@@ -15012,7 +15075,7 @@ function renderEventCard(ev,canEdit,isStaff,isPast){
     h+='<strong aria-hidden="true">'+date.getDate()+'</strong><span class="np-agenda-month" aria-hidden="true">'+date.toLocaleDateString('fr-FR',{month:'short'})+' '+date.getFullYear()+'</span>';
     h+='<time datetime="'+date.toISOString()+'">'+date.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'</time>';
   } else {
-    h+='<span class="np-agenda-weekday">À définir</span><strong aria-hidden="true">—</strong><span class="np-agenda-month">Prochainement</span>';
+    h+='<span class="np-agenda-weekday">Date</span><strong aria-hidden="true">—</strong><span class="np-agenda-month">À confirmer</span>';
   }
   h+='</div>';
   h+='<div class="np-agenda-content"><div class="np-agenda-meta"><span class="np-agenda-type"><span aria-hidden="true">'+type.icon+'</span> '+type.label+'</span><span class="np-agenda-state np-agenda-state-'+state+'">'+stateLabel+'</span></div>';
@@ -15025,7 +15088,7 @@ function renderEventCard(ev,canEdit,isStaff,isPast){
   } else h+='<p class="np-agenda-places">Sans limite de places.</p>';
   if(inscrits.length){
     h+='<ul class="np-agenda-participants" aria-label="Personnages inscrits">';
-    inscrits.forEach(function(n){h+='<li'+(myName&&n===myName?' class="np-agenda-participant-own"':'')+'>'+escHtml(n)+(myName&&n===myName?' <span>· vous</span>':'')+'</li>';});
+    inscrits.forEach(function(n){h+='<li'+(myName&&n===myName?' class="np-agenda-participant-own"':'')+'>'+escHtml(n)+(myName&&n===myName?' <span>· toi</span>':'')+'</li>';});
     h+='</ul>';
   } else h+='<p class="np-agenda-no-participants">Aucun participant pour le moment.</p>';
   h+='</div></div>';
@@ -15036,9 +15099,9 @@ function renderEventCard(ev,canEdit,isStaff,isPast){
     } else if(!date||date.getTime()<Date.now()){
       h+='<p class="np-agenda-action-note">Inscriptions fermées — date à confirmer.</p>';
     } else if(isInscrit){
-      h+='<span class="np-agenda-action-label">Ta place est réservée</span><button'+participationAttrs+' onclick="eventDesinscrit(\''+jsesc(ev.id)+'\')" class="btn btn-sm np-agenda-secondary"><span>Se désinscrire</span></button>';
+      h+='<span class="np-agenda-action-label" role="status" aria-atomic="true">Ta place est réservée</span><button'+participationAttrs+' onclick="eventDesinscrit(\''+jsesc(ev.id)+'\')" class="btn btn-sm np-agenda-secondary"><span>Se désinscrire</span></button>';
     } else if(!isFull){
-      h+='<span class="np-agenda-action-label">Rejoins le groupe</span><button'+participationAttrs+' onclick="eventInscrit(\''+jsesc(ev.id)+'\')" class="btn btn-sm btn-grn np-agenda-primary"><span>✓ Participer</span></button>';
+      h+='<span class="np-agenda-action-label" role="status" aria-atomic="true">Rejoins le groupe</span><button'+participationAttrs+' onclick="eventInscrit(\''+jsesc(ev.id)+'\')" class="btn btn-sm btn-grn np-agenda-primary"><span>✓ Participer</span></button>';
     } else h+='<p class="np-agenda-action-note">Ce rendez-vous est complet.</p>';
   }
   if(canEdit){
@@ -15102,6 +15165,7 @@ function updateEventActions(){
   ge('ev-audience').textContent=past?'Date passée. L’archive sera visible dans les événements passés.':
     published?'Déjà publié. Les joueurs verront les changements dans l’agenda.':
     !date&&notify?'Choisis une date à venir pour pouvoir notifier les joueurs.':
+    notify?'Brouillon réservé à l’équipe. Les joueurs reçoivent les alertes dans la cloche du Compagnon.':
     'Seule l’équipe voit les événements non publiés.';
 }
 
@@ -15241,8 +15305,11 @@ async function _setOwnEventParticipation(id,participating){
   var event=getEvents().find(function(entry){return String(entry.id)===String(id);});
   if(!event){ notif('Événement introuvable. Recharge la page.','err'); return false; }
   return _runOwnPlayerMutation('events',{action:'set_event_participation',eventId:id,participating:participating},'event:'+id,function(){
-    notif(participating?'Inscription confirmée — '+event.nom+' ✓':'Désinscription effectuée.',participating?'ok':'inf');
-    renderEvents('p-events-c');
+    var message=participating?'Inscription confirmée':'Désinscription effectuée';
+    if(renderEvents('p-events-c',{id:id,message:message})!==true){
+      // The player may have left the agenda while the request was in flight.
+      notif(message+' — '+event.nom,participating?'ok':'inf');
+    }
   });
 }
 async function eventInscrit(id){
@@ -15808,6 +15875,7 @@ function toggleMobileDrawer(){
   if(isOpen){ closeMobileDrawer(); }
   else {
     _closeAllNavDrops();
+    NPAurora.drawerNavigation(drawer);
     drawer.scrollTop=0;
     drawer.style.left="0px";
     drawer.inert=false;
@@ -16642,7 +16710,7 @@ function renderCommandPalette(query){
   list.innerHTML=items.map(function(it,idx){
     return '<button type="button" class="cmdk-item'+(idx===_cmdkIndex?' active':'')+'" data-cmdk-index="'+idx+'" onclick="runCommandPaletteAction('+idx+')">'
       +'<span class="cmdk-item-main"><span class="cmdk-item-title">'+esc(it.title)+'</span><span class="cmdk-item-sub">'+esc(it.sub)+'</span></span>'
-      +(it.key?'<span class="cmdk-item-key">'+esc(it.key)+'</span>':'')
+      +'<span class="cmdk-item-key" aria-hidden="true">↵</span>'
       +'</button>';
   }).join("");
   var current=list.querySelector(".active");

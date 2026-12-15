@@ -371,10 +371,12 @@
     update('memories');
   }
 
+  const sampleChannel = 'le-phare';
+  const sampleInstruction = 'Fais réagir le phare à la lanterne d’Iris. Laisse au groupe le choix de traverser.';
   function sampleScene(memories) {
     return {
-      id:'essai', channelName:'le-phare', status:'ready', revision:1, createdAt:new Date().toISOString(),
-      instruction:'Fais réagir le phare à la lanterne d’Iris. Laisse au groupe le choix de traverser.',
+      id:'essai', channelName:sampleChannel, status:'ready', revision:1, createdAt:new Date().toISOString(),
+      instruction:sampleInstruction,
       text:'Entre le deuxième éclat et le troisième, la mèche de la lanterne d’Iris tousse. Sur l’autre rive, le phare répète le signal, le petit raté compris.\n\nSous les pieds de Nils, la corde se tend. De la brume vient un bruit de vaisselle, comme le matin, quand on est encore au lit et que quelqu’un d’autre prépare le café.\n\nLe bac accoste sans passeur. Sur le banc, deux tasses se cognent bord à bord.',
       sources:[
         {kind:'message', label:'Iris', excerpt:'Je lève la lanterne et j’en couvre la flamme trois fois, comme au port.', reason:'Le signal d’Iris donne son rythme aux éclats du phare.'},
@@ -425,11 +427,15 @@
   function emptyView(p) {
     const incomplete = !p.configuration.discord || !p.configuration.ai;
     const welcome = create('section', null, 'mj-welcome');
-    welcome.append(create('h2', incomplete ? 'Préparer une première scène' : 'La prochaine scène commence sur Discord'));
-    const copy = incomplete
-      ? 'Découvre le travail de relecture avec une scène fictive. Tu peux modifier la réponse et simuler l’envoi sans appeler l’IA ni contacter Discord.'
-      : 'Lance /mj dans un salon de jeu. Tu recevras un lien privé vers la réponse à relire ici.';
-    welcome.append(create('p', copy), button('Essayer une scène', () => startSample(p), 'mj-button mj-primary'));
+    if (!incomplete) {
+      welcome.append(create('h2', 'Commencer sur Discord'),
+        create('p', 'Lance /mj dans un salon de jeu. Tu recevras un lien privé vers la réponse à relire ici.'));
+    }
+    const sample = create('div', null, 'mj-sample');
+    sample.append(create('span', 'Salon fictif · #' + sampleChannel, 'mj-sample-channel'),
+      create('h2', 'La lanterne d’Iris'), create('p', sampleInstruction),
+      create('p', 'Tu peux modifier la réponse et simuler l’envoi. Aucun appel à l’IA ou à Discord.', 'mj-sample-note'));
+    welcome.append(sample, button('Essayer une scène', () => startSample(p), 'mj-button mj-primary'));
     p.detail.replaceChildren(welcome);
   }
 

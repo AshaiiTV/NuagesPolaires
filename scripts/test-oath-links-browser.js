@@ -21,6 +21,47 @@ async function search(p,query) {
   await p.locator('#cmdk-input:focus').fill(query);
   await p.locator('#cmdk-input').press('Enter');
 }
+async function checkCatalogue(context,origin){
+  const page=await context.newPage();
+  await page.goto(origin+'/#serments');
+  await page.locator('#db-loader').waitFor({state:'detached'});
+  const cards=page.locator('#serments.active #serments-grid article');
+  await cards.first().waitFor();
+  await page.evaluate(()=>document.fonts.ready);
+  assert.equal(await cards.locator('svg.serm-seal:visible').count(),10);
+  assert.equal(await cards.locator('img, svg image').count(),0);
+  const marks=await cards.evaluateAll(list=>list.map(card=>{
+    const cover=getComputedStyle(card,'::before').backgroundImage;
+    if(cover.includes('serments.jpg')) return null;
+    return [...card.querySelectorAll('.serm-seal path')].map(path=>path.getAttribute('d')).join(' ');
+  }));
+  assert.ok(marks.every(Boolean) && new Set(marks).size===10,'Dix signes distincts sans le portrait en arrière-plan');
+
+  const toolbar=page.locator('#serm-toolbar'),toggle=page.locator('.serm-toggle');
+  assert.deepEqual(await toolbar.locator('[aria-pressed=true]').allTextContents(),['Tous','Tous']);
+  for(const [width,height,compact] of [[1440,900,false],[390,844,false],[320,640,true],[640,450,true],[568,320,true]]){
+    await page.setViewportSize({width,height});
+    const label=width+' × '+height;
+    assert.equal(await toolbar.isVisible(),!compact,label+' · filtres à l’ouverture');
+    assert.equal(await toggle.isVisible(),compact,label+' · accès aux filtres');
+    const title=cards.first().locator('.snm');
+    assert.equal(await title.innerText(),'Duelliste');
+    const visible=await title.evaluate(el=>{
+      const box=el.getBoundingClientRect(),nav=document.getElementById('main-tabs').getBoundingClientRect();
+      const bottom=nav.width>nav.height ? nav.top : innerHeight;
+      return box.top>=0 && box.bottom<=bottom && el.contains(document.elementFromPoint(box.left+1,box.bottom-1));
+    });
+    assert.ok(visible,label+' · première voie entièrement visible sans défiler');
+  }
+  await toggle.tap();
+  await toolbar.locator('[data-c=magie]').tap();
+  await toggle.tap();
+  await page.setViewportSize({width:390,height:844});
+  assert.equal(await toolbar.locator('[data-c=magie]').getAttribute('aria-pressed'),'true');
+  const remaining=await page.locator('#serments-grid article:visible').evaluateAll(list=>list.map(el=>el.dataset.cat));
+  assert.ok(remaining.length && remaining.every(category=>category==='magie'));
+  await page.close();
+}
 async function run(){
   const app=await createLocalApp({httpPreview:true}),errors=[];
   const browser=await engine.launch();
@@ -85,9 +126,11 @@ async function run(){
     await other.goto(app.origin+'/#serments?voie=Inconnue&branche=absente');
     await other.getByText(/Ce lien est indisponible/).waitFor();
     assert.ok(await other.locator('#serments-grid article:visible').count());
+    await checkCatalogue(c,app.origin);
     assert.deepEqual(errors,[]);
     assert.deepEqual(app.errors,[]);
     console.log('18 · Lien de branche, nouvelle fenêtre, Retour, filtres, recherche et lien indisponible OK');
+    console.log('Serments · 10 emblèmes, premier nom visible sur cinq formats et filtres conservés');
     console.log('19 · Titres et zones principales de quatre vues OK');
   }finally{await browser.close();await app.close();}
 }

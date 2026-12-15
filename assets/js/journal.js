@@ -92,6 +92,7 @@ window.npJournal = (function(){
       message || (dirty ? 'Brouillon non enregistré.' : '');
     if(dirty && state.memoryOnly) info += ' Stockage indisponible. Copie ton texte avant de recharger.';
     if(status.textContent !== info) status.textContent = info;
+    status.dataset.kind = conflict ? 'conflict' : retry || tooLong || state.memoryOnly ? 'warning' : 'draft';
     ge('journal-actions').hidden = !dirty && !conflict;
     ge('journal-discard').disabled = pending;
     const comparison = ge('journal-compare');
@@ -99,35 +100,37 @@ window.npJournal = (function(){
     if(!conflict) comparison.open = false;
     ge('journal-remote').textContent = conflict ? state.remote || 'Journal vide.' : '';
     saveButton.disabled = pending || conflict || tooLong || !state.account;
+    saveButton.hidden = conflict;
+    saveButton.classList.toggle('journal-retry', retry);
     saveButton.setAttribute('aria-busy', String(pending));
     saveButton.firstElementChild.textContent = pending ? 'En cours…' : retry ? 'Réessayer' : 'Sauvegarder';
   }
 
-  function render(player, content, buttons, owner){
+  function render(player, content, owner){
     const state = getEditor(player);
     if(active === state && content.contains(state.field)){
       update(state);
       return;
     }
     active = state;
-    buttons.innerHTML = '<button type="button" class="btn btn-sm btn-grn"><span>Sauvegarder</span></button>';
     content.innerHTML = [
       '<textarea id="journal-fiche-text" aria-label="Journal de bord" aria-describedby="journal-length journal-status journal-privacy" placeholder="Notes personnelles, lore, secrets…" style="width:100%;resize:vertical"></textarea>',
       '<div id="journal-length" class="journal-meta"></div>',
-      '<p id="journal-status" role="status" aria-live="polite"></p>',
-      '<div id="journal-actions" hidden><div class="fx">',
-      '<button type="button" class="btn btn-sm" id="journal-copy"><span>Copier mon texte</span></button>',
-      '<button type="button" class="btn btn-sm" id="journal-discard"><span>Abandonner</span></button>',
-      '</div></div>',
+      '<div id="journal-feedback"><p id="journal-status" role="status" aria-live="polite"></p>',
+      '<div id="p-journal-fiche-btns"><button type="button" class="btn btn-sm btn-grn"><span>Sauvegarder</span></button></div></div>',
       '<details id="journal-compare" hidden>',
       '<summary>Comparer les versions</summary>',
       '<p>Version enregistrée sur le serveur</p>',
       '<div id="journal-remote" tabindex="0"></div>',
-      '<p>Ton texte reste modifiable au-dessus. Vérifie le résultat avant de sauvegarder.</p>',
+      '<p>Vérifie le résultat avant de sauvegarder.</p>',
       '<div class="fx">',
       '<button type="button" class="btn btn-sm" id="journal-merge"><span>Réunir les textes</span></button>',
       '<button type="button" class="btn btn-sm" id="journal-keep"><span>Garder mon texte</span></button>',
       '</div></details>',
+      '<div id="journal-actions" hidden><div class="fx">',
+      '<button type="button" class="btn btn-sm" id="journal-copy"><span>Copier mon texte</span></button>',
+      '<button type="button" class="btn btn-sm" id="journal-discard"><span>Abandonner</span></button>',
+      '</div></div>',
       '<p id="journal-privacy" class="journal-meta"></p>'
     ].join('');
     ge('journal-privacy').textContent = owner ? 'Visible par toi, les maîtres du jeu et les administrateurs.' :
@@ -139,7 +142,7 @@ window.npJournal = (function(){
       saveLocal(state);
       update(state);
     };
-    state.saveButton = buttons.firstElementChild;
+    state.saveButton = ge('p-journal-fiche-btns').firstElementChild;
     state.saveButton.onclick = () => save(state.pid);
     ge('journal-copy').onclick = async () => {
       try {

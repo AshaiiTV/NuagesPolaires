@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" width="360" height="200" fill="none">
+  <defs>
+    <path id="ridge" d="M-25 110C27 122 39 85 76 72S113 41 142 47s43 36 77 30 55-22 84-17 46-7 87-45"/>
+    <path id="shore" d="M-28 146c53 13 72-20 112-40s49-45 89-27 21 41 74 40 77 44 159-17"/>
+    <filter id="paper">
+      <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+  </defs>
+  <g stroke="#c1eef6" stroke-width=".75" opacity=".23">
+    <use href="#ridge" transform="translate(-12 -34)"/>
+    <use href="#ridge" transform="translate(-11 -25)"/>
+    <use href="#ridge" transform="translate(-8 -18)"/>
+    <use href="#ridge" transform="translate(-5 -12)"/>
+    <use href="#ridge" transform="translate(-2 -6)"/>
+    <use href="#ridge"/>
+    <use href="#ridge" transform="translate(2 7)"/>
+    <use href="#ridge" transform="translate(4 14)"/>
+    <use href="#shore"/>
+    <use href="#shore" transform="translate(-2 6)"/>
+    <use href="#shore" transform="translate(-6 11)"/>
+    <use href="#shore" transform="translate(-7 17)"/>
+    <use href="#shore" transform="translate(-9 26)"/>
+    <use href="#shore" transform="translate(-11 40)"/>
+    <use href="#shore" transform="translate(-14 52)"/>
+  </g>
+  <rect width="360" height="200" filter="url(#paper)" opacity=".08"/>
+</svg>

@@ -205,6 +205,8 @@ async function keyboard(app,browser,errors) {
       'Le focus passe de Fermer à la première action sans arrêt sur le conteneur défilant');
     for(let i=0;i<3;i++) await key('Tab');
     assert.match(await page.locator('#cmdk-list :focus').innerText(),/Synopsis/);
+      assert.equal(await page.locator('#cmdk-list .cmdk-item-key:visible').count(),1);
+      assert.ok(await page.locator('#cmdk-list :focus .cmdk-item-key').isVisible());
     if(width===640) await shot(page,'19-focus');
     await key('Enter');
     assert.ok(page.url().endsWith('#synopsis'));

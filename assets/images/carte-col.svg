@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 208" fill="none">
+  <title>Le sentier des cairns</title>
+  <defs>
+    <linearGradient id="evening" x2=".95" y2=".6">
+      <stop stop-color="#142437"/><stop offset=".62" stop-color="#28505f"/><stop offset="1" stop-color="#182e49"/>
+    </linearGradient>
+    <radialGradient id="light"><stop stop-color="#fbc78c" stop-opacity=".64"/><stop offset="1" stop-color="#edb581" stop-opacity="0"/></radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M0 4V0h4M28 0h4v4M0 28v4h4M28 32h4v-4" stroke="#adf1ec" stroke-width=".6" opacity=".38"/></pattern>
+    <path id="spur" d="M-31 99c44 21 93 1 98-30 6-37 33-14 54-45 18-25 16-48 61-74"/>
+    <g id="range">
+      <use href="#spur"/><use href="#spur" y="6" x="6"/><use href="#spur" y="12" x="11"/><use href="#spur" y="18" x="15"/><use href="#spur" y="24" x="19"/><use href="#spur" y="30" x="20"/>
+    </g>
+    <g id="stone" stroke-linejoin="round" fill="#16293a" stroke="#f4d8a4">
+      <path d="m-20 1 5-6 15-3 15 3 6 6-8 2h-25zm5-10 4-6 17-2 7 3 1 4-7 2-17 1zm8-8-2-3 4-5 8-2 6 6-3 3z"/>
+      <path d="m-20 1 17-6 18 2m-30-6 12-4 9-4m-12-1 6-6" opacity=".7"/>
+    </g>
+  </defs>
+  <path fill="url(#evening)" d="M0 0h300v208H0z"/>
+  <path fill="url(#grid)" d="M0 0h300v208H0z"/>
+  <g stroke="#a9e3dc" stroke-width=".75" opacity=".43">
+    <use href="#range" x="-14" y="-44"/><use href="#range" x="-41" y="-80"/><use href="#range" x="8" y="-8"/>
+    <g transform="translate(298 208) rotate(180)"><use href="#range" y="-22"/><use href="#range" x="-32" y="-55"/><use href="#range" x="21" y="11"/></g>
+    <path d="M-4 114Q50 143 50 165t34 50M-5 123q43 18 48 48t30 43M0 134q25 12 35 40t17 36M0 141q22 15 25 32t10 37M0 151q14 11 19 41M241-11q-15 35 26 52t39 54M252-13q-19 35 21 49t38 29M259-12q-19 24 22 42t38 38M275-10q-21 17 10 30t31 32"/>
+  </g>
+  <path d="M61 220q18-53 63-64c47-12-37-23-8-42s76 7 55-17q-13-15 20-29" stroke="#fce2ad" stroke-width="1.85" stroke-dasharray="4.3 4.3" stroke-linecap="round"/>
+  <circle cx="185" cy="58" r="52" fill="url(#light)"/><circle cx="190" cy="56" r="31" stroke="#e9e9d1" stroke-dasharray=".1 4" stroke-linecap="round" stroke-width="2"/>
+  <use href="#stone" x="190" y="68"/><use href="#stone" transform="translate(108 125) scale(.63)"/>
+  <g fill="#fff2cb"><circle cx="124" cy="156" r="3"/><circle cx="172" cy="101" r="3"/><path d="m190 11 2 14 9 2-9 2-2 9-2-9-9-2 9-2Z"/></g>
+  <path d="M217 54h33M190 82v29M139 54h22" stroke="#fff5ce" opacity=".56"/>
+</svg>

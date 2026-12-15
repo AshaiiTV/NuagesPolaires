@@ -54,23 +54,22 @@
       action: 'dashboard', actionLabel: 'Revenir au tableau de bord'
     };
     return {
-      label: 'Bienvenue dans Nuages Polaires', title: 'Une place dans une histoire collective.',
-      text: 'Nuages Polaires se joue en roleplay textuel sur Discord. Le Compagnon réunit les règles, ta fiche et les rendez-vous. Le serveur Discord se rejoint sur invitation, indépendamment de ton inscription ici.',
-      action: 'register', actionLabel: 'Lire le règlement et rejoindre'
+      label: 'Bienvenue dans Nuages Polaires', title: 'Où joue-t-on ?',
+      text: 'Nuages Polaires se joue en roleplay textuel sur Discord. Le Compagnon réunit les règles, ta fiche et tes rendez-vous.',
+      action: 'register', actionLabel: 'Lire le règlement et m’inscrire'
     };
   }
 
   function statusHtml(current, compact) {
     var copy = statusCopy(current);
     var html = '<section class="np-steps-status' + (compact ? ' np-steps-home' : '') + '" data-onboarding-state="' + current.kind + '" aria-label="' + escapeText(copy.label) + '">';
-    html += '<div><p class="np-steps-eyebrow">' + escapeText(copy.label) + '</p><h2>' + escapeText(copy.title) + '</h2><p>' + escapeText(copy.text) + '</p>';
+    html += '<div>' + (current.kind === 'guest' ? '' : '<p class="np-steps-eyebrow">' + escapeText(copy.label) + '</p>') + '<h2>' + escapeText(copy.title) + '</h2><p>' + escapeText(copy.text) + '</p>';
     if (current.kind === 'pending' && current.pseudo) html += '<p class="np-steps-account">Pseudo à transmettre : <strong>' + escapeText(current.pseudo) + '</strong></p>';
     if (current.kind === 'pending' && !compact) html += '<p class="np-steps-note">Après la confirmation de l’administrateur, recharge la page pour retrouver ta fiche.</p>';
     html += '</div><div class="np-steps-actions">';
     html += compact ? button('Consulter les premiers pas', 'guide', true) : button(copy.actionLabel, copy.action, true);
     if (current.kind === 'pending' && !compact) html += button('La liaison est faite ? Recharger', 'reload');
-    if (current.kind === 'guest' && !compact) html += button('J’ai déjà un compte', 'login');
-    if (!compact && (current.kind === 'guest' || current.kind === 'pending')) html += inviteButton();
+    if (!compact && current.kind === 'pending') html += inviteButton();
     return html + '</div></section>';
   }
 
@@ -93,11 +92,17 @@
     if (!target) return false;
     var current = state();
     var connected = current.kind !== 'guest';
-    var html = '<div class="np-first-steps"><header class="np-steps-heading"><p class="np-steps-eyebrow">Le Compagnon <span aria-hidden="true">/</span> Guide de départ</p><h1>Les premiers pas<span aria-hidden="true">.</span></h1><p>Prendre ses repères, trouver son serment, puis écrire la suite ensemble.</p></header>';
+    var html = '<div class="np-first-steps"><header class="np-steps-heading"><p class="np-steps-eyebrow">Le Compagnon <span aria-hidden="true">/</span> Guide de départ</p><h1>Les premiers pas<span aria-hidden="true">.</span></h1>';
+    html += (connected ? '<p>Prendre ses repères, trouver son serment, puis écrire la suite ensemble.</p>' : '') + '</header>';
     html += statusHtml(current, false);
-    html += '<section class="np-steps-route" aria-label="Comment commencer"><div class="np-steps-section-title"><h2>Du premier regard au premier récit</h2><p>Quatre repères pour comprendre le parcours.</p></div><ol class="np-steps-list">';
-    html += step(1, 'Découvrir le cadre', 'Lis le règlement HRP et le système de jeu. Le synopsis et les serments t’aident à imaginer un personnage qui trouve sa place dans un monde où les constructions ont presque toutes disparu.', button('Lire le règlement HRP', 'rules') + (connected ? button('Comprendre le système de jeu', 'system') : ''));
-    html += step(2, 'Créer ton compte', 'L’inscription vient après la lecture du règlement. Ton compte te permet de te connecter au site ; il ne crée pas automatiquement ta fiche de personnage.', connected ? button('Consulter mon compte', 'account') : button('Lire le règlement et m’inscrire', 'register'));
+    html += '<section class="np-steps-route" aria-label="Comment commencer"><div class="np-steps-section-title"><h2>Quatre étapes pour jouer</h2></div><ol class="np-steps-list">';
+    if (connected) {
+      html += step(1, 'Découvrir le cadre', 'Lis le règlement HRP et le système de jeu. Le synopsis et les serments t’aident à imaginer un personnage qui trouve sa place dans un monde où les constructions ont presque toutes disparu.', button('Lire le règlement HRP', 'rules') + button('Comprendre le système de jeu', 'system'));
+      html += step(2, 'Créer ton compte', 'L’inscription vient après la lecture du règlement. Ton compte te permet de te connecter au site ; il ne crée pas automatiquement ta fiche de personnage.', button('Consulter mon compte', 'account'));
+    } else {
+      html += step(1, 'Rejoindre le serveur', 'Le serveur Discord se rejoint sur invitation. Tu peux en demander une à l’équipe dès maintenant, même sans compte sur le Compagnon.', '<div class="np-steps-actions">' + inviteButton() + '</div>');
+      html += step(2, 'Créer ton compte', 'Lis le règlement hors roleplay (HRP) puis choisis ton pseudo. Ce compte te permettra de retrouver ta fiche et ton journal sur le site.', button('Lire le règlement HRP', 'rules') + button('J’ai déjà un compte', 'login'));
+    }
     html += step(3, 'Faire lier ton personnage', 'Échange avec un administrateur sur le serveur Discord et communique ton pseudo de compte. L’administrateur réalise la liaison avec ta fiche. Une fois la liaison confirmée, recharge le site.', current.kind === 'linked' ? button('Retrouver ma fiche', 'character') : '');
     html += step(4, 'Préparer ta première aventure', 'Consulte ta fiche et les événements à venir. Lorsqu’un personnage est lié à ton compte et que les inscriptions sont ouvertes, tu peux participer depuis l’agenda.', connected ? button('Consulter les événements', 'events') : '');
     html += '</ol></section>';

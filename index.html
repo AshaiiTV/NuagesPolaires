@@ -6486,7 +6486,7 @@ body.theme-aquaris .home-title{
 
   <main id="np-home-content" tabindex="-1">
     <section class="np-hero" aria-labelledby="np-home-title">
-      <img class="np-hero-landscape" src="./assets/images/aurore.jpg" width="1983" height="793" alt="Un voyageur contemple les aurores qui se reflètent sur un lac entouré de montagnes." fetchpriority="high">
+      <img class="np-hero-landscape" src="./assets/images/aurore.jpg" width="1983" height="793" alt="Un voyageur contemple les aurores qui se reflètent sur un lac entouré de montagnes." fetchpriority="high" onerror="this.hidden=true">
       <div class="np-hero-shade" aria-hidden="true"></div>
       <div class="np-hero-copy">
         <p class="np-eyebrow">Jeu de rôle sur Discord</p>
@@ -6502,7 +6502,20 @@ body.theme-aquaris .home-title{
         </div>
       </div>
       <button type="button" class="np-start-card" onclick="openFirstSteps()">
-        <span class="np-cover np-cover-guide" aria-hidden="true"></span>
+        <span class="np-cover np-cover-guide" aria-hidden="true">
+          <svg class="np-engraving" viewBox="0 0 160 160" focusable="false">
+            <circle cx="80" cy="80" r="63" stroke-dasharray="1 4.5" stroke-width="1.7"/>
+            <circle cx="80" cy="80" r="55" opacity=".58"/>
+            <path d="M80 5V31M80 129V155M5 80H31M129 80H155M36 36l7 7M117 117l7 7M36 124l7-7M117 43l7-7"/>
+            <path fill="currentColor" stroke="none" d="M80 2l2 8-2 6-2-6ZM80 144l2 6-2 8-2-8ZM2 80l8-2 6 2-6 2ZM144 80l6-2 8 2-8 2Z"/>
+            <g transform="rotate(18 80 80)">
+              <path d="M80 17L92 68 143 80 92 92 80 143 68 92 17 80 68 68Z" fill="#143b4a"/>
+              <path d="M80 17L92 68 80 80ZM143 80L92 92 80 80ZM80 143L68 92 80 80ZM17 80L68 68 80 80Z" fill="currentColor"/>
+              <path d="M68 68L92 92M68 92L92 68" opacity=".6"/>
+              <circle cx="80" cy="80" r="6" fill="#123545" stroke-width="2"/>
+            </g>
+          </svg>
+        </span>
         <span class="np-eyebrow">Premiers pas</span>
         <strong>Comment<br>commencer ?</strong>
         <span class="np-eyebrow">Voir le guide</span>
@@ -6512,7 +6525,7 @@ body.theme-aquaris .home-title{
 
     <div class="np-world-depths">
       <div class="np-world-scenery" aria-hidden="true">
-        <img src="./assets/images/nuages-polaires-depths-v2.jpg" width="1024" height="1536" alt="" loading="lazy" decoding="async" fetchpriority="low">
+        <img src="./assets/images/nuages-polaires-depths-v2.jpg" width="1024" height="1536" alt="" loading="lazy" decoding="async" fetchpriority="low" onerror="this.hidden=true">
       </div>
       <div class="np-world-mist" aria-hidden="true"></div>
 
@@ -6520,22 +6533,54 @@ body.theme-aquaris .home-title{
       <h2 id="np-discover-title">Explorer l’univers</h2>
       <div class="np-discover-grid">
         <button type="button" data-public-section="np-univers">
-          <span class="np-cover np-cover-world" aria-hidden="true"></span>
+          <span class="np-cover np-cover-world" aria-hidden="true">
+            <svg class="np-engraving" viewBox="0 0 120 120" focusable="false">
+              <path d="M5 83L34 47 44 59 64 25 86 63 94 52 116 83M26 58L34 62 38 55M51 47L60 44 65 51 72 43M21 90H78M85 90H102M37 97H86"/>
+              <path d="M32 10L35 21 45 24 35 27 32 37 29 27 19 24 29 21Z" fill="currentColor"/>
+            </svg>
+          </span>
           <strong>Le monde</strong><span class="np-eyebrow">Après la chute</span>
           <span class="np-arrow" aria-hidden="true"></span>
         </button>
         <button type="button" data-public-section="np-serments">
-          <span class="np-cover np-cover-oath" aria-hidden="true"></span>
+          <span class="np-cover np-cover-oath" aria-hidden="true">
+            <svg class="np-engraving" viewBox="0 0 120 120" focusable="false">
+              <path d="M12 72L32 32 68 52 89 16 105 78 57 94 32 32M27 96L68 52 105 78" stroke-width="1.45"/>
+              <g fill="#152744" stroke-width="2">
+                <circle cx="12" cy="72" r="3.5"/><circle cx="32" cy="32" r="4"/>
+                <circle cx="89" cy="16" r="4"/><circle cx="105" cy="78" r="4"/>
+                <circle cx="57" cy="94" r="3.5"/><circle cx="27" cy="96" r="3"/>
+              </g>
+              <path fill="currentColor" d="M68 31L72 48 87 52 72 56 68 74 64 56 49 52 64 48Z"/>
+              <path opacity=".6" d="M16 20v9m-4-4.5h8M82 97v8m-4-4h8"/>
+            </svg>
+          </span>
           <strong>Les Serments</strong><span class="np-eyebrow">La marque</span>
           <span class="np-arrow" aria-hidden="true"></span>
         </button>
         <button type="button" data-public-section="np-communaute">
-          <span class="np-cover np-cover-community" aria-hidden="true"></span>
+          <span class="np-cover np-cover-community" aria-hidden="true">
+            <svg class="np-engraving" viewBox="0 0 120 120" focusable="false">
+              <path d="M4 78L23 52 35 65M84 55L94 40 117 72M8 93Q39 83 63 91T115 92M22 100Q38 96 53 99" opacity=".6"/>
+              <path d="M34 88V63L60 35 86 63V92Q66 95 48 89Z" fill="#283536"/>
+              <path d="M23 66L60 26 97 66 90 67 60 35 30 67ZM72 39V29H81V48" fill="#283536" stroke-width="2"/>
+              <path d="M54 89V67H66V91M40 73h8v7h-8zM73 73h8v7h-8z" fill="#ffce78"/>
+              <path d="M60 48l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="currentColor"/>
+              <path d="M77 22Q72 18 78 14T78 5M24 28v12M18 34h12M98 17v7M95 20.5h6" opacity=".8"/>
+            </svg>
+          </span>
           <strong>La communauté</strong><span class="np-eyebrow">Vie du serveur</span>
           <span class="np-arrow" aria-hidden="true"></span>
         </button>
         <button type="button" onclick="showScreen('s-hrp')">
-          <span class="np-cover np-cover-rules" aria-hidden="true"></span>
+          <span class="np-cover np-cover-rules" aria-hidden="true">
+            <svg class="np-engraving" viewBox="0 0 120 120" focusable="false">
+              <path d="M9 33V95Q35 91 60 104Q85 91 111 95V33" opacity=".74"/>
+              <path d="M60 32Q39 19 17 23V86Q39 83 60 96Q81 83 103 86V23Q81 19 60 32V96" fill="#102c3e" stroke-width="2"/>
+              <path d="M27 39q10 0 23 6M27 51q10 0 23 6M27 63q10 0 18 5M91 22V42L86 38 81 42V24" opacity=".85"/>
+              <path d="M81 46l3 12 11 3-11 3-3 13-3-13-11-3 11-3Z" fill="currentColor" fill-opacity=".26"/>
+            </svg>
+          </span>
           <strong>Le règlement</strong><span class="np-eyebrow">Hors roleplay</span>
           <span class="np-arrow" aria-hidden="true"></span>
         </button>
@@ -6545,7 +6590,7 @@ body.theme-aquaris .home-title{
     <section id="np-communaute" tabindex="-1" class="np-community" aria-label="La vie du serveur">
       <div>
         <div class="np-community-title"><span class="np-eyebrow">La communauté</span><span>Sur Discord, sur invitation.</span></div>
-        <button type="button" class="np-help-link" data-np-help="invite" aria-haspopup="dialog">Demander une invitation</button>
+        <button type="button" class="np-help-link" data-np-help="invite" aria-haspopup="dialog">Demander une invitation <span aria-hidden="true">↗</span></button>
       </div>
       <div class="np-metrics">
         <div class="np-metric"><span id="hf-serments">—</span><span>Serments</span></div>
@@ -6625,14 +6670,14 @@ body.theme-aquaris .home-title{
       <div class="frow">
         <label class="flbl" for="reg-pass">Mot de passe</label>
         <div class="password-field">
-          <input type="password" id="reg-pass" name="password" autocomplete="new-password" placeholder="••••••••" required aria-describedby="reg-advice">
+          <input type="password" id="reg-pass" name="password" autocomplete="new-password" required aria-describedby="reg-advice">
           <button type="button" class="password-eye" aria-label="Afficher le mot de passe" title="Afficher le mot de passe" onclick="togglePasswordVisibility('reg-pass',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/><path class="np-eye-slash" d="M3 3l18 18"/></svg></button>
         </div>
       </div>
       <div class="frow">
         <label class="flbl" for="reg-pass2">Confirmer le mot de passe</label>
         <div class="password-field">
-          <input type="password" id="reg-pass2" name="confirmation" autocomplete="new-password" placeholder="••••••••" required>
+          <input type="password" id="reg-pass2" name="confirmation" autocomplete="new-password" required>
           <button type="button" class="password-eye" aria-label="Afficher le mot de passe" title="Afficher le mot de passe" onclick="togglePasswordVisibility('reg-pass2',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/><path class="np-eye-slash" d="M3 3l18 18"/></svg></button>
         </div>
       </div>
@@ -6668,7 +6713,7 @@ body.theme-aquaris .home-title{
       <div class="frow">
         <label class="flbl" for="login-pass">Mot de passe</label>
         <div class="password-field">
-          <input type="password" id="login-pass" name="password" autocomplete="current-password" enterkeyhint="go" placeholder="••••••••" required>
+          <input type="password" id="login-pass" name="password" autocomplete="current-password" enterkeyhint="go" required>
           <button type="button" class="password-eye" aria-label="Afficher le mot de passe" title="Afficher le mot de passe" onclick="togglePasswordVisibility('login-pass',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/><path class="np-eye-slash" d="M3 3l18 18"/></svg></button>
         </div>
       </div>
@@ -6726,8 +6771,8 @@ body.theme-aquaris .home-title{
     </div>
     <div class="login-card">
       <div style="font-size:13px;color:var(--dim);margin-bottom:16px;line-height:1.6;">Choisis un mot de passe pour sécuriser ton compte. Il te sera demandé à chaque connexion.</div>
-      <div class="field"><label for="reset-pass1">Nouveau mot de passe</label><div class="password-field"><input type="password" id="reset-pass1" autocomplete="new-password" placeholder="••••••••" autofocus onkeydown="if(event.key==='Enter')ge('reset-pass2').focus()"><button type="button" class="password-eye" aria-label="Afficher le mot de passe" title="Afficher le mot de passe" onclick="togglePasswordVisibility('reset-pass1',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/><path class="np-eye-slash" d="M3 3l18 18"/></svg></button></div></div>
-      <div class="field" style="margin-top:12px;"><label for="reset-pass2">Confirmer</label><div class="password-field"><input type="password" id="reset-pass2" autocomplete="new-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')saveResetPass()"><button type="button" class="password-eye" aria-label="Afficher le mot de passe" title="Afficher le mot de passe" onclick="togglePasswordVisibility('reset-pass2',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/><path class="np-eye-slash" d="M3 3l18 18"/></svg></button></div></div>
+      <div class="field"><label for="reset-pass1">Nouveau mot de passe</label><div class="password-field"><input type="password" id="reset-pass1" autocomplete="new-password" autofocus onkeydown="if(event.key==='Enter')ge('reset-pass2').focus()"><button type="button" class="password-eye" aria-label="Afficher le mot de passe" title="Afficher le mot de passe" onclick="togglePasswordVisibility('reset-pass1',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/><path class="np-eye-slash" d="M3 3l18 18"/></svg></button></div></div>
+      <div class="field" style="margin-top:12px;"><label for="reset-pass2">Confirmer</label><div class="password-field"><input type="password" id="reset-pass2" autocomplete="new-password" onkeydown="if(event.key==='Enter')saveResetPass()"><button type="button" class="password-eye" aria-label="Afficher le mot de passe" title="Afficher le mot de passe" onclick="togglePasswordVisibility('reset-pass2',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/><path class="np-eye-slash" d="M3 3l18 18"/></svg></button></div></div>
       <p class="errmsg" role="alert" id="reset-err" style="margin-top:8px;"></p>
       <button class="btn btn-full" style="margin-top:16px;" onclick="saveResetPass()"><span>Définir le mot de passe</span></button>
     </div>
@@ -6879,37 +6924,37 @@ body.theme-aquaris .home-title{
     </div>
     <div style="padding:8px 0;">
       <div class="nav-section-header">MON AVENTURE</div>
-      <button onclick="switchDropTab('accueil',null,'dd-aventure');closeMobileDrawer();" class="drawer-item">Tableau de bord</button>
-      <button onclick="forceOpenOwnProfile();closeMobileDrawer();" class="drawer-item drawer-player-only"><span style="color:var(--glacier);">✦</span> Mon personnage</button>
-      <button onclick="switchDropTab('archives',null,'dd-aventure');closeMobileDrawer();" class="drawer-item np-archives-entry">Archives de combat</button>
-      <button onclick="switchDropTab('evenements',null,'');closeMobileDrawer();" class="drawer-item">Événements</button>
+      <button data-drawer-page="accueil" onclick="switchDropTab('accueil',null,'dd-aventure');closeMobileDrawer();" class="drawer-item">Tableau de bord</button>
+      <button data-drawer-page="fiche" onclick="forceOpenOwnProfile();closeMobileDrawer();" class="drawer-item drawer-player-only">Mon personnage</button>
+      <button data-drawer-page="archives" onclick="switchDropTab('archives',null,'dd-aventure');closeMobileDrawer();" class="drawer-item np-archives-entry">Archives de combat</button>
+      <button data-drawer-page="evenements" onclick="switchDropTab('evenements',null,'');closeMobileDrawer();" class="drawer-item">Événements</button>
     </div>
     <div style="padding:4px 0;border-top:0.5px solid rgba(126,184,212,0.07);">
       <div style="font-family:var(--fd);font-size:8px;letter-spacing:3px;color:var(--faint);padding:10px 20px 6px;">UNIVERS</div>
-      <button onclick="switchDropTab('synopsis',null,'dd-joueurs');closeMobileDrawer();" class="drawer-item">Synopsis</button>
-      <button onclick="switchDropTab('serments',null,'dd-joueurs');closeMobileDrawer();" class="drawer-item">Serments</button>
-      <button onclick="switchDropTab('bestiaire',null,'dd-joueurs');closeMobileDrawer();" class="drawer-item">Bestiaire</button>
+      <button data-drawer-page="synopsis" onclick="switchDropTab('synopsis',null,'dd-joueurs');closeMobileDrawer();" class="drawer-item">Synopsis</button>
+      <button data-drawer-page="serments" onclick="switchDropTab('serments',null,'dd-joueurs');closeMobileDrawer();" class="drawer-item">Serments</button>
+      <button data-drawer-page="bestiaire" onclick="switchDropTab('bestiaire',null,'dd-joueurs');closeMobileDrawer();" class="drawer-item">Bestiaire</button>
       <div class="nav-section-header">RÈGLES</div>
-      <button onclick="openFirstSteps();closeMobileDrawer();" class="drawer-item">Premiers pas</button>
-      <button onclick="switchDropTab('combat',null,'dd-joueurs');closeMobileDrawer();" class="drawer-item">Système de jeu</button>
-      <button onclick="switchDropTab('reglement',null,'dd-joueurs');closeMobileDrawer();" class="drawer-item">Règlement HRP</button>
+      <button data-drawer-page="premiers-pas" onclick="openFirstSteps();closeMobileDrawer();" class="drawer-item">Premiers pas</button>
+      <button data-drawer-page="combat" onclick="switchDropTab('combat',null,'dd-joueurs');closeMobileDrawer();" class="drawer-item">Système de jeu</button>
+      <button data-drawer-page="reglement" onclick="switchDropTab('reglement',null,'dd-joueurs');closeMobileDrawer();" class="drawer-item">Règlement HRP</button>
     </div>
     <div id="drawer-staff-section" style="padding:4px 0;border-top:0.5px solid rgba(126,184,212,0.07);display:none;">
       <div style="font-family:var(--fd);font-size:8px;letter-spacing:3px;color:var(--gold);padding:10px 20px 6px;">STAFF</div>
       <div class="nav-section-header perm-mj">MAÎTRISER UNE PARTIE</div>
-      <button onclick="switchDropTab('joueurs',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-mj">Personnages</button>
-      <button onclick="switchDropTab('combat-mj',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-mj">Simulation</button>
-      <button onclick="switchDropTab('apparitions',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-mj">Apparitions</button>
-      <button onclick="switchDropTab('panel-mj',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-mj">Panel MJ</button>
+      <button data-drawer-page="joueurs" onclick="switchDropTab('joueurs',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-mj">Personnages</button>
+      <button data-drawer-page="combat-mj" onclick="switchDropTab('combat-mj',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-mj">Simulation</button>
+      <button data-drawer-page="apparitions" onclick="switchDropTab('apparitions',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-mj">Apparitions</button>
+      <button data-drawer-page="panel-mj" onclick="switchDropTab('panel-mj',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-mj">Panel MJ</button>
       <div class="nav-section-header perm-designer">CRÉATION</div>
-      <button onclick="switchDropTab('bestiaire-admin',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-designer">Atelier bestiaire</button>
-      <button onclick="switchDropTab('serments-admin',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-admin">Atelier serments</button>
-      <button onclick="switchDropTab('database',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-admin">Administration</button>
+      <button data-drawer-page="bestiaire-admin" onclick="switchDropTab('bestiaire-admin',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-designer">Atelier bestiaire</button>
+      <button data-drawer-page="serments-admin" onclick="switchDropTab('serments-admin',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-admin">Atelier serments</button>
+      <button data-drawer-page="database" onclick="switchDropTab('database',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-admin">Administration</button>
     </div>
     <div style="margin-top:auto;padding:16px 20px;border-top:0.5px solid rgba(126,184,212,0.07);">
-      <button onclick="openSettings();closeMobileDrawer();" class="drawer-item" style="color:var(--dim);">⚙ Mon compte et ma collection</button>
-      <button onclick="location.reload()" class="drawer-item">Rafraîchir</button>
-      <button onclick="logout(true)" class="drawer-item" style="color:var(--red);">← Déconnexion</button>
+      <button data-drawer-page="profil" onclick="openSettings();closeMobileDrawer();" class="drawer-item" style="color:var(--dim);">Mon compte et ma collection</button>
+      <button data-drawer-page="reload" onclick="location.reload()" class="drawer-item">Rafraîchir</button>
+      <button data-drawer-page="logout" onclick="logout(true)" class="drawer-item" style="color:var(--red);">Déconnexion</button>
     </div>
   </div>
   </template>
@@ -7033,6 +7078,7 @@ body.theme-aquaris .home-title{
             <div class="card-title">Déclarer une consommation</div>
             <div class="frow"><label class="flbl" for="p-csel">Objet à consommer</label><select id="p-csel"></select></div>
             <div class="frow"><label class="flbl" for="p-cnote">Contexte de la consommation</label><textarea id="p-cnote" placeholder="Décris quand et comment ton personnage utilise cet objet…"></textarea></div>
+            <p id="np-item-review" aria-live="polite" hidden></p>
             <button class="btn btn-full" onclick="playerConsume()"><span>Confirmer la consommation</span></button>
             <p class="errmsg" id="p-cerr"></p>
           </div>
@@ -7058,10 +7104,7 @@ body.theme-aquaris .home-title{
       <div class="np-sheet-stories-grid">
       <!-- JOURNAL DE BORD (intégré à la fiche) -->
       <div class="card mt16" id="p-journal-fiche">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-          <div class="card-title">Journal de bord</div>
-          <div id="p-journal-fiche-btns"></div>
-        </div>
+        <div class="card-title">Journal de bord</div>
         <div id="p-journal-fiche-content"></div>
       </div>
 
@@ -7091,22 +7134,37 @@ body.theme-aquaris .home-title{
 
     <!-- BESTIAIRE -->
     <div id="bestiaire" class="tab-content">
-      <div class="au-library-cover"><span>Les pages du monde</span><h1>Le bestiaire</h1></div>
+      <div class="au-library-cover"><h1>Le bestiaire</h1></div>
       <!-- FILTRES COMPORTEMENT -->
       <div style="margin-bottom:10px;">
-        <input type="text" id="beast-search-input" aria-label="Rechercher dans le bestiaire" placeholder="Créature, niveau, compétence…" oninput="beastSearch(this.value)" autocomplete="off" style="width:100%;background:var(--bg3);border:1px solid var(--border2);color:var(--text);font-family:var(--fb);font-size:13px;padding:8px 12px;outline:none;transition:border-color .2s;box-sizing:border-box;" onfocus="this.style.borderColor='var(--glacier-dim)'" onblur="this.style.borderColor='var(--border2)'">
+        <input type="search" id="beast-search-input" aria-label="Rechercher dans le bestiaire" placeholder="Nom, niveau, compétence…" oninput="beastSearch(this.value)" autocomplete="off" style="width:100%;background:var(--bg3);border:1px solid var(--border2);color:var(--text);font-family:var(--fb);font-size:13px;padding:8px 12px;outline:none;transition:border-color .2s;box-sizing:border-box;" onfocus="this.style.borderColor='var(--glacier-dim)'" onblur="this.style.borderColor='var(--border2)'">
       </div>
-      <div id="beast-filters" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">
+      <div id="beast-filters">
+        <div class="beast-behaviors" role="group" aria-label="Comportement">
         <button class="bfilt active" data-beh="all" onclick="setBeastFilter('all',this)">Tous</button>
         <button class="bfilt" data-beh="Gibier" onclick="setBeastFilter('Gibier',this)">Gibier</button>
         <button class="bfilt" data-beh="Passif" onclick="setBeastFilter('Passif',this)">Passif</button>
         <button class="bfilt" data-beh="Neutre" onclick="setBeastFilter('Neutre',this)">Neutre</button>
         <button class="bfilt" data-beh="Agressif" onclick="setBeastFilter('Agressif',this)">Agressif</button>
         <button class="bfilt" data-beh="Très agressif" onclick="setBeastFilter('Très agressif',this)">Très agressif</button>
-        <div style="width:1px;background:var(--border2);margin:0 2px;"></div>
-        <button class="bfilt" id="bfilt-pv" onclick="toggleBeastPvSort(this)">PV ↕</button>
-        <button class="bfilt" id="bfilt-niv" onclick="toggleBeastNivSort(this)">Niv ↕</button>
-        <button class="bfilt" id="bfilt-az" onclick="toggleBeastAlpha(this)">A→Z</button>
+        </div>
+        <label class="beast-compact">Comportement
+          <select id="beast-behavior" onchange="setBeastFilter(this.value)"></select>
+        </label>
+        <label>Trier par
+          <select id="beast-order" onchange="NPLibrary.sort(this.value)">
+            <option value="name-asc">Nom A → Z</option>
+            <option value="name-desc">Nom Z → A</option>
+            <option value="niv-asc">Niveau ↑</option>
+            <option value="niv-desc">Niveau ↓</option>
+            <option value="pv-asc">PV ↑</option>
+            <option value="pv-desc">PV ↓</option>
+          </select>
+        </label>
+      </div>
+      <div class="beast-results">
+        <span id="beast-count" role="status"></span>
+        <button type="button" class="btn btn-sm btn-out" id="beast-reset" onclick="NPLibrary.resetBestiary()" hidden>Réinitialiser</button>
       </div>
       <div class="bgrd" id="p-bgrd"></div>
     </div>
@@ -7277,7 +7335,7 @@ body.theme-aquaris .home-title{
       <input id="cmdk-input" class="cmdk-input" type="text" placeholder="Page, serment, créature, outil…" aria-label="Rechercher" autocomplete="off" oninput="_cmdkIndex=0;renderCommandPalette(this.value)">
       <button class="btn btn-sm" type="button" onclick="closeCommandPalette()"><span>Fermer</span></button>
     </div>
-    <div class="cmdk-hint">⌘/Ctrl + K — navigation rapide • / — ouvrir</div>
+    <div class="cmdk-hint">↑ ↓ &nbsp; Parcourir &nbsp; · &nbsp; Entrée &nbsp; Ouvrir &nbsp; · &nbsp; Échap &nbsp; Fermer</div>
     <div id="cmdk-list" class="cmdk-list" tabindex="-1"></div>
   </div>
 </div>
@@ -7294,6 +7352,7 @@ body.theme-aquaris .home-title{
 <script src="./assets/js/theme-catalog.js"></script>
 <script src="./assets/js/polar-loader.js"></script>
 <script src="./assets/js/aurora.js"></script>
+<script src="./assets/js/aurora-library.js"></script>
 <script src="./assets/js/oath-links.js"></script>
 <script src="./assets/js/journal.js"></script>
 <script src="./assets/js/modal-focus.js"></script>

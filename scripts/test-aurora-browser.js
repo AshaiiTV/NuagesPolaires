@@ -56,6 +56,28 @@ const { createLocalApp } = require('./helpers/local-app');
     await find('.au-intro').filter({ hasText: 'Alice' }).waitFor();
     await find('.au-spot').filter({ hasText: 'Expédition polaire' }).waitFor();
     await checkLayout();
+    const identity = find('.au-tile[data-au-route="fiche"]');
+    assert.equal(await identity.locator('.au-monogram').innerText(), 'A');
+    assert.equal(await identity.locator('img, .au-art').count(), 0);
+    for (const [width, height] of [[320,640], [568,320], [667,320], [844,390], [1440,1000]]) {
+      await page.setViewportSize({width,height});
+      const bounds = await page.evaluate(async () => {
+        await document.fonts.ready;
+        // Let the resize event and the navigation's layout update finish before hit-testing.
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const cta = document.querySelector('.au-primary');
+        const r = cta.getBoundingClientRect();
+        const nav = document.querySelector('#main-tabs').getBoundingClientRect();
+        const caption = document.querySelector('.au-tile[data-au-route="fiche"] .au-meta');
+        return {
+          visible: r.top >= 0 && r.bottom <= (nav.width > nav.height ? nav.top : innerHeight),
+          clickable: cta.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2)),
+          legible: parseFloat(getComputedStyle(caption).fontSize) >= 12,
+          fits: document.documentElement.scrollWidth <= innerWidth
+        };
+      });
+      assert.deepEqual(bounds, {visible:true, clickable:true, legible:true, fits:true}, width + ' × ' + height);
+    }
 
     await find('.au-tile[data-au-route="journal"]').click();
     await find('#fiche.active #np-sheet-stories:focus').waitFor();
@@ -63,6 +85,10 @@ const { createLocalApp } = require('./helpers/local-app');
     await home();
     await find('.au-tile[data-au-route="inventory"]').click();
     await find('#fiche.active #np-sheet-inventory:focus').waitFor();
+    await find('#p-csel').selectOption('potion');
+    assert.match(await find('#np-item-review').innerText(), /Potion boréale · 4 en stock/);
+    await find('#p-csel').selectOption('');
+    assert.ok(await find('#np-item-review').isHidden());
     assert.match(await find('#p-inv-c').innerText(), /Potion boréale/);
     await home();
     await find('.au-search').click();
@@ -93,6 +119,7 @@ const { createLocalApp } = require('./helpers/local-app');
 
     await page.setViewportSize({ width: 390, height: 844 });
     await openDrawer();
+    assert.equal(await find('#mobile-drawer [aria-current="page"] .au-icon:visible').count(), 1);
     await find('#mobile-drawer').getByRole('button', { name: 'Événements', exact: true }).click();
     await find('.np-agenda-card').filter({ hasText: 'Expédition polaire' }).waitFor();
     assert.equal(await burger.getAttribute('aria-expanded'), 'false');
@@ -102,6 +129,7 @@ const { createLocalApp } = require('./helpers/local-app');
     await page.context().addCookies([{ name: 'np_session', value: (await app.cookie('bob')).slice('np_session='.length), url: app.origin, httpOnly: true }]);
     await page.goto(app.origin);
     await find('#s-app.is-pending .au-primary[data-au-route="premiers-pas"]').waitFor();
+    assert.equal(await find('.au-tile[data-au-route="profil"] .au-monogram').innerText(), 'B');
     assert.equal(await find('.au-has-sheet:visible, [data-au-route="journal"]:visible, [data-au-route="inventory"]:visible').count(), 0);
     await openDrawer();
     await find('#mobile-drawer').getByRole('button', { name: 'Premiers pas', exact: true }).click();

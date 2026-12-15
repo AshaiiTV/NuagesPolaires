@@ -13,7 +13,7 @@ const { createLocalApp } = require('./helpers/local-app');
   const errors = [];
   async function capture(page, name) {
     await page.locator('#db-loader').waitFor({state:'detached'});
-    await page.screenshot({path:path.join(output, 'mj-' + name + '.png')});
+    await page.screenshot({path:path.join(output, 'mj-' + name + '.png'),animations:'disabled'});
   }
   let browser;
   async function visit(account, tab, width=1366, height=768, reducedMotion='no-preference') {
@@ -22,22 +22,51 @@ const { createLocalApp } = require('./helpers/local-app');
       locale:'fr-FR', timezoneId:'Europe/Paris', reducedMotion});
     page.setDefaultTimeout(12000);
     page.on('pageerror', e => errors.push(e.message));
-    await page.route('https://**/*', route => route.abort());
+    await page.route('**/*', route => route.request().url().startsWith(app.origin+'/') ? route.continue() : route.abort());
     await page.context().addCookies([{name:'np_session', value:(await app.cookie(account)).slice('np_session='.length),
       url:app.origin, httpOnly:true}]);
     await page.goto(app.origin + '/#' + tab);
     await page.locator('#' + tab + '.active').waitFor();
     return page;
   }
-  async function workshop() {
-    const page = await visit('admin', 'bestiaire-admin');
+  async function workshop(width,height) {
+    const page = await visit('admin', 'bestiaire-admin',width,height);
+    await page.locator('#beast-admin-search-input').waitFor();
+    assert.equal(await page.getByRole('button',{name:/Nouvelle créature/}).count(),1);
+    assert.ok((await page.locator('.beast-admin-card .bnm').first().boundingBox()).y < height-100);
+    const filters = page.locator('.beast-admin-advanced-filters summary');
+    await filters.click();
+    const status = page.locator('#beast-admin-filter-status');
+    await status.selectOption('hidden');
+    await page.locator('.beast-admin-card').filter({hasText:'Boss'}).waitFor();
+    assert.equal(await page.locator('.beast-admin-card').filter({hasText:'Loup'}).count(),0);
+    await page.getByRole('button',{name:'Réinitialiser les filtres'}).click();
+    await filters.click();
+    assert.equal(await status.inputValue(),'active');
+    await page.locator('.beast-admin-tools summary').click();
+    await page.getByRole('button',{name:'Zones d’apparition'}).waitFor();
+    await page.locator('.beast-admin-tools summary').click();
     const edit = async text => {
       await page.locator('#beast-admin-search-input').fill('Loup');
       await page.locator('.beast-admin-card').filter({hasText:'Loup'}).getByRole('button',{name:'Éditer'}).click();
       const note = page.locator('#m-editb').getByLabel('Notes admin');
       assert.equal(await page.locator('#m-editb textarea[id^="eb-note"]').count(), 1);
       assert.equal(await note.inputValue(), text);
-      await note.scrollIntoViewIfNeeded();
+      // Reproduce keyboard focus through the sticky footer, without manually
+      // revealing the textarea as a locator click or fill would do.
+      await page.locator('#eb-de').focus();
+      await page.keyboard.press('Tab');
+      await page.waitForFunction(() => {
+        const note = document.querySelector('#eb-note');
+        const field = note.getBoundingClientRect();
+        const label = note.labels[0].getBoundingClientRect();
+        const panel = note.closest('.modal');
+        const footer = panel.querySelector('.factions').getBoundingClientRect();
+        return document.activeElement===note && label.top>=panel.getBoundingClientRect().top &&
+          field.bottom<=footer.top-4 && field.width>panel.clientWidth*.8 &&
+          note.contains(document.elementFromPoint(field.x+field.width/2,field.y+field.height/2));
+      });
+      assert.ok(await note.evaluate(el => parseFloat(getComputedStyle(el.labels[0]).fontSize)>=12));
       return note;
     };
     const note = await edit('SECRET STAFF'); // fixture only has legacy adminNotes
@@ -50,7 +79,7 @@ const { createLocalApp } = require('./helpers/local-app');
       assert.equal(stored.adminNotes, undefined);
       await page.reload();
       await edit(text);
-      await capture(page, text ? '15-note' : '15-effacement');
+      await capture(page, (text ? '15-note' : '15-effacement')+(width===1366?'':'-'+width));
     }
     await page.close();
     console.log('15 · Note héritée lue, modifiée et effacée après deux rechargements.');
@@ -84,6 +113,24 @@ const { createLocalApp } = require('./helpers/local-app');
     }
     const nextYear = new Date().getFullYear() + 1;
     await form('Expédition du navigateur',nextYear + '-01-08T21:30');
+    await modal.locator('#ev-notify svg[aria-hidden=true]').waitFor();
+    assert.match(await modal.locator('#ev-audience').innerText(),/cloche du Compagnon/);
+    if(motion==='no-preference') {
+      // On short screens WebKit may move focus beneath the pinned actions.
+      for (const [width,height] of [[900,590],[320,640],[375,667]]) {
+        await page.setViewportSize({width,height});
+        await page.waitForFunction(([w,h]) => innerWidth===w && innerHeight===h, [width,height]);
+        await modal.locator('#ev-max').focus();
+        await page.keyboard.press('Tab');
+        await page.waitForFunction(() => {
+          const field = document.getElementById('ev-desc');
+          const panel = field.closest('.modal');
+          const footer = panel.querySelector('.factions').getBoundingClientRect();
+          return document.activeElement===field && field.labels[0].getBoundingClientRect().top>=panel.getBoundingClientRect().top &&
+            field.getBoundingClientRect().bottom<=footer.top-4 && panel.scrollWidth<=panel.clientWidth;
+        });
+      }
+    }
     await capture(page, '13-publication');
     await save('Garder en brouillon');
     assert.ok((await events())[0].hidden);
@@ -113,6 +160,8 @@ const { createLocalApp } = require('./helpers/local-app');
   }
   async function panel() {
     const page = await visit('mj','panel-mj');
+    await page.locator('.mj-welcome').filter({hasText:'#le-phare'}).waitFor();
+    assert.doesNotMatch(await page.locator('.mj-welcome').evaluate(el=>getComputedStyle(el).backgroundImage),/url\(/);
     await page.getByRole('button',{name:'Essayer une scène'}).click();
     const response = page.getByLabel('Réponse du MJ');
     const text = 'La lumière du phare vacille dans la nappe de brouillard.';
@@ -143,7 +192,7 @@ const { createLocalApp } = require('./helpers/local-app');
     const card = page.locator('.np-agenda-card');
     const join = card.getByRole('button',{name:/Participer/});
     const cancel = card.getByRole('button',{name:/Se désinscrire/});
-    const message = page.locator('#notif');
+    const message = card.locator('.np-agenda-action-label.is-confirmed');
     async function checkBar(phase) {
       const buttons = await page.locator('#main-tabs button:visible').evaluateAll(nodes => nodes.map(button => {
         const r = button.getBoundingClientRect();
@@ -151,27 +200,41 @@ const { createLocalApp } = require('./helpers/local-app');
       }));
       assert.deepEqual(buttons,[true,true,true,true,true],phase + ' · 5 cibles tactiles');
     }
+    await card.waitFor();
+    await page.locator('#db-loader').waitFor({state:'detached'});
+    await page.waitForTimeout(450);
+    const topBar = await page.locator('#main-tabs').boundingBox();
+    for (const selector of ['.np-agenda-date','h3']) {
+      const rect = await card.locator(selector).boundingBox();
+      assert.ok(rect.y>=0 && rect.y+rect.height<=topBar.y, selector+' visible à l’ouverture · '+width);
+    }
     await join.scrollIntoViewIfNeeded();
     await checkBar('Avant');
     await join.tap();
     await cancel.waitFor();
     assert.match(await card.innerText(),/1\s*\/\s*3/);
-    await page.locator('#notif.show').waitFor();
+    await message.waitFor();
     assert.equal(await message.getAttribute('role'),'status');
     assert.match(await message.innerText(), /Inscription confirmée/);
     const notice = await message.boundingBox();
-    assert.ok(notice.height > 55, 'Confirmation sur plusieurs lignes');
-    assert.ok(notice.y + notice.height <= (await page.locator('#main-tabs').boundingBox()).y);
+    assert.ok(notice.y>=0 && notice.y+notice.height<=topBar.y);
+    assert.ok(notice.y+notice.height<=(await cancel.boundingBox()).y);
+    assert.ok((await card.locator('.np-agenda-attendance').boundingBox()).y<notice.y);
+    assert.equal(await page.locator('#notif.show').count(),0);
+    assert.ok(await message.evaluate(el => {
+      const r=el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }));
     await checkBar('Pendant');
-    await page.waitForFunction(() => Number(getComputedStyle(document.getElementById('notif')).opacity) === 1);
     await capture(page,'11-confirmation-' + width);
-    await page.locator('#notif:empty').waitFor({state:'attached'});
-    await checkBar('Après');
     await page.locator('#burger-btn').tap();
     await page.locator('#mobile-drawer:not([inert])').waitFor();
     await page.reload();
     await cancel.waitFor();
     assert.match(await card.innerText(),/1\s*\/\s*3/);
+    await page.locator('#db-loader').waitFor({state:'detached'});
+    assert.equal(await message.count(),0);
+    await checkBar('Après rechargement');
     await page.close();
     console.log('11 · 5 cibles avant, pendant, après. Menu et inscription persistante · ' + width + ' · ' + motion);
   }
@@ -182,6 +245,9 @@ const { createLocalApp } = require('./helpers/local-app');
     await card.getByRole('button',{name:/Se désinscrire/}).click();
     const join = card.getByRole('button',{name:/Participer/});
     await join.waitFor();
+    await card.getByRole('status').filter({hasText:'Désinscription effectuée'}).waitFor();
+    assert.match(await card.innerText(),/0\s*\/\s*3/);
+    assert.equal(await page.locator('#notif.show').count(),0);
     await page.reload();
     await join.waitFor();
     assert.match(await card.innerText(),/0\s*\/\s*3/);
@@ -214,7 +280,10 @@ const { createLocalApp } = require('./helpers/local-app');
   }
   try {
     browser = await engine.launch(engine === chromium && process.env.NP_CHROME ? {channel:'chrome'} : {});
-    await workshop();
+    const beasts = (await app.read('beasts')).value;
+    await workshop(1366,768);
+    await app.seed('beasts',beasts);
+    await workshop(390,844);
     for (const motion of ['no-preference','reduce']) {
       await eventEditor(motion);
       await participation(320,640,motion);

@@ -129,12 +129,13 @@
     var all = Array.isArray(beasts)?beasts:[];
     var visible = Array.isArray(filtered)?filtered:[];
     var incomplete = all.filter(function(b){ return !_beastCompleteness(b).complete; }).length;
+    var played = all.filter(function(b){ return _beastUsageFor(b.id).uses>0; }).length;
     var card = ge('beast-admin-adv-stats'); if(!card) return;
     card.innerHTML = ''
-      +'<div class="adv-stat"><strong>'+all.length+'</strong><span>Total</span></div>'
-      +'<div class="adv-stat"><strong>'+visible.length+'</strong><span>Affichées</span></div>'
-      +'<div class="adv-stat"><strong>'+incomplete+'</strong><span>À finir</span></div>'
-      +'<div class="adv-stat"><strong>'+all.filter(function(b){ return _beastUsageFor(b.id).uses>0; }).length+'</strong><span>Jouées</span></div>';
+      +'<div class="adv-stat"><strong>'+all.length+'</strong><span>au total</span></div>'
+      +'<div class="adv-stat"><strong>'+visible.length+'</strong><span>affichée'+(visible.length>1?'s':'')+'</span></div>'
+      +'<div class="adv-stat"><strong>'+incomplete+'</strong><span>à finir</span></div>'
+      +'<div class="adv-stat"><strong>'+played+'</strong><span>jouée'+(played>1?'s':'')+'</span></div>';
   }
   function _beastEnsureAdminUi(){
     var tab = ge('bestiaire-admin'); if(!tab || !_staffCanManageBeasts()) return;
@@ -144,22 +145,12 @@
       wrap.id = 'beast-admin-adv';
       wrap.className = 'bestiary-admin-adv';
       wrap.innerHTML = ''
-        +'<div class="adv-head">'
-          +'<div><div class="beast-admin-title-line"><div class="adv-title">Atelier Bestiaire</div><span class="beast-admin-mini-tag">Admin</span></div><div class="adv-sub">Recherche, tri et édition rapide. Les outils lourds sont rangés pour garder la page lisible.</div></div>'
-          +'<div class="adv-actions">'
-            +'<button class="btn btn-sm btn-grn" onclick="openModal(\'m-addb\')"><span>+ Nouvelle créature</span></button>'
-            +'<details class="beast-admin-tools"><summary>Outils</summary><div>'
-              +'<button class="btn btn-sm" onclick="beastImportJsonPrompt()"><span>Importer JSON</span></button>'
-              +'<button class="btn btn-sm" onclick="beastExportAllJson()"><span>Exporter tout</span></button>'
-              +'<button class="btn btn-sm" onclick="beastAdminResetFilters()"><span>Reset filtres</span></button>'
-            +'</div></details>'
-          +'</div>'
-        +'</div>'
+        +'<details class="beast-admin-advanced-filters"><summary>Filtres et tri</summary>'
         +'<div class="adv-grid bestiary-admin-primary-filters">'
           +'<div class="adv-field"><label>Statut</label><select id="beast-admin-filter-status" onchange="beastAdminSetFilter(\'status\',this.value)"><option value="active">Actives</option><option value="all">Toutes</option><option value="published">Publiées</option><option value="hidden">Masquées</option><option value="archived">Archivées</option></select></div>'
           +'<div class="adv-field"><label>Tri</label><select id="beast-admin-filter-sort" onchange="beastAdminSetFilter(\'sort\',this.value)"><option value="updated_desc">Modifiées récemment</option><option value="updated_asc">Plus anciennes</option><option value="name_asc">Nom A → Z</option><option value="name_desc">Nom Z → A</option><option value="level_desc">Niveau décroissant</option><option value="level_asc">Niveau croissant</option><option value="danger_desc">Dangerosité</option><option value="usage_desc">Usage combat</option><option value="published_first">Publiées d\'abord</option></select></div>'
         +'</div>'
-        +'<details class="beast-admin-advanced-filters"><summary>Filtres avancés</summary><div class="adv-grid">'
+        +'<div class="adv-grid">'
           +'<div class="adv-field"><label>Image</label><select id="beast-admin-filter-image" onchange="beastAdminSetFilter(\'image\',this.value)"><option value="all">Toutes</option><option value="with">Avec image</option><option value="without">Sans image</option></select></div>'
           +'<div class="adv-field"><label>Usage en combat</label><select id="beast-admin-filter-usage" onchange="beastAdminSetFilter(\'usage\',this.value)"><option value="all">Toutes</option><option value="recent">Utilisées récemment</option><option value="used">Déjà utilisées</option><option value="never">Jamais utilisées</option></select></div>'
           +'<div class="adv-field"><label>Boss</label><select id="beast-admin-filter-boss" onchange="beastAdminSetFilter(\'boss\',this.value)"><option value="all">Tous</option><option value="boss">Boss</option><option value="normal">Normales</option></select></div>'
@@ -167,16 +158,33 @@
           +'<div class="adv-field"><label>Complétude</label><select id="beast-admin-filter-completeness" onchange="beastAdminSetFilter(\'completeness\',this.value)"><option value="all">Toutes</option><option value="complete">Complètes</option><option value="incomplete">À finir</option></select></div>'
           +'<div class="adv-field"><label>Niveau min.</label><input id="beast-admin-filter-minlvl" type="number" min="1" placeholder="1" oninput="beastAdminSetFilter(\'minLvl\',this.value)"></div>'
           +'<div class="adv-field"><label>Niveau max.</label><input id="beast-admin-filter-maxlvl" type="number" min="1" placeholder="30" oninput="beastAdminSetFilter(\'maxLvl\',this.value)"></div>'
-        +'</div></details>'
-        +'<div class="adv-stats" id="beast-admin-adv-stats"></div>';
+        +'</div><button class="btn btn-sm" onclick="beastAdminResetFilters()"><span>Réinitialiser les filtres</span></button></details>'
+        +'<div class="adv-stats" id="beast-admin-adv-stats" role="status" aria-atomic="true"></div>';
       filters.insertAdjacentElement('afterend', wrap);
+      wrap.querySelector('summary').after(filters);
+      wrap.querySelectorAll('.adv-field').forEach(function(row){
+        row.querySelector('label').htmlFor=row.querySelector('select,input').id;
+      });
     }
+    var changed=Object.keys(defaultFilters).filter(function(key){return _beastAdminFilters[key]!==defaultFilters[key];}).length;
+    if(_beastFilter!=='all') changed++;
+    if(_beastPvSort||_beastNivSort||_beastAlpha) changed++;
+    ge('beast-admin-adv').querySelector('summary').textContent='Filtres et tri'+(changed?' ('+changed+')':'');
     ['status','image','usage','boss','threat','completeness','sort'].forEach(function(k){ var el=ge('beast-admin-filter-'+k); if(el) el.value=_beastAdminFilters[k]; });
     var minEl=ge('beast-admin-filter-minlvl'); if(minEl) minEl.value=_beastAdminFilters.minLvl;
     var maxEl=ge('beast-admin-filter-maxlvl'); if(maxEl) maxEl.value=_beastAdminFilters.maxLvl;
     _beastEnsureModalEnhancements();
   }
   function _beastEnsureModalEnhancements(){
+    ['m-addb','m-editb'].forEach(function(id){
+      var panel=ge(id)?.querySelector('.modal');
+      if(!panel || panel.dataset.beastEditor) return;
+      panel.dataset.beastEditor='true';
+      panel.querySelectorAll('.frow > .flbl').forEach(function(label){
+        var field=label.nextElementSibling;
+        if(field?.id) label.htmlFor=field.id;
+      });
+    });
     var addImgRow = ge('ab-img') && ge('ab-img').closest('.frow');
     if(addImgRow && !ge('ab-boss')){
       var extra = document.createElement('div');
@@ -217,7 +225,7 @@
   }
   function _beastSyncSearchInputs(){
     var publicSearch=ge('beast-search-input'), adminSearch=ge('beast-admin-search-input');
-    if(publicSearch) publicSearch.value=_beastSearch||'';
+    if(publicSearch && publicSearch.value.trim().toLowerCase()!==_beastSearch) publicSearch.value=_beastSearch||'';
     if(adminSearch) adminSearch.value=_beastSearch||'';
   }
   function _beastEnsureAdminPageStyles(){
@@ -274,8 +282,14 @@
     }
     _beastEnsureAdminPageStyles();
     el.innerHTML=''
-      +'<div class="beast-admin-page-head"><div class="beast-admin-page-title">Création bestiaire</div><div class="beast-admin-page-sub">Espace réservé admin/designer pour créer, corriger, archiver, importer et préparer les créatures. Le Bestiaire reste une page de consultation propre.</div><div class="beast-admin-page-actions"><button class="btn btn-sm btn-grn" onclick="openModal(\'m-addb\')"><span>+ Nouvelle créature</span></button><button class="btn btn-sm" onclick="openBeastZoneManager()"><span>Zones d’apparition</span></button></div></div>'
-      +'<div style="margin-bottom:10px;"><input type="text" id="beast-admin-search-input" placeholder="Rechercher une créature, note, niveau, compétence..." value="'+esc(_beastSearch||'')+'" oninput="beastSearch(this.value)" autocomplete="off"></div>'
+      +'<div class="beast-admin-page-head"><h1 class="beast-admin-page-title">Atelier bestiaire</h1>'
+        +'<div class="beast-admin-page-actions"><button class="btn btn-sm btn-grn" onclick="openModal(\'m-addb\')"><span>+ Nouvelle créature</span></button>'
+        +'<details class="beast-admin-tools"><summary>Outils</summary><div>'
+          +'<button class="btn btn-sm" onclick="openBeastZoneManager()"><span>Zones d’apparition</span></button>'
+          +'<button class="btn btn-sm" onclick="beastImportJsonPrompt()"><span>Importer JSON</span></button>'
+          +'<button class="btn btn-sm" onclick="beastExportAllJson()"><span>Exporter tout</span></button>'
+        +'</div></details></div></div>'
+      +'<input type="search" id="beast-admin-search-input" aria-label="Rechercher une créature" placeholder="Nom, niveau, compétence…" value="'+esc(_beastSearch||'')+'" oninput="beastSearch(this.value)" autocomplete="off">'
       +'<div id="beast-admin-filters"><button class="bfilt '+(_beastFilter==='all'?'active':'')+'" data-beh="all" onclick="setBeastFilter(\'all\',this)">Tous</button><button class="bfilt '+(_beastFilter==='Gibier'?'active':'')+'" data-beh="Gibier" onclick="setBeastFilter(\'Gibier\',this)">🐇 Gibier</button><button class="bfilt '+(_beastFilter==='Passif'?'active':'')+'" data-beh="Passif" onclick="setBeastFilter(\'Passif\',this)">😐 Passif</button><button class="bfilt '+(_beastFilter==='Neutre'?'active':'')+'" data-beh="Neutre" onclick="setBeastFilter(\'Neutre\',this)">⚖ Neutre</button><button class="bfilt '+(_beastFilter==='Agressif'?'active':'')+'" data-beh="Agressif" onclick="setBeastFilter(\'Agressif\',this)">⚠ Agressif</button><button class="bfilt '+(_beastFilter==='Très agressif'?'active':'')+'" data-beh="Très agressif" onclick="setBeastFilter(\'Très agressif\',this)">☠ Très agressif</button><div style="width:1px;background:var(--border2);margin:0 2px;"></div><button class="bfilt" onclick="toggleBeastPvSort(this)">PV ↕</button><button class="bfilt" onclick="toggleBeastNivSort(this)">Niv ↕</button><button class="bfilt" onclick="toggleBeastAlpha(this)">A→Z</button></div>'
       +'<div class="bgrd" id="p-badmin-grd"></div>';
     _beastEnsureAdminUi();
@@ -307,7 +321,7 @@
     var isPublicView=!canEdit;
     var _imgSrc=(typeof _normalizeImageDataUrl==='function'?_normalizeImageDataUrl(b.img):String(b.img||'').trim());
     var placeholder='<div class="bimg-ph" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;"><div style="font-family:var(--fd);font-size:28px;color:var(--faint);letter-spacing:2px;">'+esc(String((b.nom||'C').charAt(0).toUpperCase()))+'</div><div style="font-family:var(--fd);font-size:7px;letter-spacing:3px;color:var(--faint);opacity:.6;">'+esc(String((b.sub||'Créature').split(' — ')[0]).toUpperCase())+'</div></div>';
-    var img=_imgSrc ? '<img src="'+esc(_imgSrc)+'" class="bimg" onerror="this.remove();">' : '';
+    var img=_imgSrc ? '<img src="'+esc(_imgSrc)+'" alt="" class="bimg" onerror="this.remove();">' : '';
     if(isPublicView && String(b.nom||'').trim().toLowerCase()==='loup'){
       placeholder='<div class="au-wolf" aria-hidden="true"></div>';
     }
@@ -328,7 +342,7 @@
     _beastEnsureAdminUi();
     var beasts=_beastAdminNormalizeCollection(gb());
     var el=ge(tid); if(!el) return;
-    var shouldRefocus = tid==='p-bgrd' && !!(ge('bestiaire') && ge('bestiaire').classList.contains('active'));
+    var shouldRefocus = tid==='p-bgrd' && ge('bestiaire')?.classList.contains('active') && !ge('bestiaire').contains(document.activeElement);
     var adminMode=tid==='p-badmin-grd' && !!(staff&&_staffCanManageBeasts());
     var filtered=(_beastFilter==='all'?beasts.slice():beasts.filter(function(b){ return ((window.BHL&&BHL[b.beh])||String(b.beh||'').replace(/^./,function(m){return m.toUpperCase();}))===_beastFilter; }));
     if(!adminMode) filtered=filtered.filter(function(b){ return !b.hidden && !b.archived; });
@@ -373,6 +387,7 @@
     if(_beastNivSort) filtered.sort(function(a,b){ return _beastNivSort==='asc' ? ((a.niv||0)-(b.niv||0)) : ((b.niv||0)-(a.niv||0)); });
     if(_beastAlpha) filtered.sort(function(a,b){ var r=String(a.nom||'').localeCompare(String(b.nom||''),'fr'); return _beastAlpha==='asc'?r:-r; });
     if(adminMode) _beastAdminSummary(beasts, filtered);
+    if(tid==='p-bgrd') NPLibrary.updateBestiary(filtered.length);
     if(!filtered.length){ el.innerHTML='<p style="color:var(--faint);font-style:italic;padding:20px 0;">Aucune créature pour ces filtres.</p>'; if(shouldRefocus){ setTimeout(function(){ try{ _focusOnScreen(ge('bestiaire'),'auto'); }catch(_e){} },0);} return; }
     el.innerHTML=filtered.map(function(b){ return window.bCard(b,adminMode); }).join('');
     if(shouldRefocus){ setTimeout(function(){ try{ _focusOnScreen(ge('bestiaire'),'auto'); }catch(_e){} },0); }

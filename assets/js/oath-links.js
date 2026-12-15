@@ -1,6 +1,7 @@
 /* Liens partageables des seules cartes visibles du catalogue. */
 window.NPOathLinks = (function () {
   'use strict';
+  let owner;
   function address(name,branch) {
     const params=new URLSearchParams({voie:name});
     if(branch) params.set('branche',branch);
@@ -9,13 +10,15 @@ window.NPOathLinks = (function () {
   function remember() {
     const snapshot={
       hash:location.hash, y:window.scrollY, panel:ge('serments').scrollTop,
-      category:_sermFilter, rank:_sermLevelFilter
+      category:_sermFilter, rank:_sermLevelFilter,
+      expanded:ge('serments').querySelector('.serm-toggle')?.getAttribute('aria-expanded')==='true',
+      ranksOpen:ge('serments').querySelector('.serm-ranks')?.open
     };
     history.replaceState({...history.state,tab:'serments',oath:snapshot},'',snapshot.hash);
     return snapshot;
   }
   function setHash(hash) {
-    if(location.hash!==hash) history.replaceState({...history.state,tab:'serments',oath:null},'',hash);
+    if(location.hash!==hash || history.state?.oath) history.replaceState({...history.state,tab:'serments',oath:null},'',hash);
   }
   function filter(category,rank) {
     const selected=(selector,key,value)=>{
@@ -28,7 +31,8 @@ window.NPOathLinks = (function () {
   function reset() {
     filter(null,null);
     setHash('#serments');
-    ge('serm-filter').firstElementChild.focus({preventScroll:true});
+    const first=ge('serm-filter').firstElementChild;
+    (first.getClientRects().length ? first : ge('serments').querySelector('.serm-toggle')).focus({preventScroll:true});
   }
   function restore(snapshot) {
     if(!CU||!ge('serments').classList.contains('active')) return;
@@ -37,7 +41,17 @@ window.NPOathLinks = (function () {
     const card=Array.from(ge('serments-grid').querySelectorAll('[data-oath]')).find(el=>el.dataset.oath===name);
     const detail=card && Array.from(card.querySelectorAll('[data-branch]')).find(el=>el.dataset.branch===branch);
     const target=branch ? detail?.querySelector('summary') : card;
-    filter(snapshot.category || null,snapshot.rank || null);
+    const saved=Number.isFinite(snapshot.y);
+    // Garder les sélections compatibles avec le lien appelé depuis la recherche.
+    let category=saved?snapshot.category:_sermFilter;
+    let rank=saved?snapshot.rank:_sermLevelFilter;
+    if(card && card.dataset.cat!==category) category=null;
+    if(card && card.dataset.level!==rank) rank=null;
+    filter(category || null,rank || null);
+    if(saved){
+      ge('serments').querySelector('.serm-toggle').setAttribute('aria-expanded',String(!!snapshot.expanded));
+      ge('serments').querySelector('.serm-ranks').open=!!snapshot.ranksOpen;
+    }
     if((name || branch) && !target) {
       setHash('#serments');
       ge('serm-count').textContent='Ce lien est indisponible. Voici les Serments que tu peux consulter.';
@@ -45,14 +59,13 @@ window.NPOathLinks = (function () {
       return;
     }
     if(detail) detail.open=true;
-    const saved=Number.isFinite(snapshot.y);
     history.replaceState({...history.state,tab:'serments',oath:saved?snapshot:null},'',snapshot.hash);
     if(target) target.focus({preventScroll:true});
     if(saved){
       ge('serments').scrollTop=snapshot.panel;
       window.scrollTo({top:snapshot.y,behavior:'instant'});
     } else if(target) {
-      target.scrollIntoView({block:branch?'center':'start',behavior:'instant'});
+      (detail || target).scrollIntoView({block:'start',behavior:'instant'});
     }
   }
   function open(name,branch) {
@@ -72,10 +85,18 @@ window.NPOathLinks = (function () {
     }
   }
   function mount(el) {
-    _sermFilter=null;
-    _sermLevelFilter=null;
-    applySermentFilters();
+    const account=CU && (CU.id || CU.name);
+    if(owner!==account){
+      owner=account;
+      _sermFilter=null;
+      _sermLevelFilter=null;
+    }
+    filter(_sermFilter,_sermLevelFilter);
     const shell=el.querySelector('.serm-shell');
+    const toggle=shell.querySelector('.serm-toggle');
+    toggle.addEventListener('click',()=>{
+      toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded')!=='true'));
+    });
     shell.addEventListener('click',function(event){
       const button=event.target.closest('button');
       if(!button) return;
@@ -87,8 +108,14 @@ window.NPOathLinks = (function () {
       if(!detail.hasAttribute('data-branch') || _navCurrent!=='serments') return;
       const name=detail.closest('[data-oath]').dataset.oath;
       const hash=address(name,detail.dataset.branch);
-      if(detail.open) setHash(hash);
-      else if(location.hash===hash) setHash(address(name));
+      if(detail.open){
+        if(location.hash===hash) return;
+        setHash(hash);
+        const nav=ge('main-tabs').getBoundingClientRect();
+        const bottom=nav.width>nav.height ? nav.top : innerHeight;
+        const copy=detail.querySelector('[data-copy-branch]').getBoundingClientRect();
+        if(copy.bottom>bottom-8) detail.scrollIntoView({block:'start',behavior:'instant'});
+      } else if(location.hash===hash) setHash(address(name));
     },true);
   }
   return {mount,open,restore,remember,reset};

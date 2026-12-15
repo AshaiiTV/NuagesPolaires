@@ -32,7 +32,7 @@
   outline: 2px solid var(--tm-focus) !important;
   outline-offset: 2px;
 }
-#s-app #app-root :is(#joueurs-toolbar, .sl-head, .serm-admin-hero, .beast-admin-page-head, .np-admin-dashboard-overview) {
+#s-app #app-root :is(#joueurs-toolbar, .sl-head, .serm-admin-hero, .np-admin-dashboard-overview) {
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -100,9 +100,8 @@
    laisse le texte sur la surface du thème, même en mode clair. */
 #s-app .sl-head { --staff-art: 0% 0%; }
 #s-app .serm-admin-hero { --staff-art: 50% 50%; }
-#s-app .beast-admin-page-head { --staff-art: 100% 50%; }
 #s-app .np-admin-dashboard-overview { --staff-art: 100% 100%; }
-#s-app #app-root :is(.sl-head, .serm-admin-hero, .beast-admin-page-head, .np-admin-dashboard-overview)::before {
+#s-app #app-root :is(.sl-head, .serm-admin-hero, .np-admin-dashboard-overview)::before {
   content: "";
   position: absolute;
   inset: 50% 0 auto auto;
@@ -221,15 +220,28 @@
   max-width: none;
 }
 #s-app #panel-mj .mj-welcome {
-  color: var(--au-photo);
-  border: 1px solid var(--au-edge);
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 12px 24px;
+  align-items: center;
+  padding: clamp(18px, 2.4vw, 36px);
+  border: 1px solid var(--tm-border-strong);
   border-radius: 20px;
-  background: linear-gradient(100deg, #030c1bf5, #031223a6 38%, transparent 85%),
-              var(--au-sky) center / cover;
+  background: var(--staff-pane);
   box-shadow: var(--au-shadow);
 }
-#s-app #panel-mj .mj-welcome h2 { font-size: clamp(39px, 4.5vw, 68px); max-width: 15ch; }
-#s-app #panel-mj .mj-welcome p { font-size: 15px; }
+#s-app #panel-mj .mj-welcome > :is(h2,p) { grid-column: 1/-1; }
+#s-app #panel-mj .mj-welcome > p { padding-bottom: 16px; border-bottom: 1px solid var(--tm-border); }
+#s-app #panel-mj #p-mj-panel .mj-welcome h2 {
+  color: var(--tm-text) !important;
+  font-size: clamp(30px, 3vw, 44px); max-width: none; margin: 4px 0 0;
+}
+#s-app #panel-mj #p-mj-panel .mj-welcome p {
+  color: var(--tm-text-soft) !important;
+  max-width: 64ch; margin: 8px 0 0; font-size: 15px; line-height: 1.55;
+}
+#s-app #panel-mj #p-mj-panel .mj-welcome .mj-sample-note { font-size: 13px; }
+#s-app #panel-mj .mj-sample-channel { font: 600 14px/1.5 var(--au-sans); color: var(--tm-link); }
 #s-app #panel-mj #p-mj-panel .mj-button { font-size: 13px !important; }
 #s-app #panel-mj #p-mj-panel .mj-primary {
   background: var(--tm-primary-bg) !important;
@@ -278,6 +290,40 @@
   background: var(--tm-bg2) !important;
   border-color: var(--tm-border-strong);
   border-radius: 14px;
+}
+#s-app #bestiaire-admin .beast-admin-page-head {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 14px;
+  justify-content: space-between; padding: 0 62px 0 0; border: 0; background: none;
+}
+#s-app #bestiaire-admin .beast-admin-page-title,
+#s-app #bestiaire-admin .beast-admin-page-actions { margin: 0; }
+#s-app #bestiaire-admin .beast-admin-page-actions .btn { flex: 0 1 auto; }
+#s-app #bestiaire-admin .beast-admin-tools > summary {
+  min-height: 44px; display: flex; align-items: center; padding-inline: 16px;
+}
+#s-app #bestiaire-admin .beast-admin-tools > div { min-width: 180px; }
+#s-app #bestiaire-admin #beast-admin-adv {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 4px 20px; padding: 4px 15px 6px; margin-top: 10px;
+}
+#s-app #bestiaire-admin .beast-admin-advanced-filters {
+  margin: 0; padding: 0; border: 0; min-width: 0;
+}
+#s-app #bestiaire-admin .beast-admin-advanced-filters > summary {
+  min-height: 44px; display: flex; align-items: center; width: fit-content;
+}
+#s-app #bestiaire-admin .beast-admin-advanced-filters[open] { width: 100%; padding-bottom: 12px; }
+#s-app #bestiaire-admin .beast-admin-advanced-filters .adv-grid {
+  grid-template-columns: repeat(auto-fit,minmax(min(185px,100%),1fr)); margin-bottom: 12px;
+}
+#s-app #bestiaire-admin #beast-admin-adv-stats {
+  display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0;
+}
+#s-app #bestiaire-admin #beast-admin-adv-stats .adv-stat {
+  display: flex; gap: 5px; align-items: baseline; padding: 0; background: none; border: 0;
+}
+#s-app #bestiaire-admin #beast-admin-adv-stats .adv-stat strong {
+  font: 700 15px/1.5 var(--au-sans); letter-spacing: 0; margin: 0;
 }
 #s-app #bestiaire-admin #p-badmin-grd {
   grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)) !important;
@@ -566,7 +612,7 @@
   #s-app #serments-admin .serm-admin-list { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 900px) {
-  #s-app #app-root :is(.sl-head, .serm-admin-hero, .beast-admin-page-head, .np-admin-dashboard-overview)::before {
+  #s-app #app-root :is(.sl-head, .serm-admin-hero, .np-admin-dashboard-overview)::before {
     width: 75%;
     opacity: .24;
   }
@@ -591,6 +637,11 @@
     right: 18px;
   }
   #s-app #app-root :is(.sl-head .sl-kicker, .beast-admin-page-title) { margin-right: 40px; }
+  #s-app #bestiaire-admin .beast-admin-page-head { padding-right: 0; }
+  #s-app #bestiaire-admin .beast-admin-page-actions { width: 100%; }
+  #s-app #bestiaire-admin .beast-admin-page-actions > button.btn { flex: 1 1 auto; width: auto !important; }
+  #s-app #bestiaire-admin #beast-admin-adv { padding-bottom: 10px; }
+  #s-app #bestiaire-admin #beast-admin-adv-stats { gap: 4px 12px; }
   #s-app #serments-admin .serm-admin-hero { grid-template-columns: minmax(0, 1fr); }
   #s-app #serments-admin .serm-admin-hero-mark { width: 48px; height: 48px; font-size: 23px; }
   #s-app #serments-admin .serm-admin-hero-actions { grid-column: 1; }
@@ -604,10 +655,9 @@
   #s-app #serments-admin .serm-admin-row > summary { padding: 13px; }
   #s-app #serments-admin .serm-admin-row-meta { grid-row: 2; }
   #s-app #panel-mj .mj-welcome {
-    padding: 23px 16px 140px;
-    background: linear-gradient(175deg, #041023fa, #0b1c2bd9 53%, transparent 93%), var(--au-sky) 48% center / cover;
+    grid-template-columns: minmax(0,1fr);
+    gap: 16px;
   }
-  #s-app #panel-mj .mj-welcome h2 { font-size: 36px; }
   #s-app #panel-mj .mj-header { margin-right: 0; }
   #s-app #panel-mj .mj-header h1 { width: 100%; }
   #s-app #panel-mj .mj-header button { flex: 1 1 120px; }
@@ -648,27 +698,73 @@
   #s-app #database .np-admin-dashboard-status-grid { grid-template-columns: minmax(0, 1fr) !important; }
 }
 
+#modal-root :is(#m-editb,#m-addb,#m-event) .modal .flbl {
+  font: 600 13px/1.45 var(--au-sans) !important; color: var(--tm-text-soft);
+  text-transform: none !important; letter-spacing: normal !important;
+}
+#modal-root :is(#m-editb,#m-addb,#m-event) .mtit {
+  padding-right: 36px;
+  font: 600 28px/1.2 var(--au-serif) !important;
+  text-transform: none !important; letter-spacing: normal !important;
+}
+#modal-root :is(#m-editb,#m-addb,#m-addp) .modal { scroll-padding-block: 35px 100px; }
+#modal-root :is(#m-editb,#m-addb) .beast-visibility { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+#modal-root :is(#m-editb,#m-addb) .beast-visibility label { min-height: 40px; }
+#modal-root :is(#m-editb,#m-addb,#m-addp) .factions .btn { flex: 0 1 auto; min-height: 44px; }
+#modal-root :is(#m-editb,#m-addb) .factions .btn span {
+  font: 600 13px/1.35 var(--au-sans) !important; text-transform: none !important; letter-spacing: normal !important;
+}
 #m-editb .modal input[type=checkbox], #m-addb .modal input[type=checkbox] {
   appearance: auto !important; accent-color: var(--tm-accent);
   width: 20px !important; height: 20px !important; flex: 0 0 20px;
   min-width: 20px !important; padding: 0 !important;
 }
 /* Keep the audience and the exact effect of every action together. */
-#m-event .modal { scroll-padding-bottom: 145px; }
+#m-event .modal { scroll-padding-bottom: 125px; }
+#modal-root #m-event .frow { margin-bottom: 12px; }
+#modal-root #m-event .mtit { margin-bottom: 14px; padding-bottom: 10px; }
+#modal-root #m-event .event-options {
+  display: grid; grid-template-columns: minmax(0,1.65fr) minmax(0,1fr);
+  gap: 5px 12px; margin-bottom: 12px;
+}
+#modal-root #m-event .event-options .frow { margin-bottom: 0; min-width: 0; }
+#modal-root #m-event #ev-max-help { grid-column: 1/-1; font-size: 12px; color: var(--tm-text-soft); }
 #m-event .factions { flex-wrap: wrap; align-items: center; gap: 8px; }
 #m-event .factions #ev-audience {
   flex: 1 0 100%; margin: 0; color: var(--tm-text); font-size: 13px;
   line-height: 1.4; letter-spacing: normal; text-transform: none;
 }
 #m-event .factions button[hidden] { display: none !important; }
+#modal-root #m-event #ev-save {
+  color: var(--tm-primary-text) !important; background: var(--tm-primary-bg) !important;
+}
+#modal-root #m-event #ev-notify {
+  gap: 5px; border-color: var(--tm-link) !important; color: var(--tm-link) !important;
+}
+#modal-root #m-event #ev-notify svg { flex: none; }
+#m-event #ev-publish { margin-left: auto; }
 #m-event .factions .btn, #m-event .factions .btn span {
   font: 600 13px/1.35 var(--fb) !important; letter-spacing: normal !important;
   text-transform: none !important; white-space: normal !important; text-align: center;
 }
 #m-event .factions .btn { min-height: 44px; padding: 7px 12px !important; }
+/* Match the editor's mobile gutters so the pinned actions never widen the scroll area. */
+@media (max-width: 760px) {
+  #modal-root :is(#m-event,#m-editb,#m-addb,#m-addp) .factions { margin-inline: -16px; padding-inline: 16px; }
+}
+@media (max-width: 560px) {
+  #modal-root :is(#m-event,#m-editb,#m-addb,#m-addp) .factions { margin-inline: -14px; padding-inline: 14px; }
+}
 @media (max-width: 720px) {
-  #m-event .modal { scroll-padding-bottom: 175px; }
+  #m-event .modal, #m-addp .modal { max-height: calc(100dvh - 8px) !important; }
+  #m-event .modal { scroll-padding-bottom: 185px; }
+  #modal-root #m-event .frow { margin-bottom: 8px; }
+  #modal-root #m-event .mtit { margin-bottom: 10px; padding-bottom: 8px; }
+  #m-event .factions { padding-block: 12px 17px; }
+  #m-event .factions #ev-audience { font-size: 12px; }
   #m-event .factions .btn { flex: 1 1 calc(50% - 4px); min-width: 0; padding: 7px 4px !important; }
+  #modal-root :is(#m-editb,#m-addb,#m-addp) .factions button.btn { flex: 1 1 0; width: auto !important; min-width: 0; }
+  #modal-root :is(#m-editb,#m-addb) .modal > div:has(> .frow > [id$="-beh"]) { grid-template-columns: minmax(0,1fr) !important; }
 }
 @media (max-height: 490px) {
   #m-event .modal { scroll-padding-bottom: 15px; }

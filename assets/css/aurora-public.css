@@ -159,6 +159,15 @@ body[data-np-authenticated="true"] #s-home .np-public-nav [aria-current] svg { f
   padding-block:var(--public-head) clamp(65px,5.25vw,100px);
   min-height:var(--public-hero);overflow:hidden;
 }
+/* Aurore de secours pendant le transfert du panorama ou en cas de coupure. */
+#s-home .np-hero::before {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse 29% 42% at 64% 29%,#57c6b584,transparent),
+    radial-gradient(ellipse 38% 30% at 84% 39%,#817cd884,transparent),
+    linear-gradient(168deg,#071322 9%,#193659 50%,#13263a 61%,#070f18 87%);
+}
+#s-home .np-hero-landscape[hidden],#s-home .np-world-scenery img[hidden] { display:none!important }
 #s-home .np-hero-landscape,#s-home .np-hero-shade {
   position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 }
@@ -222,7 +231,7 @@ html[data-np-design="polar"] #s-home .np-start-card {
     linear-gradient(130deg,#28345099,#0a1422b3 68%,#1f355093)!important;
   box-shadow:inset 4px 3px 16px #a0b7ff52,inset -2px -1px 10px #86ffd847,0 14px 50px #01081759;
 }
-#s-home .np-start-card .np-eyebrow { margin:0 .25vw .65vw;font-size:clamp(9px,.65vw,12px);letter-spacing:.22em }
+#s-home .np-start-card .np-eyebrow { margin:0 .25vw .65vw;font-size:12px;letter-spacing:.09em }
 #s-home .np-start-card strong {
   display:block;font:500 clamp(28px,2.13vw,41px)/.98 var(--public-title);
   letter-spacing:-.03em;padding-left:.25vw;
@@ -231,23 +240,37 @@ html[data-np-design="polar"] #s-home .np-start-card {
 #s-home .np-start-card .np-arrow {
   position:absolute;right:7%;bottom:5%;width:clamp(38px,2.8vw,52px);background-color:#72e4ce27;
 }
-#s-home .np-cover { position:absolute;inset:0;overflow:hidden;container-type:size }
-html[data-wait-landscape] #s-home .np-cover::before,
+#s-home .np-cover {
+  position:absolute;inset:0;overflow:hidden;
+  background:radial-gradient(ellipse at 68% 32%,var(--cover-light),#0b1c2f 80%);
+}
+html[data-wait-landscape] #s-home .np-cover-world::before,
 html[data-wait-landscape] #s-home .np-world-scenery img { display:none }
 #s-home .np-cover::before {
-  content:"";position:absolute;left:50%;top:50%;translate:-50% -50%;
-  width:max(103cqw,154.5cqh);height:max(103cqh,68.67cqw);
-  background:var(--au-art,url('../images/univers.jpg')) var(--tile-position)/300% 300% no-repeat;
-  transition:transform .6s ease;
+  content:"";position:absolute;inset:0;
+  background:url('../images/portail/relief.svg') center / cover no-repeat;
+  transition:transform .55s ease;
 }
 #s-home .np-cover-guide {
-  position:relative;display:block;width:100%;aspect-ratio:1.14;border-radius:14px;
-  mask-image:linear-gradient(black 74%,transparent);--tile-position:0 50%;
+  display:grid;place-items:center;position:relative;width:100%;aspect-ratio:1.14;
+  border-radius:14px;margin-bottom:15px;
+  --cover-light:#255059;--engraving:#bcfff2;
+  box-shadow:inset 0 2px 6px #0006,0 1px 0 #cdf6ff30;
 }
-#s-home .np-cover-world::before { background:url('../images/nuages-polaires-horizon.jpg') 85% 50% / cover }
-#s-home .np-cover-oath { --tile-position:50% 50% }
-#s-home .np-cover-community { --tile-position:0 0 }
-#s-home .np-cover-rules { --tile-position:50% 100% }
+#s-home .np-cover .np-engraving {
+  position:absolute;width:auto;height:68%;right:12%;top:4%;
+  color:var(--engraving);stroke-linecap:round;stroke-linejoin:round;
+  stroke-width:1.8;filter:drop-shadow(0 2px 1px #021220) drop-shadow(0 0 8px color-mix(in srgb,currentColor 28%,transparent));
+}
+#s-home .np-cover-guide .np-engraving {
+  position:relative;inset:auto;width:90%;height:90%;max-height:184px;stroke-width:1.1;
+}
+#s-home .np-cover-world { --cover-light:#435c67;--engraving:#cae2ef }
+#s-home .np-cover-world::before { z-index:1;background:url('../images/nuages-polaires-horizon.jpg') 85% 50% / cover }
+#s-home .np-cover-world::after { z-index:2 }
+#s-home .np-cover-oath { --cover-light:#343d71;--engraving:#e6eeff }
+#s-home .np-cover-community { --cover-light:#51594d;--engraving:#ffdf9a }
+#s-home .np-cover-rules { --cover-light:#27495a;--engraving:#c3edf6 }
 #s-home .np-discover { position:relative;z-index:2;margin-top:clamp(-86px,-4vw,-44px) }
 #s-home #np-discover-title {
   margin:0 0 .48em;font:500 clamp(27px,1.9vw,38px)/1.1 var(--public-title);
@@ -265,10 +288,13 @@ html[data-np-design="polar"] #s-home .np-discover-grid button {
   content:"";position:absolute;inset:0;
   background:linear-gradient(0deg,#020914ea,transparent 80%),linear-gradient(55deg,#02071494,transparent 65%);
 }
+#s-home .np-discover-grid .np-cover:not(.np-cover-world)::after {
+  background:linear-gradient(29deg,#061321 2%,transparent 71%);
+}
 #s-home .np-discover-grid strong {
   font:500 clamp(21px,1.48vw,28px)/1.06 var(--public-title);letter-spacing:-.025em;
 }
-#s-home .np-discover-grid .np-eyebrow { margin-top:7px;letter-spacing:.16em;font-size:clamp(9px,.67vw,13px) }
+#s-home .np-discover-grid .np-eyebrow { margin-top:5px;letter-spacing:.02em;font-size:clamp(12px,.78vw,14px);text-transform:none }
 #s-home .np-discover-grid .np-arrow { position:absolute;right:5%;bottom:10% }
 html[data-np-design="polar"] body #s-home :is(.np-start-card,.np-discover-grid) .np-eyebrow { color:#e4edf8!important }
 html[data-np-design="polar"] #s-home :is(.np-start-card,.np-discover-grid button):hover {
@@ -279,7 +305,7 @@ html[data-np-design="polar"] #s-home :is(.np-start-card,.np-discover-grid button
 
 /* Live server counters and the two public chapters. */
 #s-home .np-community {
-  position:relative;display:grid;grid-template-columns:1fr 2.4fr;align-items:center;
+  position:relative;display:grid;grid-template-columns:minmax(232px,1fr) 2.4fr;align-items:center;
   gap:32px;margin-top:clamp(28px,2.4vw,48px);padding:clamp(20px,2vw,40px);
   border:1px solid var(--public-edge);border-radius:20px;
   background:color-mix(in srgb,var(--bg2) 76%,transparent);box-shadow:var(--public-sheen);
@@ -291,7 +317,7 @@ html[data-np-design="polar"] #s-home :is(.np-start-card,.np-discover-grid button
 }
 #s-home .np-metrics { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px }
 #s-home .np-metric { display:flex;flex-direction:column;gap:5px;min-width:0 }
-#s-home .np-metric>span:first-child { font:500 clamp(32px,2.5vw,45px)/1 var(--public-title) }
+#s-home .np-metric>span:first-child { font:500 clamp(28px,2.1vw,38px)/1 var(--public-title) }
 #s-home .np-metric>span:last-child { font:400 12px/1.5 var(--public-body);color:var(--dim) }
 #s-home .np-section {
   position:relative;display:grid;grid-template-columns:1fr 1.15fr;
@@ -351,8 +377,8 @@ html[data-np-design="polar"] #s-home .np-colophon button {
 
 @media(max-width:1120px) {
   #s-home .np-community { grid-template-columns:1fr;gap:24px }
-  #s-home .np-community-title { display:flex;gap:20px;align-items:center;justify-content:space-between }
-  #s-home .np-community-title>span:last-child { margin:0 }
+  #s-home .np-community>div:first-child { display:flex;gap:15px;align-items:center;justify-content:space-between }
+  #s-home .np-cover:not(.np-cover-guide) .np-engraving { height:60%;right:9% }
   #s-home .np-discover-grid .np-arrow { width:32px }
   #s-home .np-discover-grid strong { font-size:20px }
   #s-home .np-section { gap:28px 5%;padding:40px;margin-bottom:46px }
@@ -370,10 +396,10 @@ html[data-np-design="polar"] #s-home .np-colophon button {
   html[data-np-design="polar"] #s-home .np-start-card { width:186px;padding:13px }
   #s-home .np-cover-guide { aspect-ratio:1 }
   #s-home .np-start-card strong { font-size:25px }
-  #s-home .np-start-card .np-eyebrow { letter-spacing:.17em }
+  #s-home .np-start-card .np-eyebrow { letter-spacing:.04em }
   #s-home .np-discover-grid { grid-template-columns:1fr 1fr }
   #s-home .np-discover-grid strong { font-size:23px }
-  #s-home .np-metric>span:last-child { font-size:11px }
+  #s-home .np-metrics { gap:12px }
   #s-home .np-section { padding:32px }
   #s-home .np-section h2 { font-size:40px }
   #s-home .np-story-text p,#s-home .np-oath-copy>p:not(.np-eyebrow),#s-home .np-invitation p { font-size:14px }
@@ -404,7 +430,7 @@ html[data-np-design="polar"] #s-home .np-colophon button {
   #s-home .np-hero-landscape { object-position:48% center }
   #s-home #np-home-title { font-size:clamp(63px,9vw,72px) }
   #s-home .np-community { padding:22px 18px }
-  #s-home .np-community-title { display:block }
+  #s-home .np-community>div:first-child { display:block }
   #s-home .np-community-title>span:last-child { margin-top:8px }
   #s-home .np-metrics { grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 12px }
   #s-home .np-section { display:block;margin-bottom:34px;padding:32px 22px }
@@ -433,9 +459,10 @@ html[data-np-design="polar"] #s-home .np-colophon button {
     border-radius:18px;background-color:#152333c4!important;
   }
   #s-home .np-cover-guide { height:100%;aspect-ratio:auto;grid-area:1/1/4/2;border-radius:11px;mask-image:none }
-  #s-home .np-start-card .np-eyebrow { margin:4px 0;letter-spacing:.16em }
+  #s-home .np-cover-guide { margin-bottom:0 }
+  #s-home .np-start-card .np-eyebrow { margin:4px 0;letter-spacing:.05em }
   #s-home .np-start-card strong { grid-area:2/2;padding:0;font-size:24px;line-height:.96 }
-  #s-home .np-start-card .np-eyebrow:nth-last-child(2) { grid-area:3/2;margin:5px 0 2px;letter-spacing:.11em }
+  #s-home .np-start-card .np-eyebrow:nth-last-child(2) { grid-area:3/2;margin:5px 0 2px;letter-spacing:.04em;text-transform:none }
   #s-home .np-start-card .np-arrow { right:13px;top:calc(50% - 18px);bottom:auto;width:36px }
   #s-home .np-discover { margin-top:23px }
   #s-home #np-discover-title { font-size:26px }
@@ -443,7 +470,7 @@ html[data-np-design="polar"] #s-home .np-colophon button {
   html[data-np-design="polar"] #s-home .np-discover-grid button { height:clamp(126px,32vw,156px);padding:12px;border-radius:13px }
   #s-home .np-discover-grid .np-arrow { right:9px;top:9px;bottom:auto;background-color:#060d2191;width:26px }
   #s-home .np-discover-grid strong { font-size:20px }
-  #s-home .np-discover-grid .np-eyebrow { font-size:8.5px;letter-spacing:.12em }
+  #s-home .np-discover-grid .np-cover .np-engraving { left:7%;right:auto;top:3%;height:54% }
 }
 @media(max-width:375px) {
   html[data-np-design="polar"] body #s-home { --public-left:13px;--public-right:13px;--public-head:68px;--public-hero:432px }
@@ -455,7 +482,46 @@ html[data-np-design="polar"] #s-home .np-colophon button {
   #s-home .np-discover-grid strong { font-size:18px }
   #s-home .np-section { padding:26px 17px }
   #s-home .np-section h2 { font-size:36px }
-  #s-home .np-metric>span:last-child { font-size:10.5px }
+  #s-home .np-start-card strong { font-size:21px }
+  #s-home .np-metrics { column-gap:10px }
+  #s-home .np-metric { overflow-wrap:anywhere }
+  html[data-np-design="polar"] #s-home .np-discover-grid button { padding:9px }
+}
+
+@media(max-width:499px) and (max-height:720px) {
+  html[data-np-design="polar"] body #s-home { --public-hero:clamp(370px,65svh,468px) }
+}
+/* En paysage, garder le bouton d'entrée au-dessus du menu, même à 320 px de haut. */
+@media(min-width:500px) and (max-height:520px) {
+  html[data-np-design="polar"] body #s-home { --public-head:58px;--public-hero:100svh }
+  #s-home .np-hero { display:flex;padding-block:var(--public-head) 32px }
+  #s-home .np-hero .np-hero-landscape,#s-home .np-hero-shade { height:100%;object-position:center 55% }
+  #s-home .np-hero-copy { display:block;height:auto;padding:0 }
+  #s-home .np-hero-copy>.np-eyebrow { font-size:11px;letter-spacing:.08em;margin:0 0 5px }
+  #s-home #np-home-title { font-size:clamp(43px,14svh,70px) }
+  #s-home .np-hero-actions { margin-top:12px }
+  #s-home .np-hero-tagline { font-size:17px;margin-top:8px }
+  #s-home .np-discover { margin-top:10px }
+  html[data-np-design="polar"] #s-home .np-start-card {
+    display:flex;flex-direction:column;width:165px;min-height:0;padding:10px 12px;
+  }
+  #s-home .np-cover-guide { height:clamp(62px,22svh,112px);margin-bottom:7px }
+  #s-home .np-start-card strong { font-size:23px }
+  #s-home .np-start-card .np-eyebrow { letter-spacing:.04em;margin:0 0 4px }
+  #s-home .np-start-card .np-eyebrow:nth-last-child(2) { text-transform:none;margin:8px 0 2px }
+  #s-home .np-start-card .np-arrow { width:27px;top:auto;bottom:7px;right:9px }
+}
+@media(min-width:500px) and (max-width:760px) and (max-height:520px) {
+  #s-home .np-hero { padding-bottom:calc(86px + env(safe-area-inset-bottom)) }
+}
+@media(min-width:500px) and (max-height:394px) {
+  #s-home .np-hero-tagline { display:none }
+}
+@media(min-width:500px) and (max-width:760px) and (max-height:394px) {
+  #s-home .np-start-card .np-cover-guide+.np-eyebrow { display:none }
+  #s-home .np-cover-guide { height:clamp(52px,18svh,70px) }
+  #s-home .np-hero-actions { margin-top:7px }
+  #s-home .np-hero-copy>.np-eyebrow { margin-bottom:2px }
 }
 
 /* Sign-in, registration and reading. Keep the existing IDs and behavior. */
@@ -566,7 +632,7 @@ html[data-np-design="polar"] body #s-register :is(.login-card,button)[hidden] { 
 html[data-np-design="polar"] body #s-register form input[aria-invalid="true"] { border-color:var(--status-danger,#ffc2ce)!important }
 :is(#s-login,#s-register,#s-reset) .errmsg { color:var(--status-danger,#ffc2ce);font:500 14px/1.6 var(--public-body) }
 #s-pending .login-card h2 { font:500 32px/1.1 var(--public-title);margin:0 0 22px }
-#s-hrp .hrp-shell { max-width:1080px;padding-block:22px 32px }
+#s-hrp .hrp-shell { max-width:1080px;padding-block:22px 22px }
 #s-hrp .np-rules-nav {
   display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 12px;
   margin:0 auto 10px;font:500 14px/1.4 var(--public-body);color:var(--text);
@@ -588,6 +654,15 @@ html[data-np-design="polar"] body :is(#s-home,#s-hrp,#s-login) .np-help-link {
   box-shadow:none!important;border:0!important;white-space:normal;
 }
 :is(#s-login,#s-hrp) .np-help-link { margin:0 auto }
+html[data-np-design="polar"] body #s-home .np-community .np-help-link {
+  display:inline-flex;align-items:center;justify-content:center;gap:14px;
+  margin-top:12px;padding:8px 16px!important;text-decoration:none;
+  border:1px solid color-mix(in srgb,var(--glacier) 56%,transparent)!important;
+  border-radius:32px;background:color-mix(in srgb,var(--glacier) 9%,transparent)!important;
+}
+html[data-np-design="polar"] body #s-home .np-community .np-help-link:hover {
+  background:color-mix(in srgb,var(--glacier) 18%,transparent)!important;
+}
 html[data-np-design="polar"] body #s-hrp .hrp-logo-block { margin-bottom:4px }
 html[data-np-design="polar"] body #s-hrp .hrp-logo-block .login-emblem { display:none!important }
 html[data-np-design="polar"] body :is(#np-access-help,#np-signout) {
@@ -633,11 +708,17 @@ html[data-np-design="polar"] #s-hrp #hrp-content {
   color:var(--dim)!important;
 }
 #s-hrp #hrp-content .quote { font:400 italic 22px/1.3 var(--public-title) }
+/* L'identité du serveur figure déjà au-dessus du sommaire. */
+#s-hrp #hrp-content .rsec:first-child > div:first-child { display:none }
+#s-hrp #hrp-content .rsec:first-child .quote {
+  font-size:20px;line-height:1.28;margin:10px 0 14px;padding:3px 14px!important;
+  border-radius:0;background:transparent!important;
+}
 html[data-np-design="polar"] #s-hrp .rsec :is(p,li) { font:400 15px/1.8 var(--public-body);color:var(--dim)!important }
 html[data-np-design="polar"] #s-hrp .rsec h2 { font:500 clamp(30px,3.5vw,41px)/1.1 var(--public-title)!important;letter-spacing:-.02em;text-transform:none }
 html[data-np-design="polar"] #s-hrp .rsec h3 { font:600 18px/1.4 var(--public-body)!important;letter-spacing:0 }
 html[data-np-design="polar"] #s-hrp .rsec h4 { font:600 15px/1.6 var(--public-body)!important;letter-spacing:0 }
-html[data-np-design="polar"] #s-first-steps .np-first-steps-public { padding-top:clamp(40px,7vw,100px) }
+html[data-np-design="polar"] #s-first-steps .np-first-steps-public { padding-top:clamp(24px,5vw,68px) }
 html[data-np-design="polar"] #s-first-steps .np-steps-heading { text-shadow:var(--public-shadow) }
 html[data-np-design="polar"] #s-first-steps .np-steps-button {
   font-size:13px!important;border-radius:40px!important;background:var(--public-button)!important;
@@ -669,12 +750,29 @@ html[data-np-design="polar"] #lto-flash { background:radial-gradient(ellipse at 
   html[data-np-design="polar"] body :is(#s-login,#s-register,#s-reset,#s-pending,#s-hrp) .login-card { padding:22px 18px!important }
   html[data-np-design="polar"] #s-hrp #hrp-content { max-height:clamp(250px,calc(100svh - 360px),660px) }
   html[data-np-design="polar"] #s-hrp .rsec :is(p,li) { font-size:14px }
+  html[data-np-design="polar"] body #s-hrp #hrp-content.login-card { padding:14px 16px!important }
+  html[data-np-design="polar"] #s-hrp #hrp-content .rsec:first-child h2 {
+    font-size:clamp(20px,6.2vw,28px)!important;margin:0;padding-bottom:8px;
+  }
+  #s-hrp #hrp-content .rsec:first-child .quote { font-size:18px;margin:9px 0;padding:2px 10px!important }
+  #s-hrp #hrp-content .rsec:first-child .hlbox { padding:10px 12px!important;margin-bottom:12px!important }
   #s-hrp .hrp-actions { flex-direction:column-reverse }
 }
 @media(max-height:620px){
   html[data-np-design="polar"]:has(#s-hrp.active) { scroll-padding-top:6px }
   html[data-np-design="polar"] #s-hrp .hrp-shell { padding-block:8px max(8px,env(safe-area-inset-bottom)) }
   html[data-np-design="polar"] #s-hrp #hrp-content { margin-bottom:10px }
+}
+@media(min-height:481px) and (max-height:720px) and (max-width:680px){
+  html[data-np-design="polar"] #s-hrp .hrp-shell { padding-block:8px }
+  html[data-np-design="polar"] body #s-hrp .hrp-logo-block h1 { font-size:30px!important }
+  #s-hrp .hrp-logo-block p,#s-hrp #hrp-content .rsec:first-child .quote { display:none }
+  html[data-np-design="polar"] #s-hrp #hrp-content {
+    max-height:calc(100svh - 285px);margin-bottom:10px;
+  }
+  #s-hrp #hrp-content .rsec:first-child .hlbox {
+    margin:10px 0!important;line-height:1.45;padding:8px 10px!important;
+  }
 }
 @media(max-height:480px) and (max-width:539px){
   html[data-np-design="polar"] #s-hrp #hrp-content { max-height:clamp(150px,calc(100svh - 200px),250px) }
