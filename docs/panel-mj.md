@@ -4,7 +4,7 @@ Un administrateur lance `/mj` dans le salon où les joueurs écrivent leur RP. D
 
 ## Essayer le panel
 
-Quand le panel est vide, **Essayer une scène** ouvre une conversation fictive au pied d’un phare. Modifie le texte puis choisis **Aperçu de l’essai** et **Simuler l’envoi**. L’essai utilise uniquement ton navigateur. **Quitter l’essai** efface cette copie locale.
+Quand le panel est vide, **Essayer une scène** ouvre une conversation fictive au pied d’un phare. Modifie le texte puis choisis **Aperçu de l’essai** et **Simuler l’envoi**. Ouvre **Mémoire des personnages** et passe d’Iris à Nils pour voir ce que chacun retient. **Quitter l’essai** efface les souvenirs fictifs et le brouillon local.
 
 ## Relier le serveur Discord
 
@@ -37,11 +37,23 @@ Quand le panel est vide, **Essayer une scène** ouvre une conversation fictive a
 - **Vérifier l’envoi** affiche le salon et le texte complet. **Retour** permet de le corriger. **Valider et envoyer sur Discord** publie uniquement le passage affiché, sous l’identité du bot.
 - **Archiver** garde le brouillon dans **Historique** sans l’envoyer. Quand un autre MJ a déjà répondu à la scène, le panel bloque la publication des brouillons dépassés.
 
+## Mémoire des personnages
+
+Chaque fiche conserve ses propres souvenirs d’un salon à l’autre sur le même serveur. Pour que le compagnon reconnaisse un intervenant, utilise son nom de personnage comme pseudo sur le serveur, par exemple `[RP] Iris`. Un prénom ou un alias unique de la fiche fonctionne aussi. Ce rapprochement repose sur les noms affichés. Si plusieurs fiches ou plusieurs auteurs correspondent, le compagnon écarte le rapprochement ambigu. Citer Iris dans une consigne ou dans le message d’un autre joueur peut faire apparaître sa fiche, sans donner accès à ses souvenirs ni lui en créer.
+
+Lors de la préparation, l’IA peut relever jusqu’à deux faits nouveaux par participant, par exemple une promesse, un indice découvert ou une blessure. Chaque proposition doit citer son propre message de RP ou un extrait du passage du MJ qui le nomme. La mémoire se met à jour quand le MJ valide **et** que Discord confirme l’envoi. Les brouillons archivés, les envois refusés ou incertains et les anciennes scènes déjà publiées ne créent aucun souvenir.
+
+Si tu modifies le passage, le compagnon écarte les propositions initiales. Il cherche une courte phrase de la version envoyée qui commence par le nom du personnage et le concerne seul. À défaut, il peut conserver une courte citation de son dernier message de RP. Une tentative reste donc identifiable comme une parole du joueur.
+
+Dans **Outils → Panel MJ → Mémoire des personnages**, les MJ et administrateurs peuvent choisir un personnage, ouvrir le message source sur Discord et retrouver les souvenirs plus anciens. **Corriger** conserve la citation d’origine. **Épingler** donne la priorité à trois souvenirs au maximum par personnage. **Oublier** retire le souvenir des prochains rappels, y compris des sources d’une variante. Relis le texte déjà écrit si le fait y apparaissait. Les échanges Discord et les passages rédigés restent intacts.
+
 ## Contexte et consommation
 
 La préparation démarre à la demande. Elle parcourt jusqu’à trois pages de 50 messages du salon avant la commande pour retrouver au plus 40 contributions humaines, dans une limite de 12 000 caractères de RP. Les messages des bots et des webhooks sont ignorés. Sur une scène déjà traitée, la préparation reprend la dernière réponse publiée et les nouveaux messages depuis la commande correspondante. Une longue scène peut dépasser cette fenêtre de lecture.
 
 Le compagnon rapproche les noms dans la consigne et le RP des pseudos et des fiches. Il utilise jusqu’à huit fiches, écarte les prénoms ambigus et remplace les pseudos inconnus par des libellés comme « Joueur 1 ». Les journaux personnels, avatars et comptes sont exclus.
+
+La mémoire utilise la même génération que le brouillon. Elle ajoute du texte facturé à cette requête. À chaque commande, le compagnon recherche dans la table privée `np_mj_memories` jusqu’à trois souvenirs épinglés et quatre autres par participant. Il garde deux places pour les événements récents et privilégie ensuite les mots repris dans les trois derniers messages du personnage. La sélection totale tient dans 3 600 caractères pour toute la scène. Les souvenirs transmis à l’IA sont consultables dans **Contexte de la scène → Souvenirs utilisés**.
 
 Chaque préparation ou variante demandée utilise l’API OpenAI et sa facturation. Une variante reprend les extraits déjà enregistrés avec le texte en cours et ta consigne. La clé reste dans les fonctions Netlify. Les brouillons et leurs références sont enregistrés dans la table privée `np_mj_drafts`. Le panel affiche les 100 demandes les plus récentes en donnant priorité aux scènes à traiter.
 

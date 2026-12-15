@@ -54,4 +54,4 @@ Les commandes `npm run backup:store -- --output <nouveau-fichier>` et `npm run b
 
 ## Panel MJ pour Discord
 
-La commande `/mj` prépare un brouillon privé. Dans **Outils → Panel MJ**, le MJ peut consulter ses appuis, modifier la réponse et la publier dans le salon d’origine. [Configurer le bot et activer la commande](docs/panel-mj.md).
+La commande `/mj` prépare un brouillon privé. Dans **Outils → Panel MJ**, le MJ peut consulter ses appuis, modifier la réponse et la publier dans le salon d’origine. Après confirmation de l’envoi, la [mémoire des personnages](docs/panel-mj.md#mémoire-des-personnages) conserve les faits utiles pour les prochaines scènes. [Configurer le bot et activer la commande](docs/panel-mj.md).

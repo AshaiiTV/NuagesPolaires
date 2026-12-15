@@ -96,26 +96,34 @@
     return link(label, 'https://discord.com/channels/' + ids.join('/'));
   }
 
-  function showSources(detail, draft) {
+  function showSources(p, draft) {
+    const previous = p.detail.querySelector('.mj-context');
+    previous?.remove();
     const sources = draft.sources || [];
     if (!sources.length) return;
     const context = create('aside', null, 'mj-context');
     context.append(create('h3', 'Contexte de la scène'));
     const groups = [
-      ['message', 'Messages du RP'], ['character', 'Fiches de personnage'], ['previous', 'Dernière réponse du MJ']
+      ['message', 'Messages du RP'], ['character', 'Fiches de personnage'],
+      ['memory', 'Souvenirs utilisés'], ['previous', 'Dernière réponse du MJ']
     ];
     for (const [kind, title] of groups) {
       const entries = sources.filter(source => source.kind === kind);
       if (!entries.length) continue;
       const section = create('details', null, 'mj-sources');
-      section.open = kind === 'message' && entries.length <= 4;
+      section.dataset.kind = kind;
+      section.open = previous?.querySelector('[data-kind="' + kind + '"]')?.open ?? (kind === 'message' && entries.length <= 4);
       section.append(create('summary', kind === 'previous' ? title : title + ' (' + entries.length + ')'));
       const list = create('ul');
       for (const source of entries) {
         const item = create('li');
         const jump = kind === 'message' && discordLink(draft, source.id, source.label);
         const author = create('strong');
-        author.append(jump || source.label);
+        if (kind === 'memory' && source.playerId) {
+          const open = button(source.label, () => memoryDialog(p, source.playerId), 'mj-link');
+          open.setAttribute('aria-label', 'Voir la mémoire du personnage ' + source.label);
+          author.append(open);
+        } else author.append(jump || source.label);
         if (jump) jump.title = 'Ouvrir le message sur Discord';
         if (kind !== 'previous') item.append(author);
         item.append(create('p', source.excerpt));
@@ -128,10 +136,233 @@
     if (!sources.some(source => source.kind === 'character')) {
       context.append(create('p', 'Aucune fiche reconnue. Pour la prochaine commande, précise le nom du personnage dans la consigne.', 'mj-note'));
     }
-    detail.append(context);
+    p.detail.append(context);
   }
 
-  function sampleScene() {
+  // Ne pas reconstruire l’éditeur : le MJ peut être en pleine relecture.
+  function syncMemorySources(p, data, forgottenId) {
+    if (!p.draft?.sources) return;
+    let changed = false;
+    p.draft.sources = p.draft.sources.filter(source => {
+      if (source.kind !== 'memory' || source.playerId !== data.playerId) return true;
+      if (source.id === forgottenId) {
+        changed = true;
+        return false;
+      }
+      const current = data.memories.find(m => m.id === source.id);
+      if (current && source.excerpt !== current.fact) {
+        source.excerpt = current.fact;
+        changed = true;
+      }
+      return true;
+    });
+    if (changed) showSources(p, p.draft);
+  }
+
+  const sampleCharacters = [{id:'iris', name:'Iris'}, {id:'nils', name:'Nils'}];
+
+  function sampleMemories() {
+    const yesterday = new Date(Date.now() - 86400000).toISOString();
+    return [
+      {id:'signal', playerId:'iris', fact:'Iris connaît le signal des passeurs. Trois éclats de lanterne annoncent une traversée.',
+        quote:'Le passeur montre à Iris comment couvrir la flamme trois fois pour appeler le bac.',
+        channelName:'le-port', createdAt:yesterday, pinned:true, revision:1},
+      {id:'jetee', playerId:'nils', fact:'Nils a repéré une corde qui relie la jetée à la rive du phare.',
+        quote:'Sous les planches, Nils distingue une corde qui file vers l’autre rive.',
+        channelName:'la-jetée', createdAt:yesterday, pinned:false, revision:1}
+    ];
+  }
+
+  // L’essai utilise des extraits de la version validée, sans appel au modèle.
+  function rememberSample(p) {
+    const sentences = p.draft.text.trim().split(/(?<=[.!?…])\s+|\n+/);
+    for (const {id, name} of sampleCharacters) {
+      const line = sentences.find(text => text.includes(name)) ||
+        p.draft.sources.find(source => source.kind === 'message' && source.label === name)?.excerpt;
+      if (!line) continue;
+      const fact = line.length > 320 ? line.slice(0, 319) + '…' : line;
+      p.sampleMemories.unshift({id:'phare-' + id, playerId:id, fact, quote:line, pinned:false,
+        channelName:p.draft.channelName, createdAt:new Date().toISOString(), revision:1});
+    }
+  }
+
+  function sampleMemoryRequest(p, action, {playerId = 'iris', memoryId, fact, pinned}) {
+    const entry = p.sampleMemories.find(m => m.id === memoryId && m.playerId === playerId);
+    if (action === 'forget_memory') p.sampleMemories = p.sampleMemories.filter(m => m !== entry);
+    if (action === 'pin_memory') entry.pinned = pinned;
+    if (action === 'edit_memory') entry.fact = fact;
+    if (entry) entry.revision++;
+    const memories = p.sampleMemories.filter(m => m.playerId === playerId).sort((a,b) => b.pinned - a.pinned);
+    return {characters:sampleCharacters, playerId, memories};
+  }
+
+  function memoryDialog(p, initialPlayerId) {
+    if (!active(p)) return;
+    const dialog = create('dialog', null, 'mj-confirm mj-memories');
+    const heading = create('div', null, 'mj-scene-title');
+    const title = create('h2', 'Mémoire des personnages');
+    title.id = 'mj-memory-title';
+    dialog.setAttribute('aria-labelledby', title.id);
+    const close = button('Fermer', () => { if (allowDiscard()) dialog.close(); }, 'mj-link');
+    heading.append(title, close);
+    const description = p.demo
+      ? 'Scène d’essai · Ces souvenirs disparaîtront en quittant l’essai.'
+      : 'Après l’envoi sur Discord, les nouveaux souvenirs servent à préparer les prochaines scènes.';
+    const toolbar = create('div', null, 'mj-memory-picker');
+    const label = create('label', 'Personnage');
+    const picker = create('select');
+    picker.id = label.htmlFor = 'mj-memory-player';
+    const pins = create('span', null, 'mj-count');
+    toolbar.append(label, picker, pins);
+    toolbar.hidden = true;
+    const status = create('div');
+    status.setAttribute('role', 'status');
+    const list = create('div', null, 'mj-memory-list');
+    dialog.append(heading, create('p', description, 'mj-note'), toolbar, status, list);
+    let editing;
+    let busy = false;
+    const pageSize = 50;
+    let limit = pageSize;
+
+    function allowDiscard() {
+      return !editing || editing.value.trim() === editing.defaultValue ||
+        window.confirm('Abandonner la correction de ce souvenir ?');
+    }
+
+    function edit(entry, body) {
+      picker.disabled = true;
+      list.classList.add('mj-editing');
+      const field = editing = create('textarea');
+      field.defaultValue = entry.fact;
+      field.rows = 3;
+      field.maxLength = 320;
+      field.setAttribute('aria-label', 'Corriger le souvenir');
+      const actions = create('div', null, 'mj-memory-actions');
+      const count = create('small', '', 'mj-count');
+      const save = button('Enregistrer', () => update('edit_memory', entry, {fact:field.value.trim()}), 'mj-button mj-primary');
+      function validate() {
+        count.textContent = field.value.length + ' / 320';
+        save.disabled = !field.value.trim() || field.value.trim() === entry.fact;
+      }
+      field.addEventListener('input', validate);
+      validate();
+      const cancel = button('Annuler', () => {
+        editing = null;
+        picker.disabled = false;
+        list.classList.remove('mj-editing');
+        body.hidden = false;
+        form.remove();
+        body.querySelector('button').focus();
+      }, 'mj-link');
+      const form = create('div');
+      actions.append(count, cancel, save);
+      form.append(field, actions);
+      body.hidden = true;
+      body.after(form);
+      field.focus();
+    }
+
+    function render({characters, playerId, memories, hasMore}, focusId, more) {
+      const offset = list.scrollTop;
+      const expanded = new Set(Array.from(list.querySelectorAll('details[open]'), node => node.dataset.memory));
+      editing = null;
+      list.classList.remove('mj-editing');
+      toolbar.hidden = !characters.length;
+      picker.replaceChildren(...characters.map(c => new Option(c.name, c.id)));
+      picker.value = playerId || '';
+      const pinned = memories.filter(m => m.pinned).length;
+      pins.textContent = pinned + ' / 3 épinglés';
+      list.replaceChildren();
+      if (!characters.length) {
+        list.append(create('p', 'Aucun personnage disponible.', 'mj-note'));
+      } else if (!memories.length) {
+        list.append(create('p', 'Aucun souvenir pour ce personnage.', 'mj-note'));
+      }
+      for (const entry of memories) {
+        const row = create('article');
+        row.tabIndex = -1;
+        const meta = create('div', null, 'mj-meta');
+        if (entry.pinned) meta.append(create('strong', 'Épinglé', 'mj-state'));
+        const source = discordLink(entry, entry.messageId, channel(entry));
+        if (source) source.title = 'Ouvrir la source sur Discord';
+        meta.append(source || create('span', channel(entry)), create('time', date(entry.createdAt)));
+        const body = create('div', null, 'mj-memory-body');
+        body.append(create('p', entry.fact, 'mj-prose'));
+        if (entry.quote && entry.quote !== entry.fact) {
+          const quote = create('details');
+          quote.dataset.memory = entry.id;
+          quote.open = expanded.has(entry.id);
+          quote.append(create('summary', 'Extrait d’origine'), create('p', entry.quote, 'mj-prose'));
+          body.append(quote);
+        }
+        const actions = create('div', null, 'mj-memory-actions');
+        const pin = button(entry.pinned ? 'Désépingler' : 'Épingler',
+          () => update('pin_memory', entry, {pinned:!entry.pinned}), 'mj-link');
+        pin.disabled = !entry.pinned && pinned >= 3;
+        const forget = button('Oublier', () => {
+          if (window.confirm('Oublier ce souvenir de ' + picker.selectedOptions[0].textContent + ' ?\n\n' + entry.fact)) {
+            update('forget_memory', entry);
+          }
+        }, 'mj-link');
+        actions.append(button('Corriger', () => edit(entry, body), 'mj-link'), pin, forget);
+        body.append(actions);
+        row.append(meta, body);
+        list.append(row);
+        if (entry.id === focusId) row.focus({preventScroll:more});
+      }
+      if (hasMore) {
+        list.append(button('Voir les souvenirs précédents', () => update('memories', null, {limit:limit + pageSize}), 'mj-button mj-more'));
+      }
+      if (more) list.scrollTop = offset;
+      else if (!focusId) list.scrollTop = 0;
+    }
+
+    async function update(action, entry, changes) {
+      if (busy || !active(p) || !dialog.open) return;
+      const playerId = entry?.playerId || picker.value || initialPlayerId;
+      const params = {playerId, limit, ...changes};
+      if (entry) Object.assign(params, {memoryId:entry.id, revision:entry.revision});
+      const more = params.limit > limit;
+      // Garder le focus dans la boîte pendant le remplacement des contrôles.
+      close.focus({preventScroll:true});
+      busy = picker.disabled = list.inert = true;
+      status.className = 'mj-note';
+      status.textContent = action === 'memories' ? 'Chargement des souvenirs…' : 'Enregistrement…';
+      if (!entry && !more) list.replaceChildren();
+      try {
+        const data = p.demo ? sampleMemoryRequest(p, action, params) : await request(action, params);
+        if (!active(p)) return;
+        syncMemorySources(p, data, action === 'forget_memory' ? entry.id : null);
+        if (!dialog.open) return;
+        status.replaceChildren();
+        status.className = '';
+        list.inert = false;
+        render(data, more ? data.memories[limit]?.id : entry?.id, more);
+        limit = params.limit;
+      } catch (error) {
+        if (!active(p) || !dialog.open) return;
+        status.className = 'mj-warning';
+        status.textContent = error.message + ' ';
+        status.append(button('Recharger les souvenirs', () => {
+          if (allowDiscard()) update('memories');
+        }, 'mj-link'));
+      } finally {
+        busy = list.inert = false;
+        picker.disabled = Boolean(editing);
+        if (document.activeElement === close && !toolbar.hidden) picker.focus({preventScroll:true});
+      }
+    }
+
+    picker.addEventListener('change', () => { limit = pageSize; update('memories'); });
+    dialog.addEventListener('cancel', event => { if (!allowDiscard()) event.preventDefault(); });
+    dialog.addEventListener('close', () => dialog.remove(), {once:true});
+    dialog.addEventListener('keydown', event => event.stopPropagation());
+    p.layout.before(dialog);
+    dialog.showModal();
+    update('memories');
+  }
+
+  function sampleScene(memories) {
     return {
       id:'essai', channelName:'le-phare', status:'ready', revision:1, createdAt:new Date().toISOString(),
       instruction:'Fais réagir le phare à la lanterne d’Iris. Laisse au groupe le choix de traverser.',
@@ -141,6 +372,8 @@
         {kind:'message', label:'Nils', excerpt:'Je me penche au bord de la jetée. Est-ce qu’il reste un moyen de traverser ?'},
         {kind:'character', label:'Iris', excerpt:'Serment Mizu · Niveau 4 · 18 PV sur 24'},
         {kind:'character', label:'Nils', excerpt:'Serment Hikari · Niveau 3 · 16 PV sur 20'},
+        ...memories.map(m => ({kind:'memory', id:m.id, playerId:m.playerId, excerpt:m.fact,
+          label:sampleCharacters.find(c => c.id === m.playerId).name})),
         {kind:'previous', label:'MJ', excerpt:'Depuis le départ du dernier passeur, le phare de l’autre rive est éteint.'}
       ]
     };
@@ -151,7 +384,8 @@
     p.sequence++;
     clearTimeout(timer);
     p.demo = true;
-    p.draft = sampleScene();
+    p.sampleMemories = sampleMemories();
+    p.draft = sampleScene(p.sampleMemories);
     p.selected = null;
     p.stale = false;
     p.refresh.hidden = true;
@@ -166,6 +400,7 @@
   function endSample(p) {
     if (!active(p) || !allowChange(p)) return;
     p.demo = false;
+    p.sampleMemories = null;
     p.refresh.hidden = false;
     p.config.hidden = false;
     p.trial.hidden = true;
@@ -417,7 +652,7 @@
       if (draft.status === 'failed' || draft.outdated) main.append(button('Archiver', () => reviewDialog(p, 'archive'), 'mj-link'));
     }
     detail.append(main);
-    showSources(detail, draft);
+    showSources(p, draft);
   }
 
   function conflict(p) {
@@ -527,6 +762,7 @@
     try {
       if (p.demo) {
         p.draft = {...draft, text:params.text, status:action === 'publish' ? 'sent' : 'ready'};
+        if (action === 'publish') rememberSample(p);
       } else {
         const {draft:updated} = await request(action, params);
         if (!active(p)) return;
@@ -619,7 +855,7 @@
     const p = panel = {rows:[], selected, configuration:{}, sequence:0, past:false};
     const heading = create('header', null, 'mj-header');
     p.refresh = button('Actualiser', () => refresh(p));
-    heading.append(create('h1', 'Panel MJ'), p.refresh);
+    heading.append(create('h1', 'Panel MJ'), p.refresh, button('Mémoire des personnages', () => memoryDialog(p), 'mj-button mj-open-memory'));
     p.config = create('div', null, 'mj-config');
     p.trial = create('div', null, 'mj-trial');
     p.trial.append(create('strong', 'Scène d’essai'), create('span', 'Simulation locale, sans publication sur Discord.'), button('Quitter l’essai', () => endSample(p), 'mj-link'));

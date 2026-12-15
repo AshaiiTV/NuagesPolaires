@@ -4,6 +4,7 @@ const { createHmac, timingSafeEqual } = require('node:crypto');
 const { companion } = require('../db');
 const discord = require('./mj-discord');
 const ai = require('./mj-ai');
+const { createMemoryStore, prepareMemory, approvedMemories } = require('./mj-memory');
 const outdatedMessage = 'Une autre réponse a déjà été publiée ou reste à vérifier dans ce salon. Vérifie Discord avant de relancer /mj.';
 
 function problem(status, message) {
@@ -54,13 +55,32 @@ function createStore({
   guild = () => process.env.DISCORD_GUILD_ID || ''
 } = {}) {
   let schemaReady;
+  const memory = createMemoryStore({ sql, guild, readPlayers, problem });
+
+  async function memories(body) {
+    if (guild()) await ensureSchema();
+    return memory.manage(body);
+  }
+
+  async function detail(row) {
+    const draft = present(row);
+    draft.sources = await memory.resolve(draft.sources);
+    return draft;
+  }
+
   async function createSchema() {
+    // On cold starts avoid taking DDL locks during another MJ's publication.
+    const [existing] = await sql`SELECT 1 FROM pg_attribute
+      WHERE attrelid = to_regclass('np_mj_drafts') AND attname = 'memory_plan' AND NOT attisdropped
+        AND to_regclass('np_mj_one_sender') IS NOT NULL AND to_regclass('np_mj_sent_history') IS NOT NULL
+        AND to_regclass('np_mj_memory_recency') IS NOT NULL AND to_regclass('np_mj_memory_search') IS NOT NULL`;
+    if (existing) return;
     await sql`
       CREATE TABLE IF NOT EXISTS np_mj_drafts (
         id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, channel_id TEXT NOT NULL,
         channel_name TEXT NOT NULL, requested_by TEXT NOT NULL, instruction TEXT NOT NULL DEFAULT '',
         status TEXT NOT NULL DEFAULT 'queued', revision INTEGER NOT NULL DEFAULT 1,
-        draft_text TEXT NOT NULL DEFAULT '', sources JSONB NOT NULL DEFAULT '[]'::jsonb,
+        draft_text TEXT NOT NULL DEFAULT '', sources JSONB NOT NULL DEFAULT '[]'::jsonb, memory_plan JSONB,
         reviewed_by TEXT, message_id TEXT, error TEXT, dispatch_after TIMESTAMPTZ,
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
       )`;
@@ -70,6 +90,7 @@ function createStore({
       ON np_mj_drafts (guild_id, channel_id) WHERE status = 'sending'`;
     await sql`CREATE INDEX IF NOT EXISTS np_mj_sent_history
       ON np_mj_drafts (guild_id, channel_id, (message_id::numeric) DESC) WHERE status = 'sent'`;
+    await memory.ensureSchema();
   }
 
   function ensureSchema() {
@@ -139,7 +160,7 @@ function createStore({
     const [row] = await readDrafts(id, true);
     if (!row) throw problem(404, 'Brouillon introuvable.');
     if (row.status === 'queued' && row.due) await kick(id);
-    return present(row);
+    return detail(row);
   }
 
   async function list() {
@@ -178,10 +199,15 @@ function createStore({
       });
       if (!messages.length) throw problem(422, 'Aucun nouveau message de RP lisible dans ce salon. Vérifie le salon et les permissions du bot.');
       const result = await generateDraft({
-        messages, players: await readPlayers(), instruction: job.instruction, previous: previous?.draft_text || ''
+        messages, players: await readPlayers(), instruction: job.instruction, previous: previous?.draft_text || '',
+        readMemories: memory.recall
       });
+      const sources = result.sources.map(source => source.kind === 'memory'
+        ? {kind: 'memory', id: source.id, playerId: source.playerId, label: source.label, revision: source.revision}
+        : source);
       await sql`UPDATE np_mj_drafts SET status = 'ready', draft_text = ${result.text},
-        sources = ${JSON.stringify(result.sources)}::jsonb, revision = revision + 1, updated_at = now()
+        sources = ${JSON.stringify(sources)}::jsonb, memory_plan = ${JSON.stringify(prepareMemory(result))}::jsonb,
+        revision = revision + 1, updated_at = now()
         WHERE id = ${id} AND status = 'generating' AND revision = ${job.revision}`;
     } catch (err) {
       const message = (err.panelStatus ? err.message : err.panelMessage) ||
@@ -202,12 +228,12 @@ function createStore({
       throw problem(400, 'La réponse doit contenir entre 1 et 2 000 caractères.');
     }
     if (action === 'archive') {
-      const [row] = await sql`UPDATE np_mj_drafts SET status = 'archived', reviewed_by = ${reviewer},
+      const [row] = await sql`UPDATE np_mj_drafts SET status = 'archived', memory_plan = NULL, reviewed_by = ${reviewer},
         draft_text = CASE WHEN status = 'ready' THEN COALESCE(${text ?? null}, draft_text) ELSE draft_text END,
         revision = revision + 1, updated_at = now(), error = NULL WHERE id = ${id} AND guild_id = ${guild()}
         AND revision = ${revision} AND status IN ('ready', 'failed') RETURNING *`;
       if (!row) throw conflict();
-      return present(row);
+      return detail(row);
     }
     if (action === 'retry' || action === 'publish') {
       await recover(null);
@@ -239,31 +265,36 @@ function createStore({
 
     // A previous sender can have finished between the first read and our
     // exclusive claim. Recheck against a fresh snapshot before any Discord POST.
-    try { await lastPublished(row); }
+    let entries;
+    try {
+      await lastPublished(row);
+      entries = approvedMemories(row);
+    }
     catch (err) {
       await sql`UPDATE np_mj_drafts SET status = 'ready', revision = revision + 1, updated_at = now()
         WHERE id = ${id} AND status = 'sending' AND revision = ${row.revision}`;
       throw err;
     }
 
-    let status, error = null, messageId = null;
+    let sent;
     try {
-      const sent = await sendApproved({ id, guildId: row.guild_id, channelId: row.channel_id, content: row.draft_text });
-      messageId = sent.id;
-      status = 'sent';
+      sent = await sendApproved({ id, guildId: row.guild_id, channelId: row.channel_id, content: row.draft_text });
     } catch (err) {
-      status = err.definitelyNotSent === true ? 'ready' : 'uncertain';
-      error = status === 'ready' ? err.panelMessage || 'Discord a refusé le message. Vérifie les permissions du bot avant de réessayer.'
+      const status = err.definitelyNotSent === true ? 'ready' : 'uncertain';
+      const error = status === 'ready' ? err.panelMessage || 'Discord a refusé le message. Vérifie les permissions du bot avant de réessayer.'
         : 'Envoi à vérifier dans le salon Discord. Le message a peut-être déjà été publié.';
+      const [failed] = await sql`UPDATE np_mj_drafts SET status = ${status}, error = ${error},
+        revision = revision + 1, updated_at = now() WHERE id = ${id} AND status = 'sending'
+        AND revision = ${row.revision} RETURNING *`;
+      if (!failed) throw conflict();
+      return detail(failed);
     }
-    const [final] = await sql`UPDATE np_mj_drafts SET status = ${status}, error = ${error}, message_id = ${messageId},
-      revision = revision + 1, updated_at = now() WHERE id = ${id} AND status = 'sending'
-      AND revision = ${row.revision} RETURNING *`;
+    const final = await memory.confirm(row, sent.id, entries);
     if (!final) throw conflict();
-    return present(final);
+    return detail(final);
   }
 
-  return { enqueue, generate, list, get, review };
+  return { enqueue, generate, list, get, review, memories };
 }
 
 module.exports = { ...createStore(), createStore, validJob, signedJob, problem };

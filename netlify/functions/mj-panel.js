@@ -67,6 +67,9 @@ exports.handler = async event => {
       const configuration = configurationFor(caller.role);
       return reply(200, { ok: true, configuration, drafts: await store.list() });
     }
+    if (['memories', 'edit_memory', 'pin_memory', 'forget_memory'].includes(body.action)) {
+      return reply(200, { ok: true, ...await store.memories(body) });
+    }
     if (typeof body.id !== 'string' || !/^\d{17,20}$/.test(body.id)) throw store.problem(400, 'Identifiant de brouillon invalide.');
     if (body.action === 'rewrite') {
       const { text } = await suggestRewrite(body);

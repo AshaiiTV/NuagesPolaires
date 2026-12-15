@@ -133,8 +133,10 @@ test('Le MJ peut comparer une réécriture, sauvegarder, valider ou archiver une
 
   const next = await prepare(nextId);
   assert.match(prompts[2], /Une ligne blanche fend la glace/);
-  assert.match(prompts[2], /Je tends ma corde/);
-  assert.doesNotMatch(prompts[2], /Je teste la glace/);
+  const {sources} = JSON.parse(prompts[2]);
+  assert.deepEqual(sources.filter(s => s.type === 'message').map(s => s.contenu), ['Je tends ma corde.']);
+  assert.deepEqual(sources.filter(s => s.type === 'memory').map(s => s.contenu),
+    ['RP du personnage — « Je teste la glace. »']);
   const archived = await call(mj, 'archive', {id: nextId, revision: next.revision});
   assert.equal(archived.data.draft.status, 'archived');
   assert.equal(archived.data.draft.text, next.text);

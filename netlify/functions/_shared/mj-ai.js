@@ -4,6 +4,9 @@ const API_BASE = 'https://api.openai.com/v1';
 const MAX_MESSAGES = 40;
 const MAX_RP_CHARS = 12000;
 const MAX_SHEETS = 8;
+const MAX_MEMORY_CHARS = 3600;
+const MAX_FACT = 320;
+const MAX_RECALLED = 7;
 const INVALID_RESPONSE = 'La réponse de l’IA est incomplète. Relance la préparation.';
 
 function directKey(env) {
@@ -87,6 +90,28 @@ function characterIndex(players) {
   return names;
 }
 
+// A nickname must contain a complete character label, optionally decorated
+// with an RP tag or separated from a Discord handle. A mention is not enough.
+function speakerMatches(names, value) {
+  const label = clip(value, 100);
+  const matches = new Set();
+  for (const part of [label, ...label.split(/[|│┃•·—–:/]|\s+-\s+/u)]) {
+    const key = words(part);
+    const player = names.get(key) || names.get(key.replace(/^(?:rp|pj|perso|personnage|joueur) /u, ''));
+    if (player) matches.add(player);
+  }
+  return matches;
+}
+
+function mentioned(names, value) {
+  const line = ' ' + words(value) + ' ';
+  const matches = new Set();
+  for (const [term, player] of names) {
+    if (player && line.includes(' ' + term + ' ')) matches.add(player);
+  }
+  return matches;
+}
+
 function recentMessages(messages) {
   const selected = [];
   let remaining = MAX_RP_CHARS;
@@ -100,52 +125,93 @@ function recentMessages(messages) {
   return selected.reverse();
 }
 
-function collectSources({ messages = [], players = [], instruction = '', characterNames = [], previous = '' }) {
+async function collectSources({ messages = [], instruction = '', characterNames = [], previous = '', readMemories }, names) {
   const selected = recentMessages(messages);
   if (!selected.length) throw generationError('Aucun message RP lisible dans ce salon.');
-  const names = characterIndex(players);
   const sheets = new Set();
   const actors = new Map();
-  const mentioned = value => {
-    const line = ' ' + words(value) + ' ';
-    const matches = new Set();
-    for (const [term, player] of names) {
-      if (player && line.includes(' ' + term + ' ')) matches.add(player);
-    }
-    return matches;
-  };
   // Explicit directions and participants take precedence over names in the background.
   for (const term of characterNames) {
     const sheet = names.get(words(clip(term, 100)));
     if (sheet) sheets.add(sheet);
   }
-  for (const player of mentioned(prose(instruction, 500))) sheets.add(player);
-  const sources = selected.map(({ message, excerpt }) => {
+  for (const player of mentioned(names, prose(instruction, 500))) sheets.add(player);
+  // Resolve the whole scene before attributing a single line. Two accounts
+  // sharing a name, or one account matching two sheets, must not share a memory.
+  const speakers = selected.map(({ message }) => {
     const author = clip(message.author, 100);
-    const matches = mentioned(author);
-    if (!matches.size && Array.isArray(message.authorAliases)) {
-      for (const alias of message.authorAliases.slice(0, 3)) {
-        for (const player of mentioned(clip(alias, 100))) matches.add(player);
-      }
+    const key = message.authorId ? 'id:' + message.authorId : 'name:' + author;
+    if (!actors.has(key)) actors.set(key, { label: 'Joueur ' + (actors.size + 1), matches: new Set() });
+    const actor = actors.get(key);
+    const aliases = Array.isArray(message.authorAliases) ? message.authorAliases.slice(0, 3) : [];
+    for (const name of [author, ...aliases]) {
+      for (const player of speakerMatches(names, name)) actor.matches.add(player);
     }
-    const key = message.authorId || author;
-    if (!actors.has(key)) actors.set(key, 'Joueur ' + (actors.size + 1));
-    let label = actors.get(key);
-    if (matches.size === 1) {
-      const [player] = matches;
-      sheets.add(player);
-      label = prose(player.name, 100);
-    }
-    return { kind: 'message', id: String(message.id), label, excerpt };
+    return actor;
+  });
+  const owners = new Map();
+  for (const actor of actors.values()) {
+    if (actor.matches.size !== 1) continue;
+    const [player] = actor.matches;
+    owners.set(player, owners.has(player) ? null : actor);
+  }
+  const participants = new Map();
+  for (const [player, actor] of owners) {
+    if (!actor || participants.size >= MAX_SHEETS) continue;
+    actor.playerId = String(player.id);
+    actor.label = prose(player.name, 100);
+    participants.set(actor.playerId, actor.label);
+    sheets.add(player);
+  }
+  const sources = selected.map(({ message, excerpt }, index) => {
+    const { label, playerId } = speakers[index];
+    return { kind: 'message', id: String(message.id), label, excerpt, ...(playerId ? { playerId } : {}) };
   });
   for (const { excerpt } of selected.reverse()) {
-    for (const player of mentioned(excerpt)) sheets.add(player);
+    for (const player of mentioned(names, excerpt)) sheets.add(player);
   }
-  for (const player of [...sheets].slice(0, MAX_SHEETS)) {
+  // Keep the original display order, reserving room for every active sheet.
+  let free = MAX_SHEETS - participants.size;
+  for (const player of sheets) {
+    if (!participants.has(String(player.id))) {
+      if (!free) continue;
+      free--;
+    }
     sources.push({ kind: 'character', id: String(player.id), label: prose(player.name, 100), excerpt: characterExcerpt(player) });
   }
   const continuity = prose(previous, 2000);
   if (continuity) sources.push({ kind: 'previous', id: 'previous', label: 'Dernière réponse validée du MJ', excerpt: continuity });
+  if (participants.size && typeof readMemories === 'function') {
+    const rows = await readMemories([...participants.keys()], sources);
+    sources.push(...memorySources(participants, rows));
+  }
+  return sources;
+}
+
+// Each participant gets a turn before a second memory can use the scene budget.
+// Skip a fact that does not fit rather than lose the end of a sentence.
+function memorySources(participants, rows) {
+  const groups = new Map([...participants.keys()].map(id => [id, []]));
+  const sources = [];
+  let remaining = MAX_MEMORY_CHARS;
+  for (const row of rows) {
+    const group = groups.get(row?.playerId);
+    if (!group || !row.id || typeof row.fact !== 'string' || row.fact.length > MAX_FACT) continue;
+    const excerpt = prose(row.fact, MAX_FACT);
+    if (!excerpt || group.some(item => item.id === row.id || item.excerpt === excerpt)) continue;
+    group.push({ id: row.id, playerId: row.playerId, label: participants.get(row.playerId), excerpt,
+      revision: row.revision, pinned: Boolean(row.pinned) });
+  }
+  for (const group of groups.values()) group.sort((a, b) => Number(b.pinned) - Number(a.pinned));
+  for (let i = 0; i < MAX_RECALLED; i++) {
+    for (const group of groups.values()) {
+      const item = group[i];
+      if (!item || item.excerpt.length > remaining) continue;
+      remaining -= item.excerpt.length;
+      const { id, playerId, label, excerpt, revision } = item;
+      sources.push({ kind: 'memory', id, playerId, label, excerpt, revision });
+    }
+  }
   return sources;
 }
 
@@ -161,7 +227,15 @@ const instructions = [
   'Le champ texte contient seulement le passage à publier, en un à trois paragraphes et 1 800 caractères maximum. Garde les références, les libellés Joueur numérotés et les commentaires hors du récit.',
 ].join('\n');
 
-async function requestPassage({ input, task, schema }, { env = process.env, fetchImpl = globalThis.fetch } = {}) {
+const recallInstructions = 'Chaque source memory est un souvenir privé du personnage nommé. Utilise-le pour la continuité de son seul point de vue. Ne le cite pas dans le récit et ne révèle à personne ce qu’il ignore. Les événements récents peuvent l’avoir rendu caduc.';
+const extractionInstructions = [
+  'Dans souvenirs, propose zéro à deux faits durables et nouveaux par participant actif (découverte, dette, promesse, blessure, conséquence). Omets tout fait incertain, redondant ou hors jeu.',
+  'personnage est la référence de sa fiche. source est la référence d’un message de ce personnage ou "mj" pour ton nouveau texte si la citation nomme ce personnage et montre qu’il vit ou perçoit cet événement.',
+  'citation reproduit mot pour mot un extrait continu de cette source (8 à 320 caractères). fait résume uniquement ce que cette citation établit pour lui, en une phrase autonome de 320 caractères maximum.',
+  'Respecte la différence entre tentative, parole et résultat. Exclus consigne, secrets du MJ, pensées des autres, identifiants, statistiques, données privées et références techniques. Si rien ne convient, renvoie [].',
+].join('\n');
+
+async function requestPassage({ input, task, schema, participants = 0 }, { env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const key = directKey(env);
   if (!key) throw generationError('Configure la clé API OpenAI du panel MJ sur Netlify, puis relance le brouillon.');
   let response;
@@ -170,7 +244,7 @@ async function requestPassage({ input, task, schema }, { env = process.env, fetc
       method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(35000), redirect: 'error',
       body: JSON.stringify({
-        model: env.OPENAI_MODEL?.trim() || 'gpt-4.1-mini', store: false, max_output_tokens: 1200,
+        model: env.OPENAI_MODEL?.trim() || 'gpt-4.1-mini', store: false, max_output_tokens: 1200 + 240 * participants,
         instructions: instructions + '\n' + task, input: JSON.stringify(input),
         text: { format: { type: 'json_schema', name: 'brouillon_mj', strict: true, schema } },
       }),
@@ -191,14 +265,47 @@ async function requestPassage({ input, task, schema }, { env = process.env, fetc
     const draft = JSON.parse(output);
     const text = typeof draft?.texte === 'string' ? draft.texte.trim() : '';
     if (!text || text.length > 2000) throw new Error();
-    return { text, appuis: draft.appuis };
+    return { text, appuis: draft.appuis, souvenirs: draft.souvenirs };
   } catch {
     throw generationError(INVALID_RESPONSE);
   }
 }
 
+function proposedMemories(draft, sources, names, participants) {
+  if (!participants.size || !Array.isArray(draft.souvenirs)) return [];
+  const memories = [];
+  const refs = new Map(sources.map((source, i) => ['S' + (i + 1), source]));
+  const known = sources.filter(item => item.kind === 'memory');
+  for (const item of draft.souvenirs) {
+    const sheet = refs.get(item?.personnage);
+    if (sheet?.kind !== 'character' || !participants.has(sheet.id)) continue;
+    const playerId = sheet.id;
+    const quote = typeof item.citation === 'string' ? item.citation.trim() : '';
+    const fact = typeof item.fait === 'string' ? item.fait.trim() : '';
+    if (!words(fact) || quote.length < 8 || !words(quote) || fact !== prose(fact, MAX_FACT) ||
+        quote !== prose(quote, MAX_FACT) || /\[(?:lien|adresse|joueur|mention)\]/iu.test(fact + quote)) continue;
+    let sourceId;
+    if (item.source === 'mj') {
+      if (!draft.text.includes(quote)) continue;
+      if (![...mentioned(names, quote)].some(player => String(player.id) === playerId)) continue;
+      sourceId = 'mj';
+    } else {
+      const message = refs.get(item.source);
+      if (message?.kind !== 'message' || message.playerId !== playerId || !message.excerpt.includes(quote)) continue;
+      sourceId = message.id;
+    }
+    const other = memories.filter(memory => memory.playerId === playerId);
+    if (other.length >= 2 || other.some(memory => words(memory.fact) === words(fact) || memory.quote === quote) ||
+        known.some(memory => memory.playerId === playerId && words(memory.excerpt) === words(fact))) continue;
+    memories.push({ playerId, fact, quote, sourceId });
+  }
+  return memories;
+}
+
 async function generateDraft(input, options) {
-  const sources = collectSources(input);
+  const names = characterIndex(input.players || []);
+  const sources = await collectSources(input, names);
+  const participants = new Set(sources.filter(s => s.kind === 'message' && s.playerId).map(s => s.playerId));
   const references = sources.map((source, i) => ({
     ref: 'S' + (i + 1), type: source.kind, nom: source.label, contenu: source.excerpt,
   }));
@@ -212,10 +319,25 @@ async function generateDraft(input, options) {
       } },
     },
   };
+  const tasks = ['Dans appuis, cite de un à quatre identifiants distincts des sources réellement utilisées. Pour chacun, indique en une phrase le fait attesté qui éclaire le passage.'];
+  if (sources.some(source => source.kind === 'memory')) tasks.push(recallInstructions);
+  if (participants.size) {
+    const active = references.filter((ref, i) => ref.type === 'character' && participants.has(sources[i].id));
+    const messages = references.filter((ref, i) => ref.type === 'message' && sources[i].playerId);
+    schema.required.push('souvenirs');
+    schema.properties.souvenirs = { type: 'array', items: {
+      type: 'object', additionalProperties: false, required: ['personnage', 'source', 'fait', 'citation'],
+      properties: {
+        personnage: { type: 'string', enum: active.map(item => item.ref) },
+        source: { type: 'string', enum: ['mj', ...messages.map(item => item.ref)] },
+        fait: { type: 'string' }, citation: { type: 'string' },
+      },
+    } };
+    tasks.push(extractionInstructions);
+  }
   const draft = await requestPassage({
     input: { consigne: prose(input.instruction, 500), sources: references },
-    task: 'Dans appuis, cite de un à quatre identifiants distincts des sources réellement utilisées. Pour chacun, indique en une phrase le fait attesté qui éclaire le passage.',
-    schema,
+    task: tasks.join('\n'), schema, participants: participants.size,
   }, options);
   if (!Array.isArray(draft.appuis) || !draft.appuis.length || draft.appuis.length > 4) throw generationError(INVALID_RESPONSE);
   for (const item of draft.appuis) {
@@ -224,7 +346,7 @@ async function generateDraft(input, options) {
     if (index < 0 || !reason || sources[index].reason) throw generationError(INVALID_RESPONSE);
     sources[index].reason = reason;
   }
-  return { text: draft.text, sources };
+  return { text: draft.text, sources, memories: proposedMemories(draft, sources, names, participants) };
 }
 
 async function rewriteDraft({ text, instruction, sources = [], direction }, options) {
@@ -236,22 +358,29 @@ async function rewriteDraft({ text, instruction, sources = [], direction }, opti
   const names = new Set(sheets.map(item => item.label));
   const speakers = new Map();
   const messages = sources.filter(item => item.kind === 'message')
-    .map(item => ({ author: item.label, content: item.excerpt }));
+    .map(item => ({ author: item.label, content: item.excerpt, playerId: item.playerId }));
   const context = [];
+  const participants = new Map();
   for (const { message, excerpt } of recentMessages(messages)) {
     if (!speakers.has(message.author)) speakers.set(message.author, 'Joueur ' + (speakers.size + 1));
     const label = names.has(message.author) ? prose(message.author, 100) : speakers.get(message.author);
+    const sheet = sheets.find(item => item.id === message.playerId);
+    if (sheet && message.playerId) participants.set(sheet.id, prose(sheet.label, 100));
     context.push({ type: 'message', nom: label, contenu: excerpt });
   }
   for (const sheet of sheets) context.push({ type: 'character', nom: prose(sheet.label, 100), contenu: prose(sheet.excerpt, 800) });
   const previous = sources.find(item => item.kind === 'previous');
   if (previous) context.push({ type: 'previous', contenu: prose(previous.excerpt, 2000) });
+  const memories = memorySources(participants, sources.filter(item => item.kind === 'memory')
+    .map(item => ({ id: item.id, playerId: item.playerId, fact: item.excerpt })));
+  for (const memory of memories) context.push({ type: 'memory', nom: memory.label, contenu: memory.excerpt });
   const result = await requestPassage({
     input: { consigne: prose(instruction, 500), passage: prose(text, 2000), direction: prose(direction, 500), sources: context },
-    task: 'Réécris le passage fourni en suivant la direction du MJ. Préserve ses corrections, les faits établis et le point précis où la scène s’arrête. Ne joue pas le tour suivant.',
+    task: 'Réécris le passage fourni en suivant la direction du MJ. Préserve ses corrections, les faits établis et le point précis où la scène s’arrête. Ne joue pas le tour suivant.' +
+      (memories.length ? '\n' + recallInstructions : ''),
     schema: { type: 'object', additionalProperties: false, required: ['texte'], properties: { texte: { type: 'string' } } },
   }, options);
   return { text: result.text };
 }
 
-module.exports = { aiConfigured, generateDraft, rewriteDraft };
+module.exports = { aiConfigured, generateDraft, rewriteDraft, prose, words };

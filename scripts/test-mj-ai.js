@@ -38,8 +38,119 @@ test('prépare un passage et des appuis privés à partir des seules sources per
   assert.equal(result.text, draft.texte);
   assert.deepEqual(result.sources.map(s => s.id), ['m1', 'p3', 'p1', 'previous']);
   assert.deepEqual(result.sources.filter(s => s.reason), [
-    { kind: 'message', id: 'm1', label: 'Élise', excerpt: 'La glace se fend.', reason: 'La glace se fend.' },
+    { kind: 'message', id: 'm1', playerId: 'p1', label: 'Élise', excerpt: 'La glace se fend.', reason: 'La glace se fend.' },
   ]);
+  assert.deepEqual(result.memories, []);
+});
+
+test('un même appel prépare le MJ et étaye les souvenirs des seuls participants', async () => {
+  const reads = [];
+  const prompts = [];
+  const scene = {
+    players: input.players, previous: input.previous,
+    messages: [
+      { id: 'message-prive-1', author: 'Elise', authorId: 'compte-prive-1', content: 'Je noue la corde. Chêne est-il ici ?' },
+      { id: 'message-prive-2', author: 'pseudo-prive', authorAliases: ['Lis'], content: 'Je teste la glace.' },
+    ],
+    readMemories: async ids => {
+      reads.push(ids);
+      return [
+        { id: 'memoire-privee-1', playerId: 'p1', revision: 3, fact: 'Elle possède une corde.', label: 'Nom périmé' },
+        { id: 'memoire-privee-2', playerId: 'p2', revision: 1, fact: 'Il a perdu ses gants.' },
+        { id: 'memoire-privee-3', playerId: 'p3', revision: 1, fact: 'Souvenir du personnage absent.' },
+      ];
+    },
+  };
+  const corde = { personnage: 'S3', source: 'S1', fait: 'Élise a noué la corde.', citation: 'Je noue la corde.' };
+  const glace = { personnage: 'S4', source: 'mj', fait: 'Lis repère une faille.', citation: 'Lis distingue une faille.' };
+  const result = await generateDraft(scene, { env, fetchImpl: async (_, opts) => {
+    prompts.push(JSON.parse(opts.body));
+    return completed({ ...draft, texte: glace.citation, souvenirs: [
+      null, { ...corde, personnage: 'S5' }, { ...corde, personnage: 'S4' }, { ...corde, personnage: 'S1' },
+      { ...corde, source: 'S4', citation: 'Niveau : 2' },
+      { ...corde, source: 'S6', citation: scene.previous }, { ...corde, source: 'S7', citation: 'Elle possède une corde.' },
+      { ...glace, personnage: 'S3' }, { ...corde, citation: 'phrase inventée' }, { ...corde, citation: 'corde' },
+      { ...corde, fait: 'contact@exemple.fr' }, { ...corde, fait: 'a'.repeat(321) },
+      { ...corde, fait: 'Elle possède une corde.' }, corde, { ...corde, fait: 'Répétition.' }, glace,
+    ] });
+  } });
+  assert.deepEqual(reads, [['p1', 'p2']]);
+  assert.equal(prompts.length, 1);
+  const [request] = prompts;
+  assert.match(request.instructions, /souvenir privé/);
+  assert.doesNotMatch(JSON.stringify(request), /compte-prive|pseudo-prive|message-prive|memoire-privee|Nom périmé|absent|\bp[123]\b/);
+  const rules = request.text.format.schema.properties.souvenirs.items.properties;
+  assert.deepEqual(rules.personnage.enum, ['S3', 'S4']);
+  assert.deepEqual(rules.source.enum, ['mj', 'S1', 'S2']);
+  assert.deepEqual(JSON.parse(request.input).sources.filter(s => s.type === 'memory'), [
+    { ref: 'S7', type: 'memory', nom: 'Élise', contenu: 'Elle possède une corde.' },
+    { ref: 'S8', type: 'memory', nom: 'Lis', contenu: 'Il a perdu ses gants.' },
+  ]);
+  assert.deepEqual(result.sources[6], {
+    kind: 'memory', id: 'memoire-privee-1', label: 'Élise', playerId: 'p1', excerpt: 'Elle possède une corde.', revision: 3,
+  });
+  assert.deepEqual(result.memories, [
+    { playerId: 'p1', fact: corde.fait, quote: corde.citation, sourceId: 'message-prive-1' },
+    { playerId: 'p2', fact: glace.fait, quote: glace.citation, sourceId: 'mj' },
+  ]);
+});
+
+test('aucune mémoire ni demande de souvenirs en cas de simple mention ou d’identité contradictoire', async () => {
+  const messages = [
+    { author: 'L’inconnue', content: 'Je vois Chêne et Lis.' },
+    { author: 'Elise', authorId: 'a', content: 'Je passe en premier.' },
+    { author: 'Elise', authorId: 'b', content: 'Je la suis.' },
+    { author: 'Lis', authorAliases: ['Chêne'], content: 'Encore un pas.' },
+    { author: 'Lis', authorId: 'c', content: 'Je reste ici.' },
+    { author: 'Chêne', authorId: 'c', content: 'Je reste.' },
+  ].map((line, i) => ({ id: 'm' + i, ...line }));
+  const result = await generateDraft({ ...input, messages, characterNames: ['Élise'], readMemories: assert.fail },
+    { env, fetchImpl: async (_, opts) => {
+      const request = JSON.parse(opts.body);
+      assert.deepEqual(request.text.format.schema.required, ['texte', 'appuis']);
+      assert.doesNotMatch(request.instructions, /souvenir/);
+      assert.equal(request.max_output_tokens, 1200);
+      return completed({ ...draft, souvenirs: [
+        { personnage: 'S7', source: 'mj', fait: 'Invention', citation: draft.texte },
+      ] });
+    } });
+  assert.ok(result.sources.every(source => !source.playerId));
+  assert.deepEqual(result.memories, []);
+});
+
+test('un pseudo qui cite un nom ne suffit pas et une preuve MJ doit nommer son témoin', async () => {
+  const players = [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }, { id: 'c', name: 'Chloé Blanche' }];
+  const messages = ['Alice fan', 'ami de Bob', '[RP] Chloé'].map((author, i) => ({
+    id: 'm' + i, author, content: 'Je regarde le pont.',
+  }));
+  const reads = [];
+  const quote = 'Chloé distingue une silhouette.';
+  const result = await generateDraft({ players, messages, readMemories: async ids => { reads.push(ids); return []; } },
+    { env, fetchImpl: async () => completed({ ...draft, texte: 'Bob perd ses gants. Le pont craque. ' + quote,
+      souvenirs: ['Bob perd ses gants.', 'Le pont craque.', quote].map(citation => ({
+        personnage: 'S4', source: 'mj', fait: citation, citation,
+      })),
+    }) });
+  assert.deepEqual(reads, [['c']]);
+  assert.deepEqual(result.sources.map(s => s.label), ['Joueur 1', 'Joueur 2', 'Chloé Blanche', 'Chloé Blanche']);
+  assert.deepEqual(result.memories, [{ playerId: 'c', fact: quote, quote, sourceId: 'mj' }]);
+});
+
+test('limite les rappels et fait passer les souvenirs épinglés de chaque personnage en premier', async () => {
+  const players = Array.from({ length: 10 }, (_, i) => ({ id: 'p' + i, name: 'Nom' + i }));
+  const messages = players.map(({ name }, i) => ({ id: 'm' + i, author: name, content: 'Je les suis.' }));
+  const result = await generateDraft({ players, messages, instruction: 'Fais parler Nom9.', readMemories: async ids => {
+    assert.equal(ids.length, 8);
+    return ids.flatMap(playerId => Array.from({ length: 9 }, (_, i) => ({
+      playerId, id: playerId + '-' + i, pinned: i === 8, fact: String(i).repeat(300),
+    })));
+  } }, { env, fetchImpl: async () => completed(draft) });
+  const recalled = result.sources.filter(s => s.kind === 'memory');
+  assert.equal(result.sources.filter(s => s.kind === 'character').length, 8);
+  assert.equal(result.sources.filter(s => s.kind === 'message' && s.playerId).length, 8);
+  assert.equal(new Set(recalled.slice(0, 8).map(s => s.playerId)).size, 8);
+  assert.ok(recalled.slice(0, 8).every(s => s.id.endsWith('-8')));
+  assert.equal(recalled.length, 12);
 });
 
 test('conserve les derniers messages en ordre et sépare le RP des instructions', async () => {
@@ -163,4 +274,27 @@ test('une réécriture vide ou démesurée est rejetée avant tout appel', async
     await assert.rejects(rewriteDraft({text:draft.texte,direction},options),/direction/);
   }
   assert.equal(calls,0);
+});
+
+test('la réécriture conserve les souvenirs privés résolus pour les seuls auteurs de la scène', async () => {
+  const sources = [
+    { kind: 'message', id: 'secret-message', playerId: 'secret-1', label: 'Élise', excerpt: 'Je glisse.' },
+    { kind: 'character', id: 'secret-1', label: 'Élise', excerpt: 'Serment Mizu' },
+    { kind: 'character', id: 'secret-2', label: 'Lis', excerpt: 'Serment Hikari' },
+    { kind: 'memory', id: 'secret-souvenir', playerId: 'secret-1', label: 'Ancien nom', reason: 'note privée',
+      excerpt: 'Elle attend une réponse de moi@example.fr.' },
+    { kind: 'memory', id: 'secret-absent', playerId: 'secret-2', label: 'Lis', excerpt: 'Souvenir absent.' },
+  ];
+  let request;
+  const result = await rewriteDraft({ text: draft.texte, sources, direction: 'Ralentis.' }, { env, fetchImpl: async (_, opts) => {
+    request = JSON.parse(opts.body);
+    return completed({ texte: 'La glace tremble.' });
+  } });
+  assert.deepEqual(result, { text: 'La glace tremble.' });
+  assert.deepEqual(request.text.format.schema.required, ['texte']);
+  assert.match(request.instructions, /souvenir privé/);
+  assert.doesNotMatch(request.input, /secret-|Ancien nom|note privée|absent|example/);
+  assert.deepEqual(JSON.parse(request.input).sources.filter(s => s.type === 'memory'), [
+    { type: 'memory', nom: 'Élise', contenu: 'Elle attend une réponse de [adresse].' },
+  ]);
 });

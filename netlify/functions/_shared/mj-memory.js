@@ -1,0 +1,255 @@
+'use strict';
+
+const { createHash } = require('node:crypto');
+const { prose, words } = require('./mj-ai');
+
+function fingerprint(text) {
+  return createHash('sha256').update(text).digest('hex');
+}
+
+// A draft can be edited, saved and rewritten several times before publication.
+// Keep its original fingerprint so a saved edit cannot validate a superseded fact.
+function prepareMemory({ text, memories = [] }) {
+  return { fingerprint: fingerprint(text), suggestions: memories };
+}
+
+function usableQuote(text, limit) {
+  if (!text || text.length > limit || prose(text, limit) !== text ||
+      /\[(?:lien|adresse|joueur|mention)\]|\b(?:hrp|ooc)\b|^\(\(|^\/\//iu.test(text)) return '';
+  return text;
+}
+
+function addressedSentence(text, owner, sheets) {
+  const name = words(owner.label);
+  if (!name) return '';
+  const sentences = text.trim().split(/(?<=[.!?…])\s+|\n+/u);
+  const passage = sentences.find(sentence => {
+    const normalized = words(sentence) + ' ';
+    if (!normalized.startsWith(name + ' ')) return false;
+    return !sheets.some(other => other !== owner &&
+      (' ' + normalized).includes(' ' + words(other.label) + ' '));
+  });
+  return usableQuote(passage, 320);
+}
+
+function approvedMemories(row) {
+  if (!row.memory_plan) return [];
+  const sheets = row.sources.filter(source => source.kind === 'character');
+  const messages = row.sources.filter(source => source.kind === 'message' && source.playerId);
+  const original = row.memory_plan?.fingerprint === fingerprint(row.draft_text);
+  const suggestions = original ? row.memory_plan.suggestions : [];
+  const records = [];
+  for (const sheet of sheets.slice(0, 8)) {
+    const own = messages.filter(message => message.playerId === sheet.id);
+    if (!own.length) continue;
+    const facts = new Set();
+    function add(fact, quote, sourceId) {
+      const key = words(fact);
+      if (!key || facts.has(key) || !quote || facts.size >= 2) return;
+      facts.add(key);
+      records.push({ player_id: sheet.id, position: facts.size, fact, quote, source_id: sourceId });
+    }
+    for (const item of suggestions) {
+      if (item.playerId !== sheet.id) continue;
+      const source = item.sourceId === 'mj' ? row.draft_text : own.find(m => m.id === item.sourceId)?.excerpt;
+      if (!source || !item.quote || !source.includes(item.quote)) continue;
+      add(prose(item.fact, 320), usableQuote(item.quote, 320), item.sourceId);
+    }
+    // An empty proposal means no durable fact was established in this scene.
+    if (original) continue;
+    // On manual edits, keep an exact piece of the final wording for this
+    // participant. Never infer that every person witnessed a shared outcome.
+    const passage = addressedSentence(row.draft_text, sheet, sheets);
+    if (passage) {
+      add(passage, passage, 'mj');
+    } else {
+      const last = own.at(-1);
+      const quote = usableQuote(last.excerpt, 270);
+      add('RP du personnage — « ' + quote + ' »', quote, last.id);
+    }
+  }
+  return records;
+}
+
+// Only the character's own recent words can call an older event back into
+// focus. Use plain words so RP punctuation cannot become a tsquery operator.
+function searchTerms(playerId, sources) {
+  const lines = sources.filter(s => s.kind === 'message' && s.playerId === playerId).slice(-3);
+  const name = new Set(words(lines[0]?.label || '').split(' '));
+  const terms = new Set();
+  for (const { excerpt } of lines.reverse()) {
+    for (const term of excerpt.normalize('NFC').toLowerCase().match(/\p{L}{4,}/gu) || []) {
+      if (term.length <= 40 && !name.has(words(term))) terms.add(term);
+      if (terms.size === 24) break;
+    }
+    if (terms.size === 24) break;
+  }
+  return [...terms].join(' | ');
+}
+
+function createMemoryStore({ sql, guild, readPlayers, problem }) {
+  async function ensureSchema() {
+    await sql`ALTER TABLE np_mj_drafts ADD COLUMN IF NOT EXISTS memory_plan JSONB`;
+    await sql`CREATE TABLE IF NOT EXISTS np_mj_memories (
+      id BIGSERIAL PRIMARY KEY,
+      guild_id TEXT NOT NULL, player_id TEXT NOT NULL, draft_id TEXT NOT NULL REFERENCES np_mj_drafts(id),
+      position SMALLINT NOT NULL, fact TEXT NOT NULL, quote TEXT NOT NULL, message_id TEXT NOT NULL,
+      pin_slot SMALLINT CHECK (pin_slot BETWEEN 1 AND 3), revision INTEGER NOT NULL DEFAULT 1,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      UNIQUE (guild_id, player_id, draft_id, position),
+      UNIQUE (guild_id, player_id, pin_slot)
+    )`;
+    await sql`CREATE INDEX IF NOT EXISTS np_mj_memory_recency ON np_mj_memories (guild_id, player_id, id DESC)`;
+    await sql`CREATE INDEX IF NOT EXISTS np_mj_memory_search ON np_mj_memories USING GIN (to_tsvector('french', fact))`;
+  }
+
+  // The publish receipt and every character's new entries commit together.
+  // Concurrent or repeated confirmations see zero rows in the first CTE.
+  async function confirm(row, messageId, entries) {
+    const [sent] = await sql`
+      WITH published AS (
+        UPDATE np_mj_drafts SET status = 'sent', message_id = ${messageId},
+          memory_plan = NULL, revision = revision + 1, updated_at = now()
+        WHERE id = ${row.id} AND guild_id = ${guild()} AND status = 'sending'
+          AND revision = ${row.revision} RETURNING *
+      ), recorded AS (
+        INSERT INTO np_mj_memories (guild_id, player_id, draft_id, position, fact, quote, message_id)
+        SELECT p.guild_id, s.player_id, p.id, s.position, s.fact, s.quote,
+          CASE WHEN s.source_id = 'mj' THEN p.message_id ELSE s.source_id END
+        FROM published p CROSS JOIN jsonb_to_recordset(${JSON.stringify(entries)}::jsonb)
+          AS s(player_id text, position smallint, fact text, quote text, source_id text)
+        ON CONFLICT (guild_id, player_id, draft_id, position) DO NOTHING
+        RETURNING id
+      )
+      SELECT * FROM published`;
+    return sent;
+  }
+
+  async function recall(playerIds, sources = []) {
+    if (!playerIds.length || !guild()) return [];
+    const actors = playerIds.map(pid => ({pid, terms: searchTerms(pid, sources)}));
+    const rows = await sql`
+      SELECT m.id::text AS id, m.player_id AS "playerId", m.fact, m.revision,
+        m.pin_slot IS NOT NULL AS pinned, m.score IS NOT NULL AS related
+      FROM jsonb_to_recordset(${JSON.stringify(actors)}::jsonb) AS actor(pid text, terms text)
+      CROSS JOIN LATERAL (
+        (SELECT id, player_id, fact, revision, pin_slot, NULL::real AS score FROM np_mj_memories
+          WHERE guild_id = ${guild()} AND player_id = actor.pid AND pin_slot IS NOT NULL ORDER BY id DESC LIMIT 3)
+        UNION ALL
+        (SELECT id, player_id, fact, revision, pin_slot, NULL::real FROM np_mj_memories
+          WHERE guild_id = ${guild()} AND player_id = actor.pid AND pin_slot IS NULL ORDER BY id DESC LIMIT 4)
+        UNION ALL
+        (SELECT id, player_id, fact, revision, pin_slot,
+            ts_rank(to_tsvector('french', fact), to_tsquery('french', NULLIF(actor.terms, ''))) AS score
+          FROM np_mj_memories WHERE guild_id = ${guild()} AND player_id = actor.pid AND pin_slot IS NULL
+            AND to_tsvector('french', fact) @@ to_tsquery('french', NULLIF(actor.terms, ''))
+          ORDER BY score DESC, id DESC LIMIT 4)
+      ) m ORDER BY m.score DESC NULLS LAST, m.id DESC`;
+    // Reserve room for the two latest facts, then favor topical memories
+    // before filling any remaining space with recent events.
+    return playerIds.flatMap(id => {
+      const own = rows.filter(row => row.playerId === id);
+      const pinned = own.filter(row => row.pinned);
+      const recent = own.filter(row => !row.pinned && !row.related);
+      const selected = [...recent.slice(0, 2), ...own.filter(row => row.related), ...recent.slice(2)];
+      const unique = new Map(selected.map(row => [row.id, row]));
+      return [...pinned, ...[...unique.values()].slice(0, 4)];
+    });
+  }
+
+  // A draft retains only references. A later correction or removal must also
+  // apply to a rewrite of a draft that was already open when the MJ made it.
+  async function resolve(sources) {
+    const ids = sources.filter(item => item.kind === 'memory').map(item => item.id);
+    if (!ids.length) return sources;
+    const rows = await sql`SELECT id::text AS id, player_id, fact, revision FROM np_mj_memories
+      WHERE guild_id = ${guild()} AND id IN (
+        SELECT value::bigint FROM jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb)
+      )`;
+    const current = new Map(rows.map(row => [row.id, row]));
+    const result = [];
+    for (const source of sources) {
+      if (source.kind !== 'memory') {
+        result.push(source);
+        continue;
+      }
+      const memory = current.get(source.id);
+      if (!memory || memory.player_id !== source.playerId) continue;
+      result.push({ ...source, excerpt: memory.fact, revision: memory.revision });
+    }
+    return result;
+  }
+
+  async function change(body, playerId) {
+    const { memoryId, revision, action } = body;
+    if (typeof memoryId !== 'string' || !/^[1-9]\d{0,18}$/.test(memoryId) ||
+        BigInt(memoryId) > 9223372036854775807n || !Number.isSafeInteger(revision) || revision < 1) {
+      throw problem(400, 'Identifiant ou version du souvenir invalide.');
+    }
+    let rows;
+    if (action === 'edit_memory') {
+      if (typeof body.fact !== 'string' || !body.fact.trim() || body.fact.length > 320 || body.fact.includes('\0')) {
+        throw problem(400, 'Le souvenir doit contenir entre 1 et 320 caractères.');
+      }
+      rows = await sql`UPDATE np_mj_memories SET fact = ${body.fact.trim()}, revision = revision + 1
+        WHERE id = ${memoryId} AND guild_id = ${guild()} AND player_id = ${playerId}
+        AND revision = ${revision} RETURNING id`;
+    } else if (action === 'forget_memory') {
+      rows = await sql`DELETE FROM np_mj_memories WHERE id = ${memoryId} AND guild_id = ${guild()}
+        AND player_id = ${playerId} AND revision = ${revision} RETURNING id`;
+    } else if (action === 'pin_memory') {
+      if (typeof body.pinned !== 'boolean') throw problem(400, 'Précise si le souvenir doit être épinglé.');
+      try {
+        rows = await sql`
+          WITH free_slot AS (
+            SELECT slot FROM generate_series(1,3) AS slots(slot)
+            WHERE NOT EXISTS (SELECT 1 FROM np_mj_memories
+              WHERE guild_id = ${guild()} AND player_id = ${playerId} AND pin_slot = slot)
+            ORDER BY slot LIMIT 1
+          )
+          UPDATE np_mj_memories
+          SET pin_slot = CASE WHEN ${body.pinned} THEN COALESCE(pin_slot, (SELECT slot FROM free_slot)) END,
+            revision = revision + 1
+          WHERE id = ${memoryId} AND guild_id = ${guild()} AND player_id = ${playerId}
+            AND revision = ${revision} AND (NOT ${body.pinned} OR pin_slot IS NOT NULL OR EXISTS (SELECT 1 FROM free_slot))
+          RETURNING id`;
+      } catch (error) {
+        if (error.code !== '23505') throw error;
+        throw problem(409, 'Un autre MJ vient de modifier les souvenirs épinglés. Actualise la mémoire.');
+      }
+      if (!rows.length && body.pinned) throw problem(409, 'Actualise la mémoire. Tu peux épingler jusqu’à trois souvenirs par personnage.');
+    } else {
+      throw problem(400, 'Action inconnue.');
+    }
+    if (!rows.length) throw problem(409, 'Ce souvenir a changé ou a été oublié. Actualise la mémoire.');
+  }
+
+  async function manage(body) {
+    const limit = body.limit ?? 50;
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 5000) {
+      throw problem(400, 'Nombre de souvenirs demandé invalide.');
+    }
+    const players = await readPlayers();
+    const characters = players.filter(p => p?.id && p.name).map(p => ({id:String(p.id), name:String(p.name)}))
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    const playerId = body.playerId ?? characters[0]?.id ?? null;
+    if (playerId !== null && !characters.some(c => c.id === playerId)) throw problem(404, 'Personnage introuvable.');
+    if (body.action !== 'memories') {
+      if (!guild() || !body.playerId) throw problem(400, 'Personnage ou serveur manquant.');
+      await change(body, playerId);
+    }
+    const memories = !playerId || !guild() ? [] : await sql`
+      SELECT m.id::text AS id, m.player_id AS "playerId", m.guild_id AS "guildId",
+        m.message_id AS "messageId", m.fact, m.quote, m.created_at AS "createdAt",
+        m.pin_slot IS NOT NULL AS pinned, m.revision,
+        d.channel_id AS "channelId", d.channel_name AS "channelName"
+      FROM np_mj_memories m JOIN np_mj_drafts d ON d.id = m.draft_id AND d.guild_id = m.guild_id
+      WHERE m.guild_id = ${guild()} AND m.player_id = ${playerId}
+      ORDER BY pinned DESC, m.id DESC LIMIT ${limit + 1}`;
+    return { characters, playerId, memories: memories.slice(0, limit), hasMore: memories.length > limit && limit < 5000 };
+  }
+
+  return { ensureSchema, confirm, recall, resolve, manage };
+}
+
+module.exports = { createMemoryStore, prepareMemory, approvedMemories };
