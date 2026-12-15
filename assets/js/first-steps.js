@@ -96,10 +96,9 @@
     html += step(3, 'Faire lier ton personnage', 'Échange avec un administrateur sur le serveur Discord et communique ton pseudo de compte. L’administrateur réalise la liaison avec ta fiche. Une fois la liaison confirmée, recharge le site.', current.kind === 'linked' ? button('Retrouver ma fiche', 'character') : '');
     html += step(4, 'Préparer ta première aventure', 'Consulte ta fiche et les événements à venir. Lorsqu’un personnage est lié à ton compte et que les inscriptions sont ouvertes, tu peux participer depuis l’agenda.', connected ? button('Consulter les événements', 'events') : '');
     html += '</ol></section>';
-    html += '<section class="np-steps-essentials" aria-label="Bien utiliser le compagnon"><div class="np-steps-section-title"><h2>Trois repères à garder</h2></div><div class="np-steps-cards">';
+    html += '<section class="np-steps-essentials" aria-label="Bien utiliser le compagnon"><div class="np-steps-section-title"><h2>Ta fiche et ton journal</h2></div><div class="np-steps-cards">';
     html += '<article><span class="np-steps-symbol" aria-hidden="true">◇</span><h3>Une fiche suivie par l’équipe</h3><p>Les statistiques et les récompenses sont gérées par l’équipe selon ses droits. Ton inventaire te permet de déclarer une consommation ; elle retire un exemplaire et conserve une trace dans l’historique, sans appliquer automatiquement ses effets en combat.</p></article>';
     html += '<article><span class="np-steps-symbol" aria-hidden="true">≋</span><h3>Un journal partagé avec les MJ</h3><p>Le journal de ta fiche est lisible par toi, les maîtres du jeu et les administrateurs. Il accompagne ton personnage et ses aventures ; ce n’est pas un espace de notes réservé à toi seul.</p></article>';
-    html += '<article><span class="np-steps-symbol" aria-hidden="true">✧</span><h3>Un RPG à explorer à part</h3><p>Le RPG est un prototype solo expérimental, avec sa propre progression et son inventaire. Ses récompenses ne sont pas versées sur ta fiche du compagnon. Le multijoueur à distance n’est pas disponible.</p>' + button('Découvrir le RPG expérimental', 'rpg') + '</article>';
     html += '</div></section>';
     html += '<section class="np-steps-faq" aria-label="Questions fréquentes"><div class="np-steps-section-title"><h2>Avant de partir</h2></div>';
     html += '<details><summary>Mon compte est créé, pourquoi ma fiche est-elle absente ?</summary><p>La création du compte et sa liaison à un personnage sont deux étapes différentes. Tant qu’un administrateur n’a pas effectué la liaison, tu peux consulter le contenu du site, mais ta fiche et l’inscription aux événements nécessitent encore un personnage lié. Si la liaison a été confirmée, recharge la page.</p></details>';
@@ -132,7 +131,6 @@
     if (action === 'reload') { window.location.reload(); return; }
     if (action === 'login') { window.showScreen('s-login'); return; }
     if (action === 'register') { window.showScreen('s-hrp'); return; }
-    if (action === 'rpg') { if (typeof window.openRpgPrototype === 'function') window.openRpgPrototype(); return; }
     if (!window.CU) {
       if (action === 'rules') window.showScreen('s-hrp');
       else if (action === 'dashboard') window.showScreen('s-home');

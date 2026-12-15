@@ -20,7 +20,6 @@ function fixture() {
     _closeAllNavDrops: () => calls.push(['close-desktop']),
     forceOpenOwnProfile: () => calls.push(['own-profile']),
     openSettings: tab => calls.push(['settings', tab]),
-    openRpgPrototype: () => calls.push(['rpg']),
     location: { reload: () => calls.push(['reload']) }
   };
   context.window = context;
@@ -34,6 +33,7 @@ test('The guest guide preserves the rules-first registration flow and never open
   f.context.openFirstSteps();
   assert.ok(f.calls.some(call => call[0] === 'screen' && call[1] === 's-first-steps'));
   assert.match(f.target.innerHTML, /data-onboarding-state="guest"/);
+  assert.equal((f.target.innerHTML.match(/<article>/g) || []).length, 2);
   f.calls.length = 0;
   for (const action of ['register', 'rules', 'character', 'account', 'events']) f.context.npFirstStepsGo(action);
   assert.deepEqual(f.calls.filter(call => call[0] === 'screen'), [['screen', 's-hrp'], ['screen', 's-hrp']]);

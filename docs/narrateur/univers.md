@@ -34,6 +34,6 @@ Une créature peut fuir, ignorer le groupe ou évaluer sa présence. Sa disposit
 
 ## Ce qui reste à découvrir
 
-La géographie, les rencontres et la météo dépendent de la campagne. Le phare, le bac et le signal de lanterne de la scène d’essai, comme les lieux et créatures du prototype RPG, sont des exemples. Introduis-les uniquement si le MJ ou la partie les a retenus.
+La géographie, les rencontres et la météo dépendent de la campagne. Le phare, le bac et le signal de lanterne de la scène d’essai sont des exemples. Introduis-les uniquement si le MJ ou la partie les a retenus.
 
 Les propos entre doubles parenthèses ou précédés de `//` sont hors jeu. Une pensée reste privée. Seuls les témoins d’un événement ou les destinataires d’une confidence peuvent en tenir compte avant qu’on en parle en jeu. Le règlement exclut les scènes érotiques et les contenus sexuels explicites. Le deuil et les traumatismes se traitent avec retenue.

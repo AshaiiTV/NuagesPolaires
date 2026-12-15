@@ -36,6 +36,39 @@ const clone = value => JSON.parse(JSON.stringify(value));
       }
     });
 
+    await check('Retired character actions and generic imports cannot recreate or expose a legacy store', async () => {
+      const key = 'rpg_characters';
+      const character = { ownerId: 'alice', name: 'Archived character' };
+      const players = await app.read('players');
+      for (const cookie of [alice, admin]) {
+        for (const action of ['rpg_get_character', 'rpg_save_character']) {
+          const response = await app.call('db', { action, character, expectedVersion: null }, cookie);
+          assert.equal(response.status, 400);
+        }
+        assert.equal((await set(key, [character], cookie, null)).status, 403);
+      }
+      assert.equal((await app.read(key)).version, null);
+      await app.seed(key, [character]);
+      const legacy = await app.read(key);
+      for (const cookie of [undefined, alice, mj, designer, admin]) {
+        assert.equal((await get(key, cookie)).status, 401);
+        const bundle = await app.call('db', {action: 'get_public_bundle'}, cookie);
+        assert.equal(bundle.status, 200);
+        assert.equal(key in bundle.data.data, false);
+        assert.equal(key in bundle.data.versions, false);
+      }
+      for (const cookie of [mj, designer, admin]) {
+        const all = await app.call('db', {action: 'get_all'}, cookie);
+        assert.equal(all.status, 200);
+        assert.equal(key in all.data.data, false);
+        assert.equal(key in all.data.versions, false);
+      }
+      assert.equal((await set(key, [], admin)).status, 403);
+      assert.equal((await app.call('db', {action: 'delete', key, expectedVersion: legacy.version}, admin)).status, 403);
+      assert.deepEqual(await app.read(key), legacy);
+      assert.deepEqual(await app.read('players'), players);
+    });
+
     await check('Public beast reads remove hidden/archived creatures and nested staff notes; staff retains full records', async () => {
       const beasts = [
         { id: 'public', name: 'Loup', adminNotes: 'secret', nested: { mjNote: 'secret', description: 'visible' } },

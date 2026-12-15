@@ -98,12 +98,11 @@ html[data-np-design="polar"] :is(#s-app, #s-first-steps) .np-steps-button.is-pri
 .np-steps-step .np-steps-button { margin: 0 8px 8px 0; }
 .np-steps-essentials,
 .np-steps-faq { margin-top: 40px; }
-.np-steps-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.np-steps-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .np-steps-cards article { padding: 24px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg2); }
 .np-steps-symbol { display: block; color: var(--glacier); font-size: 25px; margin-bottom: 20px; }
 .np-steps-cards h3 { margin: 0 0 12px; color: var(--text); font: 500 24px/1.2 var(--np-editorial, var(--fd)); }
 .np-steps-cards p { margin: 0; color: var(--dim); font-size: 12px; line-height: 1.9; }
-.np-steps-cards .np-steps-button { margin-top: 18px; }
 .np-steps-faq details { border-top: 1px solid var(--border2); }
 .np-steps-faq details:last-child { border-bottom: 1px solid var(--border2); }
 .np-steps-faq summary { min-height: 44px; padding: 17px 8px; color: var(--text); font: 500 13px/1.7 var(--fb); cursor: pointer; }

@@ -1,6 +1,6 @@
 # Sauvegardes logiques de np_store
 
-Le JSON exporté depuis l’interface utilisateur reste partiel. Les commandes suivantes sauvegardent toutes les entrées de la table applicative `public.np_store`, y compris les comptes, paramètres privés, archives et personnages RPG.
+Le JSON exporté depuis l’interface utilisateur reste partiel. Les commandes suivantes sauvegardent toutes les entrées de la table applicative `public.np_store`, y compris les comptes, paramètres privés, archives et fiches des personnages.
 
 ## Export
 

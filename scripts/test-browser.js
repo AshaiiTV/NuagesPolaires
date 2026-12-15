@@ -5,6 +5,41 @@ const path=require('node:path');
 const {chromium}=require('playwright');
 const {createLocalApp}=require('./helpers/local-app');
 
+async function checkCompanionNavigation(page,output){
+ // Old bookmarks should leave the player on a working dashboard. The events
+ // button and the retired prototype used to share their navigation styles.
+ await page.locator('#accueil.active').waitFor();
+ assert.equal(new URL(page.url()).hash,'#accueil');
+ assert.equal(await page.locator('#rpg-prototype, [data-app-tab="rpg-prototype"], [onclick*="openRpgPrototype"], script[src*="rpg-prototype"]').count(),0);
+ assert.equal(await page.evaluate(()=>typeof window.openRpgPrototype),'undefined');
+ assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('np_rpg_'))),[]);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('unrelated-key')),'preserved');
+ assert.doesNotMatch(await page.evaluate(()=>localStorage.getItem('np_last_app_tab')||''),/rpg-prototype/);
+ await page.screenshot({path:path.join(output,'dashboard-desktop.png'),fullPage:true,animations:'disabled'});
+ await page.evaluate(()=>history.replaceState({tab:'rpg-prototype'},'','#rpg-prototype'));
+ await page.locator('#main-tabs [data-app-tab="evenements"]').click();
+ await page.locator('#evenements.active #p-events-c').waitFor();
+ await page.goBack();
+ await page.locator('#accueil.active').waitFor();
+ assert.equal(new URL(page.url()).hash,'#accueil');
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('#burger-btn').click();
+ const drawer=page.locator('#mobile-drawer');
+ await page.screenshot({path:path.join(output,'drawer-mobile.png'),animations:'disabled'});
+ await drawer.getByRole('button',{name:'Événements'}).click();
+ await page.locator('#evenements.active #p-events-c').waitFor();
+ await page.locator('#evenements > .tab-popup-close').click();
+ await page.locator('#burger-btn').click();
+ await drawer.getByRole('button',{name:'Premiers pas'}).click();
+ await page.locator('#premiers-pas.active #p-first-steps-c h1').waitFor();
+ assert.equal(await page.getByText(/\bRPG\b/i).count(),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ await page.screenshot({path:path.join(output,'first-steps-mobile.png'),animations:'disabled'});
+ await page.locator('#premiers-pas > .tab-popup-close').click();
+ await page.setViewportSize({width:1440,height:1000});
+ await page.locator('#accueil.active').waitFor();
+}
+
 (async()=>{
  const app=await createLocalApp();let browser;
  const output=path.resolve(process.env.NP_TEST_OUTPUT||'test-results/browser');fs.mkdirSync(output,{recursive:true});
@@ -15,8 +50,18 @@ const {createLocalApp}=require('./helpers/local-app');
   page.on('pageerror',e=>errors.push(e.stack||e.message));
   await page.route('https://**/*',route=>route.abort());
   // Old staff caches are purged; historical combat recovery has its own regression tests.
-  await page.addInitScript(()=>{localStorage.setItem('np_spawn_lab_staff',JSON.stringify({private:true}));});
-  await page.goto(app.origin,{waitUntil:'load'});await page.waitForTimeout(2200);
+  await page.addInitScript(()=>{
+    localStorage.setItem('np_spawn_lab_staff',JSON.stringify({private:true}));
+    localStorage.setItem('np_rpg_proto_v1','{}');
+    localStorage.setItem('np_rpg_guest_v2','{}');
+    localStorage.setItem('np_rpg_presence_v1','{}');
+    localStorage.setItem('np_rpg_proto_name','Alice');
+    localStorage.setItem('np_last_app_tab',JSON.stringify({id:'rpg-prototype'}));
+    localStorage.setItem('unrelated-key','preserved');
+  });
+  await page.goto(app.origin+'/#rpg-prototype',{waitUntil:'load'});await page.waitForTimeout(2200);
+  assert.equal(await page.getByText(/\bRPG\b/i).count(),0);
+  assert.equal((await page.request.get(app.origin+'/assets/js/rpg-prototype.js')).status(),404);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await page.screenshot({path:path.join(output,'home-desktop.png'),fullPage:true});
   await page.setViewportSize({width:390,height:844});await page.waitForTimeout(300);
@@ -28,6 +73,8 @@ const {createLocalApp}=require('./helpers/local-app');
   await page.locator('#login-id').fill('Alice');await page.locator('#login-pass').fill('Alice-audit-123!');
   await page.locator('button[onclick="loginUnified()"]').click();await page.waitForFunction(()=>window.CU&&CU.role==='joueur',null,{timeout:15000});
   await page.waitForFunction(()=>!document.getElementById('login-transition-overlay').classList.contains('active')&&getComputedStyle(document.getElementById('lto-flash')).opacity==='0');
+  await checkCompanionNavigation(page,output);
+  observations.push('Former prototype URL falls back to the companion, events open on desktop and mobile, and the guide remains available');
   await page.evaluate(async()=>{await forceOpenOwnProfile();renderJournalFiche(gpid('p_alice'));window.__testNotices=[];const previous=window.notif;window.notif=function(message,type){window.__testNotices.push({message,type});return previous.apply(this,arguments);};});
   await page.evaluate(async()=>{document.getElementById('journal-fiche-text').value='Journal navigateur conservé';await saveJournalFiche('p_alice');});
   assert.equal((await app.read('players')).value.find(p=>p.id==='p_alice').journal,'Journal navigateur conservé');
@@ -59,12 +106,15 @@ const {createLocalApp}=require('./helpers/local-app');
   assert.equal(refused,true);assert.equal((await app.read('combat_arc_idx_Alice')).version,beforeFailure.version);
   observations.push('Failure to persist a detail cannot replace the archive index');
   const cookies=await page.context().cookies();const oldCookie=cookies.filter(c=>c.name==='np_session').map(c=>c.name+'='+c.value).join(';');assert.ok(oldCookie);
-  await page.evaluate(async()=>{await logout();});
+  // Sign-out schedules a reload. Read the next document only after it loads.
+  await Promise.all([page.waitForEvent('load'),page.evaluate(()=>logout())]);
   assert.ok((await app.call('auth',{action:'verify'},oldCookie)).status>=400);
   assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>/combat_arc|spawn_lab_staff/.test(k))),false);
   const adminPage=await browser.newPage({viewport:{width:1440,height:1000}});adminPage.on('pageerror',e=>errors.push(e.stack||e.message));await adminPage.route('https://**/*',route=>route.abort());
   const adminCookie=await app.cookie('admin');await adminPage.context().addCookies([{name:'np_session',value:adminCookie.slice('np_session='.length),url:app.origin,httpOnly:true,sameSite:'Strict'}]);
-  await adminPage.goto(app.origin);await adminPage.waitForFunction(()=>window.CU&&CU.role==='admin');
+  await adminPage.goto(app.origin+'/#rpg-prototype');await adminPage.waitForFunction(()=>window.CU&&CU.role==='admin');
+  await adminPage.locator('#accueil.active').waitFor();
+  assert.equal(new URL(adminPage.url()).hash,'#accueil');
   const originalAccounts=(await app.read('accounts')).value.map(a=>({id:a.id,pass:a.pass,role:a.role}));
   adminPage.on('dialog',dialog=>dialog.accept());
   await adminPage.evaluate(()=>{window.__importNotices=[];const previous=notif;window.notif=function(message,type){__importNotices.push({message,type});return previous.apply(this,arguments);};importDB({files:[new File([JSON.stringify({version:1,accounts:[{id:'admin',pseudo:'Admin',role:'joueur'}],players:gp()})],'fixture.json',{type:'application/json'})],value:''});});
@@ -79,6 +129,7 @@ const {createLocalApp}=require('./helpers/local-app');
   assert.equal(dashboardMutations,0,'Refreshing an unchanged admin dashboard must not restart its mutation observer');
   observations.push('Admin overview opens without runtime errors and unchanged refreshes do not rebuild its DOM');
   await adminPage.close();
+  assert.ok(!app.requests.some(r=>/^rpg_/i.test(r.action)||/^rpg_/i.test(r.key)));
   assert.deepEqual(errors,[]);assert.deepEqual(app.errors,[]);
   observations.push('Server logout revokes session; no browser/runtime errors in covered flows');
   fs.writeFileSync(path.join(output,'results.json'),JSON.stringify({observations,requests:app.requests,errors},null,2));

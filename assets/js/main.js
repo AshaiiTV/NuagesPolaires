@@ -1513,6 +1513,13 @@ function _deleteDbKey(key){
   return _enqueueDbMutation(key, {action:'delete', key:key}).then(function(resp){ delete _dbCache[key]; return resp; });
 }
 _purgePrivateBrowserStorage();
+// Retirer les sauvegardes, le pseudo et la présence de l’ancien jeu solo.
+try{
+  localStorage.removeItem('np_rpg_proto_v1');
+  localStorage.removeItem('np_rpg_guest_v2');
+  localStorage.removeItem('np_rpg_proto_name');
+  localStorage.removeItem('np_rpg_presence_v1');
+}catch(e){}
 // Unconfirmed changes stay in memory and are never labelled saved.
 function sv(k, v){
   var normalized = _normalizeDbValueForKey(k, _cloneForDb(v));
@@ -2326,7 +2333,6 @@ function _finishLogin(serverResp, id){
   if(window.__logoutBusy) return;
   var sessionGeneration = ++_dbSessionGeneration;
   if(typeof window.npResetMjPanel === 'function') window.npResetMjPanel();
-  if(typeof window.npResetRpgSession === 'function') window.npResetRpgSession();
   _purgePrivateBrowserStorage();
   _dbCache = Object.create(null);
   _dbVersions = Object.create(null);
@@ -4308,7 +4314,7 @@ var _tabMemorySuspended=false;
 
 function _tabDropIdFor(id){
   if(id==='accueil'||id==='fiche'||id==='archives') return 'dd-aventure';
-  if(id==='evenements'||id==='rpg-prototype') return '';
+  if(id==='evenements') return '';
   var staffTabs=["joueurs","combat-mj","apparitions","panel-mj","bestiaire-admin","serments-admin","database"];
   return staffTabs.indexOf(id)>=0 ? "dd-staff" : "dd-joueurs";
 }
@@ -4367,6 +4373,7 @@ function _readLastAppTab(){
     var raw=localStorage.getItem(_lastAppTabKey);
     var data=raw?JSON.parse(raw):null;
     if(data && _canUseTabNow(data.id)) return data;
+    if(data && data.id && !ge(data.id)) localStorage.removeItem(_lastAppTabKey);
   }catch(e){}
   return null;
 }
@@ -5199,7 +5206,6 @@ async function logout(){
   applyTheme('dark', false);
   document.body.removeAttribute('data-np-authenticated');
   if(typeof window.npResetMjPanel === 'function') window.npResetMjPanel();
-  if(typeof window.npResetRpgSession === 'function') window.npResetRpgSession();
   _dbSetToken(null);
   if(window._offlineRetryInterval){ clearInterval(window._offlineRetryInterval); window._offlineRetryInterval=null; }
   _purgePrivateBrowserStorage();
@@ -5529,12 +5535,6 @@ function switchTab(id, btn, _isBack){
     var c=ge("p-bgrd");
     if(c&&!c.innerHTML.trim()) renderBGrid("p-bgrd",false);
   }
-  if(id==="rpg-prototype" && typeof renderRpgPrototype==="function"){
-    document.querySelectorAll(".screen").forEach(function(s){ s.classList.remove("active","screen-enter"); });
-    var rpgApp=ge("s-app");
-    if(rpgApp) rpgApp.classList.add("active","screen-enter");
-    renderRpgPrototype("p-rpg-prototype-c");
-  }
   if(id==="bestiaire-admin"){
     if(typeof renderBestiaryAdminPage==="function") renderBestiaryAdminPage("p-bestiary-admin-c");
   }
@@ -5586,9 +5586,11 @@ function switchTab(id, btn, _isBack){
 
 // Bouton retour du navigateur
 window.addEventListener("popstate", function(e){
-  if(e.state&&e.state.tab){
-    var btn=document.querySelector("#main-tabs .nav-tab[onclick*=\"'"+e.state.tab+"'\"]");
-    switchTab(e.state.tab, btn, true);
+  if(CU&&e.state&&e.state.tab){
+    // L’historique peut encore viser un onglet retiré depuis la dernière visite.
+    var id=_canUseTabNow(e.state.tab) ? e.state.tab : "accueil";
+    var btn=document.querySelector("#main-tabs .nav-tab[onclick*=\"'"+id+"'\"]");
+    switchTab(id, btn, true);
   }
 });
 // Gérer l'hash initial (URL directe vers onglet)

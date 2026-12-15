@@ -316,15 +316,6 @@ function normalizeStoreValue(key, value, serments = {}) {
       return out;
     }).filter(item => { if (seen.has(item.id)) return false; seen.add(item.id); return true; });
   }
-  if (key === "rpg_characters") {
-    const seen = new Set();
-    return (Array.isArray(value) ? value : []).map((entry, idx) => normalizeRpgCharacter(entry, idx))
-      .filter(item => {
-        if (!item || seen.has(item.ownerId)) return false;
-        seen.add(item.ownerId);
-        return true;
-      });
-  }
   if (key === "spawn_lab_staff") {
     const out = value && typeof value === "object" && !Array.isArray(value) ? { ...value } : {};
     out.schemaVersion = 2;
@@ -343,40 +334,6 @@ function normalizeStoreValue(key, value, serments = {}) {
   if (String(key || "").startsWith("combat_arc_idx_")) return (Array.isArray(value) ? value : []).slice(0, 5000);
   if (String(key || "").startsWith("combat_arc_")) return (Array.isArray(value) ? value : []).slice(0, 500);
   return value;
-}
-function normalizeRpgCharacter(entry, idx = 0) {
-  const raw = entry && typeof entry === "object" && !Array.isArray(entry) ? entry : {};
-  const out = {};
-  out.id = sanitizeText(raw.id || ("rpg_" + idx)).slice(0, 128);
-  out.ownerId = sanitizeText(raw.ownerId || "").slice(0, 128);
-  out.ownerPid = sanitizeText(raw.ownerPid || "").slice(0, 128);
-  out.ownerPseudo = sanitizeText(raw.ownerPseudo || "").slice(0, 64);
-  out.schemaVersion = Math.max(1, Math.floor(Number(raw.schemaVersion) || 1));
-  out.sourcePlayerId = sanitizeText(raw.sourcePlayerId || "").slice(0, 128);
-  out.created = !!raw.created;
-  out.name = sanitizeText(raw.name || "Voyageur").slice(0, 32);
-  out.oath = sanitizeText(raw.oath || "Duelliste").slice(0, 80);
-  out.level = Math.max(1, Math.min(100, Math.floor(Number(raw.level) || 1)));
-  out.xp = Math.max(0, Math.floor(Number(raw.xp) || 0));
-  out.gold = Math.max(0, Math.min(999999, Math.floor(Number(raw.gold) || 0)));
-  out.loc = sanitizeText(raw.loc || "camp").slice(0, 80);
-  out.spawn = sanitizeText(raw.spawn || out.loc || "camp").slice(0, 80);
-  out.hp = Math.max(0, Math.floor(Number(raw.hp) || 0));
-  out.maxHp = Math.max(1, Math.floor(Number(raw.maxHp) || 1));
-  out.energy = Math.max(0, Math.floor(Number(raw.energy) || 0));
-  out.maxEnergy = Math.max(1, Math.floor(Number(raw.maxEnergy) || 1));
-  out.mana = Math.max(0, Math.floor(Number(raw.mana) || 0));
-  out.maxMana = Math.max(1, Math.floor(Number(raw.maxMana) || 1));
-  out.reputation = Math.max(0, Math.floor(Number(raw.reputation) || 0));
-  out.inv = raw.inv && typeof raw.inv === "object" && !Array.isArray(raw.inv) ? raw.inv : {};
-  out.equip = raw.equip && typeof raw.equip === "object" && !Array.isArray(raw.equip) ? raw.equip : { weapon: null, armor: null, trinket: null };
-  out.combat = raw.combat && typeof raw.combat === "object" && !Array.isArray(raw.combat) ? raw.combat : null;
-  out.result = raw.result && typeof raw.result === "object" && !Array.isArray(raw.result) ? raw.result : null;
-  out.visited = raw.visited && typeof raw.visited === "object" && !Array.isArray(raw.visited) ? raw.visited : {};
-  out.flags = raw.flags && typeof raw.flags === "object" && !Array.isArray(raw.flags) ? raw.flags : {};
-  out.log = Array.isArray(raw.log) ? raw.log.slice(0, 12).map(line => sanitizeText(line).slice(0, 240)) : [];
-  out.updatedAt = Number.isFinite(Number(raw.updatedAt)) ? Number(raw.updatedAt) : Date.now();
-  return out;
 }
 function sanitizeForKey(key, value, serments = {}) {
   if (key.startsWith("combat_arc_") && !key.startsWith("combat_arc_rec_") && Array.isArray(value)) {
@@ -585,33 +542,6 @@ async function compareAndSetStore(key, value, expectedVersion) {
     RETURNING updated_at, md5(value::text) AS version
   `;
 }
-// The public revision describes only this owner's character, so unrelated owners
-// can save independently. The collection CAS still protects every other record.
-function rpgCharacterVersion(character) {
-  return character ? crypto.createHash("md5").update(JSON.stringify(stableValue(character))).digest("hex") : null;
-}
-function ownRpgCharacter(records, ownerId) {
-  return (Array.isArray(records) ? records : []).find(character => character && character.ownerId === ownerId) || null;
-}
-async function saveOwnRpgCharacter(caller, character, expectedVersion) {
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const snapshot = await readVersionedStore("rpg_characters", []);
-    // A malformed existing store must never be silently replaced with a new list.
-    if (!Array.isArray(snapshot.rawValue)) return null;
-    const own = ownRpgCharacter(snapshot.rawValue, caller.sub);
-    if (rpgCharacterVersion(own) !== expectedVersion) return null;
-    const saved = { ...character, id: own && own.id || "rpg_" + caller.sub };
-    const next = snapshot.rawValue.slice();
-    const index = next.findIndex(entry => entry && entry.ownerId === caller.sub);
-    if (index < 0) next.push(saved); else next[index] = saved;
-    if (!validateSize(next)) throw new Error("Valeur trop volumineuse.");
-    const result = await compareAndSetStore("rpg_characters", next, snapshot.version);
-    if (result.length) return { character: saved, version: rpgCharacterVersion(saved) };
-    // Retry only if our own character has not changed. Unrelated owners' raw
-    // records (including unknown legacy fields) are retained from the fresh read.
-  }
-  return null;
-}
 async function appendAuditLog(entry) {
   await sql`
     INSERT INTO np_store (key, value, updated_at)
@@ -735,28 +665,6 @@ exports.handler = async (event) => {
 
     if (action === "ping") {
       return { statusCode: 200, headers, body: JSON.stringify({ ok: true, source: "db", now: Date.now() }) };
-    }
-
-    if (action === "rpg_get_character") {
-      if (!caller) return { statusCode: 401, headers, body: JSON.stringify({ ok: false, error: "Authentification requise" }) };
-      const snapshot = await readVersionedStore("rpg_characters", []);
-      const own = ownRpgCharacter(snapshot.rawValue, caller.sub);
-      return { statusCode: 200, headers, body: JSON.stringify({ ok: true, character: own ? normalizeRpgCharacter(own) : null, version: rpgCharacterVersion(own) }) };
-    }
-
-    if (action === "rpg_save_character") {
-      if (!caller) return { statusCode: 401, headers, body: JSON.stringify({ ok: false, error: "Authentification requise" }) };
-      if (!hasExpectedVersion(body)) return versionRequiredResponse(headers);
-      if (!isPlainObject(body.character)) return { statusCode: 400, headers, body: JSON.stringify({ ok: false, error: "Personnage RPG invalide" }) };
-      const normalized = normalizeRpgCharacter(sanitizeDeep(body.character, 0), 0);
-      normalized.ownerId = caller.sub;
-      normalized.ownerPid = caller.pid || "";
-      normalized.ownerPseudo = caller.pseudo || caller.name || "Joueur";
-      normalized.updatedAt = Date.now();
-      const saved = await saveOwnRpgCharacter(caller, normalized, body.expectedVersion);
-      if (!saved) return conflictResponse(headers, "rpg_characters");
-      try { await auditDb(event, caller, "rpg_save_character", { character: normalized.name, level: normalized.level, loc: normalized.loc }); } catch (_) {}
-      return { statusCode: 200, headers, body: JSON.stringify({ ok: true, ...saved }) };
     }
 
     if (action === "get") {

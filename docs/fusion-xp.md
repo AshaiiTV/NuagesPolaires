@@ -40,5 +40,3 @@ Le deuxième exemple augmente les statistiques pour les deux niveaux supplément
 Les champs actifs sont `level`, `xp`, `xpMax` et `progressionVersion`. Le second triplet historique n'est plus un compteur de jeu. La conversion s'applique aux anciennes fiches et aux imports hérités ; une fiche déjà marquée version 1 garde sa progression commune, même si d'anciens champs subsistent dans une source historique.
 
 La normalisation ne réécrit pas les sauvegardes historiques sur disque et ne modifie pas le texte des récompenses déjà enregistrées dans l'historique. Ces éléments peuvent donc encore mentionner l'ancien système. Les écritures des fiches continuent à utiliser les permissions et contrôles de version existants.
-
-Le prototype RPG conserve sa progression et ses récompenses indépendantes. La fusion concerne le compagnon de JDR et ses outils staff.

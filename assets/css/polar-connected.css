@@ -32,7 +32,7 @@ html[data-np-design="polar"] #s-app .hdr-nav { gap: 4px !important; }
 html[data-np-design="polar"] #s-app :is(.nav-dropdown,.nav-group) { background: transparent !important; box-shadow: none !important; border: 0 !important; }
 html[data-np-design="polar"] #s-app .nav-sep { display: none; }
 html[data-np-design="polar"] #s-app .nav-group-label { font-size: 9px; letter-spacing: .08em; }
-html[data-np-design="polar"] #s-app :is(.nav-dropdown-btn,.nav-group-btn,.rpg-nav-btn) {
+html[data-np-design="polar"] #s-app :is(.nav-dropdown-btn,.nav-group-btn,.nav-direct-btn) {
   min-height: 44px !important;
   height: 44px !important;
   padding: 0 12px !important;
@@ -49,7 +49,7 @@ html[data-np-design="polar"] #s-app :is(.nav-dropdown-btn,.nav-group-btn,.rpg-na
   box-shadow: none !important;
   transform: none !important;
 }
-html[data-np-design="polar"] #s-app :is(.nav-dropdown-btn,.nav-group-btn,.rpg-nav-btn):is(:hover,.open,.has-active,.active) {
+html[data-np-design="polar"] #s-app :is(.nav-dropdown-btn,.nav-group-btn,.nav-direct-btn):is(:hover,.open,.has-active,.active) {
   color: var(--text) !important;
   background: transparent !important;
   border-bottom-color: var(--glacier) !important;

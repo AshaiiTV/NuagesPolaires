@@ -37,7 +37,7 @@ Les panneaux sont mats, les angles discrets et les séparateurs fins. Éviter le
 
 ## Parcours et écrans
 
-- **Accueil public** : paysage original, titre, invitation à rejoindre, découverte de l'univers, chiffres réels du serveur, présentation des Serments et règlement. Le prototype RPG reste accessible dans le pied de page.
+- **Accueil public** : paysage original, titre, invitation à rejoindre, découverte de l'univers, chiffres réels du serveur, présentation des Serments et règlement.
 - **Connexion et règlement** : champs lisibles, boutons identifiables, surfaces cohérentes avec la marque.
 - **Tableau de bord** : entrée éditoriale, statistiques adaptées au rôle, prochain événement, derniers combats, personnage et accès au monde.
 - **Compagnon** : menus, fiches, formulaires, listes et outils reprennent les mêmes règles de composition, avec les couleurs du thème choisi.
