@@ -647,3 +647,30 @@
 @media (max-width: 365px) {
   #s-app #database .np-admin-dashboard-status-grid { grid-template-columns: minmax(0, 1fr) !important; }
 }
+
+#m-editb .modal input[type=checkbox], #m-addb .modal input[type=checkbox] {
+  appearance: auto !important; accent-color: var(--tm-accent);
+  width: 20px !important; height: 20px !important; flex: 0 0 20px;
+  min-width: 20px !important; padding: 0 !important;
+}
+/* Keep the audience and the exact effect of every action together. */
+#m-event .modal { scroll-padding-bottom: 145px; }
+#m-event .factions { flex-wrap: wrap; align-items: center; gap: 8px; }
+#m-event .factions #ev-audience {
+  flex: 1 0 100%; margin: 0; color: var(--tm-text); font-size: 13px;
+  line-height: 1.4; letter-spacing: normal; text-transform: none;
+}
+#m-event .factions button[hidden] { display: none !important; }
+#m-event .factions .btn, #m-event .factions .btn span {
+  font: 600 13px/1.35 var(--fb) !important; letter-spacing: normal !important;
+  text-transform: none !important; white-space: normal !important; text-align: center;
+}
+#m-event .factions .btn { min-height: 44px; padding: 7px 12px !important; }
+@media (max-width: 720px) {
+  #m-event .modal { scroll-padding-bottom: 175px; }
+  #m-event .factions .btn { flex: 1 1 calc(50% - 4px); min-width: 0; padding: 7px 4px !important; }
+}
+@media (max-height: 490px) {
+  #m-event .modal { scroll-padding-bottom: 15px; }
+  #m-event .factions { position: static; }
+}

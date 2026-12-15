@@ -49,7 +49,17 @@ const {createLocalApp}=require('./helpers/local-app');
     let enteredResolve;const entered=new Promise(r=>enteredResolve=r);const gate=new Promise(r=>release=r);
     await page.route('**/.netlify/functions/db',async route=>{const body=route.request().postDataJSON();if(body.action==='get'&&body.key==='combat_arc_rec_Alice__arc-1'){enteredResolve();await gate;await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({value:arcs[1],version:'late'})});}else await route.continue();});
     await page.locator('.np-archive-item').click();await entered;
-    await page.evaluate(()=>logout());await page.waitForFunction(()=>!window.CU);release();await page.waitForTimeout(250);
+    // Logout schedules a real reload. Check the original session, then the
+    // anonymous screen after bootstrap instead of sampling a half-parsed page.
+    const reloaded=page.waitForEvent('load');
+    const cleared=await page.evaluate(async()=>{
+      await logout();
+      return !window.CU && !document.getElementById('p-archives-c');
+    });
+    assert.ok(cleared);release();
+    await reloaded;
+    await page.locator('#db-loader').waitFor({state:'detached'});
+    assert.ok(await page.locator('#s-home.active').isVisible());
     assert.equal(await page.locator('#p-archives-c').count(),0);
     assert.equal(await page.evaluate(()=>JSON.stringify(window._dbCache||{}).includes('Expédition 01')),false);
     await page.unroute('**/.netlify/functions/db');

@@ -93,7 +93,7 @@ const { createLocalApp } = require('./helpers/local-app');
         await page.getByRole('button', {name:'Espace joueur'}).click();
         await page.locator('#login-id').fill('Maitre');
         await page.locator('#login-pass').fill('Maitre-audit-123!');
-        await page.locator('button[onclick="loginUnified()"]').click();
+        await page.locator('#login-submit').click();
       }
       await page.waitForFunction(() => window.CU && document.querySelector('#s-app.active'));
       if (account === 'admin') {

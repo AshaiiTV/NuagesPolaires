@@ -39,7 +39,7 @@
     if(b.archived == null) b.archived = !!b.isArchived;
     else b.archived = !!b.archived;
     b.isBoss = !!(b.isBoss || b.boss || (window.cBehaviorLabel && window.cBehaviorLabel(b.beh)==='Boss'));
-    b.adminNotes = String(b.adminNotes || b.mjNotes || b.staffNotes || '').trim();
+    b.adminNote = String(b.adminNote ?? b.adminNotes ?? b.noteAdmin ?? b.mjNote ?? b.mjNotes ?? b.staffNote ?? b.staffNotes ?? '').trim();
     var created = parseInt(b.createdAt,10); if(!created) created = parseInt(b.ts,10) || 0;
     var updated = parseInt(b.updatedAt,10); if(!updated) updated = created || 0;
     b.createdAt = created || 0;
@@ -182,8 +182,7 @@
       var extra = document.createElement('div');
       extra.className = 'beast-admin-edit-extra';
       extra.innerHTML = ''
-        +'<div class="frow"><label class="flbl">Boss</label><label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border2);background:var(--bg3);border-radius:8px;"><input type="checkbox" id="ab-boss"><span style="font-size:13px;color:var(--text);">Marquer comme boss</span></label></div>'
-        +'<div class="frow"><label class="flbl">Notes admin</label><textarea id="ab-notes" style="min-height:68px;" placeholder="Notes MJ, gimmicks, IA, points faibles..."></textarea></div>';
+        +'<div class="frow"><label class="flbl">Boss</label><label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border2);background:var(--bg3);border-radius:8px;"><input type="checkbox" id="ab-boss"><span style="font-size:13px;color:var(--text);">Marquer comme boss</span></label></div>';
       addImgRow.insertAdjacentElement('afterend', extra);
     }
     var editImgRow = ge('eb-img') && ge('eb-img').closest('.frow');
@@ -191,8 +190,7 @@
       var extra2 = document.createElement('div');
       extra2.className = 'beast-admin-edit-extra';
       extra2.innerHTML = ''
-        +'<div class="frow"><label class="flbl">Boss</label><label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border2);background:var(--bg3);border-radius:8px;"><input type="checkbox" id="eb-boss"><span style="font-size:13px;color:var(--text);">Marquer comme boss</span></label></div>'
-        +'<div class="frow"><label class="flbl">Notes admin</label><textarea id="eb-notes" style="min-height:72px;" placeholder="Notes MJ, gimmicks, IA, points faibles..."></textarea></div>';
+        +'<div class="frow"><label class="flbl">Boss</label><label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border2);background:var(--bg3);border-radius:8px;"><input type="checkbox" id="eb-boss"><span style="font-size:13px;color:var(--text);">Marquer comme boss</span></label></div>';
       editImgRow.insertAdjacentElement('afterend', extra2);
     }
     if(!ge('beast-json-import-input')){
@@ -385,24 +383,24 @@
     _beastEnsureModalEnhancements();
     var b=_beastAdminNormalizeMeta((gb()||[]).find(function(x){ return x.id===id; })); if(!b) return;
     var behMap={'Gibier':'1','Passif':'2','Neutre':'3','Agressif':'4','Très agressif':'5','Boss':'3'};
-    ge('eb-id').value=b.id; ge('eb-n').value=b.nom||''; ge('eb-sub').value=b.sub||''; ge('eb-beh').value=behMap[b.beh]||'3'; ge('eb-niv').value=b.niv||1; ge('eb-pv').value=b.pv||''; ge('eb-ep').value=b.ep||''; ge('eb-fr').value=b.frappe||''; ge('eb-co').value=b.comp||''; ge('eb-dr').value=b.drops||''; ge('eb-gm').value=b.gem||''; ge('eb-de').value=b.desc||''; ge('eb-img').value=b.img||''; if(ge('eb-zones')) ge('eb-zones').value=(Array.isArray(b.zones)?b.zones:[]).join(', '); if(ge('eb-note')) ge('eb-note').value=b.adminNote||b.adminNotes||''; if(ge('eb-hidden')) ge('eb-hidden').checked=!!b.hidden; if(ge('eb-archived')) ge('eb-archived').checked=!!b.archived; if(ge('eb-notes')) ge('eb-notes').value=b.adminNotes||b.adminNote||''; if(ge('eb-boss')) ge('eb-boss').checked=!!b.isBoss; ge('eb-err').textContent=''; var modalEl=ge('m-editb'); if(modalEl) _hoistModalToRoot(modalEl); openModal('m-editb');
+    ge('eb-id').value=b.id; ge('eb-n').value=b.nom||''; ge('eb-sub').value=b.sub||''; ge('eb-beh').value=behMap[b.beh]||'3'; ge('eb-niv').value=b.niv||1; ge('eb-pv').value=b.pv||''; ge('eb-ep').value=b.ep||''; ge('eb-fr').value=b.frappe||''; ge('eb-co').value=b.comp||''; ge('eb-dr').value=b.drops||''; ge('eb-gm').value=b.gem||''; ge('eb-de').value=b.desc||''; ge('eb-img').value=b.img||''; if(ge('eb-zones')) ge('eb-zones').value=(Array.isArray(b.zones)?b.zones:[]).join(', '); ge('eb-note').value=b.adminNote; if(ge('eb-hidden')) ge('eb-hidden').checked=!!b.hidden; if(ge('eb-archived')) ge('eb-archived').checked=!!b.archived; if(ge('eb-boss')) ge('eb-boss').checked=!!b.isBoss; ge('eb-err').textContent=''; var modalEl=ge('m-editb'); if(modalEl) _hoistModalToRoot(modalEl); openModal('m-editb');
   };
   window.addBeast = async function(){
     if(!_staffCanManageBeasts()){ notif('Permission insuffisante.','err'); return; }
     var n=(ge('ab-n').value||'').trim(); if(!n){ notif('Nom requis.','err'); return; }
     var behArr=['','Gibier','Passif','Neutre','Agressif','Très agressif'];
     var now=_beastNow();
-    var adminNote=(ge('ab-note')?ge('ab-note').value.trim():'') || (ge('ab-notes')?ge('ab-notes').value.trim():'');
-    var b={ id:'b'+now, nom:n, sub:(ge('ab-sub')?ge('ab-sub').value.trim():'') , beh:behArr[parseInt(ge('ab-beh').value,10)]||'Neutre', niv:(parseInt(ge('ab-niv').value,10)||1), pv:(parseInt(ge('ab-pv').value,10)||20), ep:(parseInt(ge('ab-ep').value,10)||20), img:(ge('ab-img').value||'').trim(), zones:(typeof _beastZoneInputValues==='function'?_beastZoneInputValues('ab-zones'):[]), frappe:(ge('ab-fr').value||'').trim(), comp:(ge('ab-co').value||'').trim(), drops:(ge('ab-dr').value||'').trim(), gem:(ge('ab-gm').value||'').trim(), desc:(ge('ab-de').value||'').trim(), isBoss:!!(ge('ab-boss')&&ge('ab-boss').checked), adminNote:adminNote, adminNotes:adminNote, hidden:!!(ge('ab-hidden')&&ge('ab-hidden').checked), archived:!!(ge('ab-archived')&&ge('ab-archived').checked), createdAt:now, updatedAt:now, createdBy:(window.CU&&CU.name)||'', updatedBy:(window.CU&&CU.name)||'' };
-    var bs=gb(); bs.push(_beastAdminNormalizeMeta(b)); if(!(await _beastPersist(bs, 'ab-err'))) return false; closeModal('m-addb'); ['ab-n','ab-sub','ab-fr','ab-co','ab-dr','ab-gm','ab-de','ab-img','ab-zones','ab-note'].forEach(function(id){ if(ge(id)) ge(id).value=''; }); if(ge('ab-niv')) ge('ab-niv').value=1; if(ge('ab-pv')) ge('ab-pv').value=20; if(ge('ab-ep')) ge('ab-ep').value=20; if(ge('ab-notes')) ge('ab-notes').value=''; if(ge('ab-boss')) ge('ab-boss').checked=false; if(ge('ab-hidden')) ge('ab-hidden').checked=false; if(ge('ab-archived')) ge('ab-archived').checked=false; renderBGrid(_beastAdminRenderTarget(), _beastAdminRenderTarget()!=='p-bgrd'); notif(n+' ajouté.','ok');
+    var adminNote=ge('ab-note').value.trim();
+    var b={ id:'b'+now, nom:n, sub:(ge('ab-sub')?ge('ab-sub').value.trim():'') , beh:behArr[parseInt(ge('ab-beh').value,10)]||'Neutre', niv:(parseInt(ge('ab-niv').value,10)||1), pv:(parseInt(ge('ab-pv').value,10)||20), ep:(parseInt(ge('ab-ep').value,10)||20), img:(ge('ab-img').value||'').trim(), zones:(typeof _beastZoneInputValues==='function'?_beastZoneInputValues('ab-zones'):[]), frappe:(ge('ab-fr').value||'').trim(), comp:(ge('ab-co').value||'').trim(), drops:(ge('ab-dr').value||'').trim(), gem:(ge('ab-gm').value||'').trim(), desc:(ge('ab-de').value||'').trim(), isBoss:!!(ge('ab-boss')&&ge('ab-boss').checked), adminNote:adminNote, hidden:!!(ge('ab-hidden')&&ge('ab-hidden').checked), archived:!!(ge('ab-archived')&&ge('ab-archived').checked), createdAt:now, updatedAt:now, createdBy:(window.CU&&CU.name)||'', updatedBy:(window.CU&&CU.name)||'' };
+    var bs=gb(); bs.push(_beastAdminNormalizeMeta(b)); if(!(await _beastPersist(bs, 'ab-err'))) return false; closeModal('m-addb'); ['ab-n','ab-sub','ab-fr','ab-co','ab-dr','ab-gm','ab-de','ab-img','ab-zones','ab-note'].forEach(function(id){ if(ge(id)) ge(id).value=''; }); if(ge('ab-niv')) ge('ab-niv').value=1; if(ge('ab-pv')) ge('ab-pv').value=20; if(ge('ab-ep')) ge('ab-ep').value=20; if(ge('ab-boss')) ge('ab-boss').checked=false; if(ge('ab-hidden')) ge('ab-hidden').checked=false; if(ge('ab-archived')) ge('ab-archived').checked=false; renderBGrid(_beastAdminRenderTarget(), _beastAdminRenderTarget()!=='p-bgrd'); notif(n+' ajouté.','ok');
   };
   window.saveEditBeast = async function(){
     if(!_staffCanManageBeasts()) return;
     var id=ge('eb-id').value, beasts=gb(), b=beasts.find(function(x){ return x.id===id; });
     if(!b){ ge('eb-err').textContent='Créature introuvable.'; return; }
     var behArr=['','Gibier','Passif','Neutre','Agressif','Très agressif'];
-    var editAdminNote=(ge('eb-note')?ge('eb-note').value.trim():'') || (ge('eb-notes')?ge('eb-notes').value.trim():'');
-    b.nom=(ge('eb-n').value||'').trim()||b.nom; b.sub=(ge('eb-sub').value||'').trim(); b.beh=behArr[parseInt(ge('eb-beh').value,10)]||b.beh; b.niv=parseInt(ge('eb-niv').value,10)||b.niv; b.pv=parseInt(ge('eb-pv').value,10)||b.pv; b.ep=parseInt(ge('eb-ep').value,10)||b.ep; b.frappe=(ge('eb-fr').value||'').trim()||b.frappe; b.comp=(ge('eb-co').value||'').trim(); b.drops=(ge('eb-dr').value||'').trim(); b.gem=(ge('eb-gm').value||'').trim(); b.desc=(ge('eb-de').value||'').trim(); b.img=(ge('eb-img').value||'').trim(); b.zones=(typeof _beastZoneInputValues==='function'?_beastZoneInputValues('eb-zones'):(Array.isArray(b.zones)?b.zones:[])); b.hidden=!!(ge('eb-hidden')&&ge('eb-hidden').checked); b.archived=!!(ge('eb-archived')&&ge('eb-archived').checked); b.isBoss=!!(ge('eb-boss')&&ge('eb-boss').checked); b.adminNote=editAdminNote; b.adminNotes=editAdminNote; b.updatedAt=_beastNow(); b.updatedBy=(window.CU&&CU.name)||''; _beastAdminNormalizeMeta(b); if(!(await _beastPersist(beasts, 'eb-err'))) return false; closeModal('m-editb'); renderBGrid(_beastAdminRenderTarget(), _beastAdminRenderTarget()!=='p-bgrd'); notif(b.nom+' mis à jour.','ok');
+    var editAdminNote=ge('eb-note').value.trim();
+    b.nom=(ge('eb-n').value||'').trim()||b.nom; b.sub=(ge('eb-sub').value||'').trim(); b.beh=behArr[parseInt(ge('eb-beh').value,10)]||b.beh; b.niv=parseInt(ge('eb-niv').value,10)||b.niv; b.pv=parseInt(ge('eb-pv').value,10)||b.pv; b.ep=parseInt(ge('eb-ep').value,10)||b.ep; b.frappe=(ge('eb-fr').value||'').trim()||b.frappe; b.comp=(ge('eb-co').value||'').trim(); b.drops=(ge('eb-dr').value||'').trim(); b.gem=(ge('eb-gm').value||'').trim(); b.desc=(ge('eb-de').value||'').trim(); b.img=(ge('eb-img').value||'').trim(); b.zones=(typeof _beastZoneInputValues==='function'?_beastZoneInputValues('eb-zones'):(Array.isArray(b.zones)?b.zones:[])); b.hidden=!!(ge('eb-hidden')&&ge('eb-hidden').checked); b.archived=!!(ge('eb-archived')&&ge('eb-archived').checked); b.isBoss=!!(ge('eb-boss')&&ge('eb-boss').checked); b.adminNote=editAdminNote; b.updatedAt=_beastNow(); b.updatedBy=(window.CU&&CU.name)||''; _beastAdminNormalizeMeta(b); if(!(await _beastPersist(beasts, 'eb-err'))) return false; closeModal('m-editb'); renderBGrid(_beastAdminRenderTarget(), _beastAdminRenderTarget()!=='p-bgrd'); notif(b.nom+' mis à jour.','ok');
   };
   window.delBeast = async function(id){
     if(!can('delete_beast')){ notif('Permission insuffisante.','err'); return; }
@@ -451,7 +449,7 @@
             +'<div class="bdrop"><span>BUTIN</span>'+esc(b.drops||'—')+'</div>'
             +'<div class="bdrop"><span>DROP GEMME</span>'+esc(b.gem||'—')+'</div>'
           +'</div>'
-          +'<div class="beast-admin-note" style="margin-top:12px;"><span class="ttl">Notes admin</span><div style="font-size:12px;color:var(--dim);line-height:1.6;">'+esc(b.adminNotes||'Aucune note staff.')+'</div></div>'
+          +'<div class="beast-admin-note" style="margin-top:12px;"><span class="ttl">Notes admin</span><div style="font-size:12px;color:var(--dim);line-height:1.6;">'+esc(b.adminNote||'Aucune note staff.')+'</div></div>'
         +'</div>'
       +'</div>';
     openModal('m-beast-admin-preview');

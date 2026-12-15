@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const { test, before, after, beforeEach } = require('node:test');
 const { createLocalApp } = require('./helpers/local-app');
 const clone = value => JSON.parse(JSON.stringify(value));
-const source = fs.readFileSync(path.join(__dirname, '../assets/js/main.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../assets/js/main.js'), 'utf8').replace(/\r\n/g, '\n');
 function section(start, end) {
   const from = source.indexOf(start), to = source.indexOf(end, from);
   assert.ok(from >= 0 && to > from, 'Production function boundaries must exist');

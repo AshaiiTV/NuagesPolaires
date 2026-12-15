@@ -127,6 +127,27 @@ const clone = value => JSON.parse(JSON.stringify(value));
       await app.seed('players', app.players);
     });
 
+    await check('Drafts stay bound to the active editor and character, and staff journal saves only change that field', async () => {
+      const before = await app.read('players');
+      const payload = {
+        action: 'patch_own_player', journalAccount: 'alice', journalPid: 'p_alice',
+        expectedVersion: before.version, patch: { journal: 'Rendez-vous au col.' }
+      };
+      const bob = await app.cookie('bob');
+      assert.equal((await app.call('db', payload, bob)).status, 403);
+      assert.equal((await app.call('db', {action:'get', key:'players', journalAccount:'alice'}, bob)).status, 403);
+      assert.equal((await app.call('db', {...payload, journalPid:'p_bob'}, alice)).status, 403);
+      assert.equal((await app.call('db', {...payload, journalAccount:'mj'}, mj)).status, 403);
+      assert.deepEqual(await app.read('players'), before);
+      const staffSave = { ...payload, journalAccount: 'admin' };
+      assert.equal((await app.call('db', staffSave, admin)).status, 200);
+      assert.equal((await app.call('db', payload, alice)).status, 409);
+      const expected = clone(before.value);
+      expected.find(p => p.id === 'p_alice').journal = payload.patch.journal;
+      assert.deepEqual((await app.read('players')).value, expected);
+      await app.seed('players', before.value);
+    });
+
     await check('Malicious avatar URLs are rejected before text sanitization can disguise them', async () => {
       const before = await app.read('players');
       for (const avatar of ['x" onerror="alert(1)', 'javascript:alert(1)', 'data:image/svg+xml;base64,PHN2Zz4=', '//evil.example/x', '\\evil.example/x']) {

@@ -38,6 +38,38 @@ test('Password changes revoke previously issued cookies in both handlers',async(
 test('Logout invalidates the issued session on the server',async()=>{
  const old=await session('alice');assert.equal((await app.call('auth',{action:'logout'},old)).status,200);denied(await app.call('auth',{action:'verify'},old));
 });
+
+test('Remembering a sign-in is opt-in per browser and survives the verification cycle',async()=>{
+  const credentials={action:'login',pseudo:'Alice',passHash:hashPassword('Alice-audit-123!')};
+  const temporary=await app.call('auth',credentials);
+  assert.equal(temporary.status,200);
+  assert.doesNotMatch(temporary.headers['Set-Cookie'],/Max-Age|Expires/i);
+  const cookie=temporary.headers['Set-Cookie'].split(';')[0];
+  const refreshed=await app.call('auth',{action:'verify',legacyRemember:true},cookie);
+  assert.equal(refreshed.data.remember,false);
+  assert.doesNotMatch(refreshed.headers['Set-Cookie'],/Max-Age|Expires/i);
+  const retained=await app.call('auth',{...credentials,remember:true});
+  assert.match(retained.headers['Set-Cookie'],/HttpOnly; Secure; SameSite=Strict; Max-Age=2592000; Path=\//);
+  const other=retained.headers['Set-Cookie'].split(';')[0];
+  const confirmed=await app.call('auth',{action:'verify'},other);
+  assert.equal(confirmed.data.remember,true);
+  assert.match(confirmed.headers['Set-Cookie'],/Max-Age=2592000/);
+  const snapshot=(await app.read('accounts')).version;
+  for(const action of ['self_set_remember','session_bundle']){
+    const stale=await app.call('auth',{action,remember:false,logoutRef:temporary.data.logoutRef},other);
+    assert.equal(stale.status,409);
+    assert.equal(stale.headers['Set-Cookie'],undefined);
+  }
+  const changed=await app.call('auth',{action:'self_set_remember',remember:false,logoutRef:confirmed.data.logoutRef},other);
+  assert.equal(changed.status,200);
+  assert.equal(changed.data.remember,false);
+  assert.equal(changed.data.logoutRef,confirmed.data.logoutRef);
+  assert.doesNotMatch(changed.headers['Set-Cookie'],/Max-Age|Expires/i);
+  const probe=await app.call('auth',{action:'verify',checkOnly:true},other);
+  assert.equal(probe.headers['Set-Cookie'],undefined);
+  assert.deepEqual(probe.data,{ok:true});
+  assert.equal((await app.read('accounts')).version,snapshot);
+});
 test('Generic account writes and critical collection deletion are refused',async()=>{
  const admin=await session('admin');const original=await app.read('accounts');const data=await app.call('db',{action:'get',key:'accounts'},admin);denied(await app.call('db',{action:'set',key:'accounts',value:data.data.value,expectedVersion:original.version},admin));denied(await app.call('db',{action:'delete',key:'accounts',expectedVersion:original.version},admin));assert.deepEqual((await app.read('accounts')).value,original.value);
  denied(await app.call('db',{action:'delete',key:'players',expectedVersion:(await app.read('players')).version},await session('mj')));

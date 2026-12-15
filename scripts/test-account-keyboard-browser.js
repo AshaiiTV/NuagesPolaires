@@ -27,6 +27,13 @@ const { createLocalApp } = require('./helpers/local-app');
 
     const page = await accountPage('alice');
     const card = id => page.locator('[data-theme-preview="' + id + '"]');
+    const previews = page.locator('#profil [data-theme-preview]');
+    await previews.first().waitFor();
+    for (const preview of await previews.all()) {
+      const name = await preview.locator('.theme-title').textContent();
+      assert.equal(await preview.and(page.getByRole('button', { name })).count(), 1, 'Visible theme name in accessible name');
+      assert.equal(await preview.and(page.getByRole('button', { name: /prévisualiser/i })).count(), 1);
+    }
     async function equip(id, key) {
       await card(id).focus();
       const writesBefore = app.requests.filter(request => request.action === 'self_set_theme').length;

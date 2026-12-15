@@ -140,17 +140,6 @@ function scheduleUnifiedCompasses(){
 }
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scheduleUnifiedCompasses, {once:true});
 else scheduleUnifiedCompasses();
-function togglePasswordVisibility(inputId, btn){
-  var input=ge(inputId);
-  if(!input) return;
-  var show=input.type==="password";
-  input.type=show?"text":"password";
-  if(btn){
-    btn.classList.toggle("is-visible", show);
-    btn.setAttribute("aria-label", show ? "Masquer le mot de passe" : "Afficher le mot de passe");
-    btn.setAttribute("title", show ? "Masquer le mot de passe" : "Afficher le mot de passe");
-  }
-}
 // Sanitisation HTML — empêche les injections XSS dans les données rendues depuis la DB
 function esc(str){
   if(str===null||str===undefined) return "";
@@ -234,10 +223,13 @@ async function _jsonPost(url, payload, opts){
   opts = opts || {};
   var sessionGeneration = _dbSessionGeneration;
   var isLogout = payload && payload.action === 'logout';
+  var bounded=opts.recheck || payload?.journalAccount!==undefined ||
+    ['consume_own_item','dismiss_notifications','set_event_participation'].includes(payload?.action);
   _assertDbSessionGeneration(sessionGeneration, isLogout);
   var res = await fetch(url, {
     method: 'POST',
     credentials: 'same-origin',
+    signal: opts.signal || (bounded && typeof AbortSignal!=='undefined' ? AbortSignal.timeout?.(15000) : undefined),
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload || {})
   });
@@ -288,6 +280,12 @@ async function _authCall(payload, opts){
   var themeRead=payload.action==='session_bundle'?_themeReadSnapshot():null;
   var response = await _jsonPost('/.netlify/functions/auth', payload, opts);
   _assertDbSessionGeneration(sessionGeneration, payload && payload.action === 'logout');
+  if(response.ok && response.logoutRef) window._npLogoutRef=response.logoutRef;
+  if(response.ok && typeof response.remember==='boolean'){
+    window._npRemember=response.remember;
+    if(response.remember) _saveSession();
+    else _clearSession();
+  }
   if(playerRead){Object.defineProperty(response,'__npPlayerRead',{value:playerRead});_protectPlayerReadResponse(response);}
   if(themeRead){Object.defineProperty(response,'__npThemeRead',{value:themeRead});_protectThemeReadResponse(response);}
   return response;
@@ -501,7 +499,8 @@ function _normalizeBeastRecord(beast, idx){
     zones: _ensureArray(src.zones).map(function(x){ return String(x || '').trim(); }).filter(Boolean).slice(0, 24),
     style: String(src.style || src.combatStyle || '').trim(),
     citation: String(src.citation || src.quote || '').trim(),
-    adminNote: String(src.adminNote || src.noteAdmin || src.mjNote || '').trim(),
+    // Read legacy imports once. An explicit empty string means the note was erased.
+    adminNote: String(src.adminNote ?? src.adminNotes ?? src.noteAdmin ?? src.mjNote ?? src.mjNotes ?? src.staffNote ?? src.staffNotes ?? '').trim(),
     archived: !!src.archived,
     createdAt: _safeFiniteNumber(src.createdAt, Date.now()),
     updatedAt: _safeFiniteNumber(src.updatedAt, _safeFiniteNumber(src.createdAt, Date.now()))
@@ -567,6 +566,8 @@ function _normalizeDbValueForKey(key, value){
 function _reportDbWriteError(key, err){
   _DB_WRITE_STATUS.lastErrAt = Date.now();
   _DB_WRITE_STATUS.lastErrKey = String(key || '');
+  if(err && err.actionFeedback) return; // Message contextualisé par la fiche ou l'agenda.
+  if(key === 'players' && window.npJournal && npJournal.saving()) return;
   if(typeof notif === 'function' && (_DB_WRITE_STATUS.lastErrAt - (_DB_WRITE_STATUS.lastErrToastAt || 0) > 6000)){
     _DB_WRITE_STATUS.lastErrToastAt = _DB_WRITE_STATUS.lastErrAt;
     try{ notif('Sauvegarde non enregistrée (' + _DB_WRITE_STATUS.lastErrKey + '). ' + ((err && err.message) || 'Réessaie après rechargement. Copie ton travail avant de quitter cette page.'), 'err'); }catch(e){}
@@ -636,9 +637,9 @@ async function _loadPublicBundle(){
     return _hydrateBundleData(bundle, sessionGeneration);
   });
 }
-async function _loadSessionBundle(){
+async function _loadSessionBundle(signal){
   var sessionGeneration = _dbSessionGeneration;
-  return _authCall({ action:'session_bundle' }, { silent:true }).then(function(bundle){
+  return _authCall({action:'session_bundle',logoutRef:window._npLogoutRef}, {silent:true,signal:signal}).then(function(bundle){
     _assertDbSessionGeneration(sessionGeneration);
     if(!bundle || bundle.offline || bundle.status >= 400 || bundle.ok === false){
       throw new Error((bundle && bundle.error) || 'auth_unavailable');
@@ -920,7 +921,9 @@ async function _dbBootstrap() {
   if(window.NPLoader) window.NPLoader.stage("world");
   // Version du schéma — si changé, invalider le cache localStorage
   var CACHE_VERSION="np_v9_private_cache"; // v22 data integrity & schema normalization
-  var cacheOk=localStorage.getItem("np_cache_version")===CACHE_VERSION;
+  // Le stockage peut être refusé ou saturé alors que le serveur répond.
+  var cacheOk=false;
+  try{ cacheOk=localStorage.getItem("np_cache_version")===CACHE_VERSION; }catch(e){}
   if(!cacheOk){
     ['beasts','events','lieux','serments_custom'].forEach(function(key){
       try{ localStorage.removeItem('np_'+key); }catch(e){}
@@ -946,7 +949,7 @@ async function _dbBootstrap() {
     ["players","accounts"].forEach(function(k){
       try{ localStorage.removeItem("np_"+k); }catch(e2){}
     });
-    localStorage.setItem("np_cache_version", CACHE_VERSION);
+    try{ localStorage.setItem("np_cache_version", CACHE_VERSION); }catch(e){}
     _dbReady = true;
     _dbOffline = false;
   } catch (e) {
@@ -977,6 +980,7 @@ async function _dbBootstrap() {
 // Cache mémoire principal du front
 var _dbCache = Object.create(null);
 var _dbVersions = Object.create(null);
+var _dbReady = false;
 var _dbSessionGeneration = 0;
 var _authEntryPending = false;
 function _rememberDbVersions(versions){
@@ -1190,6 +1194,8 @@ function _dbWriteFailure(key, response){
     ? 'Une modification plus récente existe. Copie ton travail puis recharge la page avant de réessayer.'
     : (response && response.error) || 'La base n’a pas confirmé la sauvegarde.');
   err.code = response && response.code;
+  err.status = response && response.status;
+  err.actionFeedback = response && response.actionFeedback;
   _reportDbWriteError(key, err);
   return err;
 }
@@ -1198,12 +1204,14 @@ function _enqueueDbMutation(key, payload){
   var previous = _DB_WRITE_QUEUE[key];
   var expected = Object.prototype.hasOwnProperty.call(_dbVersions, key) ? _dbVersions[key] : null;
   var ownAction=['consume_own_item','dismiss_notifications','set_event_participation'].indexOf(payload.action)>=0;
+  var actionFeedback=ownAction;
+  var journalEdit=payload.action==='patch_own_player' && payload.journalAccount!==undefined;
   var request = (previous || Promise.resolve()).then(function(previousResult){
     _assertDbSessionGeneration(sessionGeneration);
     if(!_dbToken || _dbOffline) throw _dbWriteFailure(key, {error:'Connexion requise pour enregistrer.'});
     // A full staff snapshot taken before an own-player command cannot reuse its
     // confirmed revision: it would restore the old inventory, notifications or participants.
-    if(payload.action==='set' && (key==='players'||key==='events') && previous && previous._containsOwnPlayerMutation && previousResult && previousResult.version!==expected){
+    if((journalEdit || (payload.action==='set' && (key==='players'||key==='events') && previous && previous._containsOwnPlayerMutation)) && previousResult && previousResult.version!==expected){
       throw _dbWriteFailure(key,{code:'VERSION_CONFLICT'});
     }
     var nextPayload = Object.assign({}, payload, {
@@ -1212,10 +1220,10 @@ function _enqueueDbMutation(key, payload){
     return _dbCall(nextPayload, {silent:true}).then(function(resp){
       _assertDbSessionGeneration(sessionGeneration);
       if(!resp || resp.ok !== true || resp.skipped || resp.status >= 400){
-        var failure=_dbWriteFailure(key,resp);
+        var failure=_dbWriteFailure(key,actionFeedback?Object.assign({},resp,{actionFeedback:true}):resp);
         var rejectedBeforeWrite=resp && ([400,403,404].indexOf(resp.status)>=0 || (resp.status===409 && ['ITEM_UNAVAILABLE','EVENT_CLOSED','EVENT_FULL','EVENT_UNAVAILABLE'].indexOf(resp.code)>=0));
-        // A confirmed business refusal made no write. Other failures keep the queue blocked for reload.
-        if(ownAction && rejectedBeforeWrite) failure._ownActionRejected=true;
+        // A confirmed business refusal made no write. Other failures require a fresh read.
+        if((ownAction || journalEdit) && rejectedBeforeWrite) failure._ownActionRejected=true;
         throw failure;
       }
       _dbVersions[key] = resp.version;
@@ -1458,6 +1466,7 @@ function notif(msg,t){
   if(_notifState.timer) clearTimeout(_notifState.timer);
   _notifState.timer=setTimeout(function(){
     n.className="notif";
+    n.textContent="";
     _notifState.timer=null;
   }, t==="err" ? 3600 : 3000);
 }
@@ -1490,13 +1499,22 @@ function openModal(id){
   }catch(_e){}
   el.classList.add("open");
   try{ _reconcileScrollLocks(); }catch(_e){}
+  window.NPModal?.opened(el);
 }
 function closeModal(id){
   if(id === 'm-password-recovery'){
     var secretField = ge('password-recovery-secret');
     if(secretField) secretField.value = '';
   }
-var el=ge(id);if(el){el.classList.remove("open");try{el.style.zIndex='';var md=el.querySelector('.modal');if(md) md.style.zIndex='';}catch(_e){}}try{ _reconcileScrollLocks(); }catch(_e){}
+  var el=ge(id);
+  if(el){
+    el.classList.remove("open");
+    el.style.zIndex='';
+    var md=el.querySelector('.modal');
+    if(md) md.style.zIndex='';
+    window.NPModal?.closed(el);
+  }
+  try{ _reconcileScrollLocks(); }catch(_e){}
   if(id==='m-avatar-crop') _restoreAvatarModalFocus();
 }
 function _isElementActuallyOpen(el){
@@ -1684,13 +1702,18 @@ var _selGem=null,_gemQty=1,_progPid=null;
 // ==========================================
 function _focusOnScreen(target, behavior){
   var el = (typeof target === 'string') ? ge(target) : target;
+  // Les rappels différés de la vue précédente ne doivent pas annuler un lien profond.
+  if(el && el.matches?.('.screen:not(.active),.tab-content:not(.active)')) return;
+  if(el && el.id==='s-app' && _navCurrent==='serments' && location.hash.startsWith('#serments?')) return;
+  if(el && (el.id==='s-app' || el.id==='bestiaire') && document.activeElement?.matches('#bestiaire.active #p-bgrd .bnm')) return;
   var top = 0;
   try{
     if(el && el.getBoundingClientRect && !el.classList.contains("tab-content")){
       var rect = el.getBoundingClientRect();
       top = Math.max(0, rect.top + (window.pageYOffset || document.documentElement.scrollTop || 0) - 72);
     }
-    window.scrollTo({ top: top, left: 0, behavior: behavior || 'smooth' });
+    var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: top, left: 0, behavior:reduce?'instant':behavior || 'smooth' });
   }catch(e){
     try{ window.scrollTo(0, top); }catch(_e){}
   }
@@ -1708,11 +1731,13 @@ function showScreen(id){
   } else {
     _restoreAllPrivateShells();
   }
+  if(!CU && window.NPPortal?.owns(id)) return NPPortal.show(id);
   document.querySelectorAll(".screen").forEach(function(s){
     s.classList.remove("active","screen-enter");
   });
   var el=ge(id);
   el.classList.add("active");
+  if(id!=="s-app") document.title=_runtimeViewLabel(id)+" — Nuages Polaires";
   requestAnimationFrame(function(){
     requestAnimationFrame(function(){
       el.classList.add("screen-enter");
@@ -1720,7 +1745,10 @@ function showScreen(id){
   });
   if(id==="s-hrp"){
     var c=ge("hrp-content");
-    if(c) renderRegles("hrp-content");
+    if(c && !c.querySelector('.rsec')){
+      renderRegles("hrp-content");
+      initRulesNavigation(c);
+    }
   }
   if(id==="s-home") initHomePage();
   if(id==="s-login"){
@@ -1830,8 +1858,7 @@ function initHomePage(){
   updateHomeCounters();
   if(!CU){
     var missingPublicStats = !_dbCache || !_dbCache.public_stats || (typeof _dbCache.public_stats !== 'object');
-    var unresolved = [ge('hf-joueurs'), ge('hf-actifs'), ge('hf-gemmes')].some(function(el){ return el && String(el.textContent||'').trim() === '—'; });
-    if((missingPublicStats || unresolved) && typeof _loadPublicBundle === 'function'){
+    if(_dbReady && missingPublicStats && typeof _loadPublicBundle === 'function'){
       _loadPublicBundle().then(function(){
         try{ updateHomeCounters(); }catch(_e){}
       }).catch(function(err){
@@ -1867,76 +1894,130 @@ function initHomePage(){
 // ==========================================
 // INSCRIPTION
 // ==========================================
+function clearRegistrationError(){
+  var field=ge('reg-form').querySelector('[aria-invalid]');
+  if(field){
+    field.removeAttribute('aria-invalid');
+    field.removeAttribute('aria-errormessage');
+    var hint=field.getAttribute('aria-describedby').replace(/\s*err-reg$/,'');
+    if(hint) field.setAttribute('aria-describedby',hint);
+    else field.removeAttribute('aria-describedby');
+    field.removeEventListener('input',clearRegistrationError);
+  }
+  ge('err-reg').textContent='';
+}
+
+function showRegistrationError(message,field){
+  var error=ge('err-reg');
+  if(field){
+    field.setAttribute('aria-invalid','true');
+    field.setAttribute('aria-errormessage','err-reg');
+    field.setAttribute('aria-describedby',((field.getAttribute('aria-describedby')||'')+' err-reg').trim());
+    field.closest('.frow').appendChild(error);
+    field.addEventListener('input',clearRegistrationError);
+  }else ge('reg-btn').after(error);
+  error.textContent=message;
+  if(field) field.focus();
+}
+
+// Le compte existe déjà. Seule la lecture du tableau de bord peut être rejouée.
+async function openRegisteredAccount(pseudo,generation){
+  var retry=ge('reg-retry'), login=ge('reg-login'), status=ge('reg-status');
+  var form=ge('reg-form'), loading=ge('reg-loading');
+  function reset(){
+    form.hidden=false;
+    loading.hidden=true;
+    retry.onclick=login.onclick=null;
+  }
+  form.hidden=true;
+  loading.hidden=false;
+  retry.hidden=login.hidden=true;
+  status.textContent='Compte créé. Chargement du tableau de bord…';
+  status.focus();
+  try{
+    var bundle=await entryBundles(generation,window._npLogoutRef);
+    _assertDbSessionGeneration(generation);
+    var pid=bundle.pid||null;
+    if(bundle.name!==pseudo || bundle.role!=='joueur'){
+      reset();
+      ge('login-id').value=pseudo;
+      showScreen('s-login');
+      ge('err-login').textContent='La session a changé. Connecte-toi avec ton nouveau compte.';
+      return;
+    }
+    var character=pid && gpid(pid);
+    CU={type:'player',role:'joueur',pid:pid,name:character?character.name:bundle.name||pseudo,pseudo:pseudo,pending:!pid};
+    launchApp();
+    reset();
+  }catch(e){
+    if(generation!==_dbSessionGeneration || window.__logoutBusy){ reset(); return; }
+    status.textContent='Ton compte est créé. Impossible de charger ton espace pour le moment. Vérifie ta connexion et réessaie.';
+    retry.hidden=login.hidden=false;
+    retry.onclick=function(){ openRegisteredAccount(pseudo,generation); };
+    login.onclick=function(){ reset(); ge('login-id').value=pseudo; showScreen('s-login'); };
+  }
+}
+
 function register(){
   if(window.__logoutBusy || _authEntryPending) return;
   var pseudo=ge("reg-pseudo").value.trim();
   var pass=ge("reg-pass").value;
   var pass2=ge("reg-pass2").value;
-  var errEl=ge("err-reg");
-  function failRegister(msg){
-    errEl.textContent=msg||"Erreur lors de l'inscription.";
-    if(btn) btn.disabled=false;
-  }
-  if(!pseudo||!pass){ errEl.textContent="Remplis tous les champs."; return; }
-  if(pass!==pass2){ errEl.textContent="Les mots de passe ne correspondent pas."; return; }
-  if(pseudo.length<2){ errEl.textContent="Pseudo trop court."; return; }
-  if(pass.length<4){ errEl.textContent="Mot de passe trop court (4 caractères min)."; return; }
-
-  // Validation format pseudo — caractères autorisés
+  clearRegistrationError();
   if(!/^[a-zA-ZÀ-ÿ0-9_ -]{2,32}$/.test(pseudo)){
-    errEl.textContent="Pseudo invalide (2-32 caractères, lettres/chiffres/espaces/tirets)."; return;
+    return showRegistrationError('Choisis un pseudo au format indiqué.',ge('reg-pseudo'));
   }
+  if(pass.length<4) return showRegistrationError('Utilise au moins 4 caractères.',ge('reg-pass'));
+  if(pass!==pass2) return showRegistrationError('Les mots de passe ne correspondent pas.',ge('reg-pass2'));
 
-  var btn=ge("reg-btn"); if(btn) btn.disabled=true;
-  errEl.textContent="";
-  _authEntryPending = true;
+  var form=ge('reg-form'),btn=ge('reg-btn');
+  function busy(value){
+    _authEntryPending=value;
+    btn.disabled=ge('reg-back').disabled=value;
+    btn.firstElementChild.textContent=value?'Création du compte…':'Créer mon compte';
+    if(!form || !form.elements) return;
+    if(value) form.setAttribute('aria-busy','true');
+    else form.removeAttribute('aria-busy');
+    Array.from(form.elements).forEach(function(field){
+      if(field.tagName==='INPUT') field.readOnly=value;
+      else field.disabled=value;
+    });
+  }
+  busy(true);
   var sessionGeneration = ++_dbSessionGeneration;
+  cancelAutomaticLogin();
 
   // Tout passe par le serveur — plus d'écriture directe en DB côté front
   return hashPass(pass).then(function(h){
     if(sessionGeneration !== _dbSessionGeneration || window.__logoutBusy) return;
-    return _authCall({action:"register", pseudo:pseudo, passHash:h}).then(function(r){
+    return _authCall({action:"register",pseudo:pseudo,passHash:h},{silent:true,signal:entrySignal()}).then(function(r){
       _assertDbSessionGeneration(sessionGeneration);
       if(!r||!r.ok){
-        npHandleServiceIssue(r, "Inscription");
-        var msg = npFriendlyApiError(r, "Inscription");
-        if(r&&r.status) msg += " (HTTP "+r.status+")";
-        failRegister(msg);
+        if(r && r.status===409) showRegistrationError('Ce pseudo est déjà pris. Choisis-en un autre.',ge('reg-pseudo'));
+        else if(r && r.status===429) showRegistrationError('Trop de tentatives. Réessaie dans 15 minutes.');
+        else showRegistrationError('Inscription non confirmée. Vérifie ta connexion puis réessaie.');
         return;
       }
       // Cookie posé par le serveur — recharger les données
       _dbToken=true;
       _dbCache = Object.create(null);
       _dbVersions = Object.create(null);
-      ge("reg-pseudo").value=""; ge("reg-pass").value=""; ge("reg-pass2").value="";
-      // Recharger le cache depuis la DB (le cookie est maintenant valide)
-      _loadSessionBundle().then(function(bundle){
-        _assertDbSessionGeneration(sessionGeneration);
-        var role=bundle.role||"joueur", pid=bundle.pid||null, name=bundle.name||pseudo;
-        if(role==="joueur"){
-          var p=pid?gpid(pid):null;
-          CU=p?{type:"player",role:"joueur",pid:pid,name:p.name,pseudo:pseudo}:{type:"player",role:"joueur",pid:null,name:name,pseudo:pseudo,pending:!pid};
-        } else {
-          CU={type:"staff",role:role,pid:pid||(gp()[0]?gp()[0].id:null),name:name,pseudo:pseudo};
-        }
-        launchApp();
-      }).catch(function(){
-        if(sessionGeneration !== _dbSessionGeneration || window.__logoutBusy) return;
-        CU={type:"player",role:"joueur",pid:null,name:pseudo,pseudo:pseudo,pending:true};
-        launchApp();
+      ge("reg-pseudo").value="";
+      ['reg-pass','reg-pass2'].forEach(function(id){
+        var field=ge(id);
+        field.value='';
+        if(field.type==='text') togglePasswordVisibility(id,field.parentElement.querySelector('.password-eye'));
       });
+      return openRegisteredAccount(pseudo,sessionGeneration);
     }).catch(function(e){
       if(sessionGeneration !== _dbSessionGeneration || window.__logoutBusy) return;
-      var r = { status:0, error:e && e.message ? e.message : String(e) };
-      npHandleServiceIssue(r, "Inscription");
-      failRegister(npFriendlyApiError(r, "Inscription"));
+      showRegistrationError('Inscription non confirmée. Vérifie ta connexion puis réessaie.');
     });
   }).catch(function(){
     if(sessionGeneration !== _dbSessionGeneration || window.__logoutBusy) return;
-    failRegister("Erreur interne de hachage du mot de passe.");
+    showRegistrationError("Impossible de préparer l’inscription. Réessaie.");
   }).finally(function(){
-    _authEntryPending = false;
-    if(btn) btn.disabled=false;
+    busy(false);
   });
 }
 
@@ -1956,16 +2037,29 @@ function _clearSession(){
 // _tryAutoLogin — vérifie le cookie httpOnly via le serveur
 // Retourne une Promise<bool>
 async function _tryAutoLogin(){
+  if(_waitForPlayerArea()) return false;
   var sessionGeneration = _dbSessionGeneration;
+  var check=typeof AbortController==='function' ? new AbortController() : null;
+  var timer=check && setTimeout(function(){check.abort();},15000);
+  window._npLoginCheck=check;
   try{
     // Appel au serveur avec credentials — le cookie httpOnly est envoyé automatiquement
     // Utiliser _authCall pour avoir la gestion d'erreur centralisée
-    var verification = await _authCall({action:'verify'}, {silent:true});
+    var legacyRemember=false;
+    try { legacyRemember=localStorage.getItem('np_session_flag')==='1'; } catch(e){}
+    var verification = await _authCall({action:'verify',legacyRemember:legacyRemember}, {silent:true,signal:check?.signal});
     _assertDbSessionGeneration(sessionGeneration);
     if(!verification || !verification.ok) return false;
+    if(_waitForPlayerArea()) return false;
     if(verification.forcePasswordReset){ _resetAccountId='self'; showScreen('s-reset'); return true; }
-    var data = await _loadSessionBundle();
+    var data = await _loadSessionBundle(check?.signal);
     _assertDbSessionGeneration(sessionGeneration);
+    if(_waitForPlayerArea()){
+      _purgePrivateBrowserStorage();
+      _dbCache=Object.create(null);
+      _dbVersions=Object.create(null);
+      return false;
+    }
     if(!data||!data.ok) return false;
 
     // Cookie valide — reconstruire CU depuis les données en cache
@@ -2006,118 +2100,180 @@ var accounts = getAccounts();
       try{ localStorage.removeItem("np_"+k); }catch(e2){}
     });
     return false;
+  }finally{
+    if(timer) clearTimeout(timer);
+    if(window._npLoginCheck===check) window._npLoginCheck=null;
   }
+}
+
+var _deferredLogin=false;
+function _waitForPlayerArea(){
+  _deferredLogin=window.NPPortal?.canRestore?.()===false;
+  return _deferredLogin;
+}
+
+function cancelAutomaticLogin(){
+  _deferredLogin=false;
+  window._npLoginCheck?.abort();
+}
+
+function entrySignal(){
+  return typeof AbortSignal!=='undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
+}
+
+// Le formulaire reste occupé jusqu'à l'affichage du tableau, y compris les lectures après connexion.
+function loginBusy(label){
+  var form=ge('login-form');
+  var busy=!!label;
+  _authEntryPending=busy;
+  if(!form || !form.elements) return;
+  if(busy) form.setAttribute('aria-busy','true');
+  else form.removeAttribute('aria-busy');
+  Array.from(form.elements).forEach(function(field){
+    if(field.id==='login-pass' || field.id==='login-id') field.readOnly=busy;
+    else field.disabled=busy;
+  });
+  ge('login-submit').firstElementChild.textContent=label || 'Se connecter';
 }
 
 function loginUnified(){
   if(window.__logoutBusy || _authEntryPending) return;
-  var id=ge("login-id").value.trim();
-  var pass=ge("login-pass").value;
-  var errEl=ge("err-login");
-  if(!id){ errEl.textContent="Entre ton pseudo."; return; }
-  errEl.textContent="";
-
-  // Le login va directement au serveur — pas de lecture du cache local avant auth
-  if(!pass){ errEl.textContent="Entre ton mot de passe."; ge("login-pass").focus(); return; }
-  _authEntryPending = true;
-  var sessionGeneration = ++_dbSessionGeneration;
-
-  // Obtenir le cookie httpOnly via le serveur — vérification et migration PBKDF2 côté serveur
-  return hashPass(pass).then(function(h){
-    if(sessionGeneration !== _dbSessionGeneration || window.__logoutBusy) return;
-    // Validation format sha256 avant envoi
-    if(!h||h.indexOf("sha256:")!==0||h.length<71){
-      errEl.textContent="Erreur interne de hachage."; return;
+  var id=ge('login-id').value.trim(), pass=ge('login-pass').value;
+  var errEl=ge('err-login');
+  errEl.textContent='';
+  if(!id){ errEl.textContent='Entre ton pseudo.'; ge('login-id').focus(); return; }
+  if(!pass){ errEl.textContent='Entre ton mot de passe.'; ge('login-pass').focus(); return; }
+  var remember=ge('login-remember').checked;
+  loginBusy('Connexion en cours…');
+  var generation=++_dbSessionGeneration;
+  cancelAutomaticLogin();
+  return hashPass(pass).then(function(hash){
+    _assertDbSessionGeneration(generation);
+    if(!hash || !hash.startsWith('sha256:') || hash.length!==71){
+      errEl.textContent='Impossible de préparer la connexion. Réessaie.';
+      return;
     }
-    return _authCall({action:"login", pseudo:id, passHash:h}).then(function(serverResp){
-      _assertDbSessionGeneration(sessionGeneration);
-      if(!serverResp||!serverResp.ok){
-        // Utiliser le message du serveur (rate limit, compte inexistant, etc.)
-        npHandleServiceIssue(serverResp, "Connexion");
-        var msg = npFriendlyApiError(serverResp, "Connexion");
-        if(serverResp && serverResp.status === 401) msg = "Identifiant ou mot de passe incorrect.";
-        errEl.textContent=msg;
-        ge("login-pass").value=""; ge("login-pass").focus();
+    return _authCall({action:'login',pseudo:id,passHash:hash,remember:remember},{silent:true,signal:entrySignal()}).then(function(reply){
+      _assertDbSessionGeneration(generation);
+      if(!reply || !reply.ok){
+        if(reply && reply.status===401){
+          errEl.textContent='Identifiant ou mot de passe incorrect.';
+          ge('login-pass').value='';
+        }else if(reply && reply.status===429){
+          errEl.textContent='Trop de tentatives. Réessaie dans 15 minutes.';
+        }else{
+          errEl.textContent='Connexion non confirmée. Vérifie ton réseau puis réessaie.';
+        }
+        ge('login-pass').focus();
         return;
       }
-      // Cookie httpOnly posé par le serveur
+      ge('login-pass').value='';
+      if(ge('login-pass').type==='text') togglePasswordVisibility('login-pass',ge('login-form').querySelector('.password-eye'));
       _dbToken=true;
-      // Continuer le flow de connexion avec les données du serveur
-      _finishLogin(serverResp, id);
-    }).catch(function(e){
-      if(sessionGeneration !== _dbSessionGeneration || window.__logoutBusy) return;
-      // Erreur réseau pure (serveur injoignable)
-      var r = { status:0, error:e && e.message ? e.message : String(e) };
-      npHandleServiceIssue(r, "Connexion");
-      errEl.textContent=npFriendlyApiError(r, "Connexion");
-      ge("login-pass").value=""; ge("login-pass").focus();
+      return _finishLogin(reply,id);
     });
   }).catch(function(){
-    if(sessionGeneration === _dbSessionGeneration && !window.__logoutBusy) errEl.textContent="Erreur interne de hachage.";
-  }).finally(function(){ _authEntryPending = false; });
+    if(generation!==_dbSessionGeneration || window.__logoutBusy) return;
+    errEl.textContent='Connexion non confirmée. Vérifie ton réseau puis réessaie.';
+    ge('login-pass').focus();
+  }).finally(function(){ loginBusy(''); });
+}
+
+// Attendre les deux réponses avant de toucher au cache. Le résultat privé prévaut
+// pour le staff, même quand les données publiques arrivent en dernier.
+async function entryBundles(generation,ref){
+  var opts={silent:true,signal:entrySignal()};
+  var responses=await Promise.all([
+    _dbCall({action:'get_public_bundle'},opts),
+    _authCall({action:'session_bundle',logoutRef:ref},opts)
+  ]);
+  _assertDbSessionGeneration(generation);
+  for(var bundle of responses){
+    if(!bundle || !bundle.ok || !bundle.data || bundle.status>=400 || bundle.offline){
+      var error=new Error('Chargement incomplet');
+      error.status=bundle && bundle.status;
+      throw error;
+    }
+  }
+  _hydrateBundleData(responses[0],generation);
+  _hydrateBundleData(responses[1],generation);
+  _dbOffline=false;
+  return responses[1];
 }
 
 function _finishLogin(serverResp, id){
   if(window.__logoutBusy) return;
-  var sessionGeneration = ++_dbSessionGeneration;
-  if(typeof window.npResetMjPanel === 'function') window.npResetMjPanel();
+  var generation=++_dbSessionGeneration;
+  if(typeof window.npResetMjPanel==='function') window.npResetMjPanel();
   _purgePrivateBrowserStorage();
-  _dbCache = Object.create(null);
-  _dbVersions = Object.create(null);
+  _dbCache=Object.create(null);
+  _dbVersions=Object.create(null);
   _cropRecentImages=[]; _spawnLabState=null;
   Object.keys(_DB_WRITE_QUEUE).forEach(function(key){ delete _DB_WRITE_QUEUE[key]; });
-  // serverResp contient: ok, role, pid, name depuis le serveur
-  var role = serverResp.role || "joueur";
-  var pid  = serverResp.pid  || null;
-  var name = serverResp.name || id;
-
-  var remember=ge("login-remember");
-  if(remember&&remember.checked) _saveSession({pseudo:name});
-  else _clearSession();
-
-  if(serverResp && serverResp.forcePasswordReset){ _resetAccountId="self"; showScreen("s-reset"); ge("login-pass").value=""; return; }
-
-  // Recharger les données privées filtrées via l'endpoint dédié
-  Promise.all([_loadPublicBundle(), _loadSessionBundle()]).then(function(bundles){
-    _assertDbSessionGeneration(sessionGeneration);
-    var bundle = bundles[1];
-    if(bundle&&bundle.data){
-      if(bundle.data.accounts!==undefined) _dbCache.accounts=bundle.data.accounts;
-      if(bundle.data.players!==undefined) _dbCache.players=bundle.data.players;
-    }
-
-    // Construire CU depuis les données serveur + bundle rechargé
-    if(role==="joueur"){
-      if(!pid){
-        CU={type:"player",role:"joueur",pid:null,name:name,pseudo:id,pending:true};
-      } else {
-        var p=gpid(pid);
-        CU=p
-          ?{type:"player",role:"joueur",pid:pid,name:p.name,pseudo:id}
-          :{type:"player",role:"joueur",pid:null,name:name,pseudo:id,pending:true};
+  if(serverResp.forcePasswordReset){ _resetAccountId='self'; showScreen('s-reset'); return; }
+  var form=ge('login-form'), recovery=ge('login-recovery'), status=ge('login-status'), retry=ge('login-retry');
+  function reset(){
+    form.hidden=false;
+    recovery.hidden=true;
+    retry.onclick=null;
+  }
+  async function load(){
+    loginBusy('Chargement du compte…');
+    retry.disabled=true;
+    status.textContent='Chargement de ton espace…';
+    var bundle;
+    try{
+      bundle=await entryBundles(generation,serverResp.logoutRef);
+      _assertDbSessionGeneration(generation);
+      if(bundle.name && serverResp.name && bundle.name!==serverResp.name) throw {status:409};
+    }catch(error){
+      if(generation!==_dbSessionGeneration || window.__logoutBusy) return;
+      if(error.status===401 || error.status===409){
+        reset();
+        _dbCache=Object.create(null);
+        _dbVersions=Object.create(null);
+        _dbToken=null;
+        ge('err-login').textContent='La session a changé. Reconnecte-toi.';
+        ge('login-pass').focus();
+        return;
       }
-    } else {
-      var staffPid=pid||(gp()[0]?gp()[0].id:null);
-      CU={type:"staff",role:role,pid:staffPid,name:name,pseudo:id};
+      form.hidden=true;
+      recovery.hidden=false;
+      status.textContent='Connexion réussie. Ton espace n’a pas pu être chargé. Vérifie ta connexion puis réessaie.';
+      retry.disabled=false;
+      retry.onclick=function(){
+        if(!retry.disabled && generation===_dbSessionGeneration && !window.__logoutBusy) load().finally(function(){ loginBusy(''); });
+      };
+      status.focus();
+      return;
     }
-
-    var account=getAccountByPseudo(id);
+    var name=bundle.name || serverResp.name || id;
+    var role=bundle.role || serverResp.role || 'joueur';
+    var pid=bundle.pid===undefined ? serverResp.pid : bundle.pid;
+    if(role==='joueur'){
+      var character=pid && gpid(pid);
+      CU={type:'player',role:'joueur',pid:character?pid:null,name:character?character.name:name,pseudo:name,pending:!character};
+    }else{
+      var staffPid=pid || (gp()[0]?gp()[0].id:null);
+      CU={type:'staff',role:role,pid:staffPid,name:name,pseudo:name};
+    }
+    reset();
+    var account=getAccountByPseudo(name);
     if(account) _trackLastSeen(account.id);
-    sysLog("connexion","Connexion au Compagnon",name);
-    _playLoginTransition(function(){ if(sessionGeneration === _dbSessionGeneration && !window.__logoutBusy) launchApp(); });
-  }).catch(function(){
-    if(sessionGeneration !== _dbSessionGeneration || window.__logoutBusy) return;
-    // DB inaccessible après login — construire CU depuis serverResp seulement
-    if(role==="joueur"){
-      CU={type:"player",role:"joueur",pid:pid||null,name:name,pseudo:id,pending:!pid};
-    } else {
-      CU={type:"staff",role:role,pid:pid||null,name:name,pseudo:id};
-    }
-    _playLoginTransition(function(){ if(sessionGeneration === _dbSessionGeneration && !window.__logoutBusy) launchApp(); });
-  });
+    sysLog('connexion','Connexion au Compagnon',name);
+    return new Promise(function(resolve){
+      _playLoginTransition(function(){
+        try{
+          if(generation===_dbSessionGeneration && !window.__logoutBusy) launchApp();
+        }finally{ resolve(); }
+      });
+    });
+  }
+  return load();
 }
 
 function _playLoginTransition(callback){
+  if(document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches){ callback(); return; }
   var overlay=ge("login-transition-overlay");
   var logo=ge("lto-logo");
   var flash=ge("lto-flash");
@@ -2775,6 +2931,7 @@ function switchSettingsTab(tab){
   _rememberAppSubState();
   renderProfil();
   setTimeout(function(){
+    if(_navCurrent!=='profil') return;
     var target = _settingsTab==="collection" ? ge("appearance-section") : ge("profil");
     _focusOnScreen(target || ge("profil"), 'smooth');
   }, 40);
@@ -2786,12 +2943,11 @@ function openSettings(tab){
   if(tab && tab !== 'collection') cancelThemePreview(true);
   if(tab) _settingsTab=(tab==="collection"?"collection":"compte");
   switchTab("profil", null);
-  _rememberAppSubState();
-  renderProfil();
   setTimeout(function(){
+    if(_navCurrent!=='profil') return;
     var target = _settingsTab==="collection" ? ge("appearance-section") : ge("p-profil-c");
     if(target){
-      target.scrollIntoView({behavior:"smooth",block:"start"});
+      target.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});
     }
   }, 100);
 }
@@ -2878,9 +3034,9 @@ function renderProfil(){
     :'<span class="np-account-initial" aria-hidden="true">'+initial+'</span>';
 
   var h='<div class="np-account-view '+(isCollectionTab?'profile-collection-shell':'np-account-shell')+'">';
-  h+='<header class="np-account-heading"><p class="np-account-eyebrow">Espace personnel <span aria-hidden="true">/</span> '+(isCollectionTab?'Collection':'Compte')+'</p>';
+  h+='<div class="np-account-heading"><p class="np-account-eyebrow">Espace personnel <span aria-hidden="true">/</span> '+(isCollectionTab?'Collection':'Compte')+'</p>';
   h+='<h1>'+(isCollectionTab?'Les couleurs du voyage.':'Un espace à toi.')+'</h1>';
-  h+='<p>'+(isCollectionTab?'Retrouve tes thèmes et choisis l’atmosphère qui accompagne tes récits.':'Ton identité, ton accès au compagnon et les réglages de ta session.')+'</p></header>';
+  h+='<p>'+(isCollectionTab?'Retrouve tes thèmes et choisis l’atmosphère qui accompagne tes récits.':'Ton identité, ton accès au compagnon et les réglages de ta session.')+'</p></div>';
   h+='<nav class="settings-tabs np-account-tabs" aria-label="Rubriques de ton espace">';
   h+='<button type="button" class="settings-tab'+(!isCollectionTab?' active':'')+'" aria-pressed="'+(!isCollectionTab)+'" onclick="switchSettingsTab(\'compte\')">Mon compte</button>';
   h+='<button type="button" class="settings-tab'+(isCollectionTab?' active':'')+'" aria-pressed="'+isCollectionTab+'" onclick="switchSettingsTab(\'collection\')">Ma collection</button></nav>';
@@ -2888,7 +3044,7 @@ function renderProfil(){
   h+='<div class="np-account-top'+((!isCollectionTab&&hasPerso&&p2)?'':' np-account-top-solo')+'">';
   h+='<section class="np-account-identity" aria-label="Identité du compte">';
   if(hasPerso){
-    h+='<button type="button" class="np-account-avatar" onclick="openAvatarCrop()" aria-label="Importer ou recadrer l’avatar" title="Importer ou recadrer l’avatar">'+avInner+'<span class="av-overlay" aria-hidden="true">✎</span></button>';
+    h+='<button type="button" class="np-account-avatar" onclick="openAvatarCrop()" title="Importer ou recadrer l’avatar"><span class="sr-only">Importer ou recadrer l’avatar</span>'+avInner+'<span class="av-overlay" aria-hidden="true">✎</span></button>';
   }else{
     h+='<div class="np-account-avatar np-account-avatar-static">'+avInner+'</div>';
   }
@@ -2915,11 +3071,10 @@ function renderProfil(){
     h+='<div class="frow"><label class="flbl" for="mp-new2">Confirmer le nouveau mot de passe</label><input type="password" id="mp-new2" autocomplete="new-password" placeholder="Une seconde fois" onkeydown="if(event.key===\'Enter\')saveMyPass()"></div></div>';
     h+='<div class="np-account-password-footer"><p class="errmsg" id="mp-err" role="status"></p><button type="button" class="btn np-account-primary" onclick="saveMyPass()"><span>Enregistrer le mot de passe</span><span aria-hidden="true">↗</span></button></div></section>';
 
-    var hasSession=false;
-    try{hasSession=!!localStorage.getItem("np_session_flag");}catch(e){}
+    var hasSession=window._npRemember===true;
     h+='<section class="np-account-panel np-account-session-card" aria-labelledby="np-account-session-title"><div class="np-account-section-head"><span class="np-account-section-number" aria-hidden="true">02</span><div><p class="np-account-eyebrow">Session</p><h2 id="np-account-session-title">Revenir simplement.</h2></div></div>';
     h+='<div class="np-account-session-row"><div><h3 id="np-session-label">Rester connecté</h3><p>Se souvenir de moi pendant 30 jours sur ce navigateur.</p></div><label class="toggle-sw" id="tog-session"><input type="checkbox" aria-labelledby="np-session-label" '+(hasSession?'checked':'')+' onchange="toggleSession(this)"><div class="toggle-track"></div><div class="toggle-knob"></div></label></div>';
-    h+='<div class="np-account-session-footer"><p>Tu peux fermer ta session à tout moment.</p><button type="button" class="btn np-account-secondary" onclick="logout()"><span>Se déconnecter</span><span aria-hidden="true">↗</span></button></div></section></div>';
+    h+='<div class="np-account-session-footer"><p>Tu peux fermer ta session à tout moment.</p><button type="button" class="btn np-account-secondary" onclick="logout(true)"><span>Se déconnecter</span><span aria-hidden="true">↗</span></button></div></section></div>';
 
     h+='<section class="np-account-danger-card" aria-labelledby="np-account-danger-title"><div class="np-account-danger-intro"><p class="np-account-eyebrow">Suppression du compte</p><h2 id="np-account-danger-title">Une décision définitive.</h2>';
     if(isAdminRole(CU)){
@@ -2958,19 +3113,23 @@ function saveMyPass(){
 
 
 
-function toggleSession(chk){
+async function toggleSession(chk){
+  if(!CU || !chk || chk.disabled) return;
+  var remembered=window._npRemember===true;
+  var generation=_dbSessionGeneration;
+  var next=chk.checked;
+  chk.disabled=true;
   try{
-    var has=!!localStorage.getItem("np_session_flag");
-    if(has){
-      _clearSession();
-      notif("Session supprimée — tu devras te reconnecter au prochain chargement.","inf");
-    } else {
-      var account=getAccountByPseudo(CU.pseudo||CU.name);
-      if(account) _saveSession(account);
-      notif("Session sauvegardée — tu resteras connecté 30 jours.","ok");
-    }
-    if(chk) spawnToggleStars(chk);
-  }catch(e){}
+    var response=await _authCall({action:'self_set_remember',remember:next,logoutRef:window._npLogoutRef},{silent:true,signal:entrySignal()});
+    _assertDbSessionGeneration(generation);
+    if(!response.ok || response.remember!==next) throw new Error('preference');
+    notif(next ? 'Connexion mémorisée pendant 30 jours sur ce navigateur.' : 'Connexion limitée à cette session de navigation.', 'ok');
+    if(chk.isConnected) spawnToggleStars(chk);
+  }catch(e){
+    if(generation!==_dbSessionGeneration || window.__logoutBusy) return;
+    chk.checked=remembered;
+    notif('Modification non confirmée. Réessaie depuis ton compte.','err');
+  }finally{ chk.disabled=false; }
 }
 
 function toggleTheme(chk){
@@ -3108,7 +3267,7 @@ function _buildStaffModals(){
   +'</div>'
   +'<div class="frow"><label class="flbl">Description</label><textarea id="ab-de" style="min-height:96px;" placeholder="Description narrative..."></textarea></div>'
   +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">'
-    +'<div class="frow"><label class="flbl">Note admin</label><textarea id="ab-note" style="min-height:86px;" placeholder="Script MJ, gimmick, faiblesse cachée, loot spécial..."></textarea></div>'
+    +'<div class="frow"><label class="flbl" for="ab-note">Notes admin</label><textarea id="ab-note" style="min-height:86px;" placeholder="Indications pour le MJ…"></textarea></div>'
     +'<div class="frow" style="display:flex;flex-direction:column;justify-content:flex-end;gap:10px;padding-top:24px;">'
       +'<label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="ab-hidden"> <span>Masquée côté joueurs</span></label>'
       +'<label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="ab-archived"> <span>Archivée</span></label>'
@@ -3147,7 +3306,7 @@ function _buildStaffModals(){
   +'</div>'
   +'<div class="frow"><label class="flbl">Description</label><textarea id="eb-de" style="min-height:110px;" placeholder="Description narrative..."></textarea></div>'
   +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">'
-    +'<div class="frow"><label class="flbl">Note admin</label><textarea id="eb-note" style="min-height:86px;" placeholder="Script MJ, gimmick, faiblesse cachée, loot spécial..."></textarea></div>'
+    +'<div class="frow"><label class="flbl" for="eb-note">Notes admin</label><textarea id="eb-note" style="min-height:86px;" placeholder="Indications pour le MJ…"></textarea></div>'
     +'<div class="frow" style="display:flex;flex-direction:column;justify-content:flex-end;gap:10px;padding-top:24px;">'
       +'<label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="eb-hidden"> <span>Masquée côté joueurs</span></label>'
       +'<label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="eb-archived"> <span>Archivée</span></label>'
@@ -3299,26 +3458,23 @@ function _buildStaffModals(){
 
   // ══ ÉVÉNEMENT (m-event) ════════════════════════════════
   +'<div id="m-event" class="moverlay">'
-  +'<div class="modal" style="max-width:460px;">'
-  +'<button class="mclose" onclick="closeModal(\'m-event\')">✕</button>'
-  +'<div class="mtit" id="m-event-title">Événement</div>'
+  +'<div class="modal" role="dialog" aria-labelledby="m-event-title">'
+  +'<button class="mclose" aria-label="Fermer sans enregistrer" onclick="closeModal(\'m-event\')">✕</button>'
+  +'<div class="mtit" id="m-event-title" tabindex="-1">Événement</div>'
   +'<input type="hidden" id="ev-id">'
-  +'<div class="frow"><label class="flbl">Titre</label><input type="text" id="ev-nom" placeholder="Nom de l\'événement"></div>'
-  +'<div class="frow"><label class="flbl">Type</label>'
+  +'<div class="frow"><label class="flbl" for="ev-nom">Titre</label><input type="text" id="ev-nom" required placeholder="Nom de l’événement"></div>'
+  +'<div class="frow"><label class="flbl" for="ev-type">Type</label>'
     +'<select id="ev-type"><option value="combat">Combat</option><option value="exploration">Exploration</option><option value="social">Social</option><option value="evenement">Événement majeur</option><option value="autre">Autre</option></select>'
   +'</div>'
-  +'<div class="frow"><label class="flbl" for="ev-date">Date</label><input type="datetime-local" id="ev-date"></div>'
+  +'<div class="frow"><label class="flbl" for="ev-date">Date et heure locales</label><input type="datetime-local" id="ev-date" oninput="updateEventActions()"></div>'
   +'<div class="frow"><label class="flbl" for="ev-max">Places disponibles</label><input type="number" id="ev-max" min="0" step="1" value="0" aria-describedby="ev-max-help"><small id="ev-max-help" style="color:var(--dim);">0 = sans limite. Les inscriptions existantes sont conservées.</small></div>'
-  +'<div class="frow"><label class="flbl">Description</label><textarea id="ev-desc" style="min-height:72px;" placeholder="Description..."></textarea></div>'
-  +'<div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">'
-    +'<label class="toggle-sw"><input type="checkbox" id="ev-published" onchange="var l=ge(\'ev-published-lbl\');if(l)l.textContent=this.checked?\'Publié — visible par tous les joueurs\':\'Masqué — visible staff uniquement\';"><div class="toggle-track"></div><div class="toggle-knob"></div></label>'
-    +'<span id="ev-published-lbl" style="font-family:var(--fd);font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);">Publié</span>'
-  +'</div>'
-  +'<label id="ev-notify-row" style="display:flex;gap:8px;align-items:center;margin-bottom:14px;"><input type="checkbox" id="ev-notify">Notifier les joueurs à la création, si publié</label>'
-  +'<p id="ev-notify-help" style="font-size:12px;color:var(--dim);"></p>'
+  +'<div class="frow"><label class="flbl" for="ev-desc">Description</label><textarea id="ev-desc" style="min-height:72px;" placeholder="Lieu, préparatifs…"></textarea></div>'
   +'<div class="factions">'
-    +'<button class="btn btn-sm" onclick="closeModal(\'m-event\')"><span>Annuler</span></button>'
-    +'<button class="btn btn-sm btn-grn" data-event-staff-action onclick="saveEvent()"><span>Enregistrer</span></button>'
+    +'<p id="ev-audience" role="status" aria-live="polite" aria-atomic="true"></p>'
+    +'<button class="btn btn-sm" data-event-staff-action onclick="closeModal(\'m-event\')"><span>Annuler</span></button>'
+    +'<button class="btn btn-sm" id="ev-save" data-event-staff-action onclick="saveEvent()"><span id="ev-save-label"></span></button>'
+    +'<button class="btn btn-sm btn-grn" id="ev-publish" data-event-staff-action onclick="saveEvent(\'publish\')"><span id="ev-publish-label"></span></button>'
+    +'<button class="btn btn-sm btn-grn" id="ev-notify" data-event-staff-action onclick="saveEvent(\'notify\')"><span>Publier et notifier</span></button>'
   +'</div>'
   +'</div></div>'
 
@@ -3655,7 +3811,7 @@ function renderThemeGrid(containerId){
     var rarity = t.rarity || 'Classique', category = t.category || 'Classique', v = t.vars;
     var sampleStyle = '--preview-bg:'+v.bg+';--preview-bg2:'+v.bg2+';--preview-a:'+v.accent+';--preview-b:'+v.accentBright+';--preview-c:'+v.text+';';
     var action = "if(document.querySelector('.moverlay.open'))return;event.stopPropagation();previewTheme('"+jsesc(t.id)+"')";
-    return '<article class="theme-card-premium collection-card np-theme-vault-card'+(!usable ? ' th-locked' : '')+'" role="button" tabindex="0" aria-pressed="'+active+'" aria-label="'+escAttr(t.name+' — '+label+' — Prévisualiser')+'"'
+    return '<div class="theme-card-premium collection-card np-theme-vault-card'+(!usable ? ' th-locked' : '')+'" role="button" tabindex="0" aria-pressed="'+active+'"'
       + ' data-theme-preview-active="'+(_themeSelectionState().previewId === t.id)+'" data-theme-preview="'+escAttr(t.id)+'" data-theme-id="'+escAttr(t.id)+'" data-theme-rarity="'+escAttr(rarity)+'" data-theme-category="'+escAttr(category)+'" data-theme-state="'+state+'"'
       + ` onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();if(!document.querySelector('.moverlay.open'))this.click();}"`
       + ' onclick="'+action+'" style="--card-bg:'+escAttr(v.bg)+';--card-a:'+escAttr(v.accent)+';--card-b:'+escAttr(v.accentBright)+';">'
@@ -3663,7 +3819,7 @@ function renderThemeGrid(containerId){
       + '<div class="theme-preview-mini" data-preview-theme="'+escAttr(t.id)+'" style="'+escAttr(sampleStyle)+'"><div class="theme-preview-head"></div><div class="theme-preview-cards"><span></span><span></span><span></span></div><div class="theme-preview-bar"></div></div>'
       + '<div class="theme-card-body"><div class="theme-title">'+esc(t.name)+'</div><div class="tagline">'+esc(t.desc || '')+'</div></div>'
       + '<div class="theme-meta-row"><span class="theme-palette" aria-hidden="true">'+t.preview.slice(0,3).map(function(c){return '<span class="theme-swatch" style="background:'+escAttr(c)+'"></span>';}).join('')+'</span></div>'
-      + '<div class="theme-card-action">Prévisualiser <span aria-hidden="true">↗</span></div></article>';
+      + '<div class="theme-card-action">Prévisualiser <span aria-hidden="true">↗</span></div></div>';
   }).join('')+'</div>';
 }
 
@@ -4084,31 +4240,37 @@ function _canUseTabNow(id){
 function _rememberAppTab(id){
   if(_tabMemorySuspended) return;
   if(!_canUseTabNow(id)) return;
+  var section=id==='profil' ? {settingsTab:_settingsTab==="collection"?"collection":"compte"} :
+    id==='database' ? {dbTab:_databaseSection(window._dbTab)} : null;
+  if(section && history.state?.tab===id){
+    history.replaceState({...history.state,...section},'');
+  }
   try{
     localStorage.setItem(_lastAppTabKey, JSON.stringify({
       id:String(id||""),
-      settingsTab:_settingsTab==="collection"?"collection":"compte",
+      ...section,
       at:Date.now()
     }));
   }catch(e){}
 }
 
 function _rememberAppSubState(){
-  try{
-    var raw=localStorage.getItem(_lastAppTabKey);
-    var data=raw?JSON.parse(raw):{};
-    if(!data || typeof data!=="object") data={};
-    data.id=data.id||(_navCurrent||"profil");
-    data.settingsTab=_settingsTab==="collection"?"collection":"compte";
-    data.at=Date.now();
-    localStorage.setItem(_lastAppTabKey, JSON.stringify(data));
-  }catch(e){}
+  if(_navCurrent==='profil' || _navCurrent==='database') _rememberAppTab(_navCurrent);
+}
+
+function _databaseSection(name){
+  return ['dashboard','comptes','demandes','themes','historiques'].includes(name) ? name : 'dashboard';
 }
 
 function _readLastAppTab(){
   var hash="";
   try{ hash=String(window.location.hash||"").replace(/^#/,"").trim(); }catch(e){}
-  if(hash && _canUseTabNow(hash)) return {id:hash, fromHash:true};
+  if(hash.startsWith('serments?')&&_canUseTabNow('serments')) return {id:'serments',oathHash:'#'+hash};
+  if(hash && _canUseTabNow(hash)){
+    // Deux onglets peuvent consulter simultanément des sous-rubriques différentes.
+    var same=history.state?.tab===hash;
+    return {id:hash, settingsTab:same?history.state.settingsTab:null,dbTab:same?history.state.dbTab:null};
+  }
   try{
     var raw=localStorage.getItem(_lastAppTabKey);
     var data=raw?JSON.parse(raw):null;
@@ -4121,17 +4283,21 @@ function _readLastAppTab(){
 function _restoreRememberedAppTab(saved){
   if(!saved || !_canUseTabNow(saved.id)) return false;
   var id=String(saved.id||"");
-  if(id==="profil"){
-    _settingsTab=saved.settingsTab==="collection"?"collection":"compte";
-    switchTab("profil",null,true);
-    renderProfil();
+  if(saved.oathHash){
+    switchTab('serments',null,true);
+    NPOathLinks.restore({hash:saved.oathHash});
     return true;
   }
+  if(id==="profil"){
+    _settingsTab=saved.settingsTab==="collection"?"collection":"compte";
+  }
+  if(id==="database") window._dbTab=_databaseSection(saved.dbTab);
   switchDropTab(id,null,_tabDropIdFor(id));
   return true;
 }
 
 function launchApp(){
+  if(window.npJournal) npJournal.startSession();
   document.body.setAttribute('data-np-authenticated', 'true');
   _themeSelection = null;
   applyTheme(getPreferredThemeForCurrentUser(), false);
@@ -4263,10 +4429,14 @@ initStorage(); }
   renderAllSerments("p-serments-c");
   renderSynopsis("p-synopsis-c");
   setTimeout(function(){ updateNotifBadge(); }, 500);
+  // La vue temporaire de démarrage ne doit pas créer une étape de navigation.
+  if(rememberedTab && rememberedTab.id!==_navCurrent) _restoreRememberedAppTab(rememberedTab);
   _tabMemorySuspended=false;
-  if(rememberedTab){
-    setTimeout(function(){ _restoreRememberedAppTab(rememberedTab); }, 0);
-  }
+  var same=history.state?.tab===_navCurrent;
+  var address=_navCurrent==='serments' && location.hash.startsWith('#serments?') ? location.hash : '#'+_navCurrent;
+  history.replaceState(same?history.state:{tab:_navCurrent},'',address);
+  _rememberAppTab(_navCurrent);
+  _updateBackBtn();
 }
 
 function updatePendingBadge(){
@@ -4342,7 +4512,8 @@ async function loadAuditLogAdmin(force){
 function openDatabaseInnerTab(tabKey){
   var next = tabKey || "dashboard";
   if(next === "audit") next = "historiques";
-  window._dbTab = next;
+  window._dbTab = _databaseSection(next);
+  _rememberAppSubState();
   renderDatabase();
   setTimeout(function(){
     if(typeof _focusOnScreen === 'function') _focusOnScreen('database','smooth');
@@ -4498,7 +4669,7 @@ function renderDatabase(){
 
   // --- Onglets internes ---
   if(_tab === "audit") _tab = window._dbTab = "historiques";
-  var tabs=[{k:"dashboard",l:"Vue d'ensemble"},{k:"comptes",l:"Comptes"},{k:"themes",l:"Thèmes"},{k:"historiques",l:"Log"}];
+  var tabs=[{k:"dashboard",l:"Vue d'ensemble"},{k:"comptes",l:"Comptes"},{k:"demandes",l:"Demandes"},{k:"themes",l:"Thèmes"},{k:"historiques",l:"Log"}];
   var html='<div class="warnbox" style="margin-bottom:16px;">⚠ Données confidentielles — Accès administrateur uniquement.</div>';
   html+='<div style="display:flex;gap:4px;margin-bottom:20px;border-bottom:1px solid var(--border2);padding-bottom:0;">';
   tabs.forEach(function(t){
@@ -4510,6 +4681,13 @@ function renderDatabase(){
   // ================================================================
   if(_tab==="dashboard"){
     html+='<div id="p-admin-dashboard-c"></div>';
+  }
+
+  else if(_tab==="demandes"){
+    html+='<section id="np-help-inbox" class="card"><h2 class="card-title">Invitations et accès</h2>'
+      +'<p>Réponds sur Discord. Les coordonnées sont déclaratives. Vérifie l’identité par un moyen déjà connu avant de modifier un accès. Les demandes expirent après 7 jours.</p>'
+      +'<button type="button" class="btn btn-sm" data-refresh><span>Actualiser</span></button>'
+      +'<p role="status"></p><div data-requests></div></section>';
   }
 
   // ================================================================
@@ -4682,6 +4860,14 @@ function renderDatabase(){
   }
 
   el.innerHTML=html;
+  if(_tab==="demandes"){
+    var inbox=ge('np-help-inbox');
+    if(window.renderAccessRequests) window.renderAccessRequests(inbox);
+    else {
+      inbox.querySelector('[role=status]').textContent='Chargement incomplet. Recharge la page pour consulter les demandes.';
+      inbox.querySelector('[data-refresh]').onclick=function(){location.reload();};
+    }
+  }
   if(_tab==="dashboard"){
     try{ renderStats("p-admin-dashboard-c"); }catch(e){ console.error("renderStats admin", e); }
     try{ if(typeof renderDashboardConsole==="function") renderDashboardConsole("p-admin-dashboard-c"); }catch(e){ console.error("renderDashboardConsole admin", e); }
@@ -4938,9 +5124,80 @@ function startAdminPoll(){
   },10000);
 }
 
-async function logout(){
+// A pending sign-out survives a reload. Only the opaque reference is retained,
+// never a user identifier or credential. The server verifies the active cookie.
+var pendingSignoutKey='np_signout_pending';
+function signoutStorage(){
+  // A full store may still allow reads. Prefer an existing marker, then a
+  // writable store. If neither works the boot path must skip automatic sign-in.
+  var stores=[];
+  try{ stores.push(localStorage); }catch(e){}
+  try{ stores.push(sessionStorage); }catch(e){}
+  for(var store of stores){
+    try{ if(store.getItem(pendingSignoutKey)) return store; }catch(e){}
+  }
+  for(var candidate of stores){
+    try{
+      candidate.setItem('np_signout_probe','1');
+      candidate.removeItem('np_signout_probe');
+      return candidate;
+    }catch(e){}
+  }
+  return null;
+}
+function pendingSignout(){
+  var store=signoutStorage();
+  return store && store.getItem(pendingSignoutKey);
+}
+function signoutLock(ref,waiting){
+  var dialog=ge('np-signout'), retry=ge('signout-retry');
+  dialog.oncancel=function(event){ event.preventDefault(); };
+  ge('signout-message').textContent=waiting
+    ? 'Déconnexion en cours…'
+    : 'Tes données ne sont plus affichées. Le serveur n’a pas confirmé la déconnexion. Vérifie ta connexion et réessaie avant de quitter cet appareil.';
+  retry.disabled=waiting;
+  retry.onclick=function(){ confirmSignout(ref); };
+  if(!dialog.open) dialog.showModal();
+  if(!waiting) retry.focus();
+}
+async function confirmSignout(ref){
+  signoutLock(ref,true);
+  var response;
+  try{
+    var signal=typeof AbortSignal!=='undefined' && AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined;
+    response=await _authCall({action:'logout',logoutRef:ref},{silent:true,signal:signal});
+  }catch(e){}
+  if(!response || !response.ok){ signoutLock(ref,false); return; }
+  var store=signoutStorage();
+  if(store && pendingSignout()===ref) store.removeItem(pendingSignoutKey);
+  // La session est bien fermée, même si le navigateur retarde le rechargement.
+  ge('np-signout').close();
+  window.__logoutBusy=false;
+  window._npLogoutRef=null;
+  window._npRemember=false;
+  if(response.sessionChanged){
+    // Another account signed in while this tab was offline. Stay on the public page.
+    initHomePage();
+    return;
+  }
+  setTimeout(function(){ window.location.reload(); }, 80);
+}
+window.addEventListener('storage',function(event){
+  if(event.key!==pendingSignoutKey) return;
+  if(event.newValue && event.newValue===window._npLogoutRef && CU) logout(false,true);
+  if(!event.newValue && ge('np-signout').open) window.location.reload();
+});
+async function logout(checkDrafts,otherTab){
   if(window.__logoutBusy) return;
+  if(checkDrafts && window.npJournal && npJournal.hasDraft() &&
+     !confirm('La déconnexion effacera les brouillons de journal de cet onglet. Se déconnecter quand même ?')) return;
+  if(window.npJournal) npJournal.clearSession();
   window.__logoutBusy = true;
+  var ref=window._npLogoutRef;
+  if(!otherTab){
+    try{ signoutStorage().setItem(pendingSignoutKey,ref); }catch(e){}
+  }
+  signoutLock(ref,true);
   _dbSessionGeneration++;
   _themeSelection = null;
   document.body.removeAttribute('data-np-authenticated');
@@ -4951,13 +5208,6 @@ async function logout(){
   if(window._offlineRetryInterval){ clearInterval(window._offlineRetryInterval); window._offlineRetryInterval=null; }
   _purgePrivateBrowserStorage();
   try{
-    try{
-      await _authCall({action:"logout"}, { silent:true });
-    }catch(e){}
-    try{
-      document.cookie = "np_session=; Max-Age=0; path=/; Secure; SameSite=Strict";
-      document.cookie = "np_session=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; Secure; SameSite=Strict";
-    }catch(e){}
     _clearSession();
     _purgePrivateBrowserStorage();
     _LEGACY_COMBAT_ARCHIVE_BUFFER = null;
@@ -4981,6 +5231,7 @@ async function logout(){
     if(_homeInterval){ clearInterval(_homeInterval); _homeInterval=null; }
     if(_pollInterval){ clearInterval(_pollInterval); _pollInterval=null; }
     CU=null;
+    _navCurrent=null;
     _closeAllNavDrops();
     var root=ge("app-root");
     if(root) root.className=root.className.replace(/\bis-(staff|admin|mj|designer|player)\b/g,"").trim();
@@ -4990,6 +5241,9 @@ async function logout(){
     if(badge) badge.style.display="none";
     if(typeof closeMobileDrawer === "function") try{ closeMobileDrawer(); }catch(e){}
     showScreen("s-home");
+    ge('login-recovery').hidden=true;
+    ge('login-form').hidden=false;
+    ge('login-retry').onclick=null;
     if(ge("login-id"))ge("login-id").value="";
     if(ge("login-pass"))ge("login-pass").value="";
     if(ge("err-login"))ge("err-login").textContent="";
@@ -5013,11 +5267,9 @@ async function logout(){
     if(hdrPro)  hdrPro.style.display  = "none";
     if(hdrSet)  hdrSet.style.display  = "none";
     try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
-    setTimeout(function(){
-      try{ window.location.reload(); }catch(e){}
-    }, 80);
   } finally {
-    window.__logoutBusy = false;
+    if(otherTab) signoutLock(ref,false);
+    else await confirmSignout(ref);
   }
 }
 
@@ -5101,22 +5353,41 @@ function deleteMyAccount(){
 
 
 
-var _navHistory = [];
 var _navCurrent = null;
 
 function _updateBackBtn(){
   var btn = ge("hdr-back");
-  if(btn) btn.style.display = _navHistory.length > 0 ? "inline-block" : "none";
+  if(btn) btn.style.display = history.state?.npDepth>0 ? "inline-block" : "none";
 }
 
 function historyBack(){
-  if(!_navHistory.length) return;
-  var prev = _navHistory.pop();
-  _navCurrent = prev;
-  // Trouver le bouton correspondant
-  var btn = document.querySelector("#main-tabs .nav-tab[onclick*=\"'"+prev+"'\"]");
-  switchTab(prev, btn, true); // true = ne pas push dans l'historique
-  _updateBackBtn();
+  if(history.state?.npDepth>0) history.back();
+}
+
+// Une seule pile pour les boutons du navigateur et le retour dans le Compagnon.
+// Ni champs de formulaire, ni contenu privé dans l'état de navigation.
+function _recordAppTab(id,replacing){
+  if(_tabMemorySuspended) return;
+  if(!replacing && _navCurrent && _navCurrent!==id){
+    if(_navCurrent==='serments') NPOathLinks.remember();
+    if(_navCurrent==='accueil'){
+      history.replaceState({...history.state,home:NPAurora.rememberHome()},'');
+    }
+    if(_navCurrent==='fiche') _rememberSheetPosition();
+    var previous=history.state;
+    var state={tab:id,npDepth:(previous?.npDepth||0)+1};
+    if(id!=='accueil'){
+      if(_navCurrent==='accueil') state.npHomeDistance=1;
+      else if(previous?.npHomeDistance) state.npHomeDistance=previous.npHomeDistance+1;
+    }
+    history.pushState(state,'','#'+id);
+  }else if(replacing && id==='serments' && location.hash.startsWith('#serments?')){
+    // NPOathLinks va appliquer la branche et la position de cette entrée.
+    return;
+  }else if(history.state?.tab!==id || location.hash!=='#'+id){
+    var depth=history.state?.npDepth||0;
+    history.replaceState({tab:id,npDepth:depth},'','#'+id);
+  }
 }
 
 var TAB_POPUP_IDS=['synopsis','serments','bestiaire','bestiaire-admin','serments-admin','combat','reglement','profil','fiche','joueurs','combat-mj','apparitions','panel-mj','evenements','carte','database','premiers-pas','archives'];
@@ -5149,6 +5420,10 @@ function _closeActiveTabPopup(targetId){
   if(!_activePopupTab) return;
   var target=targetId||_popupReturnTab||'accueil';
   if(!target || _isTabPopup(target) || target===_activePopupTab) target='accueil';
+  if(target==='accueil' && history.state?.npHomeDistance>0){
+    history.go(-history.state.npHomeDistance);
+    return;
+  }
   switchTab(target, null, true);
 }
 function _applyTabPopupState(id, prevId){
@@ -5186,6 +5461,7 @@ if(!window.__npPopupEscBound){
   document.addEventListener('keydown', function(e){
     if(e.key!=='Escape') return;
     if(document.body.classList.contains('cmdk-open')||ge('burger-btn')?.getAttribute('aria-expanded')==='true') return;
+    if(_notifPanelOpen){e.preventDefault();closeNotifPanel(true);return;}
     if(_openDrop){var trigger=ge(_openDrop+'-btn');_closeAllNavDrops();if(trigger) trigger.focus();return;}
     var openModalEl=document.querySelector('.moverlay.open');
     if(openModalEl){ closeModal(openModalEl.id); return; }
@@ -5224,23 +5500,15 @@ function switchTab(id, btn, _isBack){
   // ── FIN GUARDS ───────────────────────────────────────────
   if(id !== 'profil' && _themeSelection && _themeSelection.previewId) cancelThemePreview(true);
 
-  // Pousser dans l'historique (sauf si c'est un retour arrière)
-  if(!_isBack && _navCurrent && _navCurrent !== id){
-    _navHistory.push(_navCurrent);
-    if(_navHistory.length > 20) _navHistory.shift();
+  _recordAppTab(id,_isBack);
+  if(_isBack && history.state?.tab===id){
+    if(id==='profil') _settingsTab=history.state.settingsTab==='collection'?'collection':'compte';
+    if(id==='database') window._dbTab=_databaseSection(history.state.dbTab);
   }
   _navCurrent = id;
+  document.title=_runtimeViewLabel(id)+" — Nuages Polaires";
   _rememberAppTab(id);
   _updateBackBtn();
-
-  // Mettre à jour l'URL pour le bouton retour du navigateur
-  if(history.pushState&&!_isBack){
-    history.pushState({tab:id}, "", "#"+id);
-  } else if(_isBack&&history.replaceState&&window.location.hash!=="#"+id){
-    // Une fermeture via l'interface doit aussi actualiser l'adresse.
-    // Un vrai popstate possède déjà l'adresse correcte et reste inchangé.
-    history.replaceState({tab:id}, "", "#"+id);
-  }
 
   var prevActiveEl=document.querySelector('.tab-content.active');
   var prevActiveId=prevActiveEl?prevActiveEl.id:null;
@@ -5263,9 +5531,11 @@ function switchTab(id, btn, _isBack){
     el.style.display="";
   }
   _applyTabPopupState(id, prevActiveId);
+  NPAurora.sheetNavigation();
   if(btn) btn.classList.add("active");
   // Re-render au besoin si le contenu est vide
   if(id==="accueil"){ renderAccueil("p-accueil-c"); }
+  if(id==="profil") renderProfil();
   if(id==="premiers-pas"&&typeof renderFirstSteps==='function') renderFirstSteps('p-first-steps-c');
   if(id==="archives"&&typeof renderAdventureArchives==='function') renderAdventureArchives('p-archives-c');
   if(id==="synopsis"){
@@ -5301,7 +5571,12 @@ function switchTab(id, btn, _isBack){
       if(!CU.pid&&_ownPid) CU.pid=_ownPid;
     }
     renderView();
-    setTimeout(function(){ try{ renderView(); }catch(e){} }, 30);
+    var savedSheet=(_isBack||_tabMemorySuspended) && history.state?.tab==='fiche' && history.state.sheet;
+    setTimeout(function(){
+      if(_navCurrent!=='fiche' || !CU) return;
+      renderView();
+      if(savedSheet) _restoreSheetPosition(savedSheet);
+    },30);
   }
   if(id==="database"){ if(!window._dbTab) window._dbTab="dashboard"; if(window._dbTab==="audit"){ loadAuditLogAdmin(false).then(function(){ renderDatabase(); }); } else { renderDatabase(); } }
   if(id==="combat-mj"){
@@ -5326,30 +5601,38 @@ function switchTab(id, btn, _isBack){
       if(isAdminRole(CU)){ renderMJList(); renderPendingAccounts(); updatePendingBadge(); }
     });
   }
-  setTimeout(function(){ _focusOnScreen(el || ge(id), _isBack ? 'auto' : 'smooth'); }, 24);
+  if(el && !el.querySelector('h1,[role="heading"][aria-level="1"]')){
+    var title=document.createElement('h1');
+    title.className='sr-only';
+    title.textContent=_runtimeViewLabel(id);
+    el.prepend(title);
+  }
+  setTimeout(function(){
+    if(_navCurrent!==id || savedSheet || (id==='serments' && (location.hash.startsWith('#serments?') || history.state?.oath))) return;
+    if(_isBack && id==='accueil' && history.state?.home){
+      NPAurora.restoreHome(history.state.home);
+      return;
+    }
+    _focusOnScreen(el || ge(id), _isBack ? 'auto' : 'smooth');
+  }, 24);
 }
 
-// Bouton retour du navigateur
+// Le lien initial est déjà lu dans launchApp. La fin du chargement des
+// illustrations ne doit jamais rouvrir une page que le joueur vient de quitter.
 window.addEventListener("popstate", function(e){
-  if(CU&&e.state&&e.state.tab){
-    // L’historique peut encore viser un onglet retiré depuis la dernière visite.
-    var id=_canUseTabNow(e.state.tab) ? e.state.tab : "accueil";
-    var btn=document.querySelector("#main-tabs .nav-tab[onclick*=\"'"+id+"'\"]");
-    switchTab(id, btn, true);
-  }
+  if(!CU || !ge('s-app')?.classList.contains('active')) return;
+  if(window.NPModal?.navigation(e)) return;
+  if(_notifPanelOpen) closeNotifPanel();
+  if(ge('mobile-drawer') && !ge('mobile-drawer').inert) closeMobileDrawer();
+  if(ge('cmdk')?.classList.contains('open')) closeCommandPalette();
+  _closeAllNavDrops();
+  var hash=location.hash;
+  var oath=hash.startsWith('#serments?');
+  var requested=oath?'serments':(e.state?.tab || hash.slice(1));
+  var id=_canUseTabNow(requested) ? requested : "accueil";
+  switchTab(id,null,true);
+  if(id==='serments' && (oath || e.state?.oath)) NPOathLinks.restore(e.state?.oath||{hash:hash});
 });
-// Gérer l'hash initial (URL directe vers onglet)
-(function(){
-  var hash=window.location.hash.replace("#","");
-  if(hash){
-    // Attendre que l'app soit chargée
-    window.addEventListener("load",function(){
-      // L'auto-connexion restaure l'onglet après validation de la session.
-      // Ne pas écraser son adresse par l'accueil avant sa résolution.
-      if(CU&&hash&&ge(hash)&&_canUseTabNow(hash)) switchTab(hash,null,true);
-    });
-  }
-})();
 
 // ==========================================
 // RENDER VIEW (la fiche du joueur courant CU.pid)
@@ -5394,9 +5677,41 @@ async function _refreshPrivateCaches(){
   return _dbCache;
 }
 
+// Uniquement les repères publics de la fiche. Le texte du journal et les
+// informations du personnage ne sont jamais inscrits dans l'historique.
+function _sheetChapter(id){
+  if(!['np-sheet-equipment','np-sheet-inventory','np-sheet-stories','np-sheet-resources','np-sheet-oath'].includes(id)) return null;
+  var section=ge(id);
+  return section && ge('fiche').contains(section) ? section : null;
+}
+function _rememberSheetPosition(){
+  if(history.state?.tab!=='fiche') return;
+  var sheet=ge('fiche');
+  var chapters=sheet.querySelectorAll('#np-sheet-resources,.np-sheet-chapter,#np-sheet-inventory');
+  var current=Array.from(chapters).find(function(element){
+    var rect=element.getBoundingClientRect();
+    return rect.top<=innerHeight*.45 && rect.bottom>innerHeight*.25;
+  });
+  var position={y:scrollY,panel:sheet.scrollTop,width:innerWidth,chapter:current?.id};
+  history.replaceState({...history.state,sheet:position},'');
+}
+function _restoreSheetPosition(position){
+  var section=_sheetChapter(position.chapter);
+  if(section) section.focus({preventScroll:true});
+  if(section && (!Number.isFinite(position.y) || position.width!==innerWidth)){
+    section.scrollIntoView({block:'start',behavior:'instant'});
+  }else if(Number.isFinite(position.y)){
+    ge('fiche').scrollTop=position.panel||0;
+    window.scrollTo({top:position.y,behavior:'instant'});
+  }
+  NPAurora.sheetNavigation();
+}
 function scrollFicheSection(id){
   var section=ge(id),fiche=ge('fiche');
   if(!section||!fiche||!fiche.classList.contains('active')||!fiche.contains(section)) return;
+  if(history.state?.tab==='fiche' && _sheetChapter(id)){
+    history.replaceState({...history.state,sheet:{chapter:id}},'');
+  }
   section.focus({preventScroll:true});
   section.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
 }
@@ -5507,10 +5822,7 @@ function renderJournalFiche(p){
   var journal=p.journal||"";
 
   if(canEdit){
-    // Zone éditable
-    contentEl.innerHTML='<textarea id="journal-fiche-text" style="width:100%;min-height:180px;background:var(--bg4);border:1px solid var(--border2);color:var(--text);font-family:var(--fb);font-size:14px;line-height:1.8;padding:14px;resize:vertical;outline:none;transition:border-color .2s;" onfocus="this.style.borderColor=\'var(--glacier-dim)\'" onblur="this.style.borderColor=\'var(--border2)\'" placeholder="Notes personnelles, lore, secrets…">'+escHtml(journal)+'</textarea>'
-      +'<p style="font-size:11px;color:var(--faint);font-style:italic;margin-top:6px;">'+(isAdmin&&!isOwner?'Vous lisez le journal de '+esc(p.name)+' en tant qu\'Admin.':'Visible par toi, les maîtres du jeu et les administrateurs.')+'</p>';
-    if(btnsEl) btnsEl.innerHTML='<button class="btn btn-sm btn-grn" onclick="saveJournalFiche(\''+jsesc(p.id)+'\')"><span>Sauvegarder</span></button>';
+    npJournal.render(p, contentEl, btnsEl, isOwner);
   } else {
     // Lecture seule pour MJ
     contentEl.innerHTML=journal
@@ -5522,11 +5834,7 @@ function renderJournalFiche(p){
 }
 
 async function saveJournalFiche(pid){
-  var txt=ge('journal-fiche-text'); if(!txt) return;
-  try{
-    await _savePlayerPatch(pid, {journal:txt.value});
-    notif('Journal sauvegardé.', 'ok');
-  }catch(e){ notif('Journal non enregistré : '+e.message, 'err'); }
+  return npJournal.save(pid);
 }
 
 function renderCombatHistFiche(p){
@@ -5619,9 +5927,23 @@ function renderInv(p){
       return'<div class="isec"><div class="iset">'+cat+'</div><div class="igrd">'+it.map(function(i){return'<div class="iitm '+gc(i.name)+'"><div class="iiname">'+i.name+'</div><div class="iitype">'+i.category+'</div><div class="iiqty">×'+i.qty+'</div></div>';}).join("")+'</div></div>';
     }).join("");
   }
-  var sel=ge("p-csel");sel.innerHTML='<option value="">— Choisir —</option>';
+  var sel=ge("p-csel"), note=ge("p-cnote"), error=ge("p-cerr");
+  var samePlayer=sel.dataset.pid===String(p.id);
+  var selected=samePlayer?sel.value:'';
+  sel.dataset.pid=String(p.id);
+  if(!samePlayer) note.value='';
+  sel.innerHTML='<option value="">— Choisir —</option>';
   inv.filter(function(i){return i.qty>0;}).forEach(function(i){sel.innerHTML+='<option value="'+escAttr(i.id)+'">'+i.name+' (×'+i.qty+')</option>';});
+  if(vis.some(function(item){return String(item.id)===selected;})) sel.value=selected;
+  error.textContent='';
+  error.setAttribute('role','status');
+  sel.onchange=note.oninput=function(){
+    if(sel.value && note.value.trim().length<=2000) error.textContent='';
+  };
   _refreshOwnPlayerActionControls();
+  renderInventoryHistory(p);
+}
+function renderInventoryHistory(p){
   var canDelHist=can("manage_players");
   var allHist=[...(p.history||[])].reverse();
   // Construire les filtres disponibles selon les types présents
@@ -5649,7 +5971,7 @@ function renderInv(p){
     filterEl.innerHTML=presentTypes.map(function(t){
       var td=HIST_TYPES[t];
       var isActive=activeFilter===t;
-      return '<button onclick="setHistFilter(\''+jsesc(p.id)+'\',\''+jsesc(t)+'\')" style="font-family:var(--fd);font-size:8px;letter-spacing:1px;padding:3px 8px;background:'+(isActive?'rgba(126,184,212,.15)':'var(--bg3)')+';border:1px solid '+(isActive?'var(--glacier)':'var(--border2)')+';color:'+(isActive?'var(--glacier)':'var(--faint)')+';cursor:pointer;transition:all .15s;">'+(td.icon?td.icon+' ':'')+td.label+'</button>';
+      return '<button type="button" aria-pressed="'+isActive+'" onclick="setHistFilter(\''+jsesc(p.id)+'\',\''+jsesc(t)+'\')" style="font-family:var(--fd);font-size:8px;letter-spacing:1px;padding:3px 8px;background:'+(isActive?'rgba(126,184,212,.15)':'var(--bg3)')+';border:1px solid '+(isActive?'var(--glacier)':'var(--border2)')+';color:'+(isActive?'var(--glacier)':'var(--faint)')+';cursor:pointer;transition:color .15s,background-color .15s;">'+(td.icon?td.icon+' ':'')+td.label+'</button>';
     }).join("");
     var filterType=activeFilter==="all"?null:activeFilter;
     var hist=filterType?allHist.filter(function(h){return (h.type||"add")===filterType;}):allHist;
@@ -5683,7 +6005,9 @@ function setHistFilter(pid,type){
   var filterEl=ge("p-hist-filters");
   if(filterEl) filterEl.dataset.active=type;
   var p=gpid(pid); if(!p) return;
-  renderInv(p);
+  renderInventoryHistory(p);
+  var selected=filterEl&&filterEl.querySelector('[aria-pressed=true]');
+  if(selected) selected.focus({preventScroll:true});
 }
 
 async function delHistEntry(pid,idx){
@@ -5699,6 +6023,14 @@ async function delHistEntry(pid,idx){
 
 // Dedicated own-player actions only update the cache after server confirmation.
 var _OWN_PLAYER_ACTIONS=Object.create(null);
+// Only the revision and player identity survive a failed attempt in this tab.
+// Keep them separate from the queue: a journal save can refresh that queue too.
+var _OWN_ACTION_RECHECK=Object.create(null);
+function _ownActionFeedbackVisible(){
+  return Object.values(_OWN_PLAYER_ACTIONS).some(function(action){
+    return action.generation===_dbSessionGeneration && action.recoverable;
+  });
+}
 function _ownPlayerActionBusy(key){
   return !!(_OWN_PLAYER_ACTIONS[key] && _OWN_PLAYER_ACTIONS[key].generation===_dbSessionGeneration);
 }
@@ -5718,16 +6050,108 @@ function _refreshOwnPlayerActionControls(){
   }
   ['p-csel','p-cnote'].forEach(function(id){ var field=ge(id); if(field) field.disabled=!ownView||consumeBusy; });
 }
+async function _recheckOwnPlayerAction(key,payload,operation,previous){
+  var queued=_DB_WRITE_QUEUE[key], version=_dbVersions[key];
+  if(queued && !queued._failed) throw new Error('Une sauvegarde est en cours.');
+  // Read into a detached snapshot. Do not clear the failed write or publish
+  // its replacement if this response has crossed another session or revision.
+  var response=await _jsonPost('/.netlify/functions/db',{action:'get',key:key},{silent:true,recheck:true});
+  _assertDbSessionGeneration(operation.generation);
+  if(!CU || String(CU.pid)!==operation.pid) throw _dbSessionChangedError();
+  if(!response || response.status!==200 || response.key!==key || !response.version ||
+     !Array.isArray(response.value) || _DB_WRITE_QUEUE[key]!==queued || _dbVersions[key]!==version){
+    throw new Error('Actualisation impossible.');
+  }
+  var fresh=_normalizeDbValueForKey(key,response.value);
+  if(key==='players'){
+    var player=fresh.find(function(p){return String(p.id)===operation.pid;});
+    if(!player) throw new Error('Personnage indisponible.');
+    if(payload.action==='dismiss_notifications'){
+      var known=new Set((gpid(operation.pid).history||[]).map(function(entry){return entry.ts;}));
+    }else{
+      var oldItem=(gpid(operation.pid).inventory||[]).find(function(item){return String(item.id)===String(payload.itemId);});
+      var item=(player.inventory||[]).find(function(entry){return String(entry.id)===String(payload.itemId);});
+    }
+  }else{
+    var eventMatch=function(entry){return String(entry.id)===String(payload.eventId);};
+    var oldEvent=getEvents().find(eventMatch);
+  }
+  _dbCache[key]=fresh;
+  _rememberDbVersions({[key]:response.version});
+  _dbOffline=false;
+  operation.version=response.version;
+  if(payload.action==='dismiss_notifications'){
+    var pending=(player.history||[]).filter(function(n){return !(player.notifDeleted||[]).includes(n.ts);});
+    if(!pending.length || (!payload.all && !pending.some(function(n){return n.ts===payload.timestamp;}))) return 'saved';
+    // Quelqu'un a ajouté une notification depuis « Tout effacer ». La montrer
+    // avant de permettre une nouvelle demande explicite sur cette liste.
+    if(payload.all && pending.some(function(n){return !known.has(n.ts);})){
+      updateNotifBadge();
+      if(_notifPanelOpen) renderNotifPanel();
+      notif('De nouvelles notifications sont arrivées. Vérifie la liste avant de tout effacer.','warn');
+      return 'review';
+    }
+    return 'retry';
+  }
+  if(key==='players'){
+    // No idempotency token exists for consumption. Even equal quantities can
+    // hide a prior debit followed by a restock. Never replay an uncertain write
+    // against a different revision without a fresh, explicit selection.
+    var uncertain=previous && !previous.refused && previous.version!==response.version;
+    if(uncertain || !item || !oldItem || item.qty!==oldItem.qty || item.name!==oldItem.name){
+      var message='L’inventaire a changé. Vérifie l’historique avant de choisir à nouveau un objet.';
+      if(String(getViewPid())===operation.pid){
+        renderInv(player);
+        ge('p-csel').value='';
+        ge('p-cerr').textContent=message;
+        operation.reviewSelection=true;
+      }
+      updateNotifBadge();
+      notif(ge('p-cerr')?.getClientRects().length && item ?
+        'Stock vérifié. '+item.name+' ×'+item.qty : message,'warn');
+      return 'review';
+    }
+  }else{
+    var event=getEvents().find(eventMatch);
+    if(event && event.inscrits.includes(gpid(operation.pid).name)===payload.participating) return 'saved';
+    if(!event || event.hidden || !oldEvent || event.date!==oldEvent.date || event.nom!==oldEvent.nom ||
+       !event.date || event.date<Date.now() || (payload.participating && event.max>0 && event.inscrits.length>=event.max)){
+      renderEvents('p-events-c');
+      notif('Le rendez-vous a changé. Vérifie les informations dans l’agenda.','warn');
+      return 'review';
+    }
+  }
+  return 'retry';
+}
 async function _runOwnPlayerMutation(key,payload,lockKey,onSaved){
   if(!CU||!CU.pid||!gpid(CU.pid)){
     notif(CU?'Ton compte doit être lié à un personnage pour effectuer cette action.':'Connecte-toi pour effectuer cette action.','err');
     return false;
   }
   if(_ownPlayerActionBusy(lockKey)) return false;
-  var operation={generation:_dbSessionGeneration,pid:String(CU.pid)};
+  var operation={generation:_dbSessionGeneration,pid:String(CU.pid),version:_dbVersions[key]};
+  var recoverable=['consume_own_item','set_event_participation','dismiss_notifications'].includes(payload.action);
+  operation.recoverable=recoverable;
+  // Notifications et inventaire partagent la révision du personnage, mais
+  // vérifier une alerte ne confirme jamais le débit d'un objet.
+  var checkKey=payload.action==='dismiss_notifications'?'notifications':key;
+  var previous=_OWN_ACTION_RECHECK[checkKey];
+  if(previous && (previous.generation!==operation.generation || previous.pid!==operation.pid)) previous=null;
   _OWN_PLAYER_ACTIONS[lockKey]=operation;
   _refreshOwnPlayerActionControls();
   try{
+    if(recoverable && (previous || _dbOffline || _DB_WRITE_QUEUE[key]?._failed)){
+      var result=await _recheckOwnPlayerAction(key,payload,operation,previous);
+      _assertDbSessionGeneration(operation.generation);
+      if(_OWN_ACTION_RECHECK[checkKey]===previous) delete _OWN_ACTION_RECHECK[checkKey];
+      if(result==='review') return false;
+      if(result==='saved'){
+        if(onSaved) onSaved();
+        return true;
+      }
+      if(_DB_WRITE_QUEUE[key] || _dbVersions[key]!==operation.version) throw new Error('Les données ont changé.');
+      previous=null;
+    }
     var response=await _enqueueDbMutation(key,payload);
     _assertDbSessionGeneration(operation.generation);
     if(!CU||String(CU.pid)!==operation.pid) throw _dbSessionChangedError();
@@ -5744,11 +6168,27 @@ async function _runOwnPlayerMutation(key,payload,lockKey,onSaved){
     if(onSaved) onSaved(response);
     return true;
   }catch(error){
-    if(operation.generation===_dbSessionGeneration && !window.__logoutBusy) notif('Modification non enregistrée : '+error.message,'err');
+    if(operation.generation===_dbSessionGeneration && !window.__logoutBusy){
+      var message='Modification non enregistrée : '+error.message;
+      if(recoverable && !error._ownActionRejected){
+        operation.refused=error.code==='VERSION_CONFLICT';
+        _OWN_ACTION_RECHECK[checkKey]=previous || operation;
+        message=operation.refused ? 'Les données ont changé. Réessaie pour vérifier la dernière version.' :
+          'Action non confirmée. Réessaie dès que la connexion est rétablie.';
+      }
+      if(payload.action==='consume_own_item' && String(getViewPid())===operation.pid) ge('p-cerr').textContent=message;
+      notif(message,'err');
+    }
     return false;
   }finally{
     if(_OWN_PLAYER_ACTIONS[lockKey]===operation) delete _OWN_PLAYER_ACTIONS[lockKey];
-    if(operation.generation===_dbSessionGeneration && !window.__logoutBusy) _refreshOwnPlayerActionControls();
+    if(operation.generation===_dbSessionGeneration && !window.__logoutBusy){
+      _refreshOwnPlayerActionControls();
+      if(operation.reviewSelection && ge('p-csel')?.getClientRects().length){
+        ge('p-csel').focus({preventScroll:true});
+        ge('p-csel').closest('.card').scrollIntoView({block:'center',behavior:'instant'});
+      }
+    }
   }
 }
 async function playerConsume(){
@@ -5758,7 +6198,7 @@ async function playerConsume(){
   if(_ownPlayerActionBusy('consume')) return false;
   var select=ge('p-csel'), noteField=ge('p-cnote'), errorField=ge('p-cerr');
   var id=select.value, note=noteField.value.trim(), draft=noteField.value;
-  if(!id){errorField.textContent='Choisis un item.';return false;}
+  if(!id){errorField.textContent='Choisis un objet.';return false;}
   if(note.length>2000){errorField.textContent='La note ne doit pas dépasser 2 000 caractères.';return false;}
   var item=(p.inventory||[]).find(function(i){return String(i.id)===String(id);});
   if(!item||item.qty<=0){errorField.textContent='Item indisponible.';return false;}
@@ -5767,6 +6207,7 @@ async function playerConsume(){
     // A navigation during the request must not replace the profile now being read.
     if(String(getViewPid())===String(p.id)){
       if(noteField.value===draft) noteField.value='';
+      if(select.value===id) select.value='';
       renderInv(gpid(p.id));
     }
     updateNotifBadge();
@@ -5850,7 +6291,7 @@ function renderAllSerments(tid){
   var html='<div class="serm-shell">';
   html+='<section class="serm-rarity-guide">';
   html+='<div class="serm-rarity-copy">';
-  html+='<span>Rangs et progression des serments</span>';
+  html+='<span role="heading" aria-level="1">Rangs et progression des serments</span>';
   html+='<p>Les capacités se renforcent avec le niveau du personnage et son expérience commune. Les Serments du départ sont <strong>Basiques</strong>. Leur première évolution forme les <strong>Aguerris</strong>, actuellement gardés hors vitrine le temps d’être retravaillés. Plus loin, certains chemins deviennent <strong>Émérites</strong>, tandis que les voies <strong>Singulières</strong> peuvent tendre vers le <strong>Transcendé</strong> ou le <strong>Corrompu</strong>.</p>';
   html+='</div>';
   html+='</section>';
@@ -5868,6 +6309,7 @@ function renderAllSerments(tid){
   });
   html+='</div></div>';
   html+='</div>';
+  html+='<div class="serm-results"><span id="serm-count" role="status"></span> <button type="button" class="btn btn-sm btn-out" id="serm-reset" onclick="NPOathLinks.reset()" hidden>Réinitialiser les filtres</button></div>';
   html+='<div id="serments-grid" class="serm-grid">';
   Object.keys(all).forEach(function(nom){
     if(!isSermVisibleInLibrary(nom,all[nom])) return;
@@ -5876,6 +6318,7 @@ function renderAllSerments(tid){
   html+='</div>';
   html+='</div>';
   el.innerHTML=html;
+  NPOathLinks.mount(el);
 }
 
 function _refreshSermentViews(){
@@ -6224,12 +6667,13 @@ function renderSermCard(nom,s){
     branches.forEach(function(br,bi){
       var col=STYLE_COLORS[br.style]||"var(--glacier)";
       var pals=br.paliers||[];
-      h+='<details class="serm-branch">';
+      h+='<details class="serm-branch" data-branch="'+escAttr(br.nom)+'">';
       // En-tête branche
       h+='<summary class="serm-branch-head">';
       h+='<span class="serm-branch-title">'+esc(br.nom)+'</span>';
       h+='<span class="serm-branch-style" style="border-color:'+col+';color:'+col+';">'+esc(br.style)+'</span>';
       h+='</summary>';
+      h+='<button type="button" class="btn btn-sm btn-out" data-copy-branch>Copier le lien</button>';
       // Description physique de la capacité (staff/lore visuel)
       if(br.descPhys) h+='<p class="serm-branch-phys">'+esc(br.descPhys)+'</p>';
       // Description narrative joueur
@@ -6287,11 +6731,20 @@ function filterSermentLevel(level,btn){
   applySermentFilters();
 }
 function applySermentFilters(){
+  var visible=0;
   document.querySelectorAll("#serments-grid .scrd").forEach(function(card){
     var cardCat=card.getAttribute("data-cat")||"";
     var cardLevel=card.getAttribute("data-level")||"";
     var show=(!_sermFilter||cardCat===_sermFilter)&&(!_sermLevelFilter||cardLevel===_sermLevelFilter);
     card.style.display=show?"block":"none";
+    if(show) visible++;
+  });
+  var count=ge('serm-count');
+  if(count) count.textContent=visible===0?'Aucun Serment pour ces filtres.':visible+' Serment'+(visible>1?'s':'');
+  var reset=ge('serm-reset');
+  if(reset) reset.hidden=!!visible;
+  document.querySelectorAll('.serm-filter .btn').forEach(function(b){
+    b.setAttribute('aria-pressed',String(b.classList.contains('active')));
   });
 }
 
@@ -7867,9 +8320,9 @@ function renderAccueil(tid){
     var etype=EV_TYPES&&EV_TYPES[prochainEvent.type]?EV_TYPES[prochainEvent.type]:{icon:"☁",col:"var(--glacier)",label:"Événement"};
     var evDate=new Date(prochainEvent.date);
     var evDateStr=evDate.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
-    var diff=Math.ceil((prochainEvent.date-Date.now())/(1000*60*60*24));
+    var dayLabel=NPAurora.eventDay(evDate);
     h+='<div class="np-event-feature"><div class="np-event-calendar" aria-hidden="true"><span>'+evDate.toLocaleDateString('fr-FR',{month:'short'})+'</span><strong>'+evDate.getDate()+'</strong><span>'+evDate.getFullYear()+'</span></div>';
-    h+='<div class="np-event-copy"><p class="np-eyebrow">'+esc(etype.label)+' <span aria-hidden="true">·</span> Dans '+diff+' jour'+(diff>1?'s':'')+'</p>';
+    h+='<div class="np-event-copy"><p class="np-eyebrow">'+esc(etype.label)+(dayLabel?' <span aria-hidden="true">·</span> '+dayLabel:'')+'</p>';
     h+='<h3>'+esc(prochainEvent.nom)+'</h3><p class="np-event-date">'+esc(evDateStr)+' à '+evDate.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'</p>';
     if(prochainEvent.desc) h+='<p class="np-event-description">'+esc(prochainEvent.desc.substring(0,180))+(prochainEvent.desc.length>180?'…':'')+'</p>';
     h+='<button class="btn np-quiet-button" onclick="switchDropTab(\'evenements\',null,\'\')"><span>Voir les événements</span><span aria-hidden="true">↗</span></button></div></div>';
@@ -7966,329 +8419,6 @@ function renderSynopsis(tid){
   h+='</article>';
   h+='</div>';
   el.innerHTML=h;
-}
-
-function renderRegles(tid){
-  var h='<div class="premium-doc premium-doc-rules">';
-
-  // ── PRÉAMBULE ──
-  h+='<div class="rsec">';
-  h+='<div style="font-family:var(--fd);font-size:8px;letter-spacing:4px;color:var(--glacier);margin-bottom:8px;">NUAGES POLAIRES ☁️</div>';
-  h+='<h2>Règlement Officiel du Serveur</h2>';
-  h+='<div class="quote">« Nul ne choisit son Serment. C\'est le Serment qui reconnaît son porteur. »</div>';
-  h+='<div class="hlbox" style="margin-bottom:20px;"><strong>Ce document constitue la référence absolue pour tout membre du serveur Nuages Polaires.</strong> Il est mis à jour par l\'équipe staff. Toute modification fait l\'objet d\'une annonce officielle. L\'ignorance des règles ne constitue pas une excuse recevable.</div>';
-  h+='<p>Nuages Polaires est un serveur de roleplay textuel sur Discord, construit autour d\'un univers original post-apocalyptique. L\'humanité a été projetée dans un futur lointain par le Dimenséa, une relique aux pouvoirs dimensionnels. Ceux qui ont survécu portent en eux une marque — un Serment — qui leur confère des capacités de combat uniques et évolutives.</p>';
-  h+='<p>Ce serveur est un espace de création collaborative. Il n\'existe que par l\'investissement de ses membres. Il repose sur deux piliers fondamentaux : le respect humain hors jeu, et la cohérence narrative en jeu.</p>';
-  h+='<p><strong>En rejoignant Nuages Polaires, vous acceptez l\'intégralité de ce règlement sans réserve.</strong></p>';
-  h+='</div>';
-
-  // ── PARTIE I — HRP ──
-  h+='<div class="rsec">';
-  h+='<h2>Partie I — Règlement Hors-Roleplay (HRP)</h2>';
-  h+='<p>Les règles HRP s\'appliquent à tous les salons du serveur. Elles encadrent vos interactions en tant que personnes réelles, indépendamment de vos personnages.</p>';
-
-  h+='<h3>I.1 — Respect mutuel et bienveillance</h3>';
-  h+='<p>Le respect est la condition première de tout le reste. Sans lui, aucune communauté créative ne peut exister.</p>';
-  h+='<ul>';
-  h+='<li>Tout comportement irrespectueux, moquerie, humiliation publique ou harcèlement envers un membre — public ou en message privé — est strictement interdit.</li>';
-  h+='<li>Les insultes, attaques personnelles, discours haineux fondés sur l\'origine, le genre, la sexualité, la religion, le handicap ou tout autre critère discriminatoire sont prohibés et entraînent une sanction immédiate.</li>';
-  h+='<li>Les désaccords se règlent calmement, en ouvrant un ticket si un membre du staff doit être impliqué. Aucun conflit ne se règle dans les salons publics.</li>';
-  h+='<li>La pression sociale ou l\'intimidation pour forcer un membre à agir contre sa volonté est traitée comme du harcèlement.</li>';
-  h+='</ul>';
-  h+='<div class="hlbox"><strong>Bonne foi attendue :</strong> Nuages Polaires est une communauté fondée sur la confiance. Nous supposons la bonne foi par défaut. Un comportement récidiviste ou délibérément nuisible sera toutefois traité comme tel.</div>';
-
-  h+='<h3>I.2 — Confidentialité et vie privée</h3>';
-  h+='<ul>';
-  h+='<li>Il est interdit de divulguer des informations personnelles d\'un autre membre (nom, photo, localisation, données sensibles) sans son consentement explicite.</li>';
-  h+='<li>Les captures d\'écran de messages privés ne peuvent être partagées qu\'avec l\'accord de la personne concernée, sauf signalement légitime au staff.</li>';
-  h+='<li>Ne partagez pas vos propres informations sensibles publiquement — le staff ne vous le demandera jamais.</li>';
-  h+='</ul>';
-
-  h+='<h3>I.3 — Langue et communication</h3>';
-  h+='<ul>';
-  h+='<li>Le français est la langue officielle du serveur, dans tous les salons sans exception.</li>';
-  h+='<li>Un niveau de langage correct est attendu. Les abréviations excessives qui nuisent à la compréhension sont à éviter dans les échanges sérieux.</li>';
-  h+='<li>L\'argot et le langage informel sont tolérés dans les salons de discussion libre, mais restent soumis aux règles de respect.</li>';
-  h+='</ul>';
-
-  h+='<h3>I.4 — Contenus interdits</h3>';
-  h+='<p>Sont strictement interdits dans tous les salons du serveur :</p>';
-  h+='<ul>';
-  h+='<li>Tout contenu NSFW : images, textes, liens à caractère sexuel, violent ou gore.</li>';
-  h+='<li>Tout contenu à caractère politique ou religieux militant, susceptible de diviser ou d\'offenser.</li>';
-  h+='<li>La désinformation, les rumeurs non vérifiées présentées comme des faits, et la manipulation de l\'opinion publique interne.</li>';
-  h+='<li>Les contenus illégaux de toute nature (piratage, logiciels malveillants, contenus protégés sans droits, etc.).</li>';
-  h+='</ul>';
-  h+='<div class="warnbox"><strong>Zéro tolérance :</strong> Tout contenu relevant de la pédopornographie, de l\'apologie de la violence réelle ou du terrorisme entraîne un bannissement immédiat et définitif, sans avertissement préalable.</div>';
-
-  h+='<h3>I.5 — Publicité et autopromotion</h3>';
-  h+='<ul>';
-  h+='<li>Toute forme de publicité pour d\'autres serveurs, projets, streams ou contenus personnels est interdite sans accord préalable du staff.</li>';
-  h+='<li>Les demandes de partenariat se font exclusivement via l\'ouverture d\'un ticket partenariat.</li>';
-  h+='<li>Le spam (messages répétitifs, flooding, messages vides de sens) est interdit dans tous les salons.</li>';
-  h+='</ul>';
-
-  h+='<h3>I.6 — Intégrité du serveur</h3>';
-  h+='<ul>';
-  h+='<li>Tout comportement visant à nuire techniquement au serveur — exploitation de failles, bots non autorisés, spam automatisé — est sanctionné par un bannissement immédiat.</li>';
-  h+='<li>Les tentatives de manipulation du staff (fausses accusations, usurpation d\'identité, pression coordonnée) sont traitées avec la plus grande sévérité.</li>';
-  h+='<li>Tout membre ayant connaissance d\'une menace pour la sécurité du serveur est encouragé à ouvrir un ticket pour le signaler au staff.</li>';
-  h+='</ul>';
-
-  h+='<h3>I.7 — Relations avec le staff</h3>';
-  h+='<ul>';
-  h+='<li>Le staff est bénévole. Il agit dans l\'intérêt de la communauté. Les décisions du staff sont souveraines, mais peuvent faire l\'objet d\'un recours calme et argumenté via un ticket.</li>';
-  h+='<li>Le staff ne peut pas être contacté pour contourner une règle, obtenir un passe-droit ou faire pression sur un autre membre.</li>';
-  h+='<li>Contester une décision publiquement de façon agressive est traité comme un comportement perturbateur.</li>';
-  h+='</ul>';
-  h+='</div>';
-
-  // ── PARTIE II — RP ──
-  h+='<div class="rsec">';
-  h+='<h2>Partie II — Règlement Roleplay (RP)</h2>';
-  h+='<p>Les règles RP encadrent vos interactions en tant que joueurs et personnages dans l\'univers de Nuages Polaires. Elles garantissent la cohérence narrative, l\'équité entre joueurs, et la qualité de l\'expérience collective.</p>';
-
-  h+='<h3>II.1 — Principes fondamentaux du Roleplay</h3>';
-
-  h+='<h4>II.1.a — Distinction IRP / HRP</h4>';
-  h+='<p>L\'une des règles les plus importantes du jeu de rôle textuel est la séparation nette entre ce qui relève du personnage (In Roleplay / IRP) et ce qui vous appartient en tant que joueur (Hors Roleplay / HRP).</p>';
-  h+='<ul>';
-  h+='<li>Ce que vit votre personnage ne vous appartient pas personnellement. Un conflit entre deux personnages n\'est pas un conflit entre deux joueurs.</li>';
-  h+='<li>Inversement, vos opinions personnelles ne doivent pas influencer les décisions de votre personnage de façon non justifiée par la fiction.</li>';
-  h+='<li>Toute communication HRP en salon RP doit être clairement balisée : <em>(( message hors rp ))</em> ou <em>//message</em>.</li>';
-  h+='</ul>';
-
-  h+='<h4>II.1.b — Metagaming</h4>';
-  h+='<p>Le metagaming consiste à utiliser des informations auxquelles votre personnage n\'a pas accès pour influencer ses actions dans le jeu.</p>';
-  h+='<ul>';
-  h+='<li>Votre personnage ne sait que ce qu\'il a appris IRP. Les informations vues dans d\'autres salons, dites HRP ou connues par d\'autres joueurs ne sont pas accessibles à votre personnage.</li>';
-  h+='<li>Le metagaming est une faute grave qui déstabilise la fiction collective. Il est sanctionné selon sa gravité et sa récurrence.</li>';
-  h+='</ul>';
-  h+='<div class="warnbox"><strong>Exemples de metagaming :</strong> Agir comme si votre personnage connaissait le plan secret d\'un autre personnage, parce que vous l\'avez lu dans un salon auquel votre personnage n\'était pas présent. Utiliser le niveau ou les capacités d\'un personnage ennemi que vous avez vus dans un tableau de stats, mais que votre personnage n\'aurait aucune raison de connaître.</div>';
-
-  h+='<h4>II.1.c — Connaissances IRP</h4>';
-  h+='<p>Au fil de l\'aventure, votre personnage va découvrir des choses — des lieux, des créatures, des règles du monde, des vérités sur l\'univers. C\'est à vous, en tant que joueur, de décider ce que votre personnage retient, comprend ou ignore.</p>';
-  h+='<ul>';
-  h+='<li>Votre personnage est libre d\'intégrer ou non ce qu\'il vit. Certains personnages sont curieux, d\'autres méfiants, d\'autres encore refusent de comprendre ce qui les dépasse.</li>';
-  h+='<li>Ce que vous avez vu ou lu en tant que joueur ne confère pas automatiquement une connaissance à votre personnage. L\'expérience IRP prime toujours sur ce que vous savez HRP.</li>';
-  h+='</ul>';
-  h+='<div class="hlbox"><strong>Ce que le narrateur impose :</strong> Certaines choses seront délibérément maintenues hors de portée de votre personnage — des mystères que le monde garde pour lui. Dans ces cas-là, le MJ vous le fera comprendre clairement. Ce flou n\'est pas une erreur — c\'est de la narration.</div>';
-
-  h+='<h4>II.1.d — Godmodding et Powerplay</h4>';
-  h+='<p>Ces deux pratiques brisent l\'équilibre du RP collaboratif en retirant aux autres joueurs leur capacité d\'agir librement.</p>';
-  h+='<ul>';
-  h+='<li><strong>Godmodding :</strong> jouer son personnage comme invincible, infaillible, ou incapable d\'être affecté par les actions des autres.</li>';
-  h+='<li><strong>Powerplay :</strong> contrôler les actions, réactions ou émotions du personnage d\'un autre joueur sans son accord.</li>';
-  h+='</ul>';
-  h+='<p>Ces deux comportements sont interdits. En combat structuré, le système de règles officiel prévient mécaniquement ces dérives.</p>';
-
-  h+='<h4>II.1.e — La mort du personnage</h4>';
-  h+='<p>Sur Nuages Polaires, la mort est une réalité du monde. Elle n\'est pas un événement cosmétique ou symbolique : elle est une conséquence possible et légitime du combat. En rejoignant ce serveur, chaque joueur accepte que son personnage puisse mourir.</p>';
-  h+='<div class="warnbox"><strong>Principe fondamental — La mort s\'accepte :</strong> Si le système dicte la mort de votre personnage — PV tombés à 0 dans un contexte où la mort est déclarée, décision narrative du staff, conséquence d\'un combat à mort accepté — vous êtes tenu de l\'accepter sans contestation. Refuser une mort dictée par le système est une infraction grave au règlement.</div>';
-  h+='<ul>';
-  h+='<li>Un personnage dont les PV tombent à 0 est déclaré KO par défaut. La mort n\'est prononcée que si le contexte du combat le justifie.</li>';
-  h+='<li>Le contexte d\'un combat — simple duel, affrontement à mort, événement scénarisé — doit être établi avant son commencement.</li>';
-  h+='<li>Un joueur dont le personnage meurt peut créer un nouveau personnage selon les procédures en vigueur.</li>';
-  h+='<li>Tenter d\'éviter les conséquences d\'une mort prononcée par une fuite HRP (quitter le salon, déconnecter, ignorer la résolution) est sanctionné comme un refus de règle.</li>';
-  h+='</ul>';
-
-  h+='<h3>II.2 — L\'arrivée dans le monde</h3>';
-  h+='<p>Chaque nouveau personnage arrive dans le monde de Nuages Polaires de la même façon, sans exception. Cette expérience est universelle — elle fait partie du lore vécu par tous les Élèves du Serment.</p>';
-  h+='<div class="hlbox"><strong>Avant l\'arrivée, il y a l\'étouffement.</strong> Une sensation fugace, presque imperceptible — pas une douleur franche, plutôt une pression dans la gorge, un souffle qui se coupe une fraction de seconde trop longtemps. Puis rien. Le personnage s\'endort là où il se trouvait avant, ou tombe dans les pommes sans comprendre pourquoi. Quand il se réveille, tout a changé.</div>';
-  h+='<ul>';
-  h+='<li>Tout personnage débute le RP en se réveillant dans un environnement qu\'il ne reconnaît pas. Il n\'a aucune connaissance de ce monde.</li>';
-  h+='<li>Aucun personnage n\'arrive avec des informations préalables sur le monde, les autres Élèves ou les dangers environnants. Ce que votre personnage sait, il doit l\'apprendre IRP.</li>';
-  h+='<li>L\'étouffement est un souvenir commun à tous les Élèves du Serment. C\'est souvent le premier lien qui unit des inconnus.</li>';
-  h+='</ul>';
-
-  h+='<h3>II.3 — Création et cohérence du personnage</h3>';
-
-  h+='<h4>II.3.a — Fiche personnage</h4>';
-  h+='<ul>';
-  h+='<li>Tout joueur doit disposer d\'une fiche personnage validée par le staff avant de participer au RP.</li>';
-  h+='<li>La fiche doit comporter : nom, âge, Serment, statistiques de niveau, et présentation narrative minimale.</li>';
-  h+='<li>Toute modification majeure du personnage doit être soumise au staff.</li>';
-  h+='</ul>';
-
-  h+='<h4>II.3.b — Changement de Serment</h4>';
-  h+='<ul>';
-  h+='<li><strong>Voie IRP — Par l\'aventure :</strong> un changement de Serment peut survenir au cours du RP si le parcours narratif du personnage le justifie organiquement. Ce processus doit être cohérent avec la fiction, construit avec le staff, et validé par lui avant d\'être joué.</li>';
-  h+='<li><strong>Voie HRP — Correction administrative :</strong> possible uniquement si le personnage est encore au niveau 1. Dès le niveau 2, seule la voie narrative reste ouverte.</li>';
-  h+='</ul>';
-  h+='<div class="hlbox">Personnage de niveau 1 → changement HRP possible sur demande au staff. Niveau 2 et au-delà → changement uniquement par la voie RP, avec validation narrative du staff. Un changement de serment conserve le niveau et l’expérience du personnage.</div>';
-
-  h+='<h4>II.3.c — Cohérence narrative</h4>';
-  h+='<p>Un personnage doit agir en cohérence avec son histoire, ses capacités et son niveau. Les incohérences répétées et délibérées — pour gagner un avantage ou éviter des conséquences — sont traitées comme des infractions au règlement.</p>';
-
-  h+='<h4>II.3.d — Les Serments</h4>';
-  h+='<p>Chaque joueur est lié à un Serment unique, choisi lors de son intégration. Ce Serment définit son arme liée, ses capacités de combat et sa progression.</p>';
-  h+='<ul>';
-  h+='<li>Le Serment reconnaît son porteur — ce lien est narrativement immuable et ne peut être ignoré en RP.</li>';
-  h+='<li>Nul ne peut s\'approprier le Serment d\'un autre, même temporairement. L\'arme d\'un Serment qui ne vous appartient pas ne répond pas.</li>';
-  h+='<li>À la mort d\'un personnage, son arme de Serment disparaît instantanément et sans trace.</li>';
-  h+='<li>Les capacités du serment se débloquent selon le niveau du personnage. Une seule expérience fait progresser ses statistiques et ses capacités. Utiliser une capacité non encore débloquée est considéré comme du cheating.</li>';
-  h+='</ul>';
-
-    // Mécanique II.4-II.8 → Système de jeu
-  h+='<div class="hlbox" style="border-color:var(--glacier);margin-bottom:16px;">';
-  h+='<strong>Statistiques, Interface, Combat, Progression &amp; Drops</strong><br>';
-  h+='L\'ensemble des règles mécaniques — statistiques de base, interface du personnage, structure du combat, actions &amp; coûts, surcadençage, progression des Serments, gemmes et drops — est documenté intégralement dans l\'onglet <strong>Système de Jeu</strong>.</div>';
-  h+='<div class="hlbox" style="margin-bottom:16px;"><strong>Pugilat :</strong> Tout personnage, quelle que soit sa classe ou son Serment, peut frapper à mains nues. Les dégâts d\'un coup de poing sont de <strong>3 + Niveau du porteur</strong>, coûtent 6 EP, et comptent comme une action standard.</div>';
-
-  h+='<h3>II.4 — Thématiques sensibles et limites narratives</h3>';
-  h+='<h4>II.4.a — Contenu adulte</h4>';
-  h+='<ul>';
-  h+='<li>Tout contenu érotique ou sexuellement explicite est interdit, y compris entre personnages adultes fictifs.</li>';
-  h+='<li>La violence narrative est autorisée dans un cadre cohérent avec l\'univers (combat, tension dramatique). La torture gratuite ou la violence sadique hors contexte narratif est découragée et peut être refusée par le staff.</li>';
-  h+='</ul>';
-  h+='<h4>II.4.b — Sujets réels sensibles</h4>';
-  h+='<ul>';
-  h+='<li>Les allusions à des événements réels traumatisants utilisées de façon légère ou humoristique dans le RP sont interdites.</li>';
-  h+='<li>Si une thématique difficile est abordée (deuil, trauma, maladie), elle doit l\'être avec sérieux et respect.</li>';
-  h+='</ul>';
-  h+='<h4>II.4.c — Bienséance entre joueurs</h4>';
-  h+='<p>Si un joueur se sent mal à l\'aise avec la tournure d\'un RP, il peut ouvrir un ticket et le staff interviendra. Aucun joueur ne doit se sentir forcé de jouer quelque chose qui le met mal à l\'aise.</p>';
-  h+='</div>';
-
-  // ── PARTIE III — SANCTIONS ──
-  h+='<div class="rsec">';
-  h+='<h2>Partie III — Sanctions et Modération</h2>';
-  h+='<p>Le staff applique les sanctions avec discernement et proportionnalité. L\'objectif est de préserver la communauté, pas de punir.</p>';
-  h+='<table class="rtbl"><thead><tr><th>Sanction</th><th>Description</th><th>Infractions typiques</th></tr></thead><tbody>';
-  h+='<tr><td><strong>Avertissement verbal</strong></td><td>Rappel de règle. Aucune sanction formelle.</td><td>Langage inapproprié isolé, maladresse, oubli de règle mineure.</td></tr>';
-  h+='<tr><td><strong>Avertissement formel</strong></td><td>Note consignée. 3 avertissements → mute automatique.</td><td>Comportement irrespectueux, metagaming léger, spamming.</td></tr>';
-  h+='<tr><td><strong>Mute temporaire</strong></td><td>Quelques heures à plusieurs jours selon gravité.</td><td>Conflit public, insultes légères, infractions RP répétées.</td></tr>';
-  h+='<tr><td><strong>Kick</strong></td><td>Expulsion sans bannissement. Le membre peut revenir.</td><td>Comportement perturbateur persistant, non-respect d\'une décision staff.</td></tr>';
-  h+='<tr><td><strong>Bannissement</strong></td><td>Exclusion définitive ou temporaire.</td><td>Harcèlement grave, triche délibérée, menace, contenu illégal.</td></tr>';
-  h+='</tbody></table>';
-
-  h+='<h3>Recours</h3>';
-  h+='<p>Tout membre faisant l\'objet d\'une sanction peut formuler un recours via un ticket, de manière calme et argumentée, dans les 48 heures suivant la sanction. La décision finale du staff après recours est définitive. Contester publiquement une sanction entraîne automatiquement son aggravation.</p>';
-  h+='</div>';
-
-  // ── PARTIE IV — DISPOSITIONS FINALES ──
-  h+='<div class="rsec">';
-  h+='<h2>Partie IV — Dispositions Finales</h2>';
-
-  h+='<h3>IV.1 — Évolution du règlement</h3>';
-  h+='<ul>';
-  h+='<li>Ce règlement est un document vivant. Le staff se réserve le droit de le modifier à tout moment.</li>';
-  h+='<li>Toute modification majeure fait l\'objet d\'une annonce officielle. L\'absence de lecture d\'une mise à jour ne dispense pas de son application.</li>';
-  h+='</ul>';
-
-  h+='<h3>IV.2 — Évolution du système de combat</h3>';
-  h+='<div class="hlbox">Nuages Polaires est un projet vivant. Le système de combat, aussi complet qu\'il puisse paraître aujourd\'hui, est susceptible d\'évoluer : rééquilibrages, ajouts de mécaniques, clarifications de règles. Les modifications font l\'objet d\'une annonce officielle. Aucune règle ne change en silence.</div>';
-
-  h+='<h3>IV.3 — Transparence et avenir du serveur</h3>';
-  h+='<p>Nuages Polaires fait le choix de la transparence. Les règles, les mécaniques de combat, les systèmes de progression, les documents officiels — tout est mis à disposition des joueurs. Le staff ne cache pas son fonctionnement : il le documente, l\'explique et le partage.</p>';
-  h+='<div class="hlbox"><strong>La seule zone d\'ombre volontaire — les Serments à venir :</strong> Un seul pan du serveur restera délibérément flou. De nouveaux Serments sont prévus. Leurs capacités, leur identité, leur arme liée — rien de tout cela ne sera dévoilé à l\'avance. La découverte fait partie de l\'expérience.</div>';
-
-  h+='<h3>IV.4 — Propriété intellectuelle et droits d\'usage</h3>';
-  h+='<p>L\'ensemble des contenus produits dans le cadre de Nuages Polaires constitue une création originale. Cette protection s\'étend sans exception à : le lore et l\'univers, les mécaniques de jeu, les Serments, la communication du serveur, et les outils créés par le staff.</p>';
-  h+='<div class="warnbox"><strong>Reproduction et modification interdites sans accord :</strong> Il est strictement interdit de copier, reproduire, adapter, modifier ou redistribuer tout ou partie de ces contenus sans l\'accord explicite et préalable du staff de Nuages Polaires. Pour toute demande d\'autorisation, ouvrez un ticket.</div>';
-
-  h+='<h3>IV.5 — Zones grises et cas non prévus</h3>';
-  h+='<p>Ce règlement ne peut pas couvrir l\'exhaustivité des situations pouvant se présenter. Dans tout cas non explicitement prévu, le staff évalue la situation selon l\'esprit du règlement. Une décision prise dans un cas non prévu fait jurisprudence pour les cas similaires futurs.</p>';
-
-  h+='<h3>IV.6 — Acceptation du règlement</h3>';
-  h+='<div class="warnbox" style="text-align:center;"><strong>En rejoignant le serveur Nuages Polaires ou en maintenant votre présence après publication de ce règlement, vous confirmez avoir lu, compris et accepté l\'intégralité des règles qui y figurent, sans réserve ni exception.</strong></div>';
-  h+='</div>';
-
-  // ── GLOSSAIRE ──
-  h+='<div class="rsec">';
-  h+='<h2>Glossaire — Termes du monde</h2>';
-  h+='<div class="quote">« Comprendre le monde, c\'est déjà survivre un peu mieux. »</div>';
-  var terms=[
-    {t:"Dimenséa",d:"Relique aux pouvoirs dimensionnels, autrefois entre les mains de l\'Argonaute. Son changement de mains a déclenché le champ dimensionnel qui a projeté l\'humanité dans le futur. Elle est l\'origine de tout."},
-    {t:"Élève du Serment",d:"Terme désignant les survivants qui portent un Serment. Ils forment une minorité parmi les rescapés de la projection dimensionnelle. Le Dimenséa a fait d\'eux ce qu\'ils sont."},
-    {t:"Serment",d:"Lien sacré entre un porteur et son arme liée. Il ne se choisit pas — il reconnaît son porteur. Il se déploie à travers quatre paliers adaptés à son rang à mesure que le porteur s\'en montre digne."},
-    {t:"Arme du Serment",d:"Manifestation physique du lien entre le porteur et son Serment. Elle peut être invoquée ou renvoyée à volonté (1 EM). Elle ne peut pas être maniée par quelqu\'un d\'autre. À la mort du porteur, elle disparaît instantanément."},
-    {t:"Palier",d:"Seuil de progression d\'un Serment. Les paliers des serments basiques suivent les niveaux du personnage 2, 5, 7 et 10 ; ceux des aguerris suivent les niveaux 10, 13, 16 et 20. Le rang du serment est distinct du niveau du personnage. Chaque palier débloque ou transforme une capacité."},
-    {t:"Gemme de Sang",d:"Fragment cristallin extrait des créatures vaincues. Il en existe trois grades : Blanche (+5 XP), Incarnate (+20 XP) et Écarlate (+50 XP). Consommée lors de la fusion, elle apporte de l’expérience au personnage et contribue à débloquer les capacités de son serment."},
-    {t:"PV",d:"Points de Vie. Mesure la résistance vitale d\'un personnage. À 0, le personnage est KO (voire mort selon le contexte). Base Niv. 1 : 30 PV."},
-    {t:"EP",d:"Énergie Physique. Carburant de toutes les actions physiques (frappes, esquives, déplacements, etc.). À 0, le personnage s\'effondre et est hors combat. Base Niv. 1 : 50 EP."},
-    {t:"EM",d:"Énergie Magique. Carburant des capacités de Serment. À 0, les sorts et capacités échouent mais le personnage ne subit aucun effet physique. Base Niv. 1 : 20 EM."},
-    {t:"IRP",d:"In Roleplay. Désigne ce qui se passe dans la fiction, du point de vue du personnage. Toutes les actions de combat, toutes les paroles et toutes les réactions appartenant à la narration sont IRP."},
-    {t:"HRP",d:"Hors Roleplay. Désigne ce qui est dit ou fait en tant que joueur réel, en dehors de la fiction. Se balise avec (( )) ou // en salon RP."},
-    {t:"MJ",d:"Maître Joueur. Membre du staff qui arbitre et narre les combats. Il valide les actions, applique les effets et décrit ce qui se passe réellement dans la scène. Sa narration fait foi."},
-    {t:"Metagaming",d:"Utiliser des informations auxquelles votre personnage n\'a pas eu accès IRP pour influencer ses décisions. Faute grave."},
-    {t:"Godmodding",d:"Jouer son personnage comme invincible, infaillible ou incapable d\'être affecté. Interdit."},
-    {t:"Powerplay",d:"Contrôler les actions, réactions ou émotions du personnage d\'un autre joueur sans son accord. Interdit."},
-    {t:"Surcadençage",d:"Forcer son corps au-delà de ses limites naturelles pour effectuer plus d\'actions par tour qu\'autorisé. Chaque action supplémentaire coûte un multiple croissant du coût EP de base."},
-    {t:"Initiative",d:"Appartient au premier agresseur (première action offensive déclarée). Ne peut être ni perdue ni volée en cours de combat."},
-    {t:"CAC",d:"Corps à Corps. Désigne un combat ou une action à portée de mêlée, nécessitant la proximité physique avec la cible."},
-    {t:"L\'Argonaute",d:"Le plus grand héros du monde ancien. Il a perdu face à une puissance qu\'il croyait être le sommet des ténèbres — qui n\'était qu\'une avant-garde. Le Dimenséa lui a été arraché, déclenchant la projection de l\'humanité."},
-    {t:"KO",d:"Knock Out. État d\'un personnage dont les PV sont tombés à 0. Le personnage est inconscient mais vivant. La mort n\'est prononcée que si le contexte le justifie."},
-  ];
-  h+='<div style="display:flex;flex-direction:column;gap:6px;margin-top:16px;">';
-  terms.forEach(function(term){
-    h+='<div style="display:flex;gap:16px;padding:12px 16px;background:var(--bg3);border:1px solid var(--border);border-left:3px solid var(--glacier-dim);">';
-    h+='<div style="font-family:var(--fd);font-size:12px;letter-spacing:1px;color:var(--glacier);min-width:140px;flex-shrink:0;">'+term.t+'</div>';
-    h+='<div style="font-size:13px;color:var(--dim);line-height:1.6;">'+term.d+'</div>';
-    h+='</div>';
-  });
-  h+='</div>';
-  h+='</div>';
-
-
-  // ── MENTIONS LÉGALES ──
-  h+='<div class="rsec">';
-  h+='<h2>Mentions légales et transparence du site</h2>';
-  h+='<div class="hlbox"><strong>Nuages Polaires est un site communautaire non commercial.</strong> Il sert à consulter l\'univers, gérer les comptes joueurs, suivre les personnages et administrer les outils de jeu liés au serveur Discord.</div>';
-  h+='<h3>Éditeur du site</h3>';
-  h+='<table><tbody>';
-  h+='<tr><td><strong>Nom du site</strong></td><td>Nuages Polaires</td></tr>';
-  h+='<tr><td><strong>Nature</strong></td><td>Projet communautaire de roleplay textuel, sans vente directe ni espace publicitaire.</td></tr>';
-  h+='<tr><td><strong>Responsable de publication</strong></td><td>Fondateur / administration de Nuages Polaires, joignable via les canaux officiels du serveur Discord ou par ticket staff.</td></tr>';
-  h+='<tr><td><strong>Contact</strong></td><td>Contacter le staff depuis le serveur Discord Nuages Polaires. Pour toute demande sensible, ouvrez un ticket afin de garder une trace datée.</td></tr>';
-  h+='</tbody></table>';
-  h+='<p class="muted">Si le projet venait à devenir professionnel, commercial, associatif déclaré ou rattaché à une structure juridique, ces informations seraient complétées avec l\'identité légale, l\'adresse, le numéro d\'immatriculation et les coordonnées obligatoires de la structure concernée.</p>';
-  h+='<h3>Hébergement</h3>';
-  h+='<table><tbody>';
-  h+='<tr><td><strong>Hébergeur</strong></td><td>Netlify, Inc.</td></tr>';
-  h+='<tr><td><strong>Adresse indiquée par Netlify</strong></td><td>101 2nd Street, San Francisco, CA 94105, États-Unis.</td></tr>';
-  h+='<tr><td><strong>Service</strong></td><td>Hébergement, déploiement et fonctions serveur nécessaires au fonctionnement du site.</td></tr>';
-  h+='</tbody></table>';
-  h+='<h3>Propriété intellectuelle</h3>';
-  h+='<p>L\'univers, les textes, les règles, les systèmes de progression, les Serments, les créatures, les visuels d\'interface et les outils propres à Nuages Polaires sont protégés par le droit d\'auteur dès leur création. Toute reprise substantielle, copie, adaptation, republication ou exploitation hors du serveur nécessite l\'accord explicite du staff.</p>';
-  h+='<p>Les contributions créatives des membres publiées dans le cadre du serveur restent attachées à leurs auteurs, tout en autorisant Nuages Polaires à les afficher, archiver, modérer et utiliser dans le cadre normal du jeu, de la continuité narrative et de l\'administration du serveur.</p>';
-  h+='<h3>Limitation de responsabilité</h3>';
-  h+='<ul><li>Le site est fourni comme outil communautaire ; il peut évoluer, être interrompu temporairement ou contenir des erreurs malgré les vérifications.</li><li>Les règles de jeu, équilibrages, contenus narratifs et fonctionnalités peuvent être modifiés pour préserver la cohérence et la stabilité du serveur.</li><li>Chaque membre reste responsable des contenus qu\'il publie, de la confidentialité de son compte et du respect du règlement.</li></ul>';
-  h+='</div>';
-
-
-  // ── DONNÉES PERSO ──
-  h+='<div class="rsec">';
-  h+='<h2>Politique de confidentialité</h2>';
-  h+='<div class="warnbox" style="margin-bottom:16px;"><strong>Bon réflexe :</strong> utilisez un mot de passe unique pour Nuages Polaires, différent de vos autres services. Évitez aussi d\'utiliser comme identifiant un pseudo que vous employez partout ailleurs.</div>';
-  h+='<h3>Responsable du traitement</h3>';
-  h+='<p>Le responsable du traitement est l\'administration de Nuages Polaires, représentée par le fondateur et le staff habilité. Les demandes relatives aux données personnelles doivent être adressées via un ticket staff sur le serveur Discord afin de permettre un suivi daté.</p>';
-  h+='<h3>Principe général et base légale</h3>';
-  h+='<p>Nuages Polaires applique un principe de minimisation : seules les données utiles au fonctionnement du site, du compte, du personnage, de la modération et de la sécurité du service doivent être conservées. Aucune donnée d\'identité civile n\'est demandée pour jouer.</p>';
-  h+='<p>Les traitements reposent principalement sur l\'exécution du service demandé par le membre, l\'intérêt légitime de sécuriser et administrer la communauté, ainsi que le respect d\'obligations légales lorsqu\'une conservation est nécessaire.</p>';
-  h+='<h3>Données collectées</h3>';
-  h+='<ul><li><strong>Pseudo de compte</strong> — identifiant de connexion et de gestion interne.</li><li><strong>Mot de passe</strong> — jamais stocké en clair ; il est haché et renforcé avant stockage. Le staff ne peut pas le lire.</li><li><strong>Données de personnage</strong> — nom, avatar éventuel, classe, niveau, statistiques, inventaire, historique, progression, appartenance aux Serments et éléments utiles au jeu.</li><li><strong>Données de modération et d\'administration</strong> — rôles, décisions staff, actions sensibles, suppressions, transferts, historiques de roll ou de combat lorsque ces éléments sont nécessaires au suivi.</li><li><strong>Données techniques de sécurité</strong> — journaux d\'authentification, horodatages, erreurs, actions administratives et, si nécessaire, adresse IP ou informations techniques associées à une connexion.</li><li><strong>Session technique</strong> — cookie sécurisé strictement nécessaire au maintien de la connexion.</li></ul>';
-  h+='<p>Aucun e-mail, nom réel, numéro de téléphone, adresse postale ou document d\'identité n\'est requis pour créer un compte joueur classique.</p>';
-  h+='<h3>Finalités</h3>';
-  h+='<ul><li>permettre la connexion au site et la gestion du compte ;</li><li>faire fonctionner les personnages, inventaires, progressions et sauvegardes ;</li><li>assurer la modération, la traçabilité des actions sensibles et la sécurité du service ;</li><li>prévenir les abus, intrusions, contournements de sanctions et utilisations malveillantes.</li></ul>';
-  h+='<h3>Accès et confidentialité</h3>';
-  h+='<ul><li>Les accès sont limités selon le rôle et le besoin de gestion.</li><li>Les mots de passe ne sont pas lisibles par le staff.</li><li>Les données ne sont ni revendues, ni publiquement diffusées, ni utilisées à des fins commerciales externes.</li><li>Les données peuvent être consultées par les administrateurs ou rôles habilités uniquement lorsque c\'est nécessaire à l\'administration, au support, à la modération ou à la sécurité.</li><li>Toute divulgation non autorisée d\'une donnée personnelle d\'un membre constitue une faute grave.</li></ul>';
-  h+='<h3>Cookies et stockage local</h3>';
-  h+='<ul><li><strong>Cookie de session</strong> — strictement nécessaire à l\'authentification ; il permet de rester connecté et n\'est pas utilisé pour de la publicité.</li><li><strong>Stockage local</strong> — utilisé pour mémoriser des préférences d\'interface, du cache technique et certains états d\'affichage afin d\'améliorer l\'expérience.</li><li><strong>Traceurs non essentiels</strong> — aucun traceur publicitaire ou de mesure marketing n\'est prévu. Si un outil soumis au consentement devait être ajouté, une information claire et un choix préalable seraient mis en place.</li></ul>';
-  h+='<h3>Conservation</h3>';
-  h+='<p>Les données de compte et de personnage sont conservées tant que le compte reste actif ou nécessaire au fonctionnement normal du serveur. Les données utiles à la cohérence narrative peuvent être archivées ou anonymisées lorsqu\'un compte quitte le service. Les journaux techniques et de sécurité sont conservés de manière limitée et proportionnée pour l\'audit interne, la protection du service et le traitement d\'un incident.</p>';
-  h+='<h3>Sous-traitants et transferts</h3>';
-  h+='<p>Le site utilise notamment Netlify pour l\'hébergement, le déploiement et certaines fonctions serveur. Selon l\'architecture technique de ces services, des données techniques peuvent transiter ou être hébergées hors Union européenne. Le site limite les données transmises à ce qui est nécessaire au fonctionnement du service.</p>';
-  h+='<h3>Vos droits</h3>';
-  h+='<ul><li><strong>Accès</strong> — demander la liste des données associées à votre compte.</li><li><strong>Rectification</strong> — demander la correction d\'une donnée inexacte.</li><li><strong>Effacement</strong> — demander la suppression du compte ; les données liées au compte joueur sont alors retirées, anonymisées ou conservées uniquement si une trace technique, de sécurité ou de modération reste strictement nécessaire.</li><li><strong>Opposition</strong> — s\'opposer à un traitement lorsque la situation le permet, notamment pour des éléments non indispensables au service.</li><li><strong>Limitation</strong> — demander le gel temporaire de certaines données pendant l\'examen d\'une demande.</li><li><strong>Sécurisation</strong> — demander un reset de mot de passe ou signaler tout soupçon d\'accès non autorisé.</li></ul>';
-  h+='<p>Une réponse sera apportée dans un délai raisonnable après vérification de l\'identité du compte demandeur. En cas de désaccord persistant sur le traitement d\'une donnée personnelle, le membre peut contacter l\'autorité de contrôle compétente.</p>';
-  h+='<h3>Responsabilités du membre</h3>';
-  h+='<ul><li>Ne partagez jamais votre mot de passe.</li><li>Utilisez un mot de passe fort et distinct.</li><li>Évitez d\'utiliser le même identifiant que sur vos autres services publics.</li><li>Prévenez le staff rapidement en cas de doute sur une compromission de compte.</li></ul>';
-  h+='<p style="color:var(--faint);font-style:italic;font-size:13px;margin-top:16px;">Dernière mise à jour : mai 2026.</p>';
-  h+='</div>';
-
-
-  ge(tid).innerHTML=h;
 }
 
 function renderCombat(tid){
@@ -9532,12 +9662,20 @@ function renderMJList(){
 // ==========================================
 // INIT ASYNC
 // ==========================================
+var _portalWaitTimer;
 function _removeLoader(){
+  clearTimeout(_portalWaitTimer);
   if(window.NPLoader) window.NPLoader.finish();
 }
 
 // La scène suit les étapes réelles du démarrage, sans délai minimum.
-if(window.NPLoader) window.NPLoader.mount(npLoaderCompassSvg({cls:'np-loader-compass',uid:'np-loader'}));
+// Sur les réseaux lents, ne pas masquer une page déjà disponible à la lecture.
+var portalReady=performance.getEntriesByName('np-portal-interactive')[0];
+if(window.NPLoader && !window.NPPortal?.used && (!portalReady || performance.now()-portalReady.startTime<700)){
+  window.NPLoader.mount(npLoaderCompassSvg({cls:'np-loader-compass',uid:'np-loader'}));
+  // Les contenus publics sont déjà lisibles. Une requête lente se termine en arrière-plan.
+  if(window.NPPortal) _portalWaitTimer=setTimeout(_removeLoader,2000);
+}
 
 // Masquage DOM préventif des éléments staff — supprimés si pas de token JWT
 // Les classes CSS staff-only existent déjà mais sont DOM-accessible
@@ -9553,7 +9691,11 @@ if(window.NPLoader) window.NPLoader.mount(npLoaderCompassSvg({cls:'np-loader-com
 })();
 
 var _bootstrapSessionGeneration = _dbSessionGeneration;
-_dbBootstrap().then(function() {
+if(pendingSignout()){
+  window.__logoutBusy=true;
+  _removeLoader();
+  signoutLock(pendingSignout(),false);
+}else _dbBootstrap().then(function() {
   if(_bootstrapSessionGeneration !== _dbSessionGeneration || window.__logoutBusy) return;
   try {
     // Purger les clés privées du localStorage au boot
@@ -9566,31 +9708,41 @@ _dbBootstrap().then(function() {
     _initPublicData();
     // _tryAutoLogin est maintenant async — vérifie le cookie httpOnly via le serveur
     if(window.NPLoader) window.NPLoader.stage("session");
-    _tryAutoLogin().then(function(loggedIn){
-      if(_bootstrapSessionGeneration !== _dbSessionGeneration || window.__logoutBusy) return;
-      if(loggedIn && _resetAccountId){ _removeLoader(); showScreen('s-reset'); return; }
-      if(loggedIn){
-        // initStorage() sera appelé par launchApp()
-        _removeLoader();
-        launchApp();
-        setTimeout(function(){ if(_bootstrapSessionGeneration === _dbSessionGeneration && CU && !window.__logoutBusy) updateHdrProfile(); }, 200);
-      } else {
+    // Une lecture publique peut différer la restauration. Reprendre uniquement
+    // à l'ouverture d'un formulaire de connexion vide, dans la même session.
+    function restoreAccount(){
+      (signoutStorage() ? _tryAutoLogin() : Promise.resolve(false)).then(function(loggedIn){
+        if(_bootstrapSessionGeneration !== _dbSessionGeneration || window.__logoutBusy) return;
+        if(loggedIn && _resetAccountId){ _removeLoader(); showScreen('s-reset'); return; }
+        if(loggedIn){
+          // initStorage() sera appelé par launchApp()
+          _removeLoader();
+          launchApp();
+          setTimeout(function(){ if(_bootstrapSessionGeneration === _dbSessionGeneration && CU && !window.__logoutBusy) updateHdrProfile(); }, 200);
+        } else {
+          _removeLoader();
+          initHomePage();
+          // Pas de bannière hors-ligne pour les visiteurs anonymes
+          requestAnimationFrame(function(){
+            requestAnimationFrame(function(){
+              var home=ge("s-home");
+              if(home && !window.NPPortal?.used) home.classList.add("screen-enter");
+            });
+          });
+        }
+      }).catch(function(err){
+        if(_bootstrapSessionGeneration !== _dbSessionGeneration || window.__logoutBusy) return;
+        console.error("Erreur auto-login:", err);
         _removeLoader();
         initHomePage();
-        // Pas de bannière hors-ligne pour les visiteurs anonymes
-        requestAnimationFrame(function(){
-          requestAnimationFrame(function(){
-            var home=ge("s-home");
-            if(home) home.classList.add("screen-enter");
-          });
-        });
-      }
-    }).catch(function(err){
-      if(_bootstrapSessionGeneration !== _dbSessionGeneration || window.__logoutBusy) return;
-      console.error("Erreur auto-login:", err);
-      _removeLoader();
-      initHomePage();
+      });
+    }
+    document.addEventListener('np:login-visible',function(){
+      if(!_deferredLogin || _bootstrapSessionGeneration !== _dbSessionGeneration ||
+         window.__logoutBusy || pendingSignout() || !window.NPPortal?.canRestore()) return;
+      restoreAccount();
     });
+    restoreAccount();
   } catch(err) {
     console.error('Erreur au démarrage:', err);
     _removeLoader();
@@ -9636,7 +9788,7 @@ async function _saveNotifDeleted(pid,selection){
   else payload.timestamp=selection;
   return _runOwnPlayerMutation('players',payload,'notifications',function(){
     updateNotifBadge();
-    renderNotifPanel();
+    if(_notifPanelOpen) renderNotifPanel(selection);
     if(selection===true) notif('Notifications effacées.','ok');
   });
 }
@@ -9688,16 +9840,23 @@ function updateNotifBadge(){
   }
 }
 
+function closeNotifPanel(restore){
+  _notifPanelOpen=false;
+  var panel=ge('notif-panel'), bell=ge('notif-bell');
+  if(panel) panel.style.display='none';
+  if(bell) bell.setAttribute('aria-expanded','false');
+  if(restore && bell) bell.focus({preventScroll:true});
+}
 function toggleNotifPanel(){
-  _notifPanelOpen=!_notifPanelOpen;
-  var panel=ge("notif-panel"); if(!panel) return;
-  if(_notifPanelOpen){
-    renderNotifPanel();
-    panel.style.display="block";
-    // NE PAS auto-marquer comme lus — le joueur gère manuellement
-  } else {
-    panel.style.display="none";
-  }
+  if(_notifPanelOpen) return closeNotifPanel(true);
+  var panel=ge('notif-panel');
+  if(!panel || !CU) return;
+  _notifPanelOpen=true;
+  renderNotifPanel();
+  panel.style.display='block';
+  panel.scrollTop=0;
+  ge('notif-bell').setAttribute('aria-expanded','true');
+  panel.focus({preventScroll:true});
 }
 
 // ==========================================
@@ -9852,18 +10011,21 @@ document.addEventListener("click",function(e){
   if(_openDrop&&!e.target.closest(".nav-dropdown")&&!e.target.closest(".nav-dropdown-menu")){
     try{ _closeAllNavDrops(); }catch(_e){}
   }
-  if(_notifPanelOpen&&!e.target.closest("#notif-bell")&&!e.target.closest("#notif-panel")){
-    _notifPanelOpen=false;
-    var panel=ge("notif-panel"); if(panel) panel.style.display="none";
-  }
+  if(_notifPanelOpen && !e.target.closest('#notif-bell,#notif-panel')) closeNotifPanel();
+});
+document.addEventListener('focusin',function(e){
+  if(_notifPanelOpen && !e.target.closest('#notif-bell,#notif-panel')) closeNotifPanel();
 });
 window.addEventListener("resize", function(){ if(_openDrop) { try{ _positionNavDrop(_openDrop); }catch(_e){} } });
 window.addEventListener("scroll", function(){ if(_openDrop) { try{ _positionNavDrop(_openDrop); }catch(_e){} } }, true);
 
-function renderNotifPanel(){
+function renderNotifPanel(removed){
 
   var panel=ge("notif-panel"); if(!panel) return;
-  if(!CU||!CU.pid){ panel.innerHTML='<div style="padding:16px;font-size:13px;color:var(--faint);">Non connecté.</div>'; return; }
+  if(!CU){ panel.replaceChildren(); return; }
+  var index=Array.from(panel.querySelectorAll('[data-notice]')).findIndex(function(b){return b.dataset.notice===String(removed);});
+  var oldScroll=panel.querySelector('[data-notices]')?.scrollTop||0;
+  var panelScroll=panel.scrollTop;
   var pid=CU.pid;
   var notifs=getPlayerNotifs(pid);
   var pendingAccounts=[];
@@ -9905,7 +10067,7 @@ function renderNotifPanel(){
     if(pendingAccounts.length>0){
       h+='<div style="padding:7px 14px 5px;font-family:var(--fd);font-size:7px;letter-spacing:3px;color:var(--glacier);background:rgba(126,184,212,.03);">ACTIVITÉ</div>';
     }
-    h+='<div style="max-height:360px;overflow-y:auto;">';
+    h+='<div data-notices style="max-height:360px;overflow-y:auto;">';
     notifs.forEach(function(n){
       var nt=notifType(n);
       h+='<div style="padding:10px 14px;border-bottom:0.5px solid var(--border);display:flex;gap:10px;align-items:flex-start;transition:background .15s;" onmouseover="this.style.background=\'rgba(126,184,212,.03)\'" onmouseout="this.style.background=\'\'">';
@@ -9922,6 +10084,29 @@ function renderNotifPanel(){
     h+='</div>';
   }
   panel.innerHTML=h;
+  panel.querySelectorAll('button[onclick^="deleteNotif"]').forEach(function(button,i){
+    button.dataset.notice=String(notifs[i].ts);
+    button.setAttribute('aria-label','Effacer la notification du '+fdt(notifs[i].ts));
+  });
+  panel.querySelectorAll('[onclick^="goToPending"]').forEach(function(row){
+    row.setAttribute('role','button');
+    row.tabIndex=0;
+    row.onkeydown=function(event){
+      if(event.key==='Enter'||event.key===' '){event.preventDefault();row.click();}
+    };
+  });
+  if(removed!==undefined){
+    requestAnimationFrame(function(){
+      if(!_notifPanelOpen || !panel.isConnected) return;
+      var buttons=panel.querySelectorAll('[data-notice]');
+      var next=buttons[Math.min(index,buttons.length-1)] || panel;
+      var list=panel.querySelector('[data-notices]');
+      if(list) list.scrollTop=oldScroll;
+      panel.scrollTop=panelScroll;
+      next.focus({preventScroll:true});
+      if(next!==panel) next.scrollIntoView({block:'nearest',behavior:'instant'});
+    });
+  }
 }
 
 // ==========================================
@@ -14744,7 +14929,7 @@ async function _runEventStaffAction(work){
     return await work(action.generation);
   }catch(error){
     if(action.generation===_dbSessionGeneration && !window.__logoutBusy && error.code!=='SESSION_CHANGED'){
-      notif('Événement non enregistré : '+error.message,'err');
+      eventEditorError('Événement non enregistré. '+error.message);
     }
     return false;
   }finally{
@@ -14768,7 +14953,7 @@ function renderEvents(tid){
   var past=events.filter(function(e){ return e.date&&e.date<now; });
 
   var h='<div class="np-events">';
-  h+='<header class="np-events-intro">';
+  h+='<div class="np-events-intro">';
   h+='<div class="np-events-intro-copy"><span class="np-events-eyebrow">Nuages Polaires · Le calendrier</span>';
   h+='<h1>Les rendez-vous<br><em>du monde.</em></h1>';
   h+='<p>Une expédition, une rencontre, une histoire à écrire ensemble. Retrouve ici les événements de Nuages Polaires.</p>';
@@ -14777,7 +14962,7 @@ function renderEvents(tid){
   h+='<div class="np-events-index" aria-label="Résumé du calendrier"><span class="np-events-index-mark" aria-hidden="true">✧</span>';
   h+='<div><strong>'+upcoming.length+'</strong><span>À venir</span></div><div><strong>'+past.length+'</strong><span>Passés</span></div>';
   h+='<p>'+(isStaff?'Les événements masqués restent visibles au staff.':'Choisis un rendez-vous et rejoins l’aventure.')+'</p></div>';
-  h+='</header>';
+  h+='</div>';
 
   h+='<section class="np-events-section" aria-label="Événements à venir">';
   h+='<div class="np-events-section-heading"><div><span class="np-events-eyebrow">Le prochain chapitre</span><h2>À venir <span>'+upcoming.length+'</span></h2></div><p>Les dates suivent l’heure de ton appareil.</p></div>';
@@ -14818,6 +15003,7 @@ function renderEventCard(ev,canEdit,isStaff,isPast){
   var participationAttrs=' data-own-player-action="'+escAttr('event:'+ev.id)+'"'+(participationBusy?' disabled aria-busy="true"':'');
   var state=isHidden?'hidden':isPast?'past':!date?'undated':isInscrit?'joined':isFull?'full':'open';
   var stateLabel={hidden:'Masqué · staff',past:'Passé',undated:'Date à confirmer',joined:'Vous participez',full:'Complet',open:'Inscriptions ouvertes'}[state];
+  if(isHidden&&ev.draft) stateLabel='Brouillon · staff';
 
   var h='<article class="np-agenda-card np-agenda-type-'+typeKey+(isPast?' np-agenda-past':'')+(isHidden?' np-agenda-hidden':'')+'">';
   h+='<div class="np-agenda-date" role="group" aria-label="'+escAttr(dateStr)+'">';
@@ -14857,7 +15043,7 @@ function renderEventCard(ev,canEdit,isStaff,isPast){
   }
   if(canEdit){
     h+='<span class="np-agenda-action-label">Gestion du rendez-vous</span>';
-    h+='<button'+_eventStaffButtonAttrs()+' onclick="toggleEventHidden(\''+jsesc(ev.id)+'\')" class="btn btn-sm np-agenda-secondary"><span>'+(isHidden?'👁 Publier':'🔒 Masquer')+'</span></button>';
+    h+='<button'+_eventStaffButtonAttrs()+' onclick="toggleEventHidden(\''+jsesc(ev.id)+'\')" class="btn btn-sm np-agenda-secondary"><span>'+(isHidden?(isPast?'Archiver sans notifier':'Publier sans notifier'):'🔒 Masquer')+'</span></button>';
     h+='<button'+_eventStaffButtonAttrs()+' onclick="openEventModal(\''+jsesc(ev.id)+'\')" class="btn btn-sm np-agenda-secondary"><span>✎ Modifier</span></button>';
     h+='<button'+_eventStaffButtonAttrs()+' onclick="deleteEvent(\''+jsesc(ev.id)+'\')" class="btn btn-sm np-agenda-delete"><span>Supprimer</span></button>';
   } else if(isPast) h+='<span class="np-agenda-action-label">Rendez-vous passé</span>';
@@ -14870,7 +15056,7 @@ function openEventModal(id){
   if(_eventStaffBusy()) return false;
   var ev=id?getEvents().find(function(e){return e.id===id;}):null;
   if(id&&!ev){ notif('Événement introuvable. Recharge la page.','err'); return false; }
-  _EVENT_EDITOR={generation:_dbSessionGeneration,id:ev?ev.id:null};
+  _EVENT_EDITOR={generation:_dbSessionGeneration,id:ev?ev.id:null,published:!!ev&&!ev.hidden,draft:!ev||!!ev.draft};
   // A previous session may have left this shared modal disabled while awaiting its response.
   document.querySelectorAll('#m-event input, #m-event textarea, #m-event select, #m-event [data-event-staff-action]').forEach(function(control){
     control.disabled=false; control.removeAttribute('aria-busy');
@@ -14880,18 +15066,8 @@ function openEventModal(id){
   ge("ev-nom").value=ev?ev.nom:"";
   ge("ev-type").value=ev?ev.type:"combat";
   ge("ev-desc").value=ev?ev.desc||'':"";
+  ge("ev-nom").oninput=ge("ev-max").oninput=updateEventActions;
   ge("ev-max").value=ev&&Number.isSafeInteger(Number(ev.max))&&Number(ev.max)>0?Number(ev.max):0;
-  var canNotify=_canNotifyEventPlayers();
-  ge("ev-notify").checked=!ev&&canNotify;
-  ge("ev-notify-row").style.display=!ev&&canNotify?'flex':'none';
-  ge("ev-notify-help").textContent=canNotify
-    ? (ev?'Modifier ou publier cet événement ne renvoie pas de notification.':'La notification est enregistrée après la création de l’événement.')
-    : 'L’événement publié apparaît dans l’agenda des joueurs. Les notifications sont gérées par les MJ et administrateurs.';
-  var pubEl=ge("ev-published");
-  var pubLbl=ge("ev-published-lbl");
-  var isPublished=ev?!ev.hidden:true;
-  if(pubEl){ pubEl.checked=isPublished; }
-  if(pubLbl){ pubLbl.textContent=isPublished?'Publié — visible par tous les joueurs':'Masqué — visible staff uniquement'; }
   if(ev&&ev.date){
     var d=new Date(ev.date);
     var pad=function(n){return String(n).padStart(2,"0");};
@@ -14899,30 +15075,78 @@ function openEventModal(id){
   } else {
     ge("ev-date").value="";
   }
+  updateEventActions();
   openModal("m-event");
-  var editor=_EVENT_EDITOR;
-  setTimeout(function(){ if(_EVENT_EDITOR===editor&&editor.generation===_dbSessionGeneration) ge("ev-nom").focus(); },100);
+  // Do not steal focus from the next field when the user starts typing immediately.
+  var touch=window.matchMedia?.('(pointer: coarse)').matches;
+  ge(touch?'m-event-title':'ev-nom').focus({preventScroll:true});
   return true;
 }
 
-async function saveEvent(){
+function updateEventActions(){
+  if(!_EVENT_EDITOR) return;
+  for(var field of ['ev-nom','ev-date','ev-max']){
+    ge(field).removeAttribute('aria-invalid');
+    ge(field).removeAttribute('aria-errormessage');
+    if(field==='ev-max') ge(field).setAttribute('aria-describedby','ev-max-help');
+    else ge(field).removeAttribute('aria-describedby');
+  }
+  var published=_EVENT_EDITOR.published;
+  var date=ge('ev-date').value;
+  var past=date&&new Date(date).getTime()<=Date.now();
+  var notify=!published&&_EVENT_EDITOR.draft&&_canNotifyEventPlayers();
+  ge('ev-save-label').textContent=published?'Enregistrer sans notifier':_EVENT_EDITOR.draft?'Garder en brouillon':'Garder masqué';
+  ge('ev-publish-label').textContent=past?'Archiver sans notifier':'Publier sans notifier';
+  ge('ev-publish').hidden=published;
+  ge('ev-notify').hidden=!notify||!date||!!past;
+  ge('ev-audience').textContent=past?'Date passée. L’archive sera visible dans les événements passés.':
+    published?'Déjà publié. Les joueurs verront les changements dans l’agenda.':
+    !date&&notify?'Choisis une date à venir pour pouvoir notifier les joueurs.':
+    'Seule l’équipe voit les événements non publiés.';
+}
+
+function eventEditorError(message,field){
+  if(ge('m-event')?.classList?.contains('open')){
+    ge('ev-audience').textContent=message;
+    if(field){
+      var input=ge(field);
+      input.setAttribute('aria-invalid','true');
+      input.setAttribute('aria-errormessage','ev-audience');
+      input.setAttribute('aria-describedby',field==='ev-max'?'ev-max-help ev-audience':'ev-audience');
+      input.focus();
+    }
+  }
+  notif(message,'err');
+  return false;
+}
+
+async function saveEvent(action){
   if(!_canManageEvents()||_eventStaffBusy()) return false;
   if(!_EVENT_EDITOR||_EVENT_EDITOR.generation!==_dbSessionGeneration) return false;
   var nom=ge("ev-nom").value.trim();
-  if(!nom){ notif("Donne un titre à l'événement.","err"); return false; }
+  if(!nom) return eventEditorError("Donne un titre à l'événement.",'ev-nom');
   var dateVal=ge("ev-date").value;
   var date=dateVal?new Date(dateVal).getTime():null;
-  if(dateVal&&!Number.isFinite(date)){ notif('Choisis une date valide.','err'); return false; }
+  if((dateVal&&!Number.isFinite(date))||ge("ev-date").validity?.badInput) return eventEditorError('Choisis une date valide.','ev-date');
   var max=Number(ge("ev-max").value);
-  if(!Number.isSafeInteger(max)||max<0){ notif('Le nombre de places doit être un entier positif, ou 0 pour aucune limite.','err'); return false; }
+  if(!Number.isSafeInteger(max)||max<0||ge('ev-max').validity?.badInput) return eventEditorError('Le nombre de places doit être un entier positif, ou 0 pour aucune limite.','ev-max');
   var arr=getEvents();
   var id=ge("ev-id").value;
   var existing=arr.findIndex(function(e){return e.id===id;});
-  if(_EVENT_EDITOR.id&&existing<0){ notif('Cet événement n’existe plus. Recharge la page.','err'); return false; }
+  if(_EVENT_EDITOR.id&&existing<0) return eventEditorError('Cet événement n’existe plus. Recharge la page.');
   var previous=existing>=0?arr[existing]:{};
-  if(max>0&&max<(previous.inscrits||[]).length){ notif('La capacité ne peut pas être inférieure au nombre de participants déjà inscrits.','err'); return false; }
-  var pubEl=ge("ev-published");
-  var isHidden=pubEl?!pubEl.checked:false;
+  if(max>0&&max<(previous.inscrits||[]).length) return eventEditorError('La capacité ne peut pas être inférieure au nombre de participants déjà inscrits.','ev-max');
+  // Saving without an explicit publish action preserves visibility. A new
+  // event starts as a staff-only draft, even if the date has already passed.
+  var isNew=existing<0;
+  var isHidden=!action&&(isNew||previous.hidden);
+  var shouldNotify=action==='notify';
+  var isPast=date&&date<=Date.now();
+  if(action&&action!=='publish'&&!shouldNotify) return false;
+  if(shouldNotify&&(!_canNotifyEventPlayers()||(!isNew&&(!previous.hidden||!previous.draft))||!date||isPast)){
+    updateEventActions();
+    return eventEditorError('Notification impossible. Vérifie la date et la publication de cet événement.','ev-date');
+  }
   var actor=CU.name||CU.pseudo||"Staff";
   var ev=Object.assign({},previous,{
     id:id,
@@ -14932,12 +15156,11 @@ async function saveEvent(){
     date:date,
     max:max,
     hidden:isHidden,
+    draft:isHidden&&(isNew||!!previous.draft),
     inscrits:previous.inscrits||[],
     createdBy:previous.createdBy||actor,
     updatedAt:Date.now()
   });
-  var isNew=existing<0;
-  var shouldNotify=isNew&&!isHidden&&_canNotifyEventPlayers()&&ge("ev-notify").checked;
   if(existing>=0) arr[existing]=ev; else arr.push(ev);
   return _runEventStaffAction(async function(generation){
     await saveEvents(arr);
@@ -14968,7 +15191,8 @@ async function saveEvent(){
     if(notificationError){
       notif('Événement enregistré — '+nom+'. Les notifications n’ont pas été confirmées. Recharge la page pour vérifier avant toute nouvelle tentative.','err');
     }else{
-      notif((isNew?"Événement créé":"Événement modifié")+" — "+nom+(shouldNotify?" · Joueurs notifiés ✓":""),"ok");
+      var resultLabel=ev.draft?'Brouillon enregistré':isHidden?'Événement masqué':isPast?'Événement archivé':(isNew||previous.hidden)?'Événement publié':'Événement modifié';
+      notif(resultLabel+' — '+nom+(shouldNotify?' · Joueurs notifiés ✓':''),'ok');
     }
     return true;
   });
@@ -14980,6 +15204,7 @@ async function toggleEventHidden(id){
     var ev=arr.find(function(e){return e.id===id;});
     if(!ev) throw new Error('Événement introuvable. Recharge la page.');
     ev.hidden=!ev.hidden;
+    if(!ev.hidden) ev.draft=false;
     var actor=CU.name||CU.pseudo||"Staff";
     await saveEvents(arr);
     _assertDbSessionGeneration(generation);
@@ -15547,19 +15772,22 @@ function initLoginParticles(){
     }
   }
 
-  window.addEventListener("resize",resize);
-  resize();
-
-  // Démarrer quand login actif
-  function tryStart(){
-    var login=ge("s-login");
-    if(login&&login.classList.contains("active")){
-      if(!_loginParticlesRaf) _loginParticlesRaf=requestAnimationFrame(draw);
-    } else {
-      setTimeout(tryStart,200);
+  var login=ge("s-login");
+  var motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+  function syncParticles(){
+    if(document.hidden || motion.matches || !login.classList.contains('active') || !canvas.getClientRects().length){
+      cancelAnimationFrame(_loginParticlesRaf);
+      _loginParticlesRaf=null;
+      return;
     }
+    if(W!==innerWidth || H!==innerHeight) resize();
+    if(!_loginParticlesRaf) _loginParticlesRaf=requestAnimationFrame(draw);
   }
-  tryStart();
+  new MutationObserver(syncParticles).observe(login,{attributes:true,attributeFilter:['class']});
+  motion.addEventListener('change',syncParticles);
+  document.addEventListener('visibilitychange',syncParticles);
+  window.addEventListener('resize',syncParticles);
+  syncParticles();
 }
 
 
@@ -15579,8 +15807,11 @@ function toggleMobileDrawer(){
   var isOpen=drawer.style.left==="0px";
   if(isOpen){ closeMobileDrawer(); }
   else {
+    _closeAllNavDrops();
+    drawer.scrollTop=0;
     drawer.style.left="0px";
     drawer.inert=false;
+    drawer.removeAttribute('aria-hidden');
     var closeButton=drawer.querySelector('button');
     if(closeButton) closeButton.focus({preventScroll:true});
     if(burger) burger.setAttribute("aria-expanded","true");
@@ -15602,7 +15833,11 @@ function closeMobileDrawer(){
   var overlay=ge("mobile-drawer-overlay");
   var burger=ge("burger-btn");
   if(drawer && burger && drawer.contains(document.activeElement)) burger.focus({preventScroll:true});
-  if(drawer){drawer.style.left=mobileDrawerClosedLeft(drawer);drawer.inert=true;}
+  if(drawer){
+    drawer.style.left=mobileDrawerClosedLeft(drawer);
+    drawer.inert=true;
+    drawer.setAttribute('aria-hidden','true');
+  }
   if(burger) burger.setAttribute("aria-expanded","false");
   if(overlay) overlay.style.display="none";
   if(burger){
@@ -15613,10 +15848,28 @@ function closeMobileDrawer(){
   }
 }
 
-// Fermer drawer sur Escape
-document.addEventListener("keydown",function(e){ if(e.key==="Escape") closeMobileDrawer(); });
+// La navigation reste dans le menu tant qu'il masque le reste de l'écran.
+document.addEventListener("keydown",function(e){
+  var drawer=ge('mobile-drawer');
+  if(!drawer || drawer.inert || e.defaultPrevented) return;
+  if(e.key==='Escape'){
+    e.preventDefault();
+    closeMobileDrawer();
+    return;
+  }
+  if(e.key!=='Tab') return;
+  var buttons=Array.from(drawer.querySelectorAll('button:not(:disabled)')).filter(function(button){
+    return button.getClientRects().length && getComputedStyle(button).visibility!=='hidden';
+  });
+  var first=buttons[0],last=buttons.at(-1);
+  if(first && (!drawer.contains(e.target) || (e.shiftKey?e.target===first:e.target===last))){
+    e.preventDefault();
+    (e.shiftKey?last:first).focus();
+  }
+});
 window.addEventListener("resize",function(){
   var drawer=ge("mobile-drawer");
+  if(drawer && !drawer.inert && !ge('burger-btn')?.getClientRects().length) closeMobileDrawer();
   if(drawer && drawer.style.left!=="0px") drawer.style.left=mobileDrawerClosedLeft(drawer);
 });
 
@@ -16042,6 +16295,12 @@ function _runtimeViewLabel(id){
     "stats":"Statistiques",
     "database":"Base de données",
     "s-home":"Accueil public",
+    "s-first-steps":"Premiers pas",
+    "s-register":"Inscription",
+    "s-reset":"Réinitialiser mon accès",
+    "s-pending":"Compte en attente",
+    "premiers-pas":"Premiers pas",
+    "archives":"Archives de combat",
     "s-login":"Connexion",
     "s-hrp":"Rejoindre l'aventure"
   };
@@ -16312,17 +16571,16 @@ function commandResults(query){
   if(!q) return items;
   if(CU){
     var all=getAllSD();
-    Object.keys(all).filter(function(n){return isSermVisibleInLibrary(n,all[n])&&fold(n).includes(q);}).forEach(function(n){
-      items.push({id:'serment',title:n,sub:'Serments',run:function(){
-        switchDropTab('serments');
-        filterSerments(null,document.querySelector('#serm-filter .btn'));
-        filterSermentLevel(null,document.querySelector('#serm-level-filter .btn'));
-        var card=Array.from(document.querySelectorAll('#serments-grid [data-oath]')).find(function(el){return el.dataset.oath===n;});
-        if(card) setTimeout(function(){
-          if(!ge('serments').classList.contains('active')) return;
-          card.focus({preventScroll:true});card.scrollIntoView({block:'start'});
-        },60);
+    Object.keys(all).filter(function(n){return isSermVisibleInLibrary(n,all[n]);}).forEach(function(n){
+      if(fold(n).includes(q)) items.push({id:'serment',title:n,sub:'Serments',run:function(){
+        NPOathLinks.open(n);
       }});
+      getBranches(n,all[n]).forEach(function(branch){
+        if(!branch.nom||!fold(branch.nom).includes(q)) return;
+        items.push({id:'branche',title:branch.nom,sub:n+' · Serments',run:function(){
+          NPOathLinks.open(n,branch.nom);
+        }});
+      });
     });
     gb().filter(function(b){return b&&!b.hidden&&!b.archived&&b.nom&&fold(b.nom).includes(q);}).forEach(function(b){
       items.push({id:'creature',title:b.nom,sub:'Bestiaire',run:function(){
@@ -16330,16 +16588,28 @@ function commandResults(query){
         ge('beast-search-input').value=b.nom;
         _beastSearch=b.nom.toLowerCase().trim();
         setBeastFilter('all',document.querySelector('#beast-filters [data-beh="all"]'));
+        var title=Array.from(ge('p-bgrd').querySelectorAll('.bnm')).find(function(node){
+          return node.textContent.trim()===b.nom.trim();
+        });
+        if(title){
+          title.tabIndex=-1;
+          title.focus({preventScroll:true});
+          title.scrollIntoView({block:'center',behavior:'instant'});
+        }
       }});
     });
   }
   return items.filter(function(item){return fold(item.title+' '+item.sub+' '+item.id).includes(q);})
     .sort(function(a,b){return Number(fold(b.title)===q)-Number(fold(a.title)===q);});
 }
-function openCommandPalette(){
+function openCommandPalette(trigger){
   var root=ge("cmdk"), input=ge("cmdk-input");
-  if(!root||!input) return;
-  _cmdkReturn=document.activeElement;
+  if(!root||!input||document.querySelector('.moverlay.open')) return;
+  if(ge('burger-btn')?.getAttribute('aria-expanded')==='true'){
+    closeMobileDrawer();
+    trigger=ge('burger-btn');
+  }
+  _cmdkReturn=trigger||document.activeElement;
   _closeAllNavDrops();
   document.body.classList.add("cmdk-open");
   root.removeAttribute("hidden");
@@ -16348,7 +16618,8 @@ function openCommandPalette(){
   input.value="";
   _cmdkIndex=0;
   renderCommandPalette("");
-  setTimeout(function(){ try{ input.focus(); input.select(); }catch(e){} }, 30);
+  input.focus({preventScroll:true});
+  input.select();
 }
 function closeCommandPalette(){
   var root=ge("cmdk"); if(!root) return;
@@ -16385,6 +16656,12 @@ function runCommandPaletteAction(idx){
   closeCommandPalette();
   try{ it.run(); }catch(err){ reportRuntimeIssue("La navigation rapide a rencontré une erreur.", err&&err.message?err.message:err); }
 }
+document.getElementById('cmdk-list').addEventListener('focusin',function(event){
+  var button=event.target.closest('[data-cmdk-index]');
+  if(!button) return;
+  _cmdkIndex=Number(button.dataset.cmdkIndex);
+  this.querySelectorAll('.cmdk-item').forEach(function(item){item.classList.toggle('active',item===button);});
+});
 function decorateActiveView(){
   var root=document.querySelector('.tab-content.active, .screen.active');
   if(!root) return;
@@ -16413,11 +16690,23 @@ document.addEventListener("keydown", function(e){
     return;
   }
   if(!paletteOpen) return;
+  if(e.key==='Tab'){
+    var dialog=ge('cmdk');
+    var buttons=dialog.querySelectorAll('button:not(:disabled)');
+    var first=ge('cmdk-input'), last=buttons[buttons.length-1]||first;
+    if(!dialog.contains(e.target)||(e.shiftKey?e.target===first:e.target===last)){
+      e.preventDefault();
+      (e.shiftKey?last:first).focus();
+    }
+    return;
+  }
   if(e.key==="Escape"){
     e.preventDefault();
     closeCommandPalette();
     return;
   }
+  // Les boutons gèrent eux-mêmes Entrée et Espace, y compris « Fermer ».
+  if(e.target!==ge('cmdk-input')||e.isComposing) return;
   var list=ge("cmdk-list");
   var count=list?list.querySelectorAll('.cmdk-item').length:0;
   if(!count) return;

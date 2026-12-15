@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { chromium } = require('playwright');
+const { chromium, webkit } = require('playwright');
 const { createLocalApp } = require('./helpers/local-app');
 
 const THEMES = ['dark', 'light', 'violet', 'green', 'aquaris', 'easter', 'halloween', 'noel', 'bloodmoon'];
@@ -118,7 +118,8 @@ function inspectFamily(selector) {
 
 (async () => {
   fs.mkdirSync(OUTPUT, { recursive: true });
-  const app = await createLocalApp();
+  const engine = process.env.NP_BROWSER === 'webkit' ? webkit : chromium;
+  const app = await createLocalApp({ httpPreview: engine === webkit });
   const failures = [], rows = [], errors = [];
   let browser, page;
   function check(condition, message, details) {
@@ -137,7 +138,7 @@ function inspectFamily(selector) {
       date: Date.now() + 7 * 86400000, max: 4, inscrits: ['Bob'],
       desc: 'Retrouver les balises du refuge avant le lever du jour.', createdBy: 'Admin'
     }]);
-    browser = await chromium.launch({ headless: true });
+    browser = await engine.launch({ headless: true });
     for (const viewport of VIEWPORTS) {
       const size = viewport.width < 600 ? 'mobile' : 'desktop';
       const context = await browser.newContext({ viewport, reducedMotion: 'reduce' });
@@ -307,8 +308,26 @@ function inspectFamily(selector) {
     page = await adminContext.newPage();
     page.on('pageerror', error => errors.push('diagnostic: ' + (error.stack || error.message)));
     await page.route('https://**/*', route => route.abort());
-    await page.goto(app.origin, { waitUntil: 'load' });
+    // A successful session no longer triggers another check on a timer.
+    // Exercise the service check explicitly before isolating the diagnostic.
+    const startupResponse = (service, action) => page.waitForResponse(response =>
+      response.url() === app.origin + '/.netlify/functions/' + service &&
+      response.request().postDataJSON()?.action === action && response.ok());
+    await Promise.all([
+      startupResponse('auth', 'touch_last_seen'),
+      page.goto(app.origin, { waitUntil: 'load' })
+    ]);
     await page.waitForFunction(() => window.CU && CU.role === 'admin' && window.npThemeRegression);
+    // The dashboard attaches its admin controls asynchronously. Capture the
+    // baseline once their class is present, then compare the full class list.
+    await page.locator('body.np-admin-diagnostics-enabled').waitFor({ state: 'attached' });
+    const [, verification, online] = await Promise.all([
+      startupResponse('db', 'ping'),
+      startupResponse('auth', 'verify'),
+      page.evaluate(() => window.npApiHardening.check(false).then(result => result.online))
+    ]);
+    assert.equal(online, true);
+    assert.equal(verification.request().postDataJSON().checkOnly, true);
     await page.waitForFunction(() => {
       const overlay = document.getElementById('login-transition-overlay');
       const flash = document.getElementById('lto-flash');
@@ -326,6 +345,10 @@ function inspectFamily(selector) {
         accountSelected: getAccountByPseudo(CU.pseudo || CU.name)?.selectedTheme
       };
     }
+    const diagnosticAuthActions = [];
+    page.on('request', request => {
+      if (request.url() === app.origin + '/.netlify/functions/auth') diagnosticAuthActions.push(request.postDataJSON()?.action);
+    });
     for (const preview of [false, true]) {
       if (preview) {
         assert.equal(await page.evaluate(() => typeof window.previewTheme), 'function', 'La vérification inclut la restauration d’un aperçu actif.');
@@ -359,6 +382,7 @@ function inspectFamily(selector) {
       check(!report.results.some(result => result.status === 'bad'), `Diagnostic ${preview ? 'pendant aperçu' : 'normal'} : aucun test en erreur`, report.results.filter(result => result.status === 'bad'));
       assert.deepEqual(await page.evaluate(diagnosticState), before, 'Le diagnostic restaure exactement thème affiché, racines et préférence.');
       assert.equal(app.requests.filter(request => request.action === 'self_set_theme').length, saves, 'Le diagnostic ne demande aucune sauvegarde de préférence.');
+      assert.deepEqual(diagnosticAuthActions, [], 'Le diagnostic ne déclenche aucune requête de compte.');
       assert.equal((await app.read('accounts')).version, stored.version, 'Le diagnostic ne modifie aucun compte.');
     }
     await page.evaluate(() => cancelThemePreview());

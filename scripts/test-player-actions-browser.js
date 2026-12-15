@@ -74,7 +74,7 @@ function bounded(promise, label) {
       await page.evaluate(() => showScreen('s-login'));
       await page.locator('#login-id').fill(pseudo);
       await page.locator('#login-pass').fill(pseudo + '-audit-123!');
-      await page.locator('button[onclick="loginUnified()"]').click();
+      await page.locator('#login-submit').click();
       await ready(pseudo);
       await spyNotices();
     }

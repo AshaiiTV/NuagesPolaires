@@ -71,7 +71,7 @@ async function checkCompanionNavigation(page,output){
   await page.evaluate(()=>showScreen('s-login'));await page.waitForTimeout(1500);
   assert.equal(await page.locator('#login-id').evaluate(e=>e.labels.length),1);assert.equal(await page.locator('#login-pass').evaluate(e=>e.labels.length),1);
   await page.locator('#login-id').fill('Alice');await page.locator('#login-pass').fill('Alice-audit-123!');
-  await page.locator('button[onclick="loginUnified()"]').click();await page.waitForFunction(()=>window.CU&&CU.role==='joueur',null,{timeout:15000});
+  await page.locator('#login-submit').click();await page.waitForFunction(()=>window.CU&&CU.role==='joueur',null,{timeout:15000});
   await page.waitForFunction(()=>!document.getElementById('login-transition-overlay').classList.contains('active')&&getComputedStyle(document.getElementById('lto-flash')).opacity==='0');
   await checkCompanionNavigation(page,output);
   observations.push('Former prototype URL falls back to the companion, events open on desktop and mobile, and the guide remains available');

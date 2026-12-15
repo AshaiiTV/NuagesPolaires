@@ -21,7 +21,7 @@ async function preview() {
       max: 3, inscrits: [], desc: 'Rendez-vous au camp.', createdBy: 'Admin'
     }]);
     console.log('Nuages Polaires · aperçu local sur ' + app.origin);
-    console.log('Comptes fictifs · Alice / Alice-audit-123! · Admin / Admin-audit-123!');
+    console.log('Comptes fictifs · Alice / Alice-audit-123! · Maitre / Maitre-audit-123! · Admin / Admin-audit-123!');
     console.log('Ctrl+C arrête le serveur et efface les données de démonstration.');
     process.once('SIGINT', () => app.close());
     process.once('SIGTERM', () => app.close());

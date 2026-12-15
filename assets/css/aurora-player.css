@@ -155,6 +155,16 @@ html[data-np-design] #s-app #fiche .iitm {
   border-radius: 12px;
 }
 html[data-np-design] #s-app #fiche :is(#p-journal-fiche-content,#p-inv-c,#p-equip) { overflow-wrap: anywhere; }
+#p-journal-fiche .journal-meta { color: var(--tm-text-muted); font-size: 13px; margin-top: 6px; }
+#p-journal-fiche #journal-status:not(:empty) { color: var(--tm-text); margin: 10px 0; line-height: 1.5; }
+#p-journal-fiche :is(#journal-actions, #journal-compare) .fx { gap: 8px; flex-wrap: wrap; }
+#p-journal-fiche :is(#journal-actions, #journal-compare)[hidden] { display:none !important; }
+#p-journal-fiche #journal-compare summary { cursor:pointer; padding: 14px 0; color: var(--tm-link); }
+#p-journal-fiche #journal-compare p { margin: 8px 0; }
+#p-journal-fiche #journal-remote {
+  max-height: 12rem; overflow: auto; white-space: pre-wrap; padding: 12px;
+  border: 1px solid var(--tm-border); border-radius: 12px; line-height: 1.6;
+}
 /* A pending or unlinked player is rendered by renderFicheState instead of renderView. */
 html[data-np-design] #s-app #fiche:has(#p-av > .savph) :is(.np-sheet-nav,.np-sheet-experience,.np-sheet-status-grid,#np-sheet-resources,.np-sheet-chapter:not(#np-sheet-oath),.np-sheet-section-heading,.sheet-admin-actions) { display:none !important; }
 html[data-np-design] #s-app #fiche:has(#p-av > .savph) .np-sheet-summary { grid-template-columns: minmax(0,1fr); margin-bottom: 0; }

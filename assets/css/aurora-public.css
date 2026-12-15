@@ -1,6 +1,6 @@
 /* Aurore — public pages. Keep the scenic navigation local to the visitor
    screens, and let theme-surfaces supply the signed-in palette. */
-html[data-np-design="polar"] body :is(#s-home,#s-first-steps,#s-hrp,#s-login,#s-register,#s-reset,#s-pending) {
+html[data-np-design="polar"] body :is(#s-home,#s-first-steps,#s-hrp,#s-login,#s-register,#s-reset,#s-pending,#np-access-help,#np-signout) {
   --public-title:var(--au-serif,var(--np-editorial));
   --public-body:var(--au-sans,var(--fb));
   --public-edge:#d7eaff4a;
@@ -78,6 +78,13 @@ html[data-np-design="polar"] body #s-home {
   transform:translateY(-160%);font:600 14px var(--public-body);color:var(--bg)!important;
 }
 #s-home .np-skip:focus { transform:translateY(0) }
+#np-opening:not([hidden]) {
+  position:fixed;z-index:1200;top:var(--public-head,12px);left:50%;transform:translateX(-50%);
+  width:max-content;max-width:calc(100vw - 24px);
+  background:var(--bg2);color:var(--text);border:1px solid var(--border);
+  border-radius:20px;padding:10px 18px;font:600 14px var(--public-body);
+}
+#np-opening a { color:var(--glacier-bright) }
 #s-home #np-home-content { outline:none }
 #s-home :is(.np-masthead,.np-hero,.np-world-depths,.np-colophon) {
   padding-inline:var(--public-left) var(--public-right);
@@ -225,6 +232,8 @@ html[data-np-design="polar"] #s-home .np-start-card {
   position:absolute;right:7%;bottom:5%;width:clamp(38px,2.8vw,52px);background-color:#72e4ce27;
 }
 #s-home .np-cover { position:absolute;inset:0;overflow:hidden;container-type:size }
+html[data-wait-landscape] #s-home .np-cover::before,
+html[data-wait-landscape] #s-home .np-world-scenery img { display:none }
 #s-home .np-cover::before {
   content:"";position:absolute;left:50%;top:50%;translate:-50% -50%;
   width:max(103cqw,154.5cqh);height:max(103cqh,68.67cqw);
@@ -469,6 +478,7 @@ html[data-np-design="polar"] body :is(#s-login,#s-register,#s-reset,#s-pending) 
   margin-bottom:clamp(18px,3svh,32px);text-shadow:var(--public-shadow);text-align:center;
 }
 :is(#s-login,#s-register,#s-reset,#s-pending,#s-hrp) .login-emblem {
+  display:block;margin:0 auto 6px;aspect-ratio:340/320;
   width:clamp(54px,8svh,84px)!important;height:auto!important;opacity:1!important;filter:drop-shadow(0 0 14px #83e7fa88);
 }
 html[data-np-design="polar"] body :is(#s-login,#s-register,#s-reset,#s-pending,#s-hrp) .login-logo h1 {
@@ -489,7 +499,15 @@ html[data-np-design="polar"] #s-first-steps :is(.np-steps-status,.np-steps-cards
   padding:clamp(22px,3vw,34px)!important;
 }
 :is(#s-login,#s-register,#s-reset,#s-pending,#s-hrp) :is(.login-card,.hrp-shell,.btn)::before { display:none!important }
-:is(#s-login,#s-register,#s-reset) .frow { margin-bottom:16px }
+/* Réserver la géométrie finale dès que le formulaire devient interactif. */
+:is(#s-login,#s-register) .frow { margin-bottom:14px }
+#s-reset .frow { margin-bottom:16px }
+@media(max-width:560px){
+  :is(#s-login,#s-register,#s-reset) .btn-out { width:100% }
+}
+@media(max-width:520px){
+  :is(#s-login,#s-register,#s-reset) .login-wrap { width:100%;max-width:420px;padding-inline:12px }
+}
 html[data-np-design="polar"] body :is(#s-login,#s-register,#s-reset) label {
   display:block;font:500 14px/1.45 var(--public-body)!important;text-transform:none!important;
   letter-spacing:0!important;color:var(--text)!important;margin:0 0 4px;
@@ -539,9 +557,66 @@ html[data-np-design="polar"] body :is(#s-login,#s-register,#s-reset,#s-pending,#
   border-color:var(--public-focus)!important;box-shadow:inset 0 0 22px #defaff28,0 0 24px #a5eaff38!important;
 }
 #s-register .np-password-advice { font:400 13px/1.6 var(--public-body);color:var(--dim) }
+#s-register #reg-format { margin:6px 0 0 }
+#s-register #reg-loading button,#s-login #login-recovery button { margin-top:14px }
+#s-login :is(#login-form,#login-recovery)[hidden] { display:none!important }
+#login-form[aria-busy="true"] :is(button,input) { cursor:progress }
+#s-register #reg-status { font:500 16px/1.55 var(--public-body) }
+html[data-np-design="polar"] body #s-register :is(.login-card,button)[hidden] { display:none!important }
+html[data-np-design="polar"] body #s-register form input[aria-invalid="true"] { border-color:var(--status-danger,#ffc2ce)!important }
 :is(#s-login,#s-register,#s-reset) .errmsg { color:var(--status-danger,#ffc2ce);font:500 14px/1.6 var(--public-body) }
 #s-pending .login-card h2 { font:500 32px/1.1 var(--public-title);margin:0 0 22px }
 #s-hrp .hrp-shell { max-width:1080px;padding-block:22px 32px }
+#s-hrp .np-rules-nav {
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 12px;
+  margin:0 auto 10px;font:500 14px/1.4 var(--public-body);color:var(--text);
+}
+html[data-np-design="polar"] body #s-hrp .np-rules-nav select {
+  width:100%;min-height:44px;font:500 16px/1.4 var(--public-body);appearance:auto!important;
+  border:1px solid var(--public-edge);border-radius:14px;
+  background:var(--bg);color:var(--text);padding:6px 8px;cursor:pointer;
+}
+#s-hrp .np-rules-nav select:focus-visible { outline:2px solid var(--public-focus);outline-offset:3px }
+#s-hrp .np-rules-nav progress { grid-column:1/-1;width:100%;height:5px;accent-color:var(--glacier);appearance:none;border:0 }
+#s-hrp .np-rules-nav progress::-webkit-progress-bar { background:var(--public-edge);border-radius:8px }
+#s-hrp .np-rules-nav progress::-webkit-progress-value { background:var(--glacier);border-radius:8px }
+html[data-np-design="polar"] body :is(#s-home,#s-hrp,#s-login) .np-help-link {
+  display:block;min-height:44px;background:transparent!important;
+  color:var(--glacier)!important;padding:6px 0!important;cursor:pointer;
+  font:500 14px/1.45 var(--public-body)!important;letter-spacing:0!important;
+  text-transform:none!important;text-decoration:underline;text-underline-offset:4px;
+  box-shadow:none!important;border:0!important;white-space:normal;
+}
+:is(#s-login,#s-hrp) .np-help-link { margin:0 auto }
+html[data-np-design="polar"] body #s-hrp .hrp-logo-block { margin-bottom:4px }
+html[data-np-design="polar"] body #s-hrp .hrp-logo-block .login-emblem { display:none!important }
+html[data-np-design="polar"] body :is(#np-access-help,#np-signout) {
+  width:min(440px,calc(100vw - 32px));max-height:90svh;overscroll-behavior:contain;
+  margin:auto;padding:clamp(20px,4vw,32px);border:1px solid var(--public-edge);
+  border-radius:24px;background:var(--public-pane),var(--bg);color:var(--text);
+  font:400 15px/1.6 var(--public-body);box-shadow:0 12px 40px #02091388;
+}
+#np-access-help::backdrop,#np-signout::backdrop { background:#020913ad;backdrop-filter:blur(8px) }
+#np-access-help #help-title,#np-signout #signout-title { font:500 32px/1.1 var(--public-title);margin:0 0 14px }
+#np-access-help :is(#help-title,#help-result):focus-visible { outline:2px solid var(--public-focus);outline-offset:3px }
+#np-access-help #help-contact { font-size:13px;color:var(--dim);margin-top:8px }
+#np-access-help #help-result:not(:empty) { color:var(--glacier);margin-top:12px }
+#np-access-help label { display:block;margin:14px 0 6px }
+html[data-np-design="polar"] body :is(#np-access-help,#np-signout) :is(input,button) {
+  min-height:46px;width:100%;padding:10px 14px!important;
+  color:var(--text)!important;background:var(--bg)!important;
+  border:1px solid var(--public-edge)!important;border-radius:12px!important;
+  letter-spacing:0!important;text-transform:none!important;font:400 16px/1.4 var(--public-body)!important;
+}
+html[data-np-design="polar"] body :is(#np-access-help,#np-signout) button {
+  background:var(--public-button)!important;border-radius:40px!important;
+  margin-top:14px;font-weight:600!important;font-size:14px!important;
+}
+html[data-np-design="polar"] body #np-access-help #help-submit,
+html[data-np-design="polar"] body #np-signout #signout-retry { background:var(--public-accent)!important }
+#np-access-help :is(input,button):focus-visible { outline:2px solid var(--public-focus)!important;outline-offset:3px }
+#np-help-inbox :is([data-refresh],[role=status]) { margin-top:14px }
+#np-help-inbox article { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--border);padding-block:12px;overflow-wrap:anywhere }
 html[data-np-design="polar"] #s-hrp #hrp-content {
   min-height:0;max-height:clamp(270px,calc(100svh - 310px),880px);
   scrollbar-color:var(--glacier) transparent;
@@ -581,6 +656,10 @@ html[data-np-design="polar"] #login-transition-overlay {
 #login-transition-overlay #lto-logo { filter:drop-shadow(0 0 15px #8ee4ff8c) }
 html[data-np-design="polar"] #lto-flash { background:radial-gradient(ellipse at 68% 50%,#b4ebff,#6585c9 33%,#0a1a39 95%)!important }
 @media(prefers-reduced-motion:reduce) {
+  :is(#s-login,#s-register,#s-reset,#s-pending,#s-hrp),
+  :is(#s-login,#s-register,#s-reset,#s-pending,#s-hrp) * {
+    animation:none!important;transition:none!important;
+  }
   #login-transition-overlay #lto-logo { transform:none!important }
   html[data-np-design="polar"] #lto-flash { background:transparent!important }
   #login-particles-canvas { display:none }
@@ -588,7 +667,20 @@ html[data-np-design="polar"] #lto-flash { background:radial-gradient(ellipse at 
 @media(max-width:680px) {
   html[data-np-design="polar"] #s-hrp .hrp-shell { padding-inline:5px }
   html[data-np-design="polar"] body :is(#s-login,#s-register,#s-reset,#s-pending,#s-hrp) .login-card { padding:22px 18px!important }
-  html[data-np-design="polar"] #s-hrp #hrp-content { max-height:clamp(250px,calc(100svh - 326px),660px) }
+  html[data-np-design="polar"] #s-hrp #hrp-content { max-height:clamp(250px,calc(100svh - 360px),660px) }
   html[data-np-design="polar"] #s-hrp .rsec :is(p,li) { font-size:14px }
   #s-hrp .hrp-actions { flex-direction:column-reverse }
+}
+@media(max-height:620px){
+  html[data-np-design="polar"]:has(#s-hrp.active) { scroll-padding-top:6px }
+  html[data-np-design="polar"] #s-hrp .hrp-shell { padding-block:8px max(8px,env(safe-area-inset-bottom)) }
+  html[data-np-design="polar"] #s-hrp #hrp-content { margin-bottom:10px }
+}
+@media(max-height:480px) and (max-width:539px){
+  html[data-np-design="polar"] #s-hrp #hrp-content { max-height:clamp(150px,calc(100svh - 200px),250px) }
+}
+@media(max-height:480px) and (min-width:540px){
+  /* Laisser le sommaire, le texte et les deux actions accessibles ensemble en paysage. */
+  html[data-np-design="polar"] #s-hrp #hrp-content { max-height:max(150px,calc(100svh - 142px)) }
+  #s-hrp .hrp-actions { flex-direction:row }
 }

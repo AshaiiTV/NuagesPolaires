@@ -135,8 +135,9 @@ function verifyToken(token) {
 
 const COOKIE_NAME = "np_session";
 const COOKIE_MAX_AGE = 30 * 24 * 60 * 60;
-function makeCookie(token) {
-  return `${COOKIE_NAME}=${token}; HttpOnly; Secure; SameSite=Strict; Max-Age=${COOKIE_MAX_AGE}; Path=/`;
+function makeCookie(token, remember) {
+  const lifetime = remember ? ` Max-Age=${COOKIE_MAX_AGE};` : "";
+  return `${COOKIE_NAME}=${token}; HttpOnly; Secure; SameSite=Strict;${lifetime} Path=/`;
 }
 function clearCookie() {
   return `${COOKIE_NAME}=; HttpOnly; Secure; SameSite=Strict; Max-Age=0; Path=/`;
@@ -504,9 +505,11 @@ function finishPasswordReset(account) {
   delete account.resetExpiresAt;
   revokeSessions(account);
 }
-function makeSessionPayload(account) {
+function makeSessionPayload(account, logoutRef = crypto.randomUUID(), remember = false) {
   return {
     sub: account.id,
+    logoutRef,
+    remember: remember === true && !account.forcePasswordReset,
     name: account.pseudo,
     role: account.role || "joueur",
     pid: account.pid || null,
@@ -517,12 +520,12 @@ function makeSessionPayload(account) {
   };
 }
 function sessionResponse(headers, account, statusCode = 200, extra = {}) {
-  const payload = makeSessionPayload(account);
+  const payload = makeSessionPayload(account, extra.logoutRef, extra.remember);
   const jwt = signToken(payload);
   return {
     statusCode,
-    headers: { ...headers, "Set-Cookie": makeCookie(jwt) },
-    body: JSON.stringify({ ok: true, role: payload.role, pid: payload.pid, name: payload.name, forcePasswordReset: !!account.forcePasswordReset, ...extra }),
+    headers: { ...headers, "Set-Cookie": makeCookie(jwt, payload.remember) },
+    body: JSON.stringify({ ok: true, role: payload.role, pid: payload.pid, name: payload.name, forcePasswordReset: !!account.forcePasswordReset, ...extra, remember: payload.remember, logoutRef: payload.logoutRef }),
   };
 }
 async function getCallerAccount(event, allowForcedReset = false) {
@@ -677,6 +680,23 @@ exports.handler = async (event) => {
     if (!body || typeof body !== "object" || Array.isArray(body)) return { statusCode: 400, headers, body: JSON.stringify({ ok: false, error: "Objet JSON attendu" }) };
     const action = sanitizeAction(body.action);
 
+    // Separate from account records. A request never looks up an account, changes
+    // a password or sends a Discord message. Only an administrator can triage it.
+    if (action === "request_access_help" || action === "admin_access_requests" || action === "admin_close_request") {
+      const { accessRequests } = require("./_shared/access-requests");
+      if (action === "request_access_help") {
+        const source = event.headers["x-nf-client-connection-ip"] || ip;
+        if (!(await checkRateLimitPersistent("help:" + source))) {
+          return { statusCode: 429, headers, body: JSON.stringify({ ok: false }) };
+        }
+      } else {
+        const caller = await getCallerAccount(event);
+        if (!caller || !isAdmin(caller.account)) return { statusCode: 403, headers, body: JSON.stringify({ ok: false }) };
+      }
+      const result = await accessRequests(sql, action, body, isValidPseudo);
+      return { statusCode: result.status, headers, body: JSON.stringify(result.data) };
+    }
+
     if (action === "login") {
       const pseudo = sanitizeStr(body.pseudo, 64);
       const passHash = sanitizeStr(body.passHash, 200);
@@ -720,23 +740,42 @@ exports.handler = async (event) => {
       }
       account.lastSeen = Date.now();
       await audit(event, account, "login_success", {});
-      return await persistAccountsAndSession(headers, accounts, account, 200);
+      return await persistAccountsAndSession(headers, accounts, account, 200, { remember: body.remember === true });
     }
 
     if (action === "verify") {
       const caller = await getCallerAccount(event, true);
+      // A late background check must never replace a newer login, preference or logout.
+      if (body.checkOnly === true) {
+        return { statusCode: caller ? 200 : 401, headers, body: JSON.stringify({ ok: !!caller }) };
+      }
       if (!caller) {
         return { statusCode: 401, headers: { ...headers, "Set-Cookie": clearCookie() }, body: JSON.stringify({ error: "Non authentifié" }) };
       }
       const account = caller.account;
       account.lastSeen = Date.now();
-      return await persistAccountsAndSession(headers, caller.accounts, account, 200);
+      return await persistAccountsAndSession(headers, caller.accounts, account, 200, {
+        logoutRef: caller.payload.logoutRef,
+        remember: caller.payload.remember ?? (body.legacyRemember === true)
+      });
+    }
+
+    if (action === "self_set_remember") {
+      const caller = await getCallerAccount(event);
+      if (!caller) return { statusCode: 401, headers, body: JSON.stringify({ error: "Session expirée" }) };
+      if (typeof body.remember !== "boolean" || !body.logoutRef || body.logoutRef !== caller.payload.logoutRef) {
+        return { statusCode: 409, headers, body: JSON.stringify({ error: "La session a changé." }) };
+      }
+      return sessionResponse(headers, caller.account, 200, { remember: body.remember, logoutRef: caller.payload.logoutRef });
     }
 
     if (action === "session_bundle") {
       const caller = await getCallerAccount(event);
       if (!caller) {
         return { statusCode: 401, headers: { ...headers, "Set-Cookie": clearCookie() }, body: JSON.stringify({ error: "Non authentifié" }) };
+      }
+      if (body.logoutRef !== undefined && body.logoutRef !== caller.payload.logoutRef) {
+        return { statusCode: 409, headers, body: JSON.stringify({ error: "La session a changé." }) };
       }
       const account = caller.account;
       account.lastSeen = Date.now();
@@ -762,6 +801,11 @@ exports.handler = async (event) => {
 
     if (action === "logout") {
       const caller = await getCallerAccount(event, true);
+      // An offline tab retrying an old logout must not revoke a newer sign-in.
+      // The reference alone grants no access. Authentication still uses the cookie.
+      if (caller && body.logoutRef !== undefined && body.logoutRef !== caller.payload.logoutRef) {
+        return { statusCode: 200, headers, body: JSON.stringify({ ok: true, sessionChanged: true }) };
+      }
       if (caller) {
         revokeSessions(caller.account);
         await saveAccounts(caller.accounts);
@@ -823,7 +867,7 @@ exports.handler = async (event) => {
       caller.account.pass = await upgradePassword(newPassHash);
       finishPasswordReset(caller.account);
       await audit(event, caller.account, "self_change_password", {});
-      return await persistAccountsAndSession(headers, caller.accounts, caller.account, 200);
+      return await persistAccountsAndSession(headers, caller.accounts, caller.account, 200, { remember: caller.payload.remember });
     }
 
     if (action === "complete_forced_reset") {

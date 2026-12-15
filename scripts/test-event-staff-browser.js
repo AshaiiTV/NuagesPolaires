@@ -34,12 +34,12 @@ const { createLocalApp } = require('./helpers/local-app');
       }
       async function events(){await page.evaluate(()=>switchTab('evenements',null));await page.locator('#p-events-c').waitFor({state:'visible'});}
       async function responseFor(key){return page.waitForResponse(r=>r.url().endsWith('/.netlify/functions/db')&&r.request().postDataJSON()?.action==='set'&&r.request().postDataJSON()?.key===key);}
-      async function save(){const response=responseFor('events');await page.locator('#m-event button[onclick="saveEvent()"]').click();const r=await response;assert.equal(r.status(),200);await page.waitForFunction(()=>!document.getElementById('m-event').classList.contains('open'));}
+      async function save(button='#ev-save'){const response=responseFor('events');await page.locator(button).click();const r=await response;assert.equal(r.status(),200);await page.waitForFunction(()=>!document.getElementById('m-event').classList.contains('open'));}
       await page.goto(app.origin,{waitUntil:'load'});
       await page.waitForFunction(()=>typeof window.loginUnified==='function');
       await page.evaluate(()=>showScreen('s-login'));
       await page.locator('#login-id').fill(pseudo);await page.locator('#login-pass').fill(pseudo+'-audit-123!');
-      await page.locator('button[onclick="loginUnified()"]').click();await ready();await spy();await events();
+      await page.locator('#login-submit').click();await ready();await spy();await events();
       assert.match(await page.locator('#p-events-c').textContent(),/Événement hérité/);
       await page.locator('button[onclick="openEventModal(\'legacy\')"]').click();
       assert.equal(await page.locator('#ev-max').inputValue(),'4');assert.equal(await page.locator('#ev-type').inputValue(),'evenement');
@@ -52,9 +52,9 @@ const { createLocalApp } = require('./helpers/local-app');
       let response=responseFor('events');await page.locator('button[onclick="toggleEventHidden(\'legacy\')"]').click();assert.equal((await response).status(),200);
       await page.waitForFunction(()=>!getEvents()[0].hidden);assert.equal((await app.read('events')).value[0].hidden,false);
       await page.locator('#p-events-c button[onclick="openEventModal()"]').first().click();
-      assert.equal(await page.locator('#ev-notify-row').isVisible(),pseudo!=='Designer');
       await page.locator('#ev-nom').fill('Nouvelle expédition '+pseudo);await page.locator('#ev-max').fill('2');await page.locator('#ev-date').fill('2030-01-01T20:00');
-      const requestStart=app.requests.length;await save();
+      assert.equal(await page.locator('#ev-notify').isVisible(),pseudo!=='Designer');
+      const requestStart=app.requests.length;await save(pseudo==='Designer'?'#ev-publish':'#ev-notify');
       const writes=app.requests.slice(requestStart).filter(r=>r.name==='db'&&r.action==='set');
       assert.equal(writes.some(r=>r.key==='players'),pseudo!=='Designer');
       assert.equal(writes.some(r=>r.status>=400),false);
@@ -76,8 +76,9 @@ const { createLocalApp } = require('./helpers/local-app');
       if(pseudo==='Maitre'){
         await page.locator('#p-events-c button[onclick="openEventModal()"]').first().click();
         await page.locator('#ev-nom').fill('Notification partielle');
+        await page.locator('#ev-date').fill('2099-01-01T20:00');
         const refusePlayers=route=>{const p=route.request().postDataJSON();return p?.action==='set'&&p.key==='players'?route.fulfill({status:503,contentType:'application/json',body:'{"ok":false,"error":"Échec notification simulé"}'}):route.continue();};
-        await page.route('**/.netlify/functions/db',refusePlayers);await save();
+        await page.route('**/.netlify/functions/db',refusePlayers);await save('#ev-notify');
         await page.waitForFunction(()=>__eventNotices.some(n=>n.message.includes('notifications n’ont pas été confirmées')));
         assert.equal(await page.evaluate(()=>__eventNotices.some(n=>n.type==='ok')),false);
         assert.ok((await app.read('events')).value.some(e=>e.nom==='Notification partielle'));

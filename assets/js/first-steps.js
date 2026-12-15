@@ -55,7 +55,7 @@
     };
     return {
       label: 'Bienvenue dans Nuages Polaires', title: 'Une place dans une histoire collective.',
-      text: 'Nuages Polaires se joue en roleplay textuel sur Discord. Ce site en est le compagnon : l’univers, les règles, ta fiche et les rendez-vous de l’aventure.',
+      text: 'Nuages Polaires se joue en roleplay textuel sur Discord. Le Compagnon réunit les règles, ta fiche et les rendez-vous. Le serveur Discord se rejoint sur invitation, indépendamment de ton inscription ici.',
       action: 'register', actionLabel: 'Lire le règlement et rejoindre'
     };
   }
@@ -70,7 +70,12 @@
     html += compact ? button('Consulter les premiers pas', 'guide', true) : button(copy.actionLabel, copy.action, true);
     if (current.kind === 'pending' && !compact) html += button('La liaison est faite ? Recharger', 'reload');
     if (current.kind === 'guest' && !compact) html += button('J’ai déjà un compte', 'login');
+    if (!compact && (current.kind === 'guest' || current.kind === 'pending')) html += inviteButton();
     return html + '</div></section>';
+  }
+
+  function inviteButton() {
+    return '<button type="button" class="np-steps-button" data-np-help="invite" aria-haspopup="dialog">Demander une invitation Discord</button>';
   }
 
   function step(number, title, description, action) {
@@ -102,7 +107,7 @@
     html += '</div></section>';
     html += '<section class="np-steps-faq" aria-label="Questions fréquentes"><div class="np-steps-section-title"><h2>Avant de partir</h2></div>';
     html += '<details><summary>Mon compte est créé, pourquoi ma fiche est-elle absente ?</summary><p>La création du compte et sa liaison à un personnage sont deux étapes différentes. Tant qu’un administrateur n’a pas effectué la liaison, tu peux consulter le contenu du site, mais ta fiche et l’inscription aux événements nécessitent encore un personnage lié. Si la liaison a été confirmée, recharge la page.</p></details>';
-    html += '<details><summary>Comment rejoindre le serveur Discord ?</summary><p>Demande le lien d’invitation à l’équipe ou à la personne qui t’a présenté Nuages Polaires. L’inscription sur le site ne rejoint pas automatiquement le serveur.</p></details>';
+    html += '<details><summary>Comment rejoindre le serveur Discord ?</summary><p>Utilise l’invitation de la personne qui t’a présenté Nuages Polaires ou demande-la directement à l’équipe. Le compte du Compagnon est indépendant de l’accès au serveur.</p>' + inviteButton() + '</details>';
     html += '<details><summary>Qui contacter pour une correction de ma fiche ?</summary><p>Transmets ta demande à l’équipe sur Discord avec ton pseudo et le nom de ton personnage. Un MJ ou un administrateur peut gérer les récompenses selon ses droits ; la liaison du compte et les ajustements de statistiques relèvent d’un administrateur.</p></details>';
     html += '</section><footer class="np-steps-footer"><p>Les liens se tissent dans les récits.</p>' + button(connected ? 'Revenir au tableau de bord' : 'Retour à l’accueil', 'dashboard') + '</footer></div>';
     target.innerHTML = html;
@@ -117,8 +122,9 @@
   window.openFirstSteps = function () {
     closeMenus();
     if (!window.CU) {
+      var ready = window.renderFirstSteps('public-first-steps-c');
       window.showScreen('s-first-steps');
-      return window.renderFirstSteps('public-first-steps-c');
+      return ready;
     }
     window.showScreen('s-app');
     window.switchDropTab('premiers-pas', null, 'dd-joueurs');
@@ -133,7 +139,7 @@
     if (action === 'register') { window.showScreen('s-hrp'); return; }
     if (!window.CU) {
       if (action === 'rules') window.showScreen('s-hrp');
-      else if (action === 'dashboard') window.showScreen('s-home');
+      else if (action === 'dashboard') window.NPPortal.home();
       return;
     }
     if (action === 'character') { window.forceOpenOwnProfile(); return; }

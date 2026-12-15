@@ -119,8 +119,6 @@ html[data-np-design] body :is(.moverlay.open,#cmdk.open,#mobile-drawer-overlay) 
   #s-app{--au-left:13px;--au-right:13px;--au-head:68px;--au-height:432px}
 }
 
-/* Un écran transformé ferait défiler sa navigation fixe avec le contenu. */
-#s-home.screen-enter, #s-app.screen-enter { animation:none; }
 /* The menu items keep their original role guards and portal targets. */
 html[data-np-design] body #s-app #main-tabs.hdr-nav {
   --rail-width:clamp(89px,7vw,114px);
@@ -173,6 +171,9 @@ html[data-np-design] body #nav-dropdown-root .nav-dropdown-menu .nav-dropdown-it
   border-radius:10px!important; padding:10px 14px!important;
   font-size:14px!important; border-bottom:none!important;
 }
+html:has(#s-app.active #mobile-drawer:not([inert])) { overflow:hidden!important }
+html[data-np-design] body #s-app #mobile-drawer { overscroll-behavior:contain }
+html[data-np-design] body #s-app #mobile-drawer button[aria-label="Fermer le menu"] {min-width:44px;min-height:44px;margin:-9px}
 html[data-np-design] body #s-app #mobile-drawer {border-radius:0 24px 24px 0!important;height:100dvh!important}
 html[data-np-design] body #s-app #mobile-drawer .drawer-item {font-size:14px!important;min-height:44px!important}
 html[data-np-design] body #s-app .app-header .hdr-r {gap:clamp(12px,1.18vw,22px)!important}
@@ -211,6 +212,13 @@ html[data-np-design] body #s-app #hdr-profile .hdr-profile-info {
   position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);white-space:nowrap;
 }
 html[data-np-design] body #s-app #notif-panel {top:calc(100% + 10px)!important;max-height:70svh;overflow:auto}
+html[data-np-design] body #s-app #notif-panel { overscroll-behavior:contain;overflow-wrap:anywhere }
+html[data-np-design] body #s-app #notif-panel [data-notice] {
+  position:relative;min-height:44px!important;
+}
+html[data-np-design] body #s-app #notif-panel [data-notice]::after {
+  content:"";position:absolute;inset:0 -12px;
+}
 html[data-np-design] body #cmdk.open .cmdk-modal{background:var(--tm-bg2,var(--bg2))!important;color:var(--tm-text,var(--text))}
 html[data-np-design] body #cmdk .cmdk-item{border-radius:13px!important;font-family:var(--au-sans)}
 html[data-np-design] body #cmdk .cmdk-item-key{border-radius:9px!important}
@@ -265,6 +273,10 @@ html[data-np-design] body[data-theme-tone="light"].tab-popup-open #s-app .app-he
   }
   html[data-np-design] body #s-app .app-header .au-search span{display:none}
   html[data-np-design] body #s-app .app-header #notif-panel{right:-50px!important; width:min(340px,calc(100vw - 36px))!important}
+  html[data-np-design] body #s-app .app-header #notif-panel{
+    max-height:min(70svh,calc(100svh - 166px - env(safe-area-inset-bottom)))!important;
+  }
+  html[data-np-design] body #s-app #notif-panel [data-notices]{max-height:none!important;overflow:visible!important}
   html[data-np-design] body #s-app .app-header .au-icon{width:20px;height:20px}
   html[data-np-design] body #s-app .app-header #hdr-back:not([style*="display: none"]):not([style*="display:none"]) ~ .np-app-wordmark {display:none!important}
 }

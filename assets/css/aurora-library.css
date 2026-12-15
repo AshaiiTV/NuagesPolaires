@@ -61,6 +61,9 @@ html[data-np-design] #s-app #app-root #serments-grid .scrd {
 #serments-grid .scrd[data-oath="Evocateur"]{--portrait:var(--au-portraits) 50% 66.667% / 300% 400% no-repeat}
 #serments-grid .scrd[data-oath="Conjurateur"]{--portrait:var(--au-portraits) 100% 66.667% / 300% 400% no-repeat}
 #serments-grid .scrd[data-oath="Arcaniste"]{--portrait:var(--au-portraits) 0% 100% / 300% 400% no-repeat}
+#serments .serm-results {display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--dim)}
+#serments .serm-results [hidden] {display:none!important}
+#serments-grid [data-copy-branch] {margin:8px 12px;min-height:40px;max-width:calc(100% - 24px)!important}
 html[data-np-design] #s-app #app-root #serments-grid .scrd[data-oath]::before,
 html[data-np-design] #s-app #app-root .au-wolf {
   content:'';position:relative!important;display:block!important;inset:auto!important;

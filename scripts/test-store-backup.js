@@ -83,17 +83,32 @@ test('restoration rejects valid-checksum content that PostgreSQL cannot preserve
   await assert.rejects(verifyBackup(backup));
 });
 
-test('output is private, round-trips, and cannot overwrite an existing file or a symlink', async () => {
+test('output requests private permissions, round-trips, and cannot overwrite an existing file or link', async t => {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'np-backup-test-'));
   try {
     const output = path.join(temp, 'private', 'snapshot.json');
     const backup = example();
+    // Windows exposes the writable bit, not Unix group/other permission bits.
+    // Verify the requested modes there and the real file modes on POSIX.
+    const mkdir = t.mock.method(fs, 'mkdir');
+    const open = t.mock.method(fs, 'open');
     await writeBackup(output, backup);
-    assert.equal((await fs.stat(output)).mode & 0o777, 0o600);
-    assert.equal((await fs.stat(path.dirname(output))).mode & 0o777, 0o700);
+    assert.equal(mkdir.mock.calls[0].arguments[1].mode, 0o700);
+    assert.deepEqual(open.mock.calls[0].arguments, [output, 'wx', 0o600]);
+    if (process.platform !== 'win32') {
+      assert.equal((await fs.stat(output)).mode & 0o777, 0o600);
+      assert.equal((await fs.stat(path.dirname(output))).mode & 0o777, 0o700);
+    }
     assert.deepEqual(await readBackup(output), backup);
     await assert.rejects(writeBackup(output, backup), {code: 'OUTPUT_EXISTS'});
-    const link = path.join(temp, 'link.json'); await fs.symlink(output, link);
+    const link = path.join(temp, 'link.json');
+    if (process.platform === 'win32') {
+      // A junction is a directory symlink that needs no administrator privileges.
+      await fs.symlink(path.dirname(output), link, 'junction');
+      const hardLink = path.join(temp, 'hardlink.json');
+      await fs.link(output, hardLink);
+      await assert.rejects(writeBackup(hardLink, backup), {code: 'OUTPUT_EXISTS'});
+    } else await fs.symlink(output, link);
     await assert.rejects(writeBackup(link, backup), {code: 'OUTPUT_EXISTS'});
     assert.deepEqual(await readBackup(output), backup);
     let connected = false;

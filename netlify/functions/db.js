@@ -676,6 +676,9 @@ exports.handler = async (event) => {
     if (action === "get") {
       if (!key) return { statusCode: 400, headers, body: JSON.stringify({ error: "key requis" }) };
       if (!(await canReadResolved(caller, key))) return { statusCode: 401, headers, body: JSON.stringify({ error: "Authentification requise" }) };
+      if (key === "players" && body.journalAccount !== undefined && body.journalAccount !== caller.sub) {
+        return { statusCode: 403, headers, body: JSON.stringify({ error: "Le compte actif a changé." }) };
+      }
       const snapshot = await readVersionedStore(key, null);
       const filtered = filterValueForCaller(caller, key, snapshot.value);
       return { statusCode: 200, headers, body: JSON.stringify({ value: filtered === undefined ? null : filtered, key, version: snapshot.version }) };
@@ -922,10 +925,21 @@ exports.handler = async (event) => {
     }
 
     if (action === "patch_own_player") {
-      if (!caller.pid) return { statusCode: 403, headers, body: JSON.stringify({ error: "Aucun personnage lié." }) };
       if (!isPlainObject(body.patch) || !Object.keys(body.patch).length || Object.keys(body.patch).some(field => !["journal", "avatar"].includes(field))) {
         return { statusCode: 400, headers, body: JSON.stringify({ error: "Seuls le journal et l'avatar peuvent être modifiés." }) };
       }
+      // Cookies are shared across tabs. A draft belongs to the account and
+      // character that opened the editor, even if another tab has since signed in.
+      let targetPid = caller.pid;
+      if (body.journalAccount !== undefined || body.journalPid !== undefined) {
+        if (body.journalAccount !== caller.sub || typeof body.journalPid !== "string" ||
+            (body.journalPid !== caller.pid && caller.role !== "admin") ||
+            Object.keys(body.patch).length !== 1 || typeof body.patch.journal !== "string") {
+          return { statusCode: 403, headers, body: JSON.stringify({ error: "Ce journal ne correspond plus au compte actif." }) };
+        }
+        targetPid = body.journalPid;
+      }
+      if (!targetPid) return { statusCode: 403, headers, body: JSON.stringify({ error: "Aucun personnage lié." }) };
       if (!hasExpectedVersion(body)) return versionRequiredResponse(headers);
       const patch = {};
       try {
@@ -940,13 +954,13 @@ exports.handler = async (event) => {
       const snapshot = await readVersionedStore("players", []);
       if (snapshot.version !== body.expectedVersion) return conflictResponse(headers, "players");
       const players = Array.isArray(snapshot.rawValue) ? snapshot.rawValue : [];
-      const playerIndex = players.findIndex(player => player && player.id === caller.pid);
+      const playerIndex = players.findIndex(player => player && player.id === targetPid);
       if (playerIndex < 0) return { statusCode: 404, headers, body: JSON.stringify({ error: "Personnage introuvable." }) };
       players[playerIndex] = { ...players[playerIndex], ...patch };
       if (!validateSize(players)) return { statusCode: 400, headers, body: JSON.stringify({ error: "Valeur trop volumineuse." }) };
       const savedRows = await compareAndSetStore("players", players, body.expectedVersion);
       if (!savedRows.length) return conflictResponse(headers, "players");
-      await auditDb(event, caller, "db_patch_own_player", { pid: caller.pid, fields: Object.keys(patch) });
+      await auditDb(event, caller, "db_patch_own_player", { pid: targetPid, fields: Object.keys(patch) });
       const visible = filterValueForCaller(caller, "players", normalizeStoreValue("players", [players[playerIndex]], snapshot.serments));
       return { statusCode: 200, headers, body: JSON.stringify({ ok: true, key: "players", value: visible, version: savedRows[0].version, updatedAt: savedRows[0].updated_at }) };
     }

@@ -10,7 +10,7 @@
   var TOAST_ID = 'np-api-toast-stack';
   var CHECK_TIMER = null;
   var WRAP_TIMER = null;
-  var LAST_WARN_AT = {};
+  var BANNER_TIMER = null;
   var LAST_TOAST_AT = {};
   var STATE = {
     online: true,
@@ -30,15 +30,6 @@
       if(document.body && document.body.classList && document.body.classList.contains('logged-in')) return true;
     }catch(e){}
     return false;
-  }
-
-  function now(){ return Date.now(); }
-
-  function throttle(key, ms){
-    var t = now();
-    if(LAST_WARN_AT[key] && t - LAST_WARN_AT[key] < ms) return false;
-    LAST_WARN_AT[key] = t;
-    return true;
   }
 
   function injectStyle(){
@@ -176,6 +167,7 @@
     if(banner) return banner;
     banner = document.createElement('div');
     banner.id = BANNER_ID;
+    banner.setAttribute('role','status');
     banner.innerHTML = [
       '<span class="np-api-banner-dot"></span>',
       '<span class="np-api-banner-text"></span>',
@@ -216,6 +208,7 @@
 
   function showBanner(message, kind){
     if(!document.body) return;
+    clearTimeout(BANNER_TIMER);
     var banner = ensureBanner();
     banner.classList.remove('ok','bad','show');
     if(kind) banner.classList.add(kind);
@@ -258,7 +251,10 @@
   }
 
   function handleFailure(service, status, message, notify){
-    notify = notify !== false;
+    // These screens present a persistent, actionable error next to the submission.
+    notify = notify !== false && !window.__logoutBusy && !(window.npJournal && npJournal.saving()) &&
+      !window._ownActionFeedbackVisible?.() &&
+      !document.querySelector('#s-register.active, #s-login.active, #np-access-help[open], #tog-session input:disabled');
     service = service || 'api';
     STATE.online = false;
     STATE[service] = 'bad';
@@ -266,17 +262,10 @@
     STATE.lastError = message || 'Erreur API';
     STATE.failures += 1;
 
-    var human = service === 'db'
-      ? 'DB indisponible'
-      : (service === 'auth' ? 'Auth indisponible' : 'Service indisponible');
-
-    var msg = human + (status ? ' — HTTP ' + status : '') + '. Le site reste ouvert, mais certaines données peuvent ne pas se sauvegarder.';
+    // The fetch, JSON and domain wrappers can all observe the same outage.
+    // Update a single banner and keep the technical detail for diagnostics.
+    var msg = 'Connexion au Compagnon impossible. Vérifie ton réseau puis réessaie.';
     if(notify) showBanner(msg, status >= 500 || !status ? 'bad' : 'warn');
-
-    if(notify && throttle(service + ':' + status + ':' + message, 30000)){
-      toast(msg, status >= 500 || !status ? 'bad' : 'warn');
-    }
-
     emitDiag('error', msg, { service:service, status:status, message:message });
   }
 
@@ -284,13 +273,13 @@
     notify = notify !== false;
     service = service || 'api';
     STATE[service] = 'ok';
-    if((STATE.db === 'ok' || STATE.db === 'unknown') && (STATE.auth === 'ok' || STATE.auth === 'unknown')){
+    if(navigator.onLine !== false && (STATE.db === 'ok' || STATE.db === 'unknown') &&
+        ['ok','unknown','idle','warn'].includes(STATE.auth)){
       STATE.online = true;
       STATE.failures = 0;
-      if(notify){
-        showBanner('Connexion aux services rétablie.', 'ok');
-        if(throttle('recovery', 8000)) toast('Connexion aux services rétablie.', 'ok', 3500);
-        setTimeout(hideBanner, 3800);
+      if(notify || document.getElementById(BANNER_ID)?.classList.contains('show')){
+        showBanner('Connexion rétablie.', 'ok');
+        BANNER_TIMER = setTimeout(hideBanner, 2200);
       }
     }
   }
@@ -343,6 +332,10 @@
     }else if(data.ok !== false && data.status && data.status < 500){
       if(service === 'db') STATE.db = 'ok';
       if(service === 'auth') STATE.auth = 'ok';
+      // A confirmed retry can arrive without a browser "online" event.
+      if(STATE.online === false && data.ok === true && (service === 'db' || service === 'auth')){
+        handleRecovery('api', false);
+      }
     }
     return data;
   }
@@ -433,7 +426,7 @@
 
     var auth = { ok:false, status:0, skipped:!privateVisible, data:null, timeMs:0 };
     if(privateVisible || manual){
-      auth = await rawPost('/.netlify/functions/auth', { action:'verify' });
+      auth = await rawPost('/.netlify/functions/auth', { action:'verify', checkOnly:true });
       if(auth.ok){
         STATE.auth = 'ok';
       }else if(auth.status === 401){
@@ -461,13 +454,12 @@
       }
     });
     window.addEventListener('online', function(){
-      toast('Réseau navigateur de retour. Vérification des services…', 'ok', 2800);
       checkServices(false);
     });
     window.addEventListener('offline', function(){
       STATE.online = false;
-      showBanner('Réseau navigateur hors ligne. Les sauvegardes peuvent échouer.', 'bad');
-      toast('Réseau hors ligne : les sauvegardes peuvent échouer.', 'bad');
+      if(window.npJournal && npJournal.editing()) return;
+      showBanner('Hors connexion. Les sauvegardes peuvent échouer.', 'bad');
     });
   }
 
@@ -489,7 +481,14 @@
     patchVisibilityEvents();
     installGlobalHooks();
 
-    CHECK_TIMER = setTimeout(function(){ checkServices(false); }, 1200);
+    // Loading a session already checks both services. Do not send a second
+    // ping/verify pair while the player is using the account or leaving it.
+    // Keep the fallback for a portal with no service response yet.
+    CHECK_TIMER = setTimeout(function(){
+      if(document.visibilityState === 'hidden' || isLoggedOrPrivateAppVisible()) return;
+      if(STATE.db === 'unknown') checkServices(false);
+      else if(STATE.auth === 'unknown') STATE.auth = 'idle';
+    }, 1200);
 
     window.npApiHardening = {
       version:VERSION,

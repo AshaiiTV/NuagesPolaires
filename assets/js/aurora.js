@@ -25,9 +25,18 @@
       '</button></div><div class="au-tiles">' + items.map(item => card(item, character)).join('') + '</div></section>';
   }
 
+  // Compare calendar days in the same local time zone as the displayed hour.
+  // Tomorrow can be more than 24 hours away, especially when clocks change.
+  function eventDay(date, now = new Date()) {
+    if (date.toDateString() === now.toDateString()) return 'Aujourd’hui';
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    if (date.toDateString() === tomorrow.toDateString()) return 'Demain';
+    return '';
+  }
+
   function eventCard(event) {
     const date = event && new Date(event.date);
-    const when = date ? date.toLocaleDateString('fr-FR', { day:'numeric', month:'short' }) +
+    const when = date ? (eventDay(date) || date.toLocaleDateString('fr-FR', { day:'numeric', month:'short' })) +
       ' · ' + date.toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }).replace(':',' h ') : 'Voir l’agenda';
     return '<button type="button" data-au-route="evenements" class="au-spot">' +
       '<span class="au-spot-picture">' + art(4) + '</span>' +
@@ -82,9 +91,26 @@
     ],null,true);
   }
 
-  document.getElementById('p-accueil-c').addEventListener('click', function (e) {
+  const home = document.getElementById('p-accueil-c');
+  let origin = null;
+  function rememberHome() {
+    const buttons = Array.from(home.querySelectorAll('[data-au-route]'));
+    return {y:window.scrollY, index:buttons.indexOf(origin), route:origin?.dataset.auRoute};
+  }
+  function restoreHome(position) {
+    const button = home.querySelectorAll('[data-au-route]')[position.index];
+    if (button && button.dataset.auRoute === position.route) button.focus({preventScroll:true});
+    window.scrollTo({top:position.y,behavior:'instant'});
+    if (button && document.activeElement === button) {
+      const rect = button.getBoundingClientRect();
+      if (rect.bottom < 0 || rect.top >= innerHeight) button.scrollIntoView({block:'center',behavior:'instant'});
+    }
+  }
+  home.addEventListener('click', function (e) {
     const button = e.target.closest('[data-au-route]');
     if (!button || !window.CU) return;
+    origin = button;
+    queueMicrotask(() => {origin = null;});
     const route = button.dataset.auRoute;
     if (route === 'journal') return openOwnChapter('np-sheet-stories');
     if (route === 'inventory') return openOwnChapter('np-sheet-inventory');
@@ -93,5 +119,32 @@
     if (route === 'premiers-pas') return openFirstSteps();
     if (_canUseTabNow(route)) switchDropTab(route);
   });
-  window.NPAurora = { dashboard };
+  // Le journal est un chapitre de la fiche avec son propre raccourci mobile.
+  const journal = document.querySelector('#main-tabs [data-sheet-tab="journal"]');
+  const character = document.querySelector('#main-tabs [data-app-tab="fiche"]');
+  let scheduled = false;
+  function sheetNavigation() {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(() => {
+      scheduled = false;
+      const sheet = document.querySelector('#fiche.active');
+      const section = sheet?.querySelector('#np-sheet-stories');
+      const bounds = section && journal.getClientRects().length && section.getBoundingClientRect();
+      const current = Boolean(bounds && bounds.top <= innerHeight*.45 && bounds.bottom >= innerHeight*.35);
+      for (const [button, selected] of [[journal,current],[character,Boolean(sheet) && !current]]) {
+        if (button.classList.contains('active') === selected) continue;
+        button.classList.toggle('active',selected);
+        if (selected) button.setAttribute('aria-current','page');
+        else button.removeAttribute('aria-current');
+      }
+    });
+  }
+  function checkSheet() {
+    if (window._navCurrent === 'fiche') sheetNavigation();
+  }
+  window.addEventListener('scroll',checkSheet,{passive:true});
+  window.addEventListener('resize',checkSheet,{passive:true});
+  document.getElementById('fiche').addEventListener('scroll',checkSheet,{passive:true});
+  window.NPAurora = { dashboard, eventDay, rememberHome, restoreHome, sheetNavigation };
 })();

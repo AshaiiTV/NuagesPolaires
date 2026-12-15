@@ -85,16 +85,53 @@ test('Invalid capacities and capacity below current attendance keep the draft wi
 
 test('A designer creates a published event without attempting a players write',async()=>{
   const f=fixture('designer');f.open(null);f.context.ge('ev-nom').value='Rencontre';
-  assert.equal(f.context.ge('ev-notify-row').style.display,'none');
-  f.context.ge('ev-notify').checked=true; // Permission is checked again when saving.
-  const pending=f.context.saveEvent();await tick();f.respond(0);assert.equal(await pending,true);
+  f.context.ge('ev-date').value='2099-01-08T21:30';f.context.updateEventActions();
+  assert.equal(f.context.ge('ev-notify').hidden,true);
+  assert.equal(await f.context.saveEvent('notify'),false);
+  assert.equal(f.requests.length,0);
+  const pending=f.context.saveEvent('publish');await tick();f.respond(0);assert.equal(await pending,true);
   assert.equal(f.requests.length,1);assert.equal(f.requests[0].payload.key,'events');
+  assert.equal(f.context.getEvents()[1].hidden,false);
   assert.doesNotMatch(f.notices.at(-1).message,/notifiés/);
+});
+
+test('A draft stays hidden and can be published with one notification, even with repeated clicks',async()=>{
+  const f=fixture();f.open(null);f.context.ge('ev-nom').value='Au phare';
+  f.context.ge('ev-date').value='2099-01-08T21:30';
+  let pending=f.context.saveEvent();await tick();f.respond(0);await pending;
+  assert.equal(f.requests.length,1);
+  const draft=f.context.getEvents()[1];
+  assert.ok(draft.hidden && draft.draft);
+  f.open(draft.id);
+  assert.equal(f.context.ge('ev-notify').hidden,false);
+  pending=f.context.saveEvent('notify');
+  assert.equal(await f.context.saveEvent('notify'),false);
+  await tick();f.respond(1);await tick();f.respond(2);await pending;
+  assert.equal(f.context.getEvents()[1].hidden,false);
+  assert.equal(f.context.gp()[0].history.length,1);
+  f.open(draft.id);
+  assert.equal(f.context.ge('ev-notify').hidden,true);
+  assert.equal(await f.context.saveEvent('notify'),false);
+  assert.equal(f.requests.length,3);
+});
+
+test('A past event can be archived without alerts, including when time elapses during editing',async()=>{
+  const f=fixture();f.open(null);f.context.ge('ev-nom').value='Au phare';
+  f.context.ge('ev-date').value='2001-01-08T21:30';
+  assert.equal(await f.context.saveEvent('notify'),false);
+  assert.equal(f.requests.length,0);
+  assert.equal(f.context.ge('ev-notify').hidden,true);
+  assert.match(f.context.ge('ev-publish-label').textContent,/Archiver/);
+  const pending=f.context.saveEvent('publish');await tick();f.respond(0);await pending;
+  assert.equal(f.requests.length,1);
+  assert.equal(f.context.getEvents()[1].hidden,false);
+  assert.equal(f.context.gp()[0].history.length,0);
 });
 
 test('A newly published event notifies once, after event confirmation, with escaped history text',async()=>{
   const f=fixture();f.open(null);f.context.ge('ev-nom').value='<img src=x onerror=alert(1)> Festival';
-  const pending=f.context.saveEvent(); await tick(); assert.equal(f.requests.length,1);
+  f.context.ge('ev-date').value='2099-01-08T21:30';
+  const pending=f.context.saveEvent('notify'); await tick(); assert.equal(f.requests.length,1);
   f.respond(0);await tick();assert.equal(f.requests.length,2);assert.equal(f.requests[1].payload.key,'players');
   assert.equal(f.context.gp()[0].history.length,0);assert.equal(f.notices.length,0);
   assert.match(f.requests[1].payload.value[0].history[0].text,/&lt;img/);
@@ -104,7 +141,8 @@ test('A newly published event notifies once, after event confirmation, with esca
 
 test('Failed notifications report partial success and leave confirmed event plus original histories intact',async()=>{
   const f=fixture();f.open(null);f.context.ge('ev-nom').value='Rencontre';
-  const pending=f.context.saveEvent();await tick();f.respond(0);await tick();f.fail(1);
+  f.context.ge('ev-date').value='2099-01-08T21:30';
+  const pending=f.context.saveEvent('notify');await tick();f.respond(0);await tick();f.fail(1);
   assert.equal(await pending,true);assert.equal(f.context.getEvents().length,2);assert.equal(f.context.gp()[0].history.length,0);
   assert.equal(f.notices.some(n=>n.type==='ok'),false);assert.match(f.notices.at(-1).message,/Événement enregistré.*notifications n’ont pas été confirmées/);
   assert.equal(f.logs.some(entry=>entry[0]==='event_notif'),false);
@@ -132,7 +170,8 @@ for(const action of ['save','hide','delete']){
 
 test('A session change while notifications are pending cannot touch the next player cache or UI',async()=>{
   const f=fixture();f.open(null);f.context.ge('ev-nom').value='Rencontre';
-  const pending=f.context.saveEvent();await tick();f.respond(0);await tick();f.changeSession();f.respond(1);
+  f.context.ge('ev-date').value='2099-01-08T21:30';
+  const pending=f.context.saveEvent('notify');await tick();f.respond(0);await tick();f.changeSession();f.respond(1);
   assert.equal(await pending,false);assert.equal(f.context._dbCache.players[0].id,'bob');assert.equal(f.notices.length,0);
   assert.equal(f.logs.some(entry=>entry[0]==='event_notif'),false);assert.equal(f.renders.some(r=>r[0]==='close'),false);
 });

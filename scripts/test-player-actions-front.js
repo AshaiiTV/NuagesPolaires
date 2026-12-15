@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 const clone = value => JSON.parse(JSON.stringify(value));
-const source = fs.readFileSync(path.join(__dirname, '../assets/js/main.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../assets/js/main.js'), 'utf8').replace(/\r\n/g, '\n');
 function section(start, end) {
   const from = source.indexOf(start), to = source.indexOf(end, from);
   assert.ok(from >= 0 && to > from, 'Production boundaries must exist');
@@ -13,6 +13,7 @@ function section(start, end) {
 }
 const code = [
   section('function _dbSessionChangedError(){', 'async function _jsonPost('),
+  section('function _rememberDbVersions(versions){', 'var _dbToken ='),
   section('function _dbWriteFailure(key, response){', 'function _enqueueDbWrite(key, value){'),
   section('var _OWN_PLAYER_ACTIONS=', '\nvar WEAPON_ICONS='),
   section('function _getNotifDeleted(pid){', '\nfunction notifType(n){'),
@@ -22,7 +23,7 @@ const code = [
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function fixture() {
   const requests = [], notices = [], renders = [], reports = [], fields = new Map();
-  function element() { return { value: '', textContent: '', disabled: false, setAttribute() {} }; }
+  function element() { return { value: '', textContent: '', disabled: false, setAttribute() {}, getClientRects() { return []; } }; }
   const consumeButton = element();
   const hero = { id: 'hero', name: 'Hero', inventory: [{ id: 'potion', name: 'Potion', qty: 2 }], history: [{ ts: 111, text: 'XP +1' }, { ts: 222, text: 'XP +2' }] };
   const stranger = { id: 'other', name: 'Other', journal: 'Preserved', inventory: [] };
@@ -31,7 +32,7 @@ function fixture() {
     Date, Promise, CU: { pid: 'hero', name: 'Hero', role: 'joueur' },
     _dbToken: true, _dbOffline: false, _dbSessionGeneration: 1, _notifPanelOpen: true,
     _dbVersions: { players: 'p1', events: 'e1' }, _dbCache: { players: [hero, stranger], events: [event] }, _DB_WRITE_QUEUE: {},
-    _cloneForDb: clone, _normalizePlayerRecord: clone,
+    _cloneForDb: clone, _normalizePlayerRecord: clone, _normalizeDbValueForKey: (_key,value) => clone(value),
     _reportDbWriteError: (key, error) => reports.push({ key, message: error.message }), _reportDbWriteSuccess() {},
     document: { querySelectorAll: () => [], querySelector: () => consumeButton },
     ge(id) { if (!fields.has(id)) fields.set(id, element()); return fields.get(id); },
@@ -44,6 +45,7 @@ function fixture() {
     updateNotifBadge: () => renders.push(['badge']), renderNotifPanel: () => renders.push(['notifications']),
     renderEvents: target => renders.push(['events', target]),
     _dbCall: payload => new Promise(resolve => requests.push({ payload: clone(payload), resolve })),
+    _jsonPost: (_url,payload) => new Promise(resolve => requests.push({payload: clone(payload), resolve})),
     EV_TYPES: { autre: { icon: '.', col: '#333333', label: 'Other' } },
     escHtml: String, escAttr: String, jsesc: String,
   };
@@ -53,7 +55,7 @@ function fixture() {
   vm.createContext(context);
   vm.runInContext(code, context);
   return { context, requests, notices, renders, reports, fields, hero, stranger, event, consumeButton,
-    respond(index, key, value, version) { requests[index].resolve({ ok: true, key, value: clone(value), version }); },
+    respond(index, key, value, version) { requests[index].resolve({ ok: true, status: 200, key, value: clone(value), version }); },
     fail(index, status = 503, code = undefined) { requests[index].resolve({ ok: false, status, code, error: 'Refus test' }); },
     changeSession() {
       context._dbSessionGeneration++;
@@ -127,6 +129,40 @@ test('Notification clearing sends only an intention and rerenders after confirma
   assert.equal(f.notices.filter(notice => notice.type === 'ok').length, 1);
 });
 
+test('Un effacement non confirmé est relu sans masquer une alerte arrivée entre les essais', async () => {
+  const f=fixture();
+  const first=f.context.clearAllNotifs('hero');
+  await tick(); f.fail(0);
+  assert.equal(await first,false);
+  const next=f.context.clearAllNotifs('hero');
+  await tick();
+  assert.deepEqual(f.requests[1].payload,{action:'get',key:'players'});
+  const updated={...f.hero,notifDeleted:[111,222],history:[...f.hero.history,{ts:333,text:'Sortie au phare'}]};
+  f.respond(1,'players',[updated],'p2');
+  assert.equal(await next,false);
+  assert.equal(f.requests.length,2);
+  assert.equal(f.context.getPlayerNotifs('hero')[0].ts,333);
+  assert.match(f.notices.at(-1).message,/nouvelles notifications/);
+  const last=f.context.clearAllNotifs('hero');
+  await tick();
+  assert.deepEqual(f.requests[2].payload,{action:'dismiss_notifications',all:true,expectedVersion:'p2'});
+  f.respond(2,'players',[{...updated,notifDeleted:[111,222,333]}],'p3');
+  assert.equal(await last,true);
+});
+
+test('Une notification déjà effacée ne provoque pas de nouvelle écriture', async () => {
+  const f=fixture();
+  const first=f.context.deleteNotif('hero',111);
+  await tick(); f.fail(0);
+  assert.equal(await first,false);
+  const next=f.context.deleteNotif('hero',111);
+  await tick();
+  f.respond(1,'players',[{...f.hero,notifDeleted:[111]}],'p2');
+  assert.equal(await next,true);
+  assert.equal(f.requests.length,2);
+  assert.equal(f.context.getPlayerNotifs('hero').length,1);
+});
+
 test('Participation sends only event ID and intention and never mutates an unconfirmed event', async () => {
   const f = fixture();
   const pending = f.context.eventInscrit('quest');
@@ -191,11 +227,55 @@ test('A revision conflict keeps later writes blocked until data is refreshed', a
   const f = fixture();
   const first = f.context.playerConsume(); await tick(); f.fail(0, 409, 'VERSION_CONFLICT');
   assert.equal(await first, false);
-  assert.equal(await f.context.clearAllNotifs('hero'), false);
-  assert.equal(f.requests.length, 1);
+  const clear=f.context.clearAllNotifs('hero');
+  await tick();
+  assert.deepEqual(f.requests[1].payload,{action:'get',key:'players'});
+  f.fail(1,503);
+  assert.equal(await clear, false);
+  assert.equal(f.requests.length, 2);
+  assert.equal(f.requests.some(r=>r.payload.action==='dismiss_notifications'),false);
   assert.equal(f.context._dbVersions.players, 'p1');
   assert.equal(f.context.ge('p-cnote').value, '  Après le combat  ');
 });
+
+test('A lost consumption response survives a separate journal refresh and restock at equal quantity', async () => {
+  const f = fixture();
+  const pending = f.context.playerConsume();
+  await tick(); f.fail(0,0);
+  assert.equal(await pending,false);
+  f.context._rememberDbVersions({players:'after-journal'});
+  const retry = f.context.playerConsume();
+  assert.equal(await f.context.playerConsume(),false);
+  assert.deepEqual(f.requests[1].payload,{action:'get',key:'players'});
+  f.respond(1,'players',[f.hero], 'after-journal');
+  assert.equal(await retry,false);
+  assert.equal(f.requests.length,2);
+  assert.equal(f.context.ge('p-csel').value,'');
+  assert.equal(f.context.ge('p-cnote').value,'  Après le combat  ');
+  assert.match(f.context.ge('p-cerr').textContent,/historique/);
+});
+
+for (const key of ['players','events']) {
+  test('A late recovery read cannot cross sessions for ' + key, async () => {
+    const f = fixture();
+    const run = () => key==='players' ? f.context.playerConsume() : f.context.eventInscrit('quest');
+    const attempt = run();
+    await tick(); f.fail(0,0);
+    assert.equal(await attempt,false);
+    const noticeCount = f.notices.length;
+    const retry = run();
+    await tick();
+    assert.deepEqual(f.requests[1].payload,{action:'get',key});
+    f.changeSession();
+    f.respond(1,key,key==='players'?[f.hero]:[f.event],'stale');
+    assert.equal(await retry,false);
+    assert.equal(f.requests.length,2);
+    assert.equal(f.context._dbCache.players[0].id,'new');
+    assert.equal(f.context._dbVersions[key],undefined);
+    assert.equal(f.context.ge('p-cnote').value,'New session draft');
+    assert.equal(f.notices.length,noticeCount);
+  });
+}
 
 for (const key of ['players', 'events']) {
   test(`A queued staff ${key} snapshot cannot undo a just-confirmed own-player action`, async () => {

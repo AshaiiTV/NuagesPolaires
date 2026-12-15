@@ -118,10 +118,6 @@
 #s-hrp .btn-out:hover{
   opacity:1;
 }
-#s-login .frow,
-#s-register .frow{
-  margin-bottom:14px;
-}
 
 /* === v279 — connected page grouping === */
 #fiche .shero{
@@ -276,14 +272,6 @@
   }
   #s-home .home-footer-item{
     min-height:64px;
-  }
-  #s-login .login-wrap,
-  #s-register .login-wrap,
-  #s-reset .login-wrap{
-    width:100%;
-    max-width:420px;
-    padding-left:12px;
-    padding-right:12px;
   }
   #bestiaire #beast-filters{grid-template-columns:1fr!important;}
 }
