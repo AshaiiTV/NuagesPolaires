@@ -3,6 +3,7 @@
 const { roleplayOnly } = require('./mj-narrator');
 
 const API = 'https://discord.com/api/v10';
+const USER_AGENT = 'DiscordBot (https://github.com/AshaiiTV/NuagesPolaires, 1.0)';
 const isSnowflake = value => typeof value === 'string' && /^[1-9]\d{16,19}$/.test(value);
 
 function discordError(message, definitelyNotSent = true, status) {
@@ -25,16 +26,16 @@ function failureMessage(response, sending) {
   }
 }
 
-async function discordRequest(path, { method = 'GET', body, sending = false } = {}) {
+async function discordRequest(path, { method = 'GET', body, sending = false, signal } = {}) {
   const token = process.env.DISCORD_BOT_TOKEN;
   if (!token) throw discordError('Le jeton du bot Discord est absent.');
   let response;
   try {
     response = await fetch(API + path, {
       method,
-      headers: { Authorization: 'Bot ' + token, 'Content-Type': 'application/json' },
+      headers: { Authorization: 'Bot ' + token, 'Content-Type': 'application/json', 'User-Agent': USER_AGENT },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(10_000),
+      signal: signal ?? AbortSignal.timeout(10_000),
       redirect: 'error'
     });
   } catch {
@@ -62,6 +63,29 @@ async function channelPath(guildId, channelId) {
     throw discordError('Ce salon ne fait pas partie du serveur configuré.');
   }
   return path;
+}
+
+// REST history usually omits the guild member supplied by Gateway events.
+// Look up at most eight recent speakers, with one shared time budget. A
+// missing nickname must never prevent drafting from the available RP.
+async function sceneNicknames(guildId, messages) {
+  const known = new Set(messages.filter(m => m.hasMember).map(m => m.authorId));
+  const ids = new Set(messages.map(m => m.authorId).reverse().filter(id => isSnowflake(id) && !known.has(id)));
+  const nicknames = new Map();
+  const signal = AbortSignal.timeout(2500);
+  for (const id of [...ids].slice(0, 8)) {
+    if (signal.aborted) break;
+    try {
+      const member = await discordRequest('/guilds/' + guildId + '/members/' + id, { signal });
+      if (member?.user?.id === id && typeof member.nick === 'string' && member.nick.trim()) {
+        nicknames.set(id, member.nick);
+      }
+    } catch (error) {
+      // Departed members are normal. Stop on rate limits or other failures.
+      if (error.status !== 404) break;
+    }
+  }
+  return nicknames;
 }
 
 async function readScene({ guildId, channelId, before, after }) {
@@ -92,12 +116,9 @@ async function readScene({ guildId, channelId, before, after }) {
       }
       const content = roleplayOnly(message.content);
       if (!content) continue;
-      const names = [message.member?.nick, message.author.global_name, message.author.username]
-        .filter(name => typeof name === 'string' && name.trim());
-      const [author = 'Joueur', ...aliases] = new Set(names);
       scene.set(message.id, {
-        id: message.id, author, authorId: message.author.id, content,
-        ...(aliases.length ? { authorAliases: aliases } : {})
+        id: message.id, authorId: message.author.id, content, hasMember: Boolean(message.member),
+        names: [message.member?.nick, message.author.global_name, message.author.username]
       });
     }
     if (messages.length < 50 || next === cursor || next <= oldest) break;
@@ -106,7 +127,13 @@ async function readScene({ guildId, channelId, before, after }) {
   if (!scene.size && missingText) {
     throw discordError('Le bot ne voit aucun texte. Vérifie le réglage « Message Content Intent » et la présence de messages écrits dans ce salon.');
   }
-  return [...scene.values()].sort((a, b) => BigInt(a.id) < BigInt(b.id) ? -1 : 1).slice(-40);
+  const recent = [...scene.values()].sort((a, b) => BigInt(a.id) < BigInt(b.id) ? -1 : 1).slice(-40);
+  const nicknames = await sceneNicknames(guildId, recent);
+  return recent.map(({ id, authorId, content, names }) => {
+    const labels = [nicknames.get(authorId), ...names].filter(name => typeof name === 'string' && name.trim());
+    const [author = 'Joueur', ...aliases] = new Set(labels);
+    return { id, author, authorId, content, ...(aliases.length ? { authorAliases: aliases } : {}) };
+  });
 }
 
 async function sendApproved({ guildId, channelId, id, content }) {
@@ -147,4 +174,4 @@ async function registerGuildCommand() {
   });
 }
 
-module.exports = { isSnowflake, readScene, sendApproved, registerGuildCommand };
+module.exports = { USER_AGENT, isSnowflake, readScene, sendApproved, registerGuildCommand };

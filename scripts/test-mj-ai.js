@@ -27,6 +27,8 @@ test('prépare un passage et des appuis privés à partir des seules sources per
     assert.equal(url, 'https://api.openai.com/v1/responses');
     assert.equal(opts.headers.Authorization, 'Bearer test-only');
     const request = JSON.parse(opts.body);
+    assert.equal(request.model, 'gpt-6-luna');
+    assert.deepEqual(request.reasoning, { effort: 'none' });
     assert.equal(request.store, false);
     assert.equal(request.text.format.strict, true);
     assert.doesNotMatch(request.input, /secretJournal|secretPortrait|privateDiscordId|secretClasse/);
@@ -231,6 +233,7 @@ test('une clé du Gateway ne déclenche pas la facturation Netlify implicitement
   await generateDraft(input, { env: { ...gateway, ...env, OPENAI_MODEL: 'my-model' }, fetchImpl: async (url, opts) => {
     assert.equal(opts.headers.Authorization, 'Bearer test-only');
     assert.equal(JSON.parse(opts.body).model, 'my-model');
+    assert.equal(Object.hasOwn(JSON.parse(opts.body), 'reasoning'), false);
     assert.match(url, /^https:\/\/api\.openai\.com\//);
     return completed(draft);
   } });

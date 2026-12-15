@@ -228,13 +228,16 @@ const extractionInstructions = [
 async function requestPassage({ input, task, schema, participants = 0 }, { env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const key = directKey(env);
   if (!key) throw generationError('Configure la clé API OpenAI du panel MJ sur Netlify, puis relance le brouillon.');
+  const model = env.OPENAI_MODEL?.trim() || 'gpt-6-luna';
   let response;
   try {
     response = await fetchImpl(API_BASE + '/responses', {
       method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(35000), redirect: 'error',
       body: JSON.stringify({
-        model: env.OPENAI_MODEL?.trim() || 'gpt-4.1-mini', store: false, max_output_tokens: 1200 + 240 * participants,
+        model, store: false, max_output_tokens: 1200 + 240 * participants,
+        // Reserve Luna’s short output budget for the passage, citations and memories.
+        ...(model === 'gpt-6-luna' ? { reasoning: { effort: 'none' } } : {}),
         instructions: panelInstructions + '\n' + task, input: JSON.stringify(input),
         text: { format: { type: 'json_schema', name: 'brouillon_mj', strict: true, schema } },
       }),

@@ -20,7 +20,7 @@ Quand le panel est vide, **Essayer une scène** ouvre une conversation fictive a
 | `DISCORD_GUILD_ID` | Identifiant du serveur de jeu |
 | `DISCORD_BOT_TOKEN` | Jeton du bot Discord |
 | `NP_MJ_OPENAI_API_KEY` | Clé API d’un projet OpenAI avec facturation API active |
-| `OPENAI_MODEL` | Facultatif. Le modèle par défaut est `gpt-4.1-mini` |
+| `OPENAI_MODEL` | Facultatif. Le modèle par défaut est `gpt-6-luna` |
 
 5. Redéploie le site sur Netlify pour appliquer les variables aux fonctions. Dans **General Information** sur Discord, colle l’adresse suivante dans **Interactions Endpoint URL**, puis enregistre-la.
 
@@ -62,6 +62,8 @@ Dans **Outils → Panel MJ → Mémoire des personnages**, les MJ et administrat
 ## Contexte et consommation
 
 La préparation démarre à la demande. Elle parcourt jusqu’à trois pages de 50 messages du salon avant la commande pour retrouver au plus 40 contributions humaines, dans une limite de 12 000 caractères de RP. Les messages des bots et des webhooks sont ignorés. Sur une scène déjà traitée, la préparation reprend la dernière réponse publiée et les nouveaux messages depuis la commande correspondante. Une longue scène peut dépasser cette fenêtre de lecture.
+
+Quand l’historique omet les pseudos du serveur, le bot les demande à Discord pour les huit auteurs les plus récents au maximum. Si Discord ne répond pas à temps, le compagnon utilise les noms disponibles dans les messages.
 
 Le compagnon rapproche les noms dans la consigne et le RP des pseudos et des fiches. Il utilise jusqu’à huit fiches, écarte les prénoms ambigus et remplace les pseudos inconnus par des libellés comme « Joueur 1 ». Les journaux personnels, avatars et comptes sont exclus.
 

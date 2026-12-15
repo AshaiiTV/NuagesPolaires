@@ -48,10 +48,13 @@ test('La mémoire suit chaque personnage après validation du MJ et confirmation
       const {id, channelId, name, content, postStatus} = scene;
       const channel = 'https://discord.com/api/v10/channels/' + channelId;
       if (endpoint === channel) return Response.json({id: channelId, guild_id: guildId});
+      if (endpoint === 'https://discord.com/api/v10/guilds/' + guildId + '/members/' + authors[name]) {
+        return Response.json({user: {id: authors[name]}, nick: '[RP] ' + name});
+      }
       if (endpoint.startsWith(channel + '/messages?')) {
         return Response.json([{
           id: String(BigInt(id) - 1n), channel_id: channelId, type: 0,
-          author: {id: authors[name], username: name}, content
+          author: {id: authors[name], username: 'compte-prive-' + authors[name]}, content
         }]);
       }
       if (endpoint === channel + '/messages' && options.method === 'POST') {
@@ -130,6 +133,8 @@ test('La mémoire suit chaque personnage après validation du MJ et confirmation
   assert.ok(index.characters.some(p => p.id === 'p_alice' && p.name === 'Alice'));
   assert.equal(index.playerId, index.characters[0].id);
   const discarded = await prepare('grotte');
+  assert.equal(discarded.sources[0].playerId, 'p_alice');
+  assert.doesNotMatch(JSON.stringify([discarded.sources, prompts[0]]), /compte-prive|820000000000000002/);
   assert.deepEqual(await memories(), []);
   assert.equal((await panel('archive', review(discarded))).draft.status, 'archived');
   assert.deepEqual(await memories(), []);

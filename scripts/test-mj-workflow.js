@@ -34,6 +34,9 @@ test('Le MJ peut comparer une réécriture, sauvegarder, valider ou archiver une
         return new Response(null, {status: 202});
       }
       if (endpoint === channel) return Response.json({id: channelId, guild_id: guildId});
+      if (endpoint === 'https://discord.com/api/v10/guilds/' + guildId + '/members/820000000000000003') {
+        return Response.json({user: {id: '820000000000000003'}, nick: null});
+      }
       if (endpoint.startsWith(channel + '/messages?')) {
         const before = new URL(endpoint).searchParams.get('before');
         sceneReads.push(before);

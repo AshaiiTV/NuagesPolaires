@@ -39,7 +39,7 @@ async function updatePrivateResponse(interaction, content) {
     try {
       const response = await fetch(endpoint, {
         method: 'PATCH', redirect: 'error', signal: AbortSignal.timeout(6000),
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'User-Agent': discord.USER_AGENT },
         body: JSON.stringify({ content, allowed_mentions: { parse: [] } })
       });
       if (response.ok) return;

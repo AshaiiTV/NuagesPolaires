@@ -96,6 +96,9 @@ test('la commande accuse réception immédiatement même si la mise en file atte
   release();
   await work;
   assert.equal(fetch.mock.callCount(), 1);
+  const headers = fetch.mock.calls[0].arguments[1].headers;
+  assert.match(headers['User-Agent'], /^DiscordBot \(https:\/\/.+, [\d.]+\)$/);
+  assert.equal(headers.Authorization, undefined);
 });
 
 test('un échec de mise en file est signalé dans la réponse privée', async t => {
@@ -141,6 +144,7 @@ test('des robots très actifs ne masquent pas le dernier tour de RP et la lectur
   const cursors = [];
   t.mock.method(globalThis, 'fetch', async url => {
     if (url.endsWith('/channels/' + channelId)) return channel();
+    if (url.endsWith('/members/' + playerId)) return Response.json({ user: { id: playerId }, nick: null });
     cursors.push(new URL(url).searchParams.get('before'));
     const page = cursors.length;
     return Response.json(Array.from({ length: 50 }, (_, index) =>
@@ -155,6 +159,58 @@ test('des robots très actifs ne masquent pas le dernier tour de RP et la lectur
   const next = await readScene({guildId, channelId, before:draftId, after:sceneMessage(-42).id});
   assert.deepEqual(next, []);
   assert.deepEqual(cursors, [draftId]);
+});
+
+test('les pseudos absents de l’historique sont résolus une fois pour chaque auteur du RP seulement', async t => {
+  const author = { id: playerId, global_name: 'Alias', username: 'Compte' };
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url.endsWith('/channels/' + channelId)) return channel();
+    if (url.includes('/messages?')) return Response.json([
+      sceneMessage(-1, { author }), sceneMessage(-2, { author }),
+      sceneMessage(-3, { author: { id: appId, bot: true } }),
+      sceneMessage(-4, { author: { id: otherGuild }, content: '(( HRP ))' }),
+      sceneMessage(-5, { author: { id: draftId }, webhook_id: appId })
+    ]);
+    calls.push([url, init.method, init.headers.Authorization]);
+    return Response.json({ user: { id: playerId }, nick: '[RP] Iris' });
+  });
+  const scene = await readScene({ guildId, channelId, before: draftId });
+  assert.deepEqual(calls, [['https://discord.com/api/v10/guilds/' + guildId + '/members/' + playerId, 'GET', 'Bot test-bot']]);
+  assert.deepEqual(scene, [-2, -1].map(n => ({
+    id: sceneMessage(n).id, authorId: playerId, author: '[RP] Iris', authorAliases: ['Alias', 'Compte'], content: 'RP ' + n
+  })));
+});
+
+test('la recherche des pseudos privilégie huit auteurs récents et cesse dès la limitation Discord', async t => {
+  const messages = Array.from({ length: 10 }, (_, i) =>
+    sceneMessage(-i - 1, { author: { id: String(BigInt(playerId) + BigInt(i)), username: 'Compte' + i } }));
+  const calls = [];
+  const signals = new Set();
+  let limited = false;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url.endsWith('/channels/' + channelId)) return channel();
+    if (url.includes('/messages?')) return Response.json(messages);
+    const id = url.split('/').pop();
+    calls.push(id);
+    signals.add(init.signal);
+    if (calls.length === 1) return new Response(null, { status: 404 });
+    if (limited) return new Response(null, { status: 429 });
+    return Response.json({ user: { id }, nick: 'Iris' });
+  });
+  const read = () => readScene({ guildId, channelId, before: draftId });
+  const scene = await read();
+  assert.deepEqual(calls, messages.slice(0, 8).map(m => m.author.id));
+  assert.equal(signals.size, 1);
+  assert.ok([...signals][0] instanceof AbortSignal);
+  assert.equal(scene[0].author, 'Compte9');
+  assert.equal(scene.at(-2).author, 'Iris');
+  assert.equal(scene.at(-1).author, 'Compte0');
+  calls.length = 0;
+  limited = true;
+  const fallback = await read();
+  assert.deepEqual(calls, messages.slice(0, 2).map(m => m.author.id));
+  assert.deepEqual(fallback.map(m => m.author), messages.map(m => m.author.username).reverse());
 });
 
 test('les erreurs Discord donnent au MJ un diagnostic sans contenu brut du service', async t => {
@@ -206,6 +262,7 @@ test('le script enregistre uniquement la commande /mj du serveur avec le droit a
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     assert.equal(url, 'https://discord.com/api/v10/applications/' + appId + '/guilds/' + guildId + '/commands');
     assert.equal(init.method, 'POST');
+    assert.match(init.headers['User-Agent'], /^DiscordBot \(https:\/\/.+, [\d.]+\)$/);
     const body = JSON.parse(init.body);
     assert.equal(body.name, 'mj');
     assert.equal(body.default_member_permissions, '8');
