@@ -98,7 +98,7 @@ html[data-np-design="polar"] body #s-home {
   font:600 clamp(11px,.82vw,15px)/1.3 var(--public-body);
   letter-spacing:.31em;text-transform:uppercase;text-shadow:var(--public-shadow);
 }
-#s-home .np-wordmark img { width:clamp(40px,3.5vw,64px);height:auto;filter:brightness(1.2) }
+#s-home .np-wordmark .np-rose { width:clamp(40px,3.5vw,64px);height:auto;filter:drop-shadow(0 1px 3px #02091388) }
 #s-home svg, .password-eye svg {
   display:block;width:22px;height:auto;flex:none;stroke:currentColor;fill:none;
   stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;
@@ -341,7 +341,7 @@ html[data-np-design="polar"] #s-home :is(.np-start-card,.np-discover-grid button
   margin:26px 0 0;padding:0;border:0;
 }
 #s-home .np-oath-visual { position:relative;display:grid;place-items:center;min-height:320px }
-#s-home .np-oath-visual img { width:min(80%,275px);height:auto;grid-area:1/1;filter:drop-shadow(0 0 14px #8ce2ff35) }
+#s-home .np-oath-visual .np-rose { width:min(80%,275px);height:auto;grid-area:1/1;filter:drop-shadow(0 0 14px #8ce2ff35) }
 #s-home .np-oath-orbit { grid-area:1/1;width:min(95%,360px);aspect-ratio:1;border:1px solid var(--public-edge);border-radius:50% }
 #s-home .np-oath-orbit::before {
   content:"";position:absolute;left:50%;top:50%;
@@ -417,7 +417,7 @@ html[data-np-design="polar"] #s-home .np-colophon button {
   #s-home .np-public-nav button svg { width:21px }
   #s-home button { scroll-margin-block-end:100px }
   #s-home .np-wordmark { font-size:10px;gap:7px;letter-spacing:.19em }
-  #s-home .np-wordmark img { width:35px }
+  #s-home .np-wordmark .np-rose { width:35px }
   html[data-np-design="polar"] #s-home .np-nav-login { font-size:12px;gap:8px;min-height:44px;height:auto;padding:0 13px }
   #s-home .np-nav-login svg { width:18px }
   #s-home .np-hero-landscape { object-position:48% center }
@@ -431,7 +431,7 @@ html[data-np-design="polar"] #s-home .np-colophon button {
   #s-home .np-story-marginal { font-size:21px;margin:24px 0 30px }
   #s-home .np-story-text .np-story-end,#s-home .np-oath-copy blockquote { font-size:23px }
   #s-home .np-oath-visual { min-height:0;margin-bottom:28px }
-  #s-home .np-oath-visual img { width:170px }
+  #s-home .np-oath-visual .np-rose { width:170px }
   #s-home .np-oath-orbit { width:210px }
   #s-home .np-colophon { padding-bottom:calc(110px + env(safe-area-inset-bottom)) }
 }
@@ -467,7 +467,7 @@ html[data-np-design="polar"] #s-home .np-colophon button {
 @media(max-width:375px) {
   html[data-np-design="polar"] body #s-home { --public-left:13px;--public-right:13px;--public-head:68px;--public-hero:432px }
   #s-home .np-wordmark { font-size:9px;letter-spacing:.14em;gap:5px }
-  #s-home .np-wordmark img { width:32px }
+  #s-home .np-wordmark .np-rose { width:32px }
   html[data-np-design="polar"] #s-home .np-nav-login { padding:0 12px;font-size:11px }
   html[data-np-design="polar"] #s-home .np-action-primary { font-size:12px;padding:0 13px 0 9px }
   #s-home .np-hero-actions { gap:7px }
@@ -536,8 +536,8 @@ html[data-np-design="polar"] body :is(#s-login,#s-register,#s-reset,#s-pending) 
   margin-bottom:clamp(18px,3svh,32px);text-shadow:var(--public-shadow);text-align:center;
 }
 :is(#s-login,#s-register,#s-reset,#s-pending,#s-hrp) .login-emblem {
-  display:block;margin:0 auto 6px;aspect-ratio:340/320;
-  width:clamp(54px,8svh,84px)!important;height:auto!important;opacity:1!important;filter:drop-shadow(0 0 14px #83e7fa88);
+  display:block;margin:0 auto 6px;aspect-ratio:1;
+  width:clamp(54px,8svh,84px)!important;height:auto!important;opacity:1!important;filter:drop-shadow(0 2px 6px #03142699);
 }
 html[data-np-design="polar"] body :is(#s-login,#s-register,#s-reset,#s-pending,#s-hrp) .login-logo h1 {
   font:500 clamp(41px,4.2vw,60px)/1 var(--public-title)!important;

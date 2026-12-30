@@ -1,145 +1,4 @@
 function ge(id){return document.getElementById(id);}
-function npUnifiedCompassSvg(opts){
-  opts = opts || {};
-  var id = opts.id ? ' id="'+esc(opts.id)+'"' : '';
-  var cls = opts.cls ? ' class="'+esc(opts.cls)+'"' : '';
-  var width = opts.width ? ' width="'+esc(opts.width)+'"' : '';
-  var height = opts.height ? ' height="'+esc(opts.height)+'"' : '';
-  var style = opts.style ? ' style="'+esc(opts.style)+'"' : '';
-  var attrs = opts.attrs ? ' '+opts.attrs : '';
-  var uid = String(opts.uid || ('npc'+Math.random().toString(36).slice(2))).replace(/[^a-zA-Z0-9_-]/g,'');
-  var showMarker = opts.marker !== false;
-  var markerHtml = showMarker
-    ? '<polygon points="46,-64 76,-46 58,-34 37,-49" fill="var(--glacier,#7eb8d4)" opacity=".25"/>'
-      +'<line x1="46" y1="-64" x2="76" y2="-46" stroke="var(--glacier-bright,#d4eef8)" stroke-width=".8" opacity=".5"/>'
-    : '';
-  return '<svg'+id+cls+width+height+' viewBox="0 0 340 320" xmlns="http://www.w3.org/2000/svg"'+style+attrs+' data-np-unified-compass="1">'
-    +'<defs>'
-      +'<linearGradient id="'+uid+'-s" x1="0" y1="0" x2="0" y2="1">'
-        +'<stop offset="0%" stop-color="var(--glacier-bright,#d4eef8)"/>'
-        +'<stop offset="100%" stop-color="var(--glacier,#7eb8d4)"/>'
-      +'</linearGradient>'
-      +'<linearGradient id="'+uid+'-r" x1="0" y1="0" x2="1" y2="1">'
-        +'<stop offset="0%" stop-color="var(--glacier,#7eb8d4)" stop-opacity=".9"/>'
-        +'<stop offset="50%" stop-color="var(--glacier-dim,#4a7d96)" stop-opacity=".3"/>'
-        +'<stop offset="100%" stop-color="var(--glacier,#7eb8d4)" stop-opacity=".9"/>'
-      +'</linearGradient>'
-    +'</defs>'
-    +'<g transform="translate(170,155)">'
-      +'<g class="np-unified-compass-core">'
-        +'<circle cx="0" cy="0" r="110" fill="none" stroke="url(#'+uid+'-r)" stroke-width=".8" opacity=".5"/>'
-        +'<circle cx="0" cy="0" r="115" fill="none" stroke="var(--glacier,#7eb8d4)" stroke-width=".3" stroke-dasharray="4 10" opacity=".3"/>'
-        +'<line x1="0" y1="-115" x2="0" y2="-155" stroke="var(--glacier,#7eb8d4)" stroke-width=".6" opacity=".45"/>'
-        +'<line x1="81" y1="-81" x2="110" y2="-110" stroke="var(--glacier,#7eb8d4)" stroke-width=".5" opacity=".35"/>'
-        +'<line x1="115" y1="0" x2="155" y2="0" stroke="var(--glacier,#7eb8d4)" stroke-width=".6" opacity=".45"/>'
-        +'<line x1="81" y1="81" x2="110" y2="110" stroke="var(--glacier,#7eb8d4)" stroke-width=".5" opacity=".35"/>'
-        +'<line x1="0" y1="115" x2="0" y2="155" stroke="var(--glacier,#7eb8d4)" stroke-width=".6" opacity=".45"/>'
-        +'<line x1="-81" y1="81" x2="-110" y2="110" stroke="var(--glacier,#7eb8d4)" stroke-width=".5" opacity=".35"/>'
-        +'<line x1="-115" y1="0" x2="-155" y2="0" stroke="var(--glacier,#7eb8d4)" stroke-width=".6" opacity=".45"/>'
-        +'<line x1="-81" y1="-81" x2="-110" y2="-110" stroke="var(--glacier,#7eb8d4)" stroke-width=".5" opacity=".35"/>'
-        +'<polygon points="0,-88 10,-34 0,-22 -10,-34" fill="url(#'+uid+'-s)" opacity=".95"/>'
-        +'<polygon points="88,0 34,10 22,0 34,-10" fill="url(#'+uid+'-s)" opacity=".95"/>'
-        +'<polygon points="0,88 10,34 0,22 -10,34" fill="url(#'+uid+'-s)" opacity=".95"/>'
-        +'<polygon points="-88,0 -34,10 -22,0 -34,-10" fill="url(#'+uid+'-s)" opacity=".95"/>'
-        +'<polygon points="62,-62 17,-27 10,-10 27,-17" fill="var(--glacier-bright,#b0d8ee)" opacity=".8"/>'
-        +'<polygon points="62,62 27,17 10,10 17,27" fill="var(--glacier-bright,#b0d8ee)" opacity=".8"/>'
-        +'<polygon points="-62,62 -17,27 -10,10 -27,17" fill="var(--glacier-bright,#b0d8ee)" opacity=".8"/>'
-        +'<polygon points="-62,-62 -27,-17 -10,-10 -17,-27" fill="var(--glacier-bright,#b0d8ee)" opacity=".8"/>'
-        +'<rect x="-16" y="-16" width="32" height="32" fill="var(--bg,#09090f)" stroke="var(--glacier,#7eb8d4)" stroke-width="1.2" transform="rotate(45)"/>'
-        +'<rect x="-9" y="-9" width="18" height="18" fill="url(#'+uid+'-s)" transform="rotate(45)" opacity=".9"/>'
-        +markerHtml
-      +'</g>'
-    +'</g>'
-    +'<g transform="translate(170,278)" opacity=".7">'
-      +'<path d="M-140,0 Q-140,-20 -120,-20 Q-116,-34 -98,-34 Q-84,-48 -64,-40 Q-52,-56 -30,-50 Q-16,-64 6,-54 Q20,-66 40,-56 Q56,-70 76,-58 Q90,-68 106,-56 Q120,-64 136,-50 Q148,-36 140,-20 Q150,-14 148,0 Z" fill="var(--glacier-dim,#4a7d96)" opacity=".15"/>'
-      +'<path d="M-140,0 Q-140,-20 -120,-20 Q-116,-34 -98,-34 Q-84,-48 -64,-40 Q-52,-56 -30,-50 Q-16,-64 6,-54 Q20,-66 40,-56 Q56,-70 76,-58 Q90,-68 106,-56 Q120,-64 136,-50 Q148,-36 140,-20 Q150,-14 148,0" fill="none" stroke="var(--glacier,#7eb8d4)" stroke-width=".8" opacity=".5"/>'
-      +'<line x1="-64" y1="0" x2="-80" y2="-38" stroke="var(--glacier,#7eb8d4)" stroke-width=".4" opacity=".25"/>'
-      +'<line x1="6" y1="0" x2="-6" y2="-52" stroke="var(--glacier,#7eb8d4)" stroke-width=".4" opacity=".25"/>'
-      +'<line x1="76" y1="0" x2="58" y2="-56" stroke="var(--glacier,#7eb8d4)" stroke-width=".4" opacity=".25"/>'
-    +'</g>'
-  +'</svg>';
-}
-function npLoaderCompassSvg(opts){
-  opts = opts || {};
-  var cls = opts.cls ? ' class="'+esc(opts.cls)+'"' : '';
-  var width = opts.width ? ' width="'+esc(opts.width)+'"' : '';
-  var height = opts.height ? ' height="'+esc(opts.height)+'"' : '';
-  var uid = String(opts.uid || 'np-loader-compass').replace(/[^a-zA-Z0-9_-]/g,'');
-  return '<svg'+cls+width+height+' viewBox="0 0 340 320" xmlns="http://www.w3.org/2000/svg" data-np-loader-compass="1">'
-    +'<defs>'
-      +'<linearGradient id="'+uid+'-s" x1="0" y1="0" x2="0" y2="1">'
-        +'<stop offset="0%" stop-color="var(--glacier-bright,#d4eef8)"/>'
-        +'<stop offset="100%" stop-color="var(--glacier,#7eb8d4)"/>'
-      +'</linearGradient>'
-      +'<linearGradient id="'+uid+'-r" x1="0" y1="0" x2="1" y2="1">'
-        +'<stop offset="0%" stop-color="var(--glacier,#7eb8d4)" stop-opacity=".9"/>'
-        +'<stop offset="50%" stop-color="var(--glacier-dim,#4a7d96)" stop-opacity=".3"/>'
-        +'<stop offset="100%" stop-color="var(--glacier,#7eb8d4)" stop-opacity=".9"/>'
-      +'</linearGradient>'
-    +'</defs>'
-    +'<g class="np-loader-compass-static" transform="translate(170,155)">'
-      +'<circle cx="0" cy="0" r="110" fill="none" stroke="url(#'+uid+'-r)" stroke-width=".8" opacity=".5"/>'
-      +'<circle cx="0" cy="0" r="115" fill="none" stroke="var(--glacier,#7eb8d4)" stroke-width=".3" stroke-dasharray="4 10" opacity=".3"/>'
-      +'<line x1="0" y1="-115" x2="0" y2="-155" stroke="var(--glacier,#7eb8d4)" stroke-width=".6" opacity=".45"/>'
-      +'<line x1="81" y1="-81" x2="110" y2="-110" stroke="var(--glacier,#7eb8d4)" stroke-width=".5" opacity=".35"/>'
-      +'<line x1="115" y1="0" x2="155" y2="0" stroke="var(--glacier,#7eb8d4)" stroke-width=".6" opacity=".45"/>'
-      +'<line x1="81" y1="81" x2="110" y2="110" stroke="var(--glacier,#7eb8d4)" stroke-width=".5" opacity=".35"/>'
-      +'<line x1="0" y1="115" x2="0" y2="155" stroke="var(--glacier,#7eb8d4)" stroke-width=".6" opacity=".45"/>'
-      +'<line x1="-81" y1="81" x2="-110" y2="110" stroke="var(--glacier,#7eb8d4)" stroke-width=".5" opacity=".35"/>'
-      +'<line x1="-115" y1="0" x2="-155" y2="0" stroke="var(--glacier,#7eb8d4)" stroke-width=".6" opacity=".45"/>'
-      +'<line x1="-81" y1="-81" x2="-110" y2="-110" stroke="var(--glacier,#7eb8d4)" stroke-width=".5" opacity=".35"/>'
-      +'<polygon points="46,-64 76,-46 58,-34 37,-49" fill="var(--glacier,#7eb8d4)" opacity=".25"/>'
-      +'<line x1="46" y1="-64" x2="76" y2="-46" stroke="var(--glacier-bright,#d4eef8)" stroke-width=".8" opacity=".5"/>'
-    +'</g>'
-    +'<g transform="translate(170,278)" opacity=".7">'
-      +'<path d="M-140,0 Q-140,-20 -120,-20 Q-116,-34 -98,-34 Q-84,-48 -64,-40 Q-52,-56 -30,-50 Q-16,-64 6,-54 Q20,-66 40,-56 Q56,-70 76,-58 Q90,-68 106,-56 Q120,-64 136,-50 Q148,-36 140,-20 Q150,-14 148,0 Z" fill="var(--glacier-dim,#4a7d96)" opacity=".15"/>'
-      +'<path d="M-140,0 Q-140,-20 -120,-20 Q-116,-34 -98,-34 Q-84,-48 -64,-40 Q-52,-56 -30,-50 Q-16,-64 6,-54 Q20,-66 40,-56 Q56,-70 76,-58 Q90,-68 106,-56 Q120,-64 136,-50 Q148,-36 140,-20 Q150,-14 148,0" fill="none" stroke="var(--glacier,#7eb8d4)" stroke-width=".8" opacity=".5"/>'
-      +'<line x1="-64" y1="0" x2="-80" y2="-38" stroke="var(--glacier,#7eb8d4)" stroke-width=".4" opacity=".25"/>'
-      +'<line x1="6" y1="0" x2="-6" y2="-52" stroke="var(--glacier,#7eb8d4)" stroke-width=".4" opacity=".25"/>'
-      +'<line x1="76" y1="0" x2="58" y2="-56" stroke="var(--glacier,#7eb8d4)" stroke-width=".4" opacity=".25"/>'
-    +'</g>'
-    +'<g class="np-loader-compass-spin" transform="translate(170,155)">'
-      +'<g class="np-loader-compass-needle">'
-        +'<polygon points="0,-88 10,-34 0,-22 -10,-34" fill="url(#'+uid+'-s)" opacity=".95"/>'
-        +'<polygon points="88,0 34,10 22,0 34,-10" fill="url(#'+uid+'-s)" opacity=".95"/>'
-        +'<polygon points="0,88 10,34 0,22 -10,34" fill="url(#'+uid+'-s)" opacity=".95"/>'
-        +'<polygon points="-88,0 -34,10 -22,0 -34,-10" fill="url(#'+uid+'-s)" opacity=".95"/>'
-        +'<polygon points="62,-62 17,-27 10,-10 27,-17" fill="var(--glacier-bright,#b0d8ee)" opacity=".8"/>'
-        +'<polygon points="62,62 27,17 10,10 17,27" fill="var(--glacier-bright,#b0d8ee)" opacity=".8"/>'
-        +'<polygon points="-62,62 -17,27 -10,10 -27,17" fill="var(--glacier-bright,#b0d8ee)" opacity=".8"/>'
-        +'<polygon points="-62,-62 -27,-17 -10,-10 -17,-27" fill="var(--glacier-bright,#b0d8ee)" opacity=".8"/>'
-        +'<rect x="-16" y="-16" width="32" height="32" fill="var(--bg,#09090f)" stroke="var(--glacier,#7eb8d4)" stroke-width="1.2" transform="rotate(45)"/>'
-        +'<rect x="-9" y="-9" width="18" height="18" fill="url(#'+uid+'-s)" transform="rotate(45)" opacity=".9"/>'
-      +'</g>'
-    +'</g>'
-  +'</svg>';
-}
-function installUnifiedCompasses(){
-  var hdr=ge('hdr-logo-svg');
-  if(hdr && hdr.getAttribute('data-np-unified-compass') !== '1'){
-    hdr.outerHTML=npUnifiedCompassSvg({id:'hdr-logo-svg',uid:'hdr-logo',width:38,height:38,style:'flex-shrink:0;cursor:pointer;',attrs:'role="button" tabindex="0" aria-label="Retour au tableau de bord" onkeydown="if(event.key===&quot;Enter&quot;||event.key===&quot; &quot;){event.preventDefault();logoClick(this)}" onclick="logoClick(this)" title="Nuages Polaires"',marker:false});
-  }
-  document.querySelectorAll('svg.login-emblem').forEach(function(svg,idx){
-    if(svg.getAttribute('data-np-unified-compass') === '1') return;
-    var style=svg.getAttribute('style')||'width:80px;height:76px;margin:0 auto 6px;display:block;opacity:0;animation:fadeIn .8s ease .1s forwards;';
-    svg.outerHTML=npUnifiedCompassSvg({cls:'login-emblem',uid:'login-emblem-'+idx,width:80,height:76,style:style});
-  });
-  var lto=document.querySelector('#lto-logo svg');
-  if(lto && lto.getAttribute('data-np-unified-compass') !== '1'){
-    lto.outerHTML=npUnifiedCompassSvg({uid:'lto-logo',width:88,height:84});
-  }
-}
-function scheduleUnifiedCompasses(){
-  var attempts=0;
-  function tick(){
-    attempts++;
-    installUnifiedCompasses();
-    if(attempts<16) setTimeout(tick,120);
-  }
-  tick();
-}
-if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scheduleUnifiedCompasses, {once:true});
-else scheduleUnifiedCompasses();
 // Sanitisation HTML — empêche les injections XSS dans les données rendues depuis la DB
 function esc(str){
   if(str===null||str===undefined) return "";
@@ -2313,7 +2172,6 @@ function _playLoginTransition(callback){
   var logo=ge("lto-logo");
   var flash=ge("lto-flash");
   if(!overlay||!logo||!flash){ callback(); return; }
-  updateLaunchTheme();
 
   overlay.classList.add("active");
   logo.style.transform="translateX(0) scale(1) rotate(0deg)";
@@ -3591,55 +3449,6 @@ function _npThemePalette(){
   var centerInner=_npMix(primary, accent, .45);
   return {bg:bg,accent:accent,text:text,primary:primary,secondary:secondary,centerOuter:centerOuter,centerInner:centerInner};
 }
-function updateHeaderLogoTheme(){
-  var svg=ge('hdr-logo-svg'); if(!svg) return;
-  var pal=_npThemePalette();
-  var stops=svg.querySelectorAll('linearGradient stop');
-  if(stops[0]) stops[0].setAttribute('stop-color', _npRgbCss(pal.secondary));
-  if(stops[1]) stops[1].setAttribute('stop-color', _npRgbCss(pal.primary));
-  var circle=svg.querySelector('circle');
-  if(circle){ circle.setAttribute('stroke', _npRgbCss(pal.primary,.78)); circle.setAttribute('opacity','0.72'); }
-  var polys=svg.querySelectorAll('polygon');
-  polys.forEach(function(p,i){ p.setAttribute('fill', _npRgbCss(i<4?pal.primary:pal.secondary)); if(i>=4) p.setAttribute('opacity','0.88'); });
-  var rects=svg.querySelectorAll('rect');
-  if(rects[0]){ rects[0].setAttribute('fill', _npRgbCss(pal.centerOuter)); rects[0].setAttribute('stroke', _npRgbCss(pal.primary)); }
-  if(rects[1]) rects[1].setAttribute('fill', _npRgbCss(pal.centerInner));
-}
-
-
-function updateLaunchTheme(){
-  var overlay=ge("login-transition-overlay");
-  var flash=ge("lto-flash");
-  var logo=ge("lto-logo");
-  if(!overlay||!flash||!logo) return;
-  var pal=_npThemePalette();
-  var bg=_npRgbCss(pal.bg);
-  var accent=_npRgbCss(pal.primary||pal.accent);
-  var accent2=_npRgbCss(pal.secondary||pal.text);
-  var core=_npRgbCss(_npMix(pal.text, pal.primary||pal.accent, .35));
-  document.documentElement.style.setProperty('--launch-bg', bg);
-  document.documentElement.style.setProperty('--launch-accent', accent);
-  document.documentElement.style.setProperty('--launch-accent-2', accent2);
-  document.documentElement.style.setProperty('--launch-core', core);
-  var stops=logo.querySelectorAll('#lto-gs stop');
-  if(stops[0]) stops[0].setAttribute('stop-color', accent2);
-  if(stops[1]) stops[1].setAttribute('stop-color', accent);
-  var ringStops=logo.querySelectorAll('#lto-gr stop');
-  if(ringStops[0]) ringStops[0].setAttribute('stop-color', accent);
-  if(ringStops[1]) ringStops[1].setAttribute('stop-color', _npRgbCss(_npMix(pal.bg, pal.accent, .42)));
-  if(ringStops[2]) ringStops[2].setAttribute('stop-color', accent2);
-  logo.querySelectorAll('circle').forEach(function(c,i){
-    if(i<2){ c.setAttribute('stroke', accent); c.setAttribute('opacity', i===0?'.32':'.18'); }
-    else if(i===2){ c.setAttribute('fill', _npRgbCss(_npMix(pal.bg,pal.primary,.18))); c.setAttribute('stroke', accent2); }
-    else { c.setAttribute('fill', accent); }
-  });
-  logo.querySelectorAll('polygon').forEach(function(p,i){
-    var col = (i<1)?accent2:(i<4?accent:_npRgbCss(_npMix(pal.primary,pal.text,.25)));
-    p.setAttribute('fill', col);
-  });
-  logo.querySelectorAll('line').forEach(function(l){ l.setAttribute('stroke','url(#lto-gr)'); });
-}
-
 
 function _hexToRgbTuple(hex){
   var h=String(hex||"").trim().replace(/^#/,'');
@@ -3723,8 +3532,6 @@ function applyTheme(themeId, save){
   var lbl = ge('tog-theme-lbl'), chk = ge('tog-theme');
   if(lbl) lbl.textContent = normalized === 'light' ? 'Mode Clair' : 'Mode Sombre';
   if(chk) chk.checked = normalized === 'light';
-  updateHeaderLogoTheme();
-  updateLaunchTheme();
   if(!engineApplied) setAdaptiveThemeTokens();
   _easterEggsDestroy();
   return true;
@@ -4349,7 +4156,6 @@ function launchApp(){
   document.body.setAttribute('data-np-authenticated', 'true');
   _themeSelection = null;
   applyTheme(getPreferredThemeForCurrentUser(), false);
-  updateLaunchTheme();
   // Retirer le loader immédiatement
   _removeLoader();
   // initStorage() uniquement ici — après auth confirmée (CU est défini)
@@ -9777,7 +9583,7 @@ function _removeLoader(){
 // Sur les réseaux lents, ne pas masquer une page déjà disponible à la lecture.
 var portalReady=performance.getEntriesByName('np-portal-interactive')[0];
 if(window.NPLoader && !window.NPPortal?.used && (!portalReady || performance.now()-portalReady.startTime<700)){
-  window.NPLoader.mount(npLoaderCompassSvg({cls:'np-loader-compass',uid:'np-loader'}));
+  window.NPLoader.mount();
   // Les contenus publics sont déjà lisibles. Une requête lente se termine en arrière-plan.
   if(window.NPPortal) _portalWaitTimer=setTimeout(_removeLoader,2000);
 }
@@ -15959,6 +15765,7 @@ function logoClick(el){
   if(ge("s-app")&&ge("s-app").classList.contains("active")){
     switchDropTab("accueil",null,"dd-joueurs");
   }
+  if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   // Rotation accélérée
   var now=Date.now();
   var last=parseFloat(el.dataset.last||0);

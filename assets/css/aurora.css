@@ -183,7 +183,7 @@ html[data-np-design] body #s-app #mobile-drawer {border-radius:0 24px 24px 0!imp
 html[data-np-design] body #s-app #mobile-drawer .drawer-item {font-size:14px!important;min-height:44px!important}
 html[data-np-design] body #s-app .app-header .hdr-r {gap:clamp(12px,1.18vw,22px)!important}
 html[data-np-design] body #s-app .app-header .hdr-l {min-width:0;gap:14px!important}
-html[data-np-design] body #s-app .app-header #hdr-logo-svg {width:clamp(40px,3.5vw,64px);height:auto;filter:brightness(1.2)!important}
+html[data-np-design] body #s-app .app-header #hdr-logo-svg {width:clamp(40px,3.5vw,64px);height:auto;filter:drop-shadow(0 1px 3px #02091388)!important}
 html[data-np-design] body #s-app .app-header .np-app-wordmark {
   display:block!important; font:600 clamp(11px,.82vw,15px)/1.4 var(--au-sans)!important;
   text-transform:uppercase!important;letter-spacing:.31em!important;text-shadow:0 2px 6px #0007;
@@ -231,6 +231,12 @@ html[data-np-design] body #cmdk .cmdk-item:is(:hover,.active){background:var(--t
 html[data-np-design] body #cmdk .cmdk-list{max-height:min(56dvh,520px);overflow-y:auto}
 #s-app :is(.au-nav-btn,.au-search,.au-row button,.au-hero button,#hdr-profile,#hdr-logo-svg):focus-visible {
   outline:2px solid var(--tm-focus)!important;outline-offset:3px!important;
+}
+/* Le bandeau avec paysage reste sombre, même en thème clair. */
+body[data-theme-tone="light"].tab-popup-open #hdr-logo-svg,
+body[data-np-authenticated="true"][data-theme-tone="light"] :is(#s-home .np-rose,.login-emblem) {
+  --rose-lumiere:#102F46;
+  --rose-ombre:#397492;
 }
 html[data-np-design] body[data-theme-tone="light"].tab-popup-open #s-app .app-header .np-app-wordmark{color:var(--tm-text)!important;text-shadow:none}
 @media(max-width:1020px) {

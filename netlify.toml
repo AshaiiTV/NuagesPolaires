@@ -7,6 +7,18 @@
   NODE_VERSION = "24"
   NPM_VERSION = "10"
 
+# Les entrées ESM du MJ chargent aussi db.js via des modules CommonJS.
+# Le paquet Neon doit rester disponible à l'exécution, y compris au chargement différé.
+[functions."mj-*-background"]
+  node_bundler = "esbuild"
+  external_node_modules = ["@neondatabase/serverless"]
+  included_files = ["node_modules/@neondatabase/serverless/**"]
+
+[functions."discord-mj"]
+  node_bundler = "esbuild"
+  external_node_modules = ["@neondatabase/serverless"]
+  included_files = ["node_modules/@neondatabase/serverless/**"]
+
 # ── Headers de sécurité ────────────────────────────────────────
 [[headers]]
   for = "/*"

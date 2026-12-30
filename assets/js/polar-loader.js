@@ -23,14 +23,15 @@
       + '</svg>';
   }
 
-  function markup(compass) {
+  function markup() {
+    var compass = '<svg class="np-loader-compass" viewBox="0 0 256 256" aria-hidden="true"><g class="np-loader-compass-needle"><use href="#np-rose"/></g></svg>';
     return '<div class="np-loader-sky" aria-hidden="true"><div class="np-loader-landscape"></div><div class="np-loader-aurora"></div><div class="np-loader-aurora"></div><canvas class="np-loader-stars"></canvas></div>'
       + '<div class="np-loader-cartography" aria-hidden="true">'
         + '<svg class="np-loader-constellation np-loader-constellation-a" viewBox="0 0 240 180"><path pathLength="1" d="m20 116 48-46 44 12 43-53 54 17-32 42-65-6"/><g><circle cx="20" cy="116" r="1.7"/><circle cx="68" cy="70" r="2"/><circle cx="112" cy="82" r="2.5"/><circle cx="155" cy="29" r="1.7"/><circle cx="209" cy="46" r="2"/><circle cx="177" cy="88" r="1.5"/></g><text x="35" y="151">LE FIL DES POSSIBLES</text></svg>'
         + '<svg class="np-loader-constellation np-loader-constellation-b" viewBox="0 0 200 170"><path pathLength="1" d="m18 32 39 38 36-24 52 49 35 31m-87-80 14 82 38-33"/><g><circle cx="18" cy="32" r="1.5"/><circle cx="57" cy="70" r="2"/><circle cx="93" cy="46" r="2.5"/><circle cx="145" cy="95" r="2"/><circle cx="180" cy="126" r="1.5"/><circle cx="107" cy="128" r="1.8"/></g><text x="28" y="159">PAR-DELÀ LE VOILE</text></svg>'
         + '<span class="np-loader-margin-note">CARTOGRAPHIE DE L’INCONNU</span>'
       + '</div>'
-      + '<div class="np-loader-masthead"><div class="np-loader-wordmark">' + starIcon + '<div class="np-loader-brand">Nuages Polaires<span class="np-loader-edition">Le compagnon de vos aventures</span></div></div><span class="np-loader-heading-note">Une traversée commence</span></div>'
+      + '<div class="np-loader-masthead"><div class="np-loader-wordmark"><svg viewBox="0 0 256 256" width="28" height="28" aria-hidden="true"><use href="#np-rose-compacte"/></svg><div class="np-loader-brand">Nuages Polaires<span class="np-loader-edition">Le compagnon de vos aventures</span></div></div><span class="np-loader-heading-note">Une traversée commence</span></div>'
       + '<div class="np-loader-panel">'
         + '<div class="np-loader-astrolabe" aria-hidden="true">' + dial() + '<div class="np-loader-orbit"></div><div class="np-loader-orbit np-loader-orbit-b"></div>' + compass
           + '<span class="np-loader-pole np-loader-pole-n">N</span><span class="np-loader-pole np-loader-pole-e">E</span><span class="np-loader-pole np-loader-pole-s">S</span><span class="np-loader-pole np-loader-pole-w">O</span><span class="np-loader-star-north"></span>'
@@ -51,12 +52,12 @@
         + '</button></div>';
   }
 
-  function mount(compass) {
+  function mount() {
     if (scene) return;
     var el = document.createElement('div');
     el.id = 'db-loader';
     el.setAttribute('aria-label', 'Chargement de Nuages Polaires');
-    el.innerHTML = markup(compass || '');
+    el.innerHTML = markup();
     document.body.appendChild(el);
     var media = window.matchMedia('(prefers-reduced-motion: reduce)');
     var canvas = el.querySelector('canvas');

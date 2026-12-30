@@ -15,7 +15,7 @@
 <link rel="preload" as="style" href="./assets/css/polar-sheet.css">
 <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
 <link rel="shortcut icon" href="./assets/favicon.svg">
-<link rel="apple-touch-icon" href="./assets/favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
 <meta name="theme-color" content="#091519">
 <meta name="description" content="Nuages Polaires, un univers original de roleplay textuel sur Discord. Un futur inconnu, des Serments et une histoire à écrire ensemble.">
 <title>Le Compagnon — Nuages Polaires</title>
@@ -6431,6 +6431,37 @@ body.theme-aquaris .home-title{
 <link rel="stylesheet" href="./assets/css/mj-dossiers.css">
 </head>
 <body>
+<!-- Rose des vents du Compagnon. Le tracé compact garde un seul anneau pour les petites tailles. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute;pointer-events:none">
+  <defs>
+    <g id="np-rose-quart">
+      <path fill="var(--rose-ombre, #7EB8D4)" d="M16.02 -90.85 A92.25 92.25 0 0 1 90.85 -16.02 L86.42 -15.24 A87.75 87.75 0 0 0 15.24 -86.42Z M20.82 -97.94 A100.125 100.125 0 0 1 57.43 -82.02 L56.14 -80.17 A97.875 97.875 0 0 0 20.35 -95.74Z M82.02 -57.43 A100.125 100.125 0 0 1 97.94 -20.82 L95.74 -20.35 A97.875 97.875 0 0 0 80.17 -56.14Z"/>
+      <path fill="var(--rose-lumiere, #E7F7FF)" transform="rotate(45)" d="M0-113 6-99 0-86-6-99Z"/>
+      <path fill="var(--rose-ombre, #7EB8D4)" d="M0-123 19-44 0-25-19-44Z M56-56 44-25 15-15 25-44Z"/>
+      <path fill="var(--rose-lumiere, #E7F7FF)" d="M0-123V-25L-19-44Z M56-56 15-15 25-44Z"/>
+    </g>
+    <g id="np-rose" transform="translate(128 128)" stroke="none">
+      <use href="#np-rose-quart"/>
+      <use href="#np-rose-quart" transform="rotate(90)"/>
+      <use href="#np-rose-quart" transform="rotate(180)"/>
+      <use href="#np-rose-quart" transform="rotate(270)"/>
+      <path fill="var(--rose-lumiere, #E7F7FF)" d="M0-17 17 0 0 17-17 0Z"/>
+    </g>
+    <g id="np-rose-compacte-quart">
+      <path fill="var(--rose-ombre, #7EB8D4)" d="M19.65 -92.43 A94.5 94.5 0 0 1 92.43 -19.65 L85.59 -18.19 A87.5 87.5 0 0 0 18.19 -85.59Z"/>
+      <path fill="var(--rose-lumiere, #E7F7FF)" transform="rotate(45)" d="M0-112 8-97 0-86-8-97Z"/>
+      <path fill="var(--rose-ombre, #7EB8D4)" d="M0-124 19-45 0-28-19-45Z M54-54 44-26 17-17 26-44Z"/>
+      <path fill="var(--rose-lumiere, #E7F7FF)" d="M0-124V-28L-19-45Z M54-54 17-17 26-44Z"/>
+    </g>
+    <g id="np-rose-compacte" transform="translate(128 128)" stroke="none">
+      <use href="#np-rose-compacte-quart"/>
+      <use href="#np-rose-compacte-quart" transform="rotate(90)"/>
+      <use href="#np-rose-compacte-quart" transform="rotate(180)"/>
+      <use href="#np-rose-compacte-quart" transform="rotate(270)"/>
+      <path fill="var(--rose-lumiere, #E7F7FF)" d="M0-18 18 0 0 18-18 0Z"/>
+    </g>
+  </defs>
+</svg>
 <div id="s-first-steps" class="screen">
   <main id="public-first-steps-c" class="np-first-steps-public"></main>
 </div>
@@ -6441,7 +6472,7 @@ body.theme-aquaris .home-title{
   <a class="np-skip" href="#np-home-content">Aller au contenu</a>
   <header class="np-masthead">
     <a class="np-wordmark" href="./" aria-label="Le Compagnon — Nuages Polaires, accueil">
-      <img src="./assets/favicon.svg" width="50" height="50" alt="">
+      <svg class="np-rose" viewBox="0 0 256 256" width="50" height="50" aria-hidden="true"><use href="#np-rose-compacte"/></svg>
       <span>Le Compagnon</span>
     </a>
     <button type="button" class="np-nav-login" onclick="showScreen(window.CU ? 's-app' : 's-login')">
@@ -6491,16 +6522,9 @@ body.theme-aquaris .home-title{
       <button type="button" class="np-start-card" onclick="openFirstSteps()">
         <span class="np-cover np-cover-guide" aria-hidden="true">
           <svg class="np-engraving" viewBox="0 0 160 160" focusable="false">
-            <circle cx="80" cy="80" r="63" stroke-dasharray="1 4.5" stroke-width="1.7"/>
-            <circle cx="80" cy="80" r="55" opacity=".58"/>
-            <path d="M80 5V31M80 129V155M5 80H31M129 80H155M36 36l7 7M117 117l7 7M36 124l7-7M117 43l7-7"/>
-            <path fill="currentColor" stroke="none" d="M80 2l2 8-2 6-2-6ZM80 144l2 6-2 8-2-8ZM2 80l8-2 6 2-6 2ZM144 80l6-2 8 2-8 2Z"/>
-            <g transform="rotate(18 80 80)">
-              <path d="M80 17L92 68 143 80 92 92 80 143 68 92 17 80 68 68Z" fill="#143b4a"/>
-              <path d="M80 17L92 68 80 80ZM143 80L92 92 80 80ZM80 143L68 92 80 80ZM17 80L68 68 80 80Z" fill="currentColor"/>
-              <path d="M68 68L92 92M68 92L92 68" opacity=".6"/>
-              <circle cx="80" cy="80" r="6" fill="#123545" stroke-width="2"/>
-            </g>
+            <circle cx="80" cy="80" r="65" stroke-dasharray="1 4.5" stroke-width="1.7" opacity=".72"/>
+            <path d="M80 5V15M80 145V155M5 80H15M145 80H155M30 30l6 6M124 124l6 6M30 130l6-6M124 36l6-6"/>
+            <use href="#np-rose" transform="translate(16 16) scale(.5)"/>
           </svg>
         </span>
         <span class="np-eyebrow">Premiers pas</span>
@@ -6603,7 +6627,7 @@ body.theme-aquaris .home-title{
 
     <section tabindex="-1" class="np-oath np-section" id="np-serments" aria-labelledby="np-oath-title">
       <div class="np-section-label"><span>02</span> LES SERMENTS</div>
-      <div class="np-oath-visual" aria-hidden="true"><div class="np-oath-orbit"></div><img src="./assets/favicon.svg" alt="" width="260" height="260"></div>
+      <div class="np-oath-visual" aria-hidden="true"><div class="np-oath-orbit"></div><svg class="np-rose" viewBox="0 0 256 256" width="260" height="260" aria-hidden="true"><use href="#np-rose"/></svg></div>
       <div class="np-oath-copy">
         <h2 id="np-oath-title">Votre <em>Serment</em></h2>
         <blockquote>« Nul ne choisit son Serment.<br>C’est le Serment qui reconnaît son porteur. »</blockquote>
@@ -6627,7 +6651,7 @@ body.theme-aquaris .home-title{
 <div id="s-hrp" class="screen">
   <div class="hrp-shell" role="main">
     <div class="login-logo hrp-logo-block">
-      <svg class="login-emblem" viewBox="0 0 340 320" aria-hidden="true"></svg>
+      <svg class="login-emblem" viewBox="0 0 256 256" width="72" height="72" aria-hidden="true"><use href="#np-rose-compacte"/></svg>
       <h1>Nuages Polaires</h1>
       <p>Règlement du serveur</p>
       <button type="button" class="np-help-link" data-np-help="invite" aria-haspopup="dialog">Discord sur invitation · Faire une demande</button>
@@ -6652,7 +6676,7 @@ body.theme-aquaris .home-title{
 <div id="s-register" class="screen" role="main">
   <div class="login-wrap" style="margin:auto;position:relative;z-index:1;">
     <div class="login-logo">
-      <svg class="login-emblem" viewBox="0 0 340 320" aria-hidden="true"></svg>
+      <svg class="login-emblem" viewBox="0 0 256 256" width="72" height="72" aria-hidden="true"><use href="#np-rose-compacte"/></svg>
       <h1>Nuages Polaires</h1>
       <p>Créer un compte joueur</p>
     </div>
@@ -6696,7 +6720,7 @@ body.theme-aquaris .home-title{
   <canvas id="login-particles-canvas" style="position:fixed;inset:0;z-index:0;pointer-events:none;"></canvas>
   <div class="login-wrap" style="margin:auto;position:relative;z-index:1;">
     <div class="login-logo">
-      <svg class="login-emblem" viewBox="0 0 340 320" aria-hidden="true"></svg>
+      <svg class="login-emblem" viewBox="0 0 256 256" width="72" height="72" aria-hidden="true"><use href="#np-rose-compacte"/></svg>
       <h1>Nuages Polaires</h1>
       <p>Connexion</p>
     </div>
@@ -6764,7 +6788,7 @@ body.theme-aquaris .home-title{
 <div id="s-reset" class="screen" role="main">
   <div class="login-wrap" style="margin:auto;position:relative;z-index:1;">
     <div class="login-logo">
-      <svg class="login-emblem" viewBox="0 0 340 320" aria-hidden="true"></svg>
+      <svg class="login-emblem" viewBox="0 0 256 256" width="72" height="72" aria-hidden="true"><use href="#np-rose-compacte"/></svg>
       <h1>Nuages Polaires</h1>
       <p>Nouveau mot de passe</p>
     </div>
@@ -6782,7 +6806,7 @@ body.theme-aquaris .home-title{
 <div id="s-pending" class="screen" role="main">
   <div class="login-wrap" style="margin:auto;text-align:center;position:relative;z-index:1;">
     <div class="login-logo">
-      <svg class="login-emblem" viewBox="0 0 340 320" aria-hidden="true"></svg>
+      <svg class="login-emblem" viewBox="0 0 256 256" width="72" height="72" aria-hidden="true"><use href="#np-rose-compacte"/></svg>
       <h1>Nuages Polaires</h1>
     </div>
     <div class="login-card" style="text-align:center;">
@@ -6843,25 +6867,9 @@ body.theme-aquaris .home-title{
     <!-- GAUCHE : logo + bouton retour -->
     <div class="hdr-l" style="gap:10px;">
       <button id="hdr-back" onclick="historyBack()" style="display:none;background:transparent;border:none;color:var(--glacier-dim);cursor:pointer;padding:4px 8px;font-size:20px;line-height:1;transition:color .2s;" title="Page précédente" aria-label="Page précédente">←</button>
-      <svg id="hdr-logo-svg" width="38" height="38" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;cursor:pointer;" role="button" tabindex="0" aria-label="Retour au tableau de bord" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();logoClick(this)}" onclick="logoClick(this)" title="Nuages Polaires">
-  <defs>
-    <linearGradient id="lgs" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#d4eef8"/>
-      <stop offset="100%" stop-color="#7eb8d4"/>
-    </linearGradient>
-  </defs>
-  <circle cx="50" cy="50" r="44" fill="none" stroke="#7eb8d4" stroke-width="0.8" opacity="0.5"/>
-  <polygon points="50,6 56,38 50,44 44,38" fill="url(#lgs)"/>
-  <polygon points="94,50 62,56 56,50 62,44" fill="url(#lgs)"/>
-  <polygon points="50,94 56,62 50,56 44,62" fill="url(#lgs)"/>
-  <polygon points="6,50 38,56 44,50 38,44" fill="url(#lgs)"/>
-  <polygon points="73,27 58,42 52,38 60,26" fill="#b0d8ee" opacity="0.8"/>
-  <polygon points="73,73 60,74 52,62 58,58" fill="#b0d8ee" opacity="0.8"/>
-  <polygon points="27,73 26,60 38,52 42,58" fill="#b0d8ee" opacity="0.8"/>
-  <polygon points="27,27 40,26 48,38 42,42" fill="#b0d8ee" opacity="0.8"/>
-  <rect x="41" y="41" width="18" height="18" fill="#09090f" stroke="#7eb8d4" stroke-width="1" transform="rotate(45,50,50)"/>
-  <rect x="45" y="45" width="10" height="10" fill="#7eb8d4" transform="rotate(45,50,50)" opacity="0.9"/>
-</svg>
+      <svg id="hdr-logo-svg" width="38" height="38" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;cursor:pointer;" role="button" tabindex="0" aria-label="Retour au tableau de bord" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();logoClick(this)}" onclick="logoClick(this)" title="Nuages Polaires">
+        <g class="np-unified-compass-core"><use href="#np-rose-compacte"/></g>
+      </svg>
       <span class="hdr-logo np-app-wordmark">Le Compagnon</span>
 
     </div>
@@ -7368,37 +7376,7 @@ body.theme-aquaris .home-title{
 <!-- TRANSITION CONNEXION -->
 <div id="login-transition-overlay">
   <div id="lto-logo">
-    <svg viewBox="0 0 200 190" xmlns="http://www.w3.org/2000/svg" width="88" height="84">
-      <defs>
-        <linearGradient id="lto-gs" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#d4eef8"/>
-          <stop offset="100%" stop-color="#7eb8d4"/>
-        </linearGradient>
-        <linearGradient id="lto-gr" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#7eb8d4" stop-opacity=".9"/>
-          <stop offset="50%" stop-color="#4a7d96" stop-opacity=".3"/>
-          <stop offset="100%" stop-color="#7eb8d4" stop-opacity=".9"/>
-        </linearGradient>
-      </defs>
-      <g transform="translate(100,88)">
-        <line x1="0" y1="-82" x2="0" y2="82" stroke="url(#lto-gr)" stroke-width="1.2" opacity=".7"/>
-        <line x1="-82" y1="0" x2="82" y2="0" stroke="url(#lto-gr)" stroke-width="1.2" opacity=".7"/>
-        <line x1="-58" y1="-58" x2="58" y2="58" stroke="url(#lto-gr)" stroke-width="1" opacity=".5"/>
-        <line x1="58" y1="-58" x2="-58" y2="58" stroke="url(#lto-gr)" stroke-width="1" opacity=".5"/>
-        <polygon points="0,-82 6,-52 0,-60 -6,-52" fill="url(#lto-gs)"/>
-        <polygon points="0,82 6,52 0,60 -6,52" fill="#4a7d96" opacity=".8"/>
-        <polygon points="-82,0 -52,6 -60,0 -52,-6" fill="#4a7d96" opacity=".8"/>
-        <polygon points="82,0 52,6 60,0 52,-6" fill="#4a7d96" opacity=".8"/>
-        <polygon points="-58,-58 -38,-36 -44,-44 -36,-38" fill="#4a7d96" opacity=".6"/>
-        <polygon points="58,58 38,36 44,44 36,38" fill="#4a7d96" opacity=".6"/>
-        <polygon points="58,-58 38,-36 44,-44 36,-38" fill="#4a7d96" opacity=".6"/>
-        <polygon points="-58,58 -38,36 -44,44 -36,38" fill="#4a7d96" opacity=".6"/>
-        <circle cx="0" cy="0" r="64" fill="none" stroke="#7eb8d4" stroke-width=".6" opacity=".25"/>
-        <circle cx="0" cy="0" r="40" fill="none" stroke="#7eb8d4" stroke-width=".5" opacity=".15"/>
-        <circle cx="0" cy="0" r="7" fill="#09090f" stroke="#7eb8d4" stroke-width="1.5"/>
-        <circle cx="0" cy="0" r="3" fill="#7eb8d4"/>
-      </g>
-    </svg>
+    <svg viewBox="0 0 256 256" width="88" height="88" aria-hidden="true"><use href="#np-rose"/></svg>
   </div>
 </div>
 <div id="lto-flash"></div>

@@ -1261,9 +1261,6 @@ body[data-theme-engine="v257"] [style*="box-shadow"][style*="126,184,212"]{
     });
     syncAuthenticationMarker();
     syncGalaxyMeteorLoop(theme.id);
-    // Existing SVG adapters must read the palette after it has been committed.
-    if(typeof window.updateHeaderLogoTheme === 'function') window.updateHeaderLogoTheme();
-    if(typeof window.updateLaunchTheme === 'function') window.updateLaunchTheme();
     if(typeof window.npRefreshThemeCanvas === 'function') window.npRefreshThemeCanvas();
     return theme;
   }
