@@ -1,0 +1,79 @@
+/* Les gravures de la page d’accueil restent à leur taille d’origine. */
+svg.np-picto {
+  display: inline-block;
+  vertical-align: middle;
+  pointer-events: none;
+  flex: none;
+  aspect-ratio: 1;
+  overflow: visible;
+  stroke: currentColor;
+  fill: none;
+}
+#s-home .np-public-nav button[aria-current]:first-child svg.np-picto,
+#s-home .np-public-nav button svg.np-picto,
+#s-home .np-nav-login svg.np-picto,
+#main-tabs [data-app-tab=accueil].active svg.np-picto {
+  height: auto;
+  fill: none;
+}
+#s-home .np-public-nav button[aria-current] svg.np-picto,
+#main-tabs button.active > svg.np-picto {
+  stroke-width: 1.9;
+}
+html[data-np-design] body #nav-dropdown-root .nav-dropdown-menu .nav-item-icon:has(.np-picto) {
+  opacity: 1;
+  margin: 0;
+  flex: 0 0 21px;
+}
+#nav-dropdown-root .nav-item-icon .np-picto,
+#cmdk .cmdk-item > .np-picto {
+  width: 20px;
+  height: 20px;
+  color: var(--tm-link, currentColor);
+}
+#cmdk .cmdk-item > .cmdk-item-main {flex: 1 1 auto; min-width: 0;}
+#hdr-back .np-picto, #mobile-drawer button[aria-label="Fermer le menu"] .np-picto {
+  width: 21px;
+  height: 21px;
+}
+#s-app #mobile-drawer [data-drawer-page="logout"] svg.np-picto {color: currentColor}
+#fiche :is(.np-sheet-label, .card-title) .np-picto, #p-mj-panel .mj-header .np-picto,
+#s-app #fiche #p-equip .esll svg.np-picto, #shero-admin-btns span > .np-picto {
+  width: 1.25em;
+  height: 1.25em;
+  margin-inline-end: .45em;
+  vertical-align: -.24em;
+  color: var(--tm-link, currentColor);
+}
+#s-app #fiche .card-title .np-picto {
+  width: .87em;
+  height: .87em;
+  vertical-align: -.1em;
+  margin-inline-end: .36em;
+}
+#shero-admin-btns span > .np-picto {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -.18em;
+  color: currentColor;
+}
+#fiche .np-sheet-label [data-symbol="pv"] {color: var(--status-danger)}
+#fiche .np-sheet-label [data-symbol="ep"] {color: var(--status-warning)}
+#fiche .np-sheet-label [data-symbol="em"] {color: var(--status-info)}
+#s-app #fiche .np-sheet-effects strong:has(> .np-picto)::before {content: none}
+#s-app #fiche .np-sheet-effects .np-picto {
+  width: 18px;
+  height: 18px;
+  color: var(--effect-color);
+  color: color-mix(in srgb, var(--effect-color) 68%, var(--tm-text));
+  stroke-width: 2;
+}
+#p-mj-panel .mj-header button .np-picto {color: currentColor}
+#p-accueil-c .au-engraving svg.np-picto {stroke-width: .66; max-width: 85%}
+#p-accueil-c [data-au-route="joueurs"] .au-engraving {--ink:#c6eff0; --dye:#28575f}
+#p-accueil-c [data-au-route="bestiaire-admin"] .au-engraving {--ink:#d1eed3; --dye:#335e4a}
+#p-accueil-c [data-au-route="apparitions"] .au-engraving {--ink:#e0d8ff; --dye:#494574}
+#p-accueil-c [data-au-route="combat-mj"] .au-engraving {--ink:#f2d6c3; --dye:#764839}
+@media (forced-colors: active) {
+  svg.np-picto {color: currentColor!important; filter: none!important;}
+}

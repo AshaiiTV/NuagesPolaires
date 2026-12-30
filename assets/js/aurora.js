@@ -78,6 +78,51 @@
       '<span class="au-foot"><span class="au-meta">' + esc(when) + '</span><span class="au-ball">' + arrow + '</span></span></button>';
   }
 
+  // Les trois jauges reprennent les valeurs de la fiche. Le suivi Discord
+  // actualise uniquement les états, sans recréer les liens ou déplacer le focus.
+  function vitals(character) {
+    const gauges = [
+      ['pv','Vie','M12 20 4 12C-1 6 7 0 12 6 17 0 25 6 20 12ZM6 12h3l2-4 2 7 2-3h3'],
+      ['ep','Énergie physique','M14 2 5 14h6l-1 8 9-13h-6Z'],
+      ['em','Énergie magique','M12 2 19 13 12 22 5 13ZM12 2v20M5 13l7-3 7 3']
+    ];
+    return '<div class="au-vitals" role="group" aria-label="Ressources du personnage">' +
+      gauges.map(([key,label,path])=>{
+        const max = Number(character[key+'Max']), value = Number(character[key+'Cur']);
+        if (!(max>0 && Number.isFinite(max) && Number.isFinite(value))) return '';
+        return '<span class="au-vital au-vital-'+key+'" title="'+label+'">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+path+'"/></svg>'+
+          '<abbr title="'+label+'">'+key.toUpperCase()+'</abbr> <b>'+value+'</b><small>/ '+max+'</small>'+
+          '<i aria-hidden="true" style="--fill:'+pct(value,max)+'"></i></span>';
+      }).join('') + '</div>';
+  }
+  function refreshCondition(character) {
+    if(!character || !CU?.pid || character.id!==CU.pid) return;
+    const list = document.querySelector('#p-accueil-c .np-character-status');
+    const status = document.querySelector('#p-accueil-c .au-condition');
+    if(!list && !status) return;
+    const effects = (character.statuts || []).map(s=>STATUT_EFFECTS[s.id] || {label:s.id});
+    const labels = effects.map(s=>s.label);
+    if (status) {
+      const summary = labels.length ? labels[0] + (labels.length>1 ? ' · +'+(labels.length-1) : '') : '';
+      if(status.textContent!==summary) {
+        status.textContent=summary;
+        status.hidden=!summary;
+      }
+      if (status.title!==labels.join(', ')) status.title=labels.join(', ');
+    }
+    if (list && (list.childElementCount!==labels.length ||
+        labels.some((label,i)=>list.children[i].textContent!==label))) {
+      list.replaceChildren(...effects.map(effect=>{
+        const li=document.createElement('li');
+        li.textContent=effect.label;
+        if(effect.col) li.style.setProperty('--status-color',effect.col);
+        return li;
+      }));
+      list.hidden=!effects.length;
+    }
+  }
+
   function dashboard({character, event, staff, lead, name}) {
     const hour = new Date().getHours();
     const greeting = hour < 6 ? 'Bonne nuit' : hour < 12 ? 'Bonjour' : hour < 18 ? 'Bon après-midi' : 'Bonsoir';
@@ -87,9 +132,15 @@
     const pending = !staff && !linked;
     const journal = pending ? '' : linked ? '<button class="au-round" data-au-route="journal" aria-label="Consulter mon journal" title="Consulter mon journal">' + quill + '</button>' :
       '<button class="au-round" data-au-route="synopsis" aria-label="Découvrir le monde">' + peaks + '</button>';
-    let html = '<section class="au-hero"><div class="au-intro"><div class="au-kicker">Tableau de bord</div>' +
-      '<h1>Nuages <br>Polaires</h1><p>' + greeting + (name ? ', ' + esc(name) : '') + '.<br>' +
-      (staff ? 'On prépare la prochaine partie ?' : character ? 'Ta fiche et tes notes sont ici.' : linked ? 'Ta fiche est momentanément indisponible.' : 'Ton compte est créé.') + '</p>' +
+    const personal = character && !staff;
+    const hello = greeting + (name ? ', ' + esc(name) : '') + '.';
+    const intro = personal ?
+      '<div class="au-kicker">'+(character.name===name ? 'Nuages Polaires' : hello)+'</div><h1>'+esc(character.name || name || 'Mon personnage')+'</h1>'+
+      '<div class="au-overview"><span>'+esc(character.classe || 'Serment à définir')+' · Niv. '+esc(String(character.level || 1))+'</span>'+
+      '<span class="au-condition" role="status" hidden></span></div>'+vitals(character) :
+      '<div class="au-kicker">Tableau de bord</div><h1>Nuages <br>Polaires</h1><p>'+hello+'<br>'+
+      (staff ? 'On prépare la prochaine partie ?' : linked ? 'Ta fiche est momentanément indisponible.' : 'Ton compte est créé.') + '</p>';
+    let html = '<section class="au-hero"><div class="au-intro'+(personal?' au-personal':'')+'">'+intro+
       '<div class="au-actions"><button class="au-primary" data-au-route="' + action[0] + '"><span class="au-ball">' +
       arrow + '</span>' + action[1] + '</button>' + journal + '</div></div>' + eventCard(event) + '</section>';
 
@@ -210,5 +261,5 @@
         (drawerIcons[route] || drawerIcons.outils) + '"/></svg>');
     }
   }
-  window.NPAurora = { avatarInitial, dashboard, eventDay, rememberHome, restoreHome, sheetNavigation, drawerNavigation };
+  window.NPAurora = { avatarInitial, dashboard, refreshCondition, eventDay, rememberHome, restoreHome, sheetNavigation, drawerNavigation };
 })();

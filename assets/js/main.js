@@ -1975,8 +1975,8 @@ var accounts = getAccounts();
         }
       }
     } else {
-      var staffPid=pid||(gp()[0]?gp()[0].id:null);
-      CU={type:"staff",role:role,pid:staffPid,name:data.name||"Staff"};
+      // Une fiche consultée par le staff ne devient jamais sa fiche personnelle.
+      CU={type:"staff",role:role,pid:pid||null,name:data.name||"Staff"};
     }
 
     // Mettre à jour lastSeen si compte trouvable
@@ -2148,8 +2148,7 @@ function _finishLogin(serverResp, id){
       var character=pid && gpid(pid);
       CU={type:'player',role:'joueur',pid:character?pid:null,name:character?character.name:name,pseudo:name,pending:!character};
     }else{
-      var staffPid=pid || (gp()[0]?gp()[0].id:null);
-      CU={type:'staff',role:role,pid:staffPid,name:name,pseudo:name};
+      CU={type:'staff',role:role,pid:pid||null,name:name,pseudo:name};
     }
     reset();
     var account=getAccountByPseudo(name);
@@ -2860,7 +2859,7 @@ function resolveOwnProfilePid(){
     if(CU&&CU.pid&&gpid(CU.pid)) return CU.pid;
     var pseudo=CU&&(CU.pseudo||CU.name)||"";
     var acc=(pseudo&&typeof getAccountByPseudo==="function")?getAccountByPseudo(pseudo):null;
-    if(acc&&acc.pid){
+    if(acc&&acc.pid&&gpid(acc.pid)){
       if(CU&&!CU.pid) CU.pid=acc.pid;
       return acc.pid;
     }
@@ -4074,7 +4073,7 @@ function _canUseTabNow(id){
   if(!id) return false;
   if(id==='archives'&&(!CU||['admin','mj','joueur'].indexOf(roleKey(CU))<0)) return false;
   var baseTabs=["accueil","synopsis","serments","bestiaire","combat","evenements","reglement","premiers-pas"];
-  var authTabs=["fiche","profil","archives"];
+  var authTabs=["fiche","profil","archives","cartes"];
   var staffTabs=["joueurs","combat-mj","apparitions","panel-mj","bestiaire-admin","serments-admin","database"];
   var mjTabs=["joueurs","combat-mj","apparitions","panel-mj"];
   var adminTabs=["serments-admin","database"];
@@ -5245,7 +5244,7 @@ function _recordAppTab(id,replacing){
   }
 }
 
-var TAB_POPUP_IDS=['synopsis','serments','bestiaire','bestiaire-admin','serments-admin','combat','reglement','profil','fiche','joueurs','combat-mj','apparitions','panel-mj','evenements','carte','database','premiers-pas','archives'];
+var TAB_POPUP_IDS=['synopsis','cartes','serments','bestiaire','bestiaire-admin','serments-admin','combat','reglement','profil','fiche','joueurs','combat-mj','apparitions','panel-mj','evenements','carte','database','premiers-pas','archives'];
 var _popupReturnTab='accueil';
 var _activePopupTab=null;
 function _isTabPopup(id){ return !!id && TAB_POPUP_IDS.indexOf(id)>=0; }
@@ -5348,8 +5347,8 @@ function switchTab(id, btn, _isBack){
       id="accueil"; btn=null;
     }
   }
-  // Tabs joueur (fiche, profil) nécessitent auth
-  if((id==="fiche"||id==="profil"||id==="archives"||id==="premiers-pas")&&!CU){
+  // Les onglets privés nécessitent une session.
+  if((id==="fiche"||id==="profil"||id==="archives"||id==="cartes"||id==="premiers-pas")&&!CU){
     id="accueil"; btn=null;
   }
   if(id==='archives'&&CU&&['admin','mj','joueur'].indexOf(roleKey(CU))<0){ id='accueil'; btn=null; }
@@ -5394,6 +5393,7 @@ function switchTab(id, btn, _isBack){
   if(id==="profil") renderProfil();
   if(id==="premiers-pas"&&typeof renderFirstSteps==='function') renderFirstSteps('p-first-steps-c');
   if(id==="archives"&&typeof renderAdventureArchives==='function') renderAdventureArchives('p-archives-c');
+  if(id==="cartes") window.NPCartes.render(document.getElementById('p-cartes-c'));
   if(id==="synopsis"){
     var c=ge("p-synopsis-c");
     if(c&&!c.innerHTML.trim()) renderSynopsis("p-synopsis-c");
@@ -5420,6 +5420,7 @@ function switchTab(id, btn, _isBack){
     var c=ge("p-regles-c");
     if(c&&!c.innerHTML.trim()) renderRegles("p-regles-c");
   }
+  if(id==="synopsis" || id==="combat" || id==="reglement") window.NPReader?.mount(id);
   if(id==="fiche"){
     if(CU){
       var _ownPid=resolveOwnProfilePid();
@@ -6203,6 +6204,7 @@ function renderAllSerments(tid){
   html+='<p>Les voies <strong>Singulières</strong> peuvent évoluer vers le rang <strong>Transcendé</strong> ou <strong>Corrompu</strong>.</p></details>';
   html+='<button type="button" class="serm-toggle" aria-expanded="false" aria-controls="serm-toolbar">Filtrer par type et rang</button>';
   html+='<div class="serm-toolbar" id="serm-toolbar">';
+  html+='<label class="np-oath-search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="7"/><path stroke-linecap="round" d="m15 15 6 6"/></svg><input id="serm-query" type="search" placeholder="Nom, arme ou branche…" aria-label="Rechercher parmi les Serments" autocomplete="off"></label>';
   html+='<div class="serm-filter-block"><span>Type</span><div class="serm-filter" id="serm-filter" role="group" aria-label="Type">';
   html+='<button class="btn btn-sm active" onclick="filterSerments(null,this)"><span>Tous</span></button>';
   ["melee","distance","magie","soutien"].forEach(function(c){
@@ -6636,19 +6638,25 @@ function filterSermentLevel(level,btn){
 }
 function applySermentFilters(){
   var visible=0;
+  var words=normalizeFilterText(ge('serm-query')?.value).trim().split(/[^a-z0-9]+/).filter(Boolean);
   document.querySelectorAll("#serments-grid .scrd").forEach(function(card){
     var cardCat=card.getAttribute("data-cat")||"";
     var cardLevel=card.getAttribute("data-level")||"";
     var show=(!_sermFilter||cardCat===_sermFilter)&&(!_sermLevelFilter||cardLevel===_sermLevelFilter);
+    if(show && words.length){
+      var index=normalizeFilterText([card.dataset.oath,card.querySelector('.swp')?.textContent]
+        .concat(Array.from(card.querySelectorAll('[data-branch]'),function(el){return el.dataset.branch;})).join(' '));
+      show=words.every(function(word){return index.includes(word);});
+    }
     card.style.display=show?"":"none";
     if(show) visible++;
   });
   var count=ge('serm-count');
   if(count) count.textContent=visible===0?'Aucun Serment pour ces filtres.':visible+' Serment'+(visible>1?'s':'');
   var reset=ge('serm-reset');
-  if(reset) reset.hidden=!!visible && !_sermFilter && !_sermLevelFilter;
+  if(reset) reset.hidden=!!visible && !_sermFilter && !_sermLevelFilter && !words.length;
   var toggle=document.querySelector('#serments .serm-toggle');
-  if(toggle) toggle.textContent=[_sermFilter&&getSermCatLabel(_sermFilter),_sermLevelFilter&&SERM_LEVELS[_sermLevelFilter]].filter(Boolean).join(' · ') || 'Filtrer par type et rang';
+  if(toggle) toggle.textContent=[words.length?'Recherche':'',_sermFilter&&getSermCatLabel(_sermFilter),_sermLevelFilter&&SERM_LEVELS[_sermLevelFilter]].filter(Boolean).join(' · ') || 'Rechercher et filtrer';
   document.querySelectorAll('.serm-filter .btn').forEach(function(b){
     b.setAttribute('aria-pressed',String(b.classList.contains('active')));
   });
@@ -8190,9 +8198,6 @@ function renderAccueil(tid){
   var eventsAVenir=events.filter(function(e){return !e.hidden&&e.date&&e.date>Date.now();}).sort(function(a,b){return a.date-b.date;});
   var prochainEvent=eventsAVenir[0]||null;
   var derniersCombats=myArcs.slice(0,3);
-  var myStatuts=[];
-  if(CU&&CU.pid){ var myP=gpid(CU.pid); myStatuts=myP?(myP.statuts||[]): []; }
-
   var displayName=CU&&(CU.pseudo||CU.name);
   var adminPendingCount=accounts.filter(function(a){return (a.role==="joueur"||!a.role)&&!a.pid;}).length;
 
@@ -8261,14 +8266,7 @@ function renderAccueil(tid){
     h+='</div><h2 id="np-character-title">'+esc(myCharacter.name)+'</h2>';
     h+='<p class="np-character-oath">'+esc(myCharacter.classe||'Serment à définir')+'</p>';
     if(myCharacter.branch&&myCharacter.branch!=='Aucune') h+='<p class="np-character-branch">'+esc(myCharacter.branch)+'</p>';
-    if(myStatuts.length){
-      h+='<ul class="np-character-status" aria-label="Statuts du personnage">';
-      myStatuts.forEach(function(st){
-        var def=STATUT_EFFECTS[st.id]||{label:st.id,col:"var(--dim)"};
-        h+='<li style="--status-color:'+def.col+'">'+esc(def.label)+'</li>';
-      });
-      h+='</ul>';
-    }
+    h+='<ul class="np-character-status" aria-label="Statuts du personnage" hidden></ul>';
     h+='<button class="btn np-primary-button" onclick="forceOpenOwnProfile()"><span>'+(isStaff?'Ouvrir la fiche':'Ouvrir mon personnage')+'</span><span aria-hidden="true">↗</span></button>';
   } else if(isStaff){
     h+='<h2 id="np-character-title">L’atelier du monde.</h2><p class="np-character-note">'+esc(ROLE_LABELS[roleKey(CU)]||'Staff')+' · Tes outils de création et de gestion sont accessibles depuis le menu Outils.</p>';
@@ -8298,6 +8296,7 @@ function renderAccueil(tid){
   }
   h+='</div>';
   el.innerHTML=h;
+  if(myCharacter) NPAurora.refreshCondition(myCharacter);
   renderAppearanceSection();
 }
 
@@ -9229,7 +9228,9 @@ async function delP(id){
   try{ await sp(gp().filter(function(p){return p.id!==id;})); }
   catch(e){ notif('Suppression non enregistrée : '+e.message,'err'); return; }
   if(ge("m-prog")) closeModal("m-prog");
-  if(CU.pid===id){CU.pid=gp()[0]?gp()[0].id:null;if(CU.pid)renderView();}
+  if(CU.pid===id) CU.pid=null;
+  if(_viewPid===id) _viewPid=null;
+  if(_navCurrent==='fiche') renderView();
   renderSPList();notif("Joueur supprimé.","inf");
 }
 
@@ -12654,6 +12655,7 @@ var _playerStatusSync = (function(){
         var old=known.find(function(item){return item.id===st.id && item.posedAt===st.posedAt;});
         return old ? Object.assign({},old,st) : st;
       });
+      NPAurora.refreshCondition(player);
       if(getViewPid()===pid) _renderPlayerStatuses(player,true);
     }catch(error){
       // Conserver les derniers effets connus en cas de coupure ou de session expirée.
@@ -16427,6 +16429,7 @@ function _runtimeViewLabel(id){
     "s-pending":"Compte en attente",
     "premiers-pas":"Premiers pas",
     "archives":"Archives de combat",
+    "cartes":"Cartes",
     "s-login":"Connexion",
     "s-hrp":"Rejoindre l'aventure"
   };
@@ -16623,9 +16626,7 @@ window.describeRuntimeError=_resolveRuntimeIssue;
   var _rawSwitchTab=switchTab;
   window.switchTab=function(id, btn, _isBack){
     try{
-      var res=_rawSwitchTab(id, btn, _isBack);
-      setTimeout(decorateActiveView, 30);
-      return res;
+      return _rawSwitchTab(id, btn, _isBack);
     }catch(err){
       console.error("switchTab failed", id, err);
       showRuntimeFallback(id, err);
@@ -16660,6 +16661,7 @@ function getCommandItems(){
   push("premiers-pas","Premiers pas","Guide et prochaine étape",function(){ openFirstSteps(); },"");
   if(roleKey(CU)!=='designer') push("archives","Archives de combat","Retrouver les récits et comptes rendus",function(){ switchTab("archives",null); },"");
   push("synopsis","Synopsis","Univers et contexte",function(){ switchTab("synopsis",null); },"S");
+  push("cartes","Cartes","Atlas des régions, lieux et itinéraires",function(){ switchTab("cartes",null); });
   push("serments","Serments","Explorer les serments",function(){ switchTab("serments",null); },"S");
   push("bestiaire","Bestiaire","Voir les créatures",function(){ switchTab("bestiaire",null); },"B");
   push("reglement","Règlement","Consulter le cadre HRP",function(){ switchTab("reglement",null); },"R");
@@ -16760,6 +16762,8 @@ function renderCommandPalette(query){
   var list=ge("cmdk-list");
   if(!list) return;
   var items=commandResults(query);
+  var feedback=ge('cmdk-feedback');
+  if(feedback) feedback.textContent=items.length>1 ? items.length+' résultats' : items.length ? '1 résultat' : 'Aucun résultat';
   if(!items.length){
     list.innerHTML='<div class="cmdk-empty"><strong>Aucun résultat</strong>Essaie un autre mot-clé ou ouvre directement une zone depuis la navigation.</div>';
     return;
@@ -16771,6 +16775,7 @@ function renderCommandPalette(query){
     var heading=idx && group!==section ? '<div class="cmdk-section">'+group+'</div>' : '';
     section=group;
     return heading+'<button type="button" class="cmdk-item'+(idx===_cmdkIndex?' active':'')+'" data-cmdk-index="'+idx+'" onclick="runCommandPaletteAction('+idx+')">'
+      +(window.NPPolarIcons?.svg(it.id)||'')
       +'<span class="cmdk-item-main"><span class="cmdk-item-title">'+esc(it.title)+'</span><span class="cmdk-item-sub">'+esc(it.sub)+'</span></span>'
       +'<span class="cmdk-item-key" aria-hidden="true">↵</span>'
       +'</button>';
@@ -16786,25 +16791,21 @@ function runCommandPaletteAction(idx){
   closeCommandPalette();
   try{ it.run(); }catch(err){ reportRuntimeIssue("La navigation rapide a rencontré une erreur.", err&&err.message?err.message:err); }
 }
-document.getElementById('cmdk-list').addEventListener('focusin',function(event){
-  var button=event.target.closest('[data-cmdk-index]');
+function selectCommandResult(button,keyboard){
   if(!button) return;
+  var list=ge('cmdk-list');
+  list.querySelector('.cmdk-item.active')?.classList.remove('active');
+  button.classList.add('active');
   _cmdkIndex=Number(button.dataset.cmdkIndex);
-  this.querySelectorAll('.cmdk-item').forEach(function(item){item.classList.toggle('active',item===button);});
-});
-function decorateActiveView(){
-  var root=document.querySelector('.tab-content.active, .screen.active');
-  if(!root) return;
-  var nodes=root.querySelectorAll('.card,.staff-panel,.bcrd,.ev-card,.prog-panel,.login-card,.branch-choice,.home-counter,.home-footer-item');
-  Array.prototype.slice.call(nodes,0,28).forEach(function(el,idx){
-    el.removeAttribute('data-premium-reveal');
-    el.style.animationDelay='';
-    requestAnimationFrame(function(){
-      el.setAttribute('data-premium-reveal','1');
-      el.style.animationDelay=(idx*22)+'ms';
-    });
-  });
+  if(keyboard){
+    button.scrollIntoView({block:'nearest',behavior:'instant'});
+    var status=ge('cmdk-feedback');
+    if(status) status.textContent=button.querySelector('.cmdk-item-title').textContent+', '+(_cmdkIndex+1)+' sur '+list.querySelectorAll('.cmdk-item').length;
+  }
 }
+document.getElementById('cmdk-list').addEventListener('focusin',function(event){
+  selectCommandResult(event.target.closest('[data-cmdk-index]'),false);
+});
 document.addEventListener("keydown", function(e){
   var tag=(document.activeElement||{}).tagName||"";
   var inInput=tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT"||(document.activeElement&&document.activeElement.isContentEditable);
@@ -16840,16 +16841,10 @@ document.addEventListener("keydown", function(e){
   var list=ge("cmdk-list");
   var count=list?list.querySelectorAll('.cmdk-item').length:0;
   if(!count) return;
-  if(e.key==="ArrowDown"){
+  if(e.key==="ArrowDown" || e.key==="ArrowUp"){
     e.preventDefault();
-    _cmdkIndex=(_cmdkIndex+1)%count;
-    renderCommandPalette((ge("cmdk-input")||{}).value||"");
-    return;
-  }
-  if(e.key==="ArrowUp"){
-    e.preventDefault();
-    _cmdkIndex=(_cmdkIndex-1+count)%count;
-    renderCommandPalette((ge("cmdk-input")||{}).value||"");
+    var target=(_cmdkIndex+(e.key==="ArrowDown"?1:-1)+count)%count;
+    selectCommandResult(list.querySelector('[data-cmdk-index="'+target+'"]'),true);
     return;
   }
   if(e.key==="Enter"){
@@ -16857,7 +16852,6 @@ document.addEventListener("keydown", function(e){
     runCommandPaletteAction(_cmdkIndex);
   }
 });
-window.addEventListener('load', function(){ setTimeout(decorateActiveView, 80); });
 
 
 window.__npStabilityPassV55 = true;

@@ -1,0 +1,299 @@
+/* Player sheet. Keep the existing live status region and its single source of
+   truth. Only reorder passive information, never the staff editing controls. */
+html[data-np-design] #s-app.is-player #app-root #fiche.active {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+}
+#s-app.is-player #fiche > .np-sheet-back { justify-self: start; }
+#s-app.is-player #fiche > :is(.np-sheet-back, .np-sheet-summary) { order: -2; }
+#s-app.is-player #app-root #fiche .np-sheet-summary { margin-bottom: clamp(18px, 3.2vw, 42px); }
+#s-app.is-player #app-root #fiche .np-sheet-status-grid {
+  order: -1;
+  grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+  margin: 0 0 18px;
+  gap: 16px !important;
+}
+#s-app.is-player #app-root #fiche .np-sheet-status-grid > .card { padding: 18px 22px !important; }
+#s-app.is-player #app-root #fiche .np-sheet-status-grid .card-title { margin-bottom: 0 !important; }
+#s-app.is-player #app-root #fiche .np-sheet-status-grid #p-gems { margin-top: 10px; }
+#s-app.is-player #fiche #p-statuts-card { order: -1; }
+#s-app #fiche #p-statuts-content .np-sheet-effects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  gap: 8px;
+}
+#s-app #fiche .np-sheet-effects li {
+  background: color-mix(in srgb, var(--effect-color) 7%, var(--tm-bg3));
+  border: 1px solid color-mix(in srgb, var(--effect-color) 36%, var(--tm-border));
+}
+#s-app.is-player #fiche #p-statuts-content li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 8px;
+  padding: 10px 14px;
+}
+#s-app.is-player #fiche #p-statuts-content li > small {
+  grid-area: 1 / 2;
+  font-variant-numeric: tabular-nums;
+  max-width: 13ch;
+}
+#s-app.is-player #fiche #p-statuts-content li > span {
+  grid-column: 1 / -1;
+  color: var(--tm-text-soft);
+  line-height: 1.55;
+}
+#s-app #fiche #p-statuts-content strong { min-width: 0; }
+#s-app #fiche #p-statuts-content strong::before {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--effect-color) 13%, transparent);
+  margin-inline: 3px;
+}
+#s-app #fiche .np-sheet-nav button {
+  width: 100%;
+  justify-content: space-between;
+  scroll-margin-block: 18px 110px;
+}
+#s-app #fiche .np-sheet-nav button::after { margin-right: 4px; }
+#s-app #fiche .np-sheet-nav :is(button:focus-visible, button:hover)::after { transform: translateX(3px) rotate(45deg); }
+#s-app #fiche .np-sheet-nav :is(p, #p-wpn, #p-br) { text-wrap: pretty; }
+#s-app #fiche #p-equip .eslv {
+  color: var(--tm-text);
+  font: 600 15px/1.5 var(--au-sans);
+}
+#s-app #fiche #p-equip .eslv.empty { color: var(--tm-text-muted); font-weight: 400; }
+
+/* Quantities keep the same alignment across categories and long item names.
+   The one-item view retains its individual category and no duplicate heading. */
+#s-app #app-root #fiche #p-inv-c { padding: 0 !important; }
+#s-app #app-root #fiche #p-inv-c .isec { margin: 0; padding: 0; }
+#s-app #app-root #fiche #p-inv-c .isec + .isec { margin-top: 20px; }
+#s-app #app-root #fiche #p-inv-c .iset {
+  font-size: 13px !important;
+  color: var(--tm-text-soft);
+  border: 0;
+  margin: 0 0 8px;
+  padding: 0;
+}
+#s-app #app-root #fiche #p-inv-c .igrd {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+  gap: 8px;
+}
+#s-app #app-root #fiche #p-inv-c .iitm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-content: center;
+  align-items: center;
+  padding: 11px 14px;
+  min-width: 0;
+  min-height: 55px;
+  cursor: default;
+}
+#s-app #app-root #fiche #p-inv-c .iiname {
+  font: 600 15px/1.45 var(--au-sans);
+  overflow-wrap: anywhere;
+}
+#s-app #app-root #fiche #p-inv-c .iitype { font: 400 13px/1.45 var(--au-sans); color: var(--tm-text-muted); }
+#s-app #app-root #fiche #p-inv-c :is(.isec:not(:only-child), .isec:has(.iitm + .iitm)) .iitype { display: none; }
+#s-app #app-root #fiche #p-inv-c .iiqty {
+  grid-area: 1 / 2 / 3 / 3;
+  min-width: 3ch;
+  max-width: 9ch;
+  margin: 0;
+  text-align: right;
+  font: 650 16px/1.45 var(--au-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--tm-link);
+}
+#s-app #app-root #fiche #p-hist-filters button { min-height: 44px; font-size: 13px !important; }
+#s-app #app-root #fiche #p-hist-filters button[aria-pressed="true"] {
+  color: var(--tm-primary-text) !important;
+  border-color: var(--tm-primary-bg) !important;
+  background: var(--tm-primary-bg) !important;
+}
+#s-app #fiche #p-hist .hent { gap: 4px 10px; border-radius: 0 10px 10px 0; }
+#s-app #fiche #p-hist .hdate { color: var(--tm-text-muted); font: 500 13px/1.45 var(--au-sans); font-variant-numeric: tabular-nums; }
+#s-app #fiche #p-hist .htxt { min-width: 0; flex: 1; font: 500 15px/1.6 var(--au-sans); }
+#s-app #fiche #p-hist .hby { font-size: 13px; color: var(--tm-text-muted); }
+#s-app #fiche #p-journal-fiche-content .np-journal-reading {
+  max-width: 68ch;
+  font: 400 clamp(16px, 1.1vw, 18px)/1.78 var(--au-sans);
+  text-wrap: pretty;
+}
+/* The combat log's original template sets print sizes of 8–12 px inline. */
+#s-app #fiche #p-combat-hist-content > div > div { border-radius: 12px; }
+#s-app #fiche #p-combat-hist-content > div > div > div:first-child > div:first-child {
+  font: 600 15px/1.5 var(--au-sans) !important;
+  letter-spacing: normal !important;
+}
+#s-app #fiche #p-combat-hist-content > div > div > div:first-child > div:last-child {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+#s-app #fiche #p-combat-hist-content span {
+  font: 500 13px/1.5 var(--au-sans) !important;
+  font-variant-numeric: tabular-nums !important;
+  letter-spacing: normal !important;
+}
+#s-app #fiche #p-combat-hist-content > div > div > div:first-child span {
+  color: var(--tm-text-soft) !important;
+}
+
+@media (max-width: 850px) {
+  #s-app.is-player #app-root #fiche .np-sheet-status-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px !important;
+    margin-bottom: 12px;
+  }
+  #s-app.is-player #app-root #fiche .np-sheet-status-grid > .card { padding: 14px 16px !important; }
+  #s-app.is-player #app-root #fiche .np-sheet-status-grid > .card:first-child {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+  }
+  #s-app.is-player #app-root #fiche .np-sheet-status-grid #p-gems { margin-top: 0; }
+}
+@media (max-width: 590px) {
+  #s-app.is-player #app-root #fiche .np-sheet-summary { margin-block: 14px 12px; gap: 19px; }
+  #s-app.is-player #app-root #fiche .np-sheet-hero { --portrait: clamp(70px, 23vw, 110px); gap: 20px; }
+  #s-app.is-player #app-root #fiche #p-nom { font-size: clamp(36px, 12vw, 58px) !important; margin-block: 4px 12px; }
+  #s-app #app-root #fiche #np-sheet-resources { padding: 14px 16px 18px; }
+  #s-app #app-root #fiche #np-sheet-resources h2 { margin-bottom: 12px; font-size: 26px; }
+  #s-app #app-root #fiche .bar + .np-sheet-label { margin-top: 12px; }
+  #s-app #app-root #fiche .np-sheet-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #s-app #app-root #fiche .np-sheet-nav > div { padding: 10px 12px; }
+  #s-app #app-root #fiche .np-sheet-nav > div:nth-child(even) { border-left: 1px solid var(--tm-border); }
+  #s-app #app-root #fiche .np-sheet-nav > div:nth-child(2) { border-top: 0; }
+  #s-app #app-root #fiche .np-sheet-nav button {
+    font: 600 clamp(13px, 3.6vw, 16px)/1.4 var(--au-sans);
+    letter-spacing: 0;
+    gap: 6px;
+    padding: 0 !important;
+    min-height: 44px;
+  }
+  #s-app #app-root #fiche .np-sheet-nav .np-sheet-link { font-size: 13px; color: var(--tm-link) !important; margin: 0; }
+  #s-app #app-root #fiche .np-sheet-nav :is(p, #p-wpn, #p-br) { font-size: 13px; line-height: 1.55; }
+  #s-app #app-root #fiche .np-sheet-nav button::after { width: 6px; height: 6px; }
+}
+
+/* Reading and composing in the GM panel. Keep context, tools and prose
+   distinct while using the selected theme's foreground and accent colors. */
+#s-app #panel-mj #p-mj-panel :is(input, select, textarea, button, summary, a) {
+  scroll-margin-block: 32px 110px;
+}
+#s-app #panel-mj #p-mj-panel dialog :is(input, select, textarea, button, summary, a) {
+  scroll-margin-block: 16px;
+}
+#s-app #panel-mj #p-mj-panel .mj-filters { gap: 6px; }
+#s-app #panel-mj #p-mj-panel .mj-filter { flex: 1; min-height: 44px; }
+#s-app #panel-mj #p-mj-panel .mj-list { gap: 8px; }
+#s-app #panel-mj #p-mj-panel .mj-item { overflow-wrap: anywhere; scroll-margin-block: 6px; }
+#s-app #panel-mj #p-mj-panel .mj-item[aria-pressed="true"] {
+  border-inline-start: 3px solid var(--tm-link) !important;
+}
+#s-app #panel-mj #p-mj-panel .mj-item small { font-size: 13px; }
+#s-app #panel-mj #p-mj-panel :is(.mj-scene-title, .mj-meta) .mj-state {
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--tm-link) 32%, transparent);
+  background: color-mix(in srgb, var(--tm-link) 9%, transparent);
+  border-radius: 18px;
+  color: var(--tm-link);
+}
+#s-app #panel-mj #p-mj-panel .mj-prose,
+#s-app #panel-mj #p-mj-panel .mj-sources p {
+  line-height: 1.7;
+  max-width: 72ch;
+  overflow-wrap: anywhere;
+}
+#s-app #panel-mj #p-mj-panel .mj-sources li { font-size: 14px; }
+#s-app #panel-mj #p-mj-panel :is(.mj-meta, .mj-count) {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+#s-app #panel-mj #p-mj-panel .mj-dossier-main article {
+  position: relative;
+  padding-inline-start: 20px;
+  border-block-start: 0;
+  border-inline-start: 1px solid var(--mj-rule);
+}
+#s-app #panel-mj #p-mj-panel .mj-dossier-main article::before {
+  content: "";
+  position: absolute;
+  top: 24px;
+  left: -4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tm-link);
+  box-shadow: 0 0 0 4px var(--tm-bg2);
+}
+#s-app #panel-mj #p-mj-panel .mj-dossier-main article + article::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline: 20px 0;
+  border-top: 1px solid var(--mj-rule);
+}
+#s-app #panel-mj #p-mj-panel .mj-dossier-main .mj-meta { margin-bottom: 6px; }
+#s-app #panel-mj #p-mj-panel .mj-dossier-profile progress { accent-color: var(--tm-link); }
+#s-app #panel-mj #p-mj-panel .mj-dossier-side { font-size: 14px; }
+#s-app #panel-mj #p-mj-panel .mj-memory-actions .mj-link { min-height: 44px; }
+#s-app #panel-mj #p-mj-panel .mj-dossier-main .mj-memory-actions .mj-link:last-child:hover {
+  color: var(--status-danger) !important;
+}
+@media (min-width: 761px) {
+  #s-app #panel-mj #p-mj-panel :is(.mj-dossier-body,.mj-memory-list,.mj-sources ul,.mj-list) {
+    scrollbar-gutter: stable;
+  }
+  #s-app #panel-mj #p-mj-panel .mj-dossier-side {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    box-sizing: border-box;
+    height: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+  }
+  #s-app #panel-mj #p-mj-panel .mj-dossier-body { grid-template-rows: minmax(0, 100%); }
+  #s-app #panel-mj #p-mj-panel .mj-dossier-main { align-self: start; }
+}
+@media (max-width: 760px) {
+  /* The close control floats beside the title. Clear its space before the
+     two long labels so they can use the full width of a small screen. */
+  #s-app #panel-mj #p-mj-panel .mj-header {
+    display: block;
+    margin-right: 0;
+    text-align: right;
+  }
+  #s-app #panel-mj #p-mj-panel .mj-header h1 {
+    float: left;
+    width: auto;
+    line-height: 44px;
+    text-align: left;
+  }
+  #s-app #panel-mj #p-mj-panel .mj-header :is(.mj-open-memory, .mj-open-dossiers) {
+    display: block;
+    clear: both;
+    width: 100%;
+    margin-top: 10px;
+  }
+  #s-app #panel-mj #p-mj-panel .mj-list:has(.mj-item:only-child) { grid-auto-columns: minmax(0, 1fr); }
+  #s-app #panel-mj #p-mj-panel .mj-item:only-child { grid-template-columns: minmax(0,1fr) auto; gap: 2px 6px; }
+  #s-app #panel-mj #p-mj-panel .mj-item:only-child small { grid-column: 1 / -1; }
+  #s-app #panel-mj #p-mj-panel .mj-dossier-main article { padding-inline-start: 13px; }
+  #s-app #panel-mj #p-mj-panel .mj-dossier-main article + article::after { inset-inline-start: 13px; }
+  #s-app #panel-mj #p-mj-panel .mj-sources :is(button.mj-link, .mj-fragment-link) { min-width: 44px; min-height: 44px; }
+  #s-app #panel-mj #p-mj-panel :is(input:not([type="checkbox"]), select) { font-size: 16px !important; }
+}
+@media (max-width: 370px) {
+  #s-app #panel-mj #p-mj-panel .mj-header button:first-of-type { display: block; clear: both; width: 100%; }
+  #s-app #panel-mj #p-mj-panel .mj-dossier-sync { grid-template-columns: minmax(0, 1fr); }
+  #s-app #panel-mj #p-mj-panel .mj-dossier-sync button { grid-area: auto; margin-top: 8px; }
+  #s-app #panel-mj #p-mj-panel .mj-dossier-controls { display: grid; grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #s-app #app-root #fiche .np-sheet-nav button::after { transition: transform 150ms ease-out; }
+  #s-app #app-root #fiche .np-sheet-summary .bf { transition: width 240ms ease-out; }
+}

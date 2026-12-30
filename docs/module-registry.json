@@ -4,6 +4,8 @@
     "./assets/js/progression.js",
     "./assets/js/theme-catalog.js",
     "./assets/js/polar-loader.js",
+    "./assets/js/cartes-relief.js",
+    "./assets/js/cartes.js",
     "./assets/js/main.js",
     "./assets/js/first-steps.js",
     "./assets/js/adventure-archives.js",
@@ -23,7 +25,10 @@
     "./assets/js/mobile-polish.js",
     "./assets/js/visual-audit-polish.js",
     "./assets/js/database-admin-polish.js",
-    "./assets/js/home-depth.js"
+    "./assets/js/home-depth.js",
+    "./assets/js/polar-library.js",
+    "./assets/js/polar-icons.js",
+    "./assets/js/polar-navigation.js"
   ],
   "cleanup": [
     "removed obsolete separate Console tab leftovers",
@@ -58,6 +63,11 @@
     "./assets/css/polar-account.css",
     "./assets/css/theme-selection.css",
     "./assets/css/theme-surfaces.css",
-    "./assets/css/home-depth.css"
+    "./assets/css/home-depth.css",
+    "./assets/css/cartes.css",
+    "./assets/css/polar-library.css",
+    "./assets/css/polar-reading.css",
+    "./assets/css/polar-navigation.css",
+    "./assets/css/polar-icons.css"
   ]
 }

@@ -117,7 +117,7 @@ window.NPLibrary = (function () {
   }
 
   function commandGroup(id) {
-    if (['synopsis','serments','bestiaire','reglement','combat'].includes(id)) return 'Univers et règles';
+    if (['synopsis','cartes','serments','bestiaire','reglement','combat'].includes(id)) return 'Univers et règles';
     if (['evenements','profil','collection','fiche','journal','inventory'].includes(id)) return 'Mes outils';
     if (['joueurs','apparitions','panel-mj','combat-mj','bestiaire-admin','serments-admin','database'].includes(id)) return 'Équipe';
     if (['serment','branche','creature'].includes(id)) return 'Dans la bibliothèque';

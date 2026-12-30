@@ -231,7 +231,7 @@
     setTimeout(function () {
       s.el.remove();
       if (scene === s) scene = null;
-    }, s.reduced ? 0 : 600);
+    }, s.reduced ? 0 : 300);
   }
 
   window.NPLoader = { mount: mount, stage: stage, finish: finish };

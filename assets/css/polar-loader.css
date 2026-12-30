@@ -19,7 +19,7 @@
   color: var(--loader-ivory);
   font-family: Manrope, Arial, sans-serif;
   opacity: 1;
-  transition: opacity .6s ease;
+  transition: opacity .28s ease-out;
   overscroll-behavior: contain;
 }
 #db-loader *, #db-loader *::before, #db-loader *::after { box-sizing: border-box; }
@@ -50,10 +50,10 @@
   top: -26%;
   left: -35%;
   border-radius: 45% 50%;
-  border-bottom: 2px solid #aad9ff55;
-  background: radial-gradient(ellipse at 50% 100%, #88c8ff28, #6fbdb90a 46%, transparent 65%);
-  box-shadow: 0 24px 55px -25px #82baff55, inset 0 -22px 38px -30px #9ce8ffaa;
-  filter: blur(13px);
+  /* Laisser les dégradés former les voiles. Aucun flou plein écran à recalculer. */
+  background:
+    radial-gradient(ellipse 52% 49% at 50% 50%,transparent 73%,#9ce8ff0b 82%,#82baff30 88%,#aad9ff18 92%,transparent 100%),
+    radial-gradient(ellipse at 50% 84%,#88c8ff28,#6fbdb90a 46%,transparent 65%);
   transform: rotate(-24deg);
   animation: npLoaderAurora 11s ease-in-out infinite alternate;
 }

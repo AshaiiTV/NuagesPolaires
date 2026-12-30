@@ -100,6 +100,12 @@ async function reached(gate) {
     }
 
     const desktop = await newPage({ account: 'alice' });
+    // Le portail rend la main au bout de 2 s, même si le réseau est bloqué.
+    // Contrôler le temps de cette séquence pour que l'encodage des deux PNG
+    // ne consomme pas cette fenêtre. Les autres cas utilisent le temps réel.
+    const start = Date.now();
+    await desktop.clock.install({time:new Date(start)});
+    await desktop.clock.pauseAt(new Date(start + 1000));
     const world = await hold(desktop, 'db', 'get_public_bundle');
     const session = await hold(desktop, 'auth', 'verify');
     await desktop.goto(app.origin, { waitUntil: 'load' });
@@ -117,15 +123,16 @@ async function reached(gate) {
     await motion.focus();
     await desktop.keyboard.press('Space');
     assert.equal(await motion.getAttribute('aria-pressed'), 'true', 'Keyboard toggles the motion control');
-    await desktop.waitForTimeout(80);
+    await desktop.clock.runFor(80);
     const pausedDraws = await desktop.evaluate(() => window.__loadingDraws);
-    await desktop.waitForTimeout(140);
+    await desktop.clock.runFor(140);
     assert.equal(await desktop.evaluate(() => window.__loadingDraws), pausedDraws, 'Pausing stops canvas motion');
     const runningWhilePaused = await desktop.evaluate(() => document.getElementById('db-loader').getAnimations({ subtree: true }).filter(animation => animation.playState === 'running' && animation.effect?.getTiming().iterations === Infinity).length);
     assert.equal(runningWhilePaused, 0, 'Pausing stops decorative CSS loops');
     await desktop.keyboard.press('Enter');
     assert.equal(await motion.getAttribute('aria-pressed'), 'false', 'Keyboard resumes motion');
-    await desktop.waitForFunction(count => window.__loadingDraws > count, pausedDraws);
+    await desktop.clock.runFor(80);
+    assert.ok(await desktop.evaluate(count => window.__loadingDraws > count, pausedDraws), 'Resuming redraws the sky');
     observations.push('Décor animé, commande clavier pause/reprise et arrêt réel du canvas.');
 
     world.release();
@@ -136,10 +143,20 @@ async function reached(gate) {
     await desktop.screenshot({ path: path.join(output, 'loading-session.png') });
     session.release();
     await step(desktop, 'ready', 'complete');
+    await desktop.clock.resume();
     await removed(desktop);
     await desktop.waitForFunction(() => window.CU?.pseudo === 'Alice');
     observations.push('Les étapes suivent les réponses publiques puis la session réelle ; la session Alice est restaurée.');
     await desktop.context().close();
+
+    const slow = await newPage();
+    const slowWorld = await hold(slow, 'db', 'get_public_bundle');
+    await slow.goto(app.origin, {waitUntil:'load'});
+    await reached(slowWorld);
+    await slow.locator('#db-loader').waitFor({state:'detached',timeout:3800});
+    assert.equal(await slow.locator('#s-home.active').count(),1,'The portal stays usable on a slow connection');
+    slowWorld.release();
+    await slow.context().close();
 
     const anonymous = await newPage();
     await anonymous.goto(app.origin, { waitUntil: 'load' });

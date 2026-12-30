@@ -29,6 +29,7 @@ window.NPOathLinks = (function () {
     filterSermentLevel(rank,selected('serm-level-filter','level',rank));
   }
   function reset() {
+    ge('serm-query').value='';
     filter(null,null);
     setHash('#serments');
     const first=ge('serm-filter').firstElementChild;
@@ -47,6 +48,7 @@ window.NPOathLinks = (function () {
     let rank=saved?snapshot.rank:_sermLevelFilter;
     if(card && card.dataset.cat!==category) category=null;
     if(card && card.dataset.level!==rank) rank=null;
+    if(!saved && (name || branch)) ge('serm-query').value='';
     filter(category || null,rank || null);
     if(saved){
       ge('serments').querySelector('.serm-toggle').setAttribute('aria-expanded',String(!!snapshot.expanded));
@@ -63,7 +65,13 @@ window.NPOathLinks = (function () {
     if(target) target.focus({preventScroll:true});
     if(saved){
       ge('serments').scrollTop=snapshot.panel;
-      window.scrollTo({top:snapshot.y,behavior:'instant'});
+      // L’historique natif et la hauteur des branches se stabilisent après popstate.
+      // Ne pas reprendre la main si la personne a commencé à naviguer ailleurs.
+      const restoreY=()=>window.scrollTo({top:snapshot.y,behavior:'instant'});
+      restoreY();
+      requestAnimationFrame(()=>{
+        if(_navCurrent==='serments' && location.hash===snapshot.hash && history.state?.oath?.y===snapshot.y) restoreY();
+      });
     } else if(target) {
       (detail || target).scrollIntoView({block:'start',behavior:'instant'});
     }
@@ -93,6 +101,10 @@ window.NPOathLinks = (function () {
     }
     filter(_sermFilter,_sermLevelFilter);
     const shell=el.querySelector('.serm-shell');
+    shell.querySelector('#serm-query').addEventListener('input',()=>{
+      applySermentFilters();
+      setHash('#serments');
+    });
     const toggle=shell.querySelector('.serm-toggle');
     toggle.addEventListener('click',()=>{
       toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded')!=='true'));

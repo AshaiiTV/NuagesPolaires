@@ -296,6 +296,28 @@ html[data-np-design="polar"] #s-home :is(.np-start-card,.np-discover-grid button
 }
 #s-home :is(.np-start-card,.np-discover-grid button):hover .np-arrow { transform:translateX(2px);background-color:#d4ffff34 }
 #s-home :is(.np-start-card,.np-discover-grid button):hover .np-cover::before { transform:scale(1.05) }
+#s-home .np-hero-copy .np-hero-tagline {line-height:1.28;text-wrap:pretty}
+html[data-np-design] body #s-home :is(.np-hero-copy>.np-eyebrow,.np-section-label) {
+  font-size:clamp(11px,.82vw,14px);line-height:1.5;letter-spacing:.15em;
+}
+html[data-np-design] body #s-home .np-discover-grid .np-eyebrow {
+  font-size:clamp(13px,.96vw,16px);line-height:1.4;letter-spacing:normal;
+}
+html[data-np-design] body #s-home :is(.np-section,.np-community) :is(p,.np-metrics) {text-wrap:pretty}
+html[data-np-design] body #s-home .np-section :is(.np-story-text p:not(.np-story-end),.np-oath-copy>p:not(.np-eyebrow)) {
+  color:color-mix(in srgb,var(--text) 80%,var(--dim));
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  #s-home .np-engraving,#p-accueil-c .au-tile .au-engraving {
+    transition:scale .24s cubic-bezier(.2,.8,.2,1),translate .24s cubic-bezier(.2,.8,.2,1);
+    transform-origin:center;
+  }
+  #s-home :is(.np-start-card,.np-discover-grid button):is(:hover,:focus-visible) .np-engraving,
+  #p-accueil-c .au-tile:is(:hover,:focus-visible) .au-engraving {
+    scale:1.04;translate:0 -2px;
+  }
+  #s-home .np-action-primary:active,#p-accueil-c .au-primary:active {scale:.985}
+}
 
 /* Live server counters and the two public chapters. */
 #s-home .np-community {
@@ -333,7 +355,8 @@ html[data-np-design="polar"] #s-home :is(.np-start-card,.np-discover-grid button
   padding-left:20px;border-left:1px solid var(--public-edge);margin-top:32px;
 }
 #s-home .np-story-text p,#s-home .np-oath-copy>p:not(.np-eyebrow),#s-home .np-invitation p {
-  margin-bottom:16px;max-width:60ch;color:var(--dim);font:400 15px/1.85 var(--public-body);
+  margin-bottom:18px;max-width:60ch;color:var(--dim);font:450 clamp(16px,1.15vw,19px)/1.74 var(--public-body);
+  text-wrap:pretty;letter-spacing:normal;
 }
 #s-home .np-story-text strong { color:var(--text);font-weight:600 }
 #s-home .np-story-text .np-story-end,#s-home .np-oath-copy blockquote {
@@ -395,7 +418,7 @@ html[data-np-design="polar"] #s-home .np-colophon button {
   #s-home .np-metrics { gap:12px }
   #s-home .np-section { padding:32px }
   #s-home .np-section h2 { font-size:40px }
-  #s-home .np-story-text p,#s-home .np-oath-copy>p:not(.np-eyebrow),#s-home .np-invitation p { font-size:14px }
+  #s-home .np-story-text p,#s-home .np-oath-copy>p:not(.np-eyebrow),#s-home .np-invitation p { font-size:16px }
 }
 @media (max-height:360px) and (min-width:761px) {
   #s-home .np-public-nav { justify-content:flex-start;overflow:auto;scrollbar-width:none }

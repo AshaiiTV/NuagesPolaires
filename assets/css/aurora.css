@@ -76,13 +76,22 @@ html[data-np-design] body #s-app #app-root > .tab-content.tab-popup-active {
   background:var(--au-wash)!important; color:var(--tm-text)!important;
   box-shadow:var(--au-shadow)!important; scroll-margin-top:24px;
 }
-html[data-np-design] body #s-app #app-root > #fiche.tab-popup-active {
+html[data-np-design] body #s-app #app-root > :is(#fiche,#cartes).tab-popup-active {
   padding:0!important; border:0!important; border-radius:0!important;
   background:transparent!important; box-shadow:none!important;
 }
 html[data-np-design] body #s-app #app-root .tab-popup-active > .tab-popup-close {
   width:42px!important; height:42px!important; border:1px solid var(--tm-border-strong)!important;
   background:var(--tm-control-bg)!important; color:var(--tm-text)!important; border-radius:50%!important;
+}
+html[data-np-design] body #s-app #app-root > #cartes.tab-popup-active {
+  overflow:visible!important;
+}
+html[data-np-design] body #s-app #app-root #p-cartes-c {
+  padding:0!important;
+}
+html[data-np-design] body #s-app #app-root #cartes > .tab-popup-close {
+  position:absolute!important; top:12px!important; right:12px!important;
 }
 html[data-np-design] body #s-app #app-root :is(.card,.summary-card,.staff-panel,.prog-panel,.rsec,.bcrd,.jcard,.ecard,.s-card,.journal-card,.panel,.db-card,.settings-pane,.archive-card,.history-card,.sim-panel,.sim-fighter-card,.sim-history,.sim-log,.sim-notes,.spw-pack,.spw-history-item,.spw-mob){
   border-radius:17px!important;

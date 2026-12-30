@@ -1,0 +1,65 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { createLocalApp } = require('./helpers/local-app');
+
+(async () => {
+  const app = await createLocalApp();
+  let browser;
+  try {
+    const errors = [];
+    browser = await chromium.launch();
+    const page = await browser.newPage({ viewport:{width:1366,height:880}, reducedMotion:'reduce' });
+    page.setDefaultTimeout(16000);
+    await page.route('**/*', route => route.request().url().startsWith(app.origin + '/') ? route.continue() : route.abort());
+    page.on('pageerror', err => errors.push(err.message));
+    const find = selector => page.locator(selector);
+    const count = async (selector, n) => assert.equal(await find(selector).count(), n, selector);
+    await page.goto(app.origin);
+    await find('#s-home .np-nav-login').waitFor();
+    await count('.np-public-nav button:not(:has(> svg.np-picto))', 0);
+    assert.deepEqual(await page.evaluate(() => ['__proto__','toString','"><script>',null].map(key => window.NPPolarIcons.svg(key))), ['', '', '', '']);
+
+    // Login via the public form exercises private-shell restoration.
+    await find('#s-home .np-nav-login').click();
+    await find('#login-id').fill('Admin');
+    await find('#login-pass').fill('Admin-audit-123!');
+    await find('#login-pass').press('Enter');
+    await find('.au-intro').waitFor();
+    await find('#dd-staff-btn').click();
+    await find('#dd-staff-menu.open').waitFor();
+    await count('#dd-staff-menu .nav-dropdown-item:not(:has(.nav-item-icon > svg.np-picto))', 0);
+    await page.keyboard.press('Escape');
+    await find('#au-search-btn').click();
+    await find('#cmdk-list .cmdk-item').first().waitFor();
+    await count('#cmdk-list .cmdk-item:not(:has(> .np-picto))', 0);
+    await page.keyboard.press('Escape');
+    await find('#main-tabs [data-app-tab="fiche"]').click();
+    await find('#p-equip .esll .np-picto').first().waitFor();
+    await count('#np-sheet-resources .np-picto', 3);
+    await count('#p-equip .np-picto', 3);
+    for (const id of ['blesse','gel']) {
+      await page.evaluate(id => _renderPlayerStatuses({id:'p_admin',statuts:[{id,desc:'✦ RP'}]},true), id);
+      for (const scope of ['#p-statuts-content','#p-inv-statuts']) {
+        await count(scope + ' strong > .np-picto[data-symbol="' + id + '"]', 1);
+        await count(scope + ' svg', 1);
+      }
+      assert.equal(await find('#p-statuts-content li > span').textContent(), '✦ RP');
+    }
+    await page.setViewportSize({width:375,height:812});
+    assert.ok(await find('#p-equip .esll svg').evaluateAll(nodes => nodes.every(node => {
+      const { width, height } = node.getBoundingClientRect();
+      return width >= 14 && width <= 24 && Math.abs(width - height) < 1;
+    })), 'Les pièces d’armure conservent leurs proportions sur mobile');
+    await find('#burger-btn').click();
+    await find('#mobile-drawer:not([inert])').waitFor();
+    await count('#mobile-drawer .drawer-item:visible:not(:has(> .au-icon.np-picto))', 0);
+    await count('#mobile-drawer .drawer-item > svg ~ svg', 0);
+    await count('svg.np-picto:not([aria-hidden="true"][focusable="false"])', 0);
+    assert.deepEqual(errors, []);
+    console.log('Pictogrammes vérifiés sur les menus, la recherche, la fiche et les statuts dynamiques.');
+  } finally {
+    if (browser) await browser.close();
+    await app.close();
+  }
+})().catch(err => { console.error(err); process.exitCode = 1; });
