@@ -169,7 +169,8 @@ async function exercise(browser, app, width, height, errors) {
   await el('.au-spot').click();
   const checkEvent = async () => {
     await el('#evenements.active .np-agenda-card').filter({hasText:'Expédition du navigateur'}).waitFor();
-    assert.match(await el('#evenements').innerText(), /personnage doit être lié/i);
+    assert.match(await el('#evenements').innerText(), /Rendez-vous au camp/);
+    assert.equal(await el('#evenements [data-own-player-action], #evenements [data-event-staff-action]').count(),0);
   };
   await checkEvent();
   await el('#evenements .np-agenda-card').first().evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}));

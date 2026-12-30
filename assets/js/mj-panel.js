@@ -4,7 +4,7 @@
 
   const statuses = {
     queued: 'En attente', generating: 'En préparation', ready: 'À relire',
-    failed: 'À relancer', sending: 'Envoi en cours', sent: 'Envoyé',
+    waiting: 'En suspens', failed: 'À relancer', sending: 'Envoi en cours', sent: 'Envoyé',
     uncertain: 'Envoi à vérifier', archived: 'Archivé'
   };
   const hints = {
@@ -44,6 +44,22 @@
 
   function channel(draft) {
     return draft.channelName ? '#' + draft.channelName : 'Salon ' + draft.channelId;
+  }
+
+  const groupNames = new Intl.ListFormat('fr');
+
+  function appendGroup(parent, draft, describe) {
+    if (!Array.isArray(draft.group)) return;
+    const names = draft.group.filter(name => typeof name === 'string' && name.trim());
+    if (!names.length) return;
+    const group = create('span', null, 'mj-group');
+    if (describe) {
+      group.id = describe === parent ? 'mj-confirm-group' : 'mj-scene-group';
+      group.append(create('span', 'Groupe ', 'mj-group-label'));
+      describe.setAttribute('aria-describedby', group.id);
+    }
+    group.append(create('bdi', groupNames.format(names)));
+    parent.append(group);
   }
 
   function date(value) {
@@ -96,6 +112,59 @@
     return link(label, 'https://discord.com/channels/' + ids.join('/'));
   }
 
+  function appendExcerpt(parent, source) {
+    parent.append(create('p', source.excerpt));
+    if (source.reason) parent.append(create('p', source.reason, 'mj-source-note'));
+  }
+
+  function appendMessages(list, draft, entries) {
+    const byId = new Map();
+    const turns = [];
+    for (const source of entries) {
+      const part = {source, node:create('div', null, 'mj-message')};
+      if (source.id) byId.set(source.id, part);
+      const last = turns.at(-1);
+      const previous = last?.at(-1).source;
+      // Seuls les fragments consécutifs explicitement associés partagent un auteur à l’écran.
+      if (Number.isInteger(source.turn) && source.turn > 0 && previous?.turn === source.turn &&
+          previous.label === source.label && previous.playerId === source.playerId) {
+        last.push(part);
+      } else turns.push([part]);
+    }
+    for (const parts of turns) {
+      const item = create('li');
+      const author = create('strong', parts[0].source.label);
+      item.append(author);
+      if (parts.length > 1) {
+        item.className = 'mj-fragments';
+        author.append(create('span', ' · ' + parts.length + ' messages', 'mj-note'));
+      }
+      for (const [index, {source, node}] of parts.entries()) {
+        const reply = byId.get(source.replyTo);
+        if (reply && reply.source !== source) {
+          reply.node.tabIndex = -1;
+          const back = button('En réponse à ' + reply.source.label, () => reply.node.focus(), 'mj-link mj-reply');
+          back.title = 'Revoir le message dans le contexte';
+          node.append(back);
+        }
+        const jump = discordLink(draft, source.id, source.label);
+        if (jump) {
+          jump.title = 'Ouvrir le message sur Discord';
+          if (parts.length === 1) author.replaceChildren(jump);
+          else {
+            jump.className = 'mj-fragment-link';
+            jump.textContent = '↗';
+            jump.setAttribute('aria-label', source.label + ', message ' + (index + 1) + ' sur ' + parts.length + ' · ' + jump.title);
+            node.append(jump);
+          }
+        }
+        appendExcerpt(node, source);
+        item.append(node);
+      }
+      list.append(item);
+    }
+  }
+
   function showSources(p, draft) {
     const previous = p.detail.querySelector('.mj-context');
     previous?.remove();
@@ -115,19 +184,19 @@
       section.open = previous?.querySelector('[data-kind="' + kind + '"]')?.open ?? (kind === 'message' && entries.length <= 4);
       section.append(create('summary', kind === 'previous' ? title : title + ' (' + entries.length + ')'));
       const list = create('ul');
-      for (const source of entries) {
+      if (kind === 'message') appendMessages(list, draft, entries);
+      else for (const source of entries) {
         const item = create('li');
-        const jump = kind === 'message' && discordLink(draft, source.id, source.label);
         const author = create('strong');
         if (kind === 'memory' && source.playerId) {
-          const open = button(source.label, () => memoryDialog(p, source.playerId), 'mj-link');
-          open.setAttribute('aria-label', 'Voir la mémoire du personnage ' + source.label);
+          const dossier = String(source.id).startsWith('dossier-');
+          const open = button(source.label, () => dossier ? openDossier(p, source.playerId) : memoryDialog(p, source.playerId), 'mj-link');
+          open.setAttribute('aria-label', (dossier ? 'Voir le dossier du personnage ' : 'Voir la mémoire du personnage ') + source.label);
           author.append(open);
-        } else author.append(jump || source.label);
-        if (jump) jump.title = 'Ouvrir le message sur Discord';
+          if (dossier) author.append(' · Dossier');
+        } else author.append(source.label);
         if (kind !== 'previous') item.append(author);
-        item.append(create('p', source.excerpt));
-        if (source.reason) item.append(create('p', source.reason, 'mj-source-note'));
+        appendExcerpt(item, source);
         list.append(item);
       }
       section.append(list);
@@ -163,6 +232,37 @@
     {id:'iris', name:'Iris', classe:'Mizu', level:4, xp:72, pv:'18 PV sur 24'},
     {id:'nils', name:'Nils', classe:'Hikari', level:3, xp:27, pv:'16 PV sur 20'}
   ];
+
+  function openDossier(p, playerId) {
+    if (!active(p) || p.demo) return;
+    window.npOpenMjDossiers({
+      create, button, request, channel, date, discordLink, playerId,
+      layout:p.layout, active:() => active(p), memories:id => memoryDialog(p, id),
+      // Une source RP oubliée peut aussi avoir plusieurs observations. Relire
+      // les références du serveur sans remplacer le texte en cours de rédaction.
+      async onChange() {
+        const draft = p.draft;
+        const fromDossier = s => s.kind === 'memory' && String(s.id).startsWith('dossier-');
+        if (!draft?.sources?.some(fromDossier)) return;
+        // L’arrêt d’un salon peut invalider les sources de plusieurs personnages.
+        // En cas de coupure, masquer les anciens extraits en attendant une relecture.
+        let current;
+        try {
+          const result = await request('get', {id:draft.id});
+          current = new Map(result.draft.sources.filter(fromDossier).map(s => [s.id, s]));
+        } finally {
+          if (active(p) && p.draft === draft) {
+            draft.sources = draft.sources.flatMap(s => {
+              if (!fromDossier(s)) return [s];
+              const updated = current?.get(s.id);
+              return updated?.playerId === s.playerId ? [updated] : [];
+            });
+            showSources(p, draft);
+          }
+        }
+      }
+    });
+  }
 
   function sampleMemories() {
     const yesterday = new Date(Date.now() - 86400000).toISOString();
@@ -400,6 +500,7 @@
     p.selected = null;
     p.stale = false;
     p.refresh.hidden = true;
+    p.dossiers.hidden = true;
     p.config.hidden = true;
     p.trial.hidden = false;
     p.layout.hidden = false;
@@ -413,6 +514,7 @@
     p.demo = false;
     p.sampleMemories = null;
     p.refresh.hidden = false;
+    p.dossiers.hidden = false;
     p.config.hidden = false;
     p.trial.hidden = true;
     p.layout.classList.remove('mj-demo');
@@ -457,7 +559,9 @@
       const item = button('', () => select(p, draft.id, true), 'mj-item');
       item.disabled = p.writing;
       item.setAttribute('aria-pressed', String(draft.id === p.selected));
-      item.append(create('strong', channel(draft)), create('span', statusLabel(draft)), create('small', date(draft.createdAt)));
+      item.append(create('strong', channel(draft)));
+      appendGroup(item, draft);
+      item.append(create('span', statusLabel(draft)), create('small', date(draft.createdAt)));
       p.list.append(item);
     }
     const selected = p.list.querySelector('[aria-pressed="true"]');
@@ -497,6 +601,90 @@
     return aside;
   }
 
+  function effectControls(section, {players, statuses, effects}) {
+    const invalid = () => { throw new Error('Aperçu des effets incomplet. Reviens au brouillon pour réessayer.'); };
+    if (!Array.isArray(players) || !players.length || !Array.isArray(statuses) || !statuses.length ||
+        !Array.isArray(effects) || players.some(p => !p?.playerId || !p.name || !Array.isArray(p.blocked)) ||
+        statuses.some(s => !s?.id || !s.label)) invalid();
+    const actors = new Map(players.map(p => [p.playerId,p]));
+    const labels = new Map(statuses.map(s => [s.id,s.label]));
+    const rows = [];
+    const choices = create('div', null, 'mj-effect-choices');
+    const count = create('span', null, 'mj-note');
+    count.setAttribute('role','status');
+    function selected() {
+      return rows.filter(row => row.check.checked).map(row => row.effect);
+    }
+    function updateCount() {
+      const n = selected().length;
+      count.textContent = n === 0 ? 'Aucun changement prévu' : n + (n === 1 ? ' changement' : ' changements');
+    }
+    function setEffect({playerId, id, active}) {
+      const actor = actors.get(playerId);
+      if (!actor || !labels.has(id) || actor.blocked.includes(id) || typeof active !== 'boolean') invalid();
+      let row = rows.find(r => r.effect.playerId === playerId && r.effect.id === id);
+      if (!row) {
+        row = {check:create('input'), description:create('span')};
+        row.check.type = 'checkbox';
+        row.check.addEventListener('change', updateCount);
+        const label = create('label');
+        label.append(row.check, create('strong', actor.name), row.description);
+        choices.append(label);
+        rows.push(row);
+      }
+      row.effect = {playerId,id,active};
+      row.check.checked = true;
+      row.description.textContent = (active ? 'Poser' : 'Lever') + ' « ' + labels.get(id) + ' »';
+      updateCount();
+    }
+    effects.forEach(setEffect);
+    updateCount();
+    const heading = create('div', null, 'mj-scene-title');
+    heading.append(create('h3', 'Effets sur les fiches'), count);
+    const edit = create('details');
+    const fields = create('div', null, 'mj-effect-fields');
+    const character = create('select');
+    const status = create('select');
+    for (const actor of players) character.add(new Option(actor.name, actor.playerId));
+    function field(name, control) {
+      const label = create('label', name);
+      label.append(control);
+      return label;
+    }
+    function apply(active) {
+      if (!status.value) return;
+      setEffect({playerId:character.value, id:status.value, active});
+      status.value = '';
+      enableActions();
+    }
+    const add = button('Poser', () => apply(true));
+    const remove = button('Lever', () => apply(false));
+    function enableActions() {
+      add.disabled = remove.disabled = !status.value || actors.get(character.value).blocked.includes(status.value);
+    }
+    function options() {
+      const actor = actors.get(character.value);
+      status.replaceChildren(new Option('Choisir…', ''));
+      for (const {id,label} of statuses) {
+        const blocked = actor.blocked.includes(id);
+        const option = new Option(label + (blocked ? ' (protégé)' : ''), id);
+        option.disabled = blocked;
+        status.add(option);
+      }
+      enableActions();
+    }
+    character.addEventListener('change', options);
+    status.addEventListener('change', enableActions);
+    options();
+    fields.append(field('Personnage', character), field('Statut', status), add, remove);
+    edit.append(create('summary', 'Ajouter ou modifier un effet'), fields);
+    if (players.some(actor => actor.blocked.length)) {
+      edit.append(create('p', 'Les statuts posés manuellement sont protégés.', 'mj-note'));
+    }
+    section.replaceChildren(heading, choices, edit);
+    return selected;
+  }
+
   function reviewDialog(p, action) {
     if (p.writing || p.stale || !active(p)) return;
     const publish = action === 'publish';
@@ -505,19 +693,49 @@
     const title = publish ? (p.demo ? 'Simuler l’envoi dans ' : 'Envoyer dans ') : 'Archiver la scène de ';
     const heading = create('h2', title + channel(p.draft) + ' ?');
     heading.id = 'mj-confirm-title';
-    const text = p.editor ? p.editor.value : p.draft.text;
+    const draft = p.draft;
+    const text = p.editor ? p.editor.value : draft.text;
+    const withEffects = publish && !p.demo && draft.hasLinkedActors === true;
+    let selectedEffects;
     const note = publish ? (p.demo ? 'Cette simulation reste sur ton écran.' : 'Seul ce texte sera publié par le bot.') :
+      p.draft.status === 'waiting' ? 'La scène restera dans l’historique du panel.' :
       'Le texte et ses sources resteront dans l’historique du panel.';
-    dialog.append(heading, create('p', note, 'mj-note'));
-    if (text) dialog.append(create('p', text, 'mj-prose mj-preview'));
+    dialog.append(heading);
+    appendGroup(dialog, p.draft, dialog);
+    dialog.append(create('p', note, 'mj-note'));
+    if (text && p.draft.status !== 'waiting') dialog.append(create('p', text, 'mj-prose mj-preview'));
     const actions = create('div', null, 'mj-actions');
     const cancel = button('Retour', () => dialog.close());
     cancel.autofocus = true;
     const label = publish ? (p.demo ? 'Simuler l’envoi' : 'Valider et envoyer sur Discord') : 'Confirmer l’archivage';
     const confirm = button(label, () => {
+      if (withEffects && !selectedEffects) return;
       dialog.close();
-      if (active(p) && p.detail.contains(dialog)) change(p, action);
+      if (!active(p) || p.draft !== draft || !p.detail.contains(dialog)) return;
+      if (withEffects && p.editor.value !== text) {
+        feedback(p, 'Le texte a changé. Vérifie à nouveau les effets avant l’envoi.', true);
+        return;
+      }
+      change(p, action, selectedEffects?.());
     }, 'mj-button mj-primary');
+    if (withEffects) {
+      confirm.disabled = true;
+      const section = create('section', null, 'mj-effects');
+      const pending = create('p', 'Vérification des effets sur les fiches…', 'mj-note');
+      pending.setAttribute('role','status');
+      section.append(pending);
+      dialog.append(section);
+      request('preview_effects', {id:draft.id,revision:draft.revision,text}).then(result => {
+        if (!dialog.open || !active(p) || p.draft !== draft) return;
+        selectedEffects = effectControls(section, result);
+        confirm.disabled = false;
+      }).catch(error => {
+        if (!dialog.open || !active(p) || p.draft !== draft) return;
+        const warning = create('p', error.message, 'mj-warning');
+        warning.setAttribute('role', 'alert');
+        section.replaceChildren(warning);
+      });
+    }
     actions.append(cancel, confirm);
     dialog.append(actions);
     dialog.addEventListener('close', () => dialog.remove(), {once:true});
@@ -642,6 +860,7 @@
     name.tabIndex = -1;
     heading.append(name, create('span', statusLabel(draft), 'mj-state'));
     main.append(heading);
+    appendGroup(main, draft, name);
     const meta = create('div', null, 'mj-meta');
     meta.append(create('time', date(draft.createdAt)));
     const jump = discordLink(draft, draft.messageId, draft.messageId ? 'Voir la réponse sur Discord' : 'Ouvrir le salon Discord');
@@ -652,19 +871,24 @@
       instruction.append(create('h3', 'Consigne de l’admin'), create('p', draft.instruction, 'mj-prose'));
       main.append(instruction);
     }
-    if (draft.error) main.append(create('p', draft.error, 'mj-warning'));
+    const waiting = draft.status === 'waiting';
+    if (waiting && draft.error) {
+      const advice = create('div', null, 'mj-instruction mj-advice');
+      advice.append(create('h3', 'Conseil du MJ'), create('p', draft.error, 'mj-prose'));
+      main.append(advice);
+    } else if (draft.error) main.append(create('p', draft.error, 'mj-warning'));
     if (!draft.error && hints[draft.status]) main.append(create('p', hints[draft.status], 'mj-prose'));
     if (draft.outdated) main.append(create('p', 'Une autre réponse a été envoyée ou reste à vérifier dans ce salon. Consulte Discord avant de relancer /mj.', 'mj-warning'));
     if (draft.status === 'ready' && !draft.outdated) {
       editorView(p, main);
     } else {
-      if (draft.text) main.append(create('h3', 'Réponse du MJ'), create('p', draft.text, 'mj-prose mj-preview'));
+      if (!waiting && draft.text) main.append(create('h3', 'Réponse du MJ'), create('p', draft.text, 'mj-prose mj-preview'));
       if (draft.status === 'failed' && !draft.outdated) {
         const retry = button('Relancer la préparation', () => change(p, 'retry'));
         retry.disabled = !p.configuration.ai || !p.configuration.discord;
         main.append(retry);
       }
-      if (draft.status === 'failed' || draft.outdated) main.append(button('Archiver', () => reviewDialog(p, 'archive'), 'mj-link'));
+      if (waiting || draft.status === 'failed' || draft.outdated) main.append(button('Archiver', () => reviewDialog(p, 'archive'), 'mj-link'));
     }
     detail.append(main);
     showSources(p, draft);
@@ -760,10 +984,14 @@
     }
   }
 
-  async function change(p, action) {
+  async function change(p, action, effects) {
     if (!active(p) || p.writing || p.stale || !p.draft) return;
     const draft = p.draft;
     const params = {id:draft.id, revision:draft.revision};
+    if (action === 'publish' && !p.demo && draft.hasLinkedActors === true) {
+      if (!Array.isArray(effects)) return;
+      params.effects = effects;
+    }
     if (p.editor) {
       params.text = p.editor.value;
       if (!params.text.trim() || params.text.length > 2000) return;
@@ -876,7 +1104,8 @@
     const p = panel = {rows:[], selected, configuration:{}, sequence:0, past:false};
     const heading = create('header', null, 'mj-header');
     p.refresh = button('Actualiser', () => refresh(p));
-    heading.append(create('h1', 'Panel MJ'), p.refresh, button('Mémoire des personnages', () => memoryDialog(p), 'mj-button mj-open-memory'));
+    p.dossiers = button('Dossiers des personnages', () => openDossier(p), 'mj-button mj-primary mj-open-dossiers');
+    heading.append(create('h1', 'Panel MJ'), p.refresh, button('Mémoire des personnages', () => memoryDialog(p), 'mj-button mj-open-memory'), p.dossiers);
     p.config = create('div', null, 'mj-config');
     p.trial = create('div', null, 'mj-trial');
     p.trial.append(create('strong', 'Scène d’essai'), create('span', 'Simulation locale, sans publication sur Discord.'), button('Quitter l’essai', () => endSample(p), 'mj-link'));

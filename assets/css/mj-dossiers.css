@@ -1,0 +1,140 @@
+/* Registre privé des personnages. Les couleurs suivent le thème du Compagnon. */
+#p-mj-panel .mj-dossiers {
+  width:min(1090px,calc(100vw - 24px));
+  height:min(850px,93dvh);
+  max-height:93dvh;
+  padding:0;
+  overflow:hidden;
+  color:var(--text);
+  background:var(--bg2);
+}
+#p-mj-panel .mj-dossiers[open] { display:flex; flex-direction:column; }
+#p-mj-panel .mj-dossiers > header {
+  flex:none;
+  flex-wrap:nowrap;
+  gap:15px;
+  padding:16px clamp(16px,3vw,32px);
+  border-bottom:1px solid var(--mj-rule);
+  background:linear-gradient(90deg, color-mix(in srgb,var(--mj-accent) 7%, transparent), transparent);
+}
+#p-mj-panel .mj-dossiers > header button { flex:none; }
+#p-mj-panel .mj-dossier-feedback:not(:empty) {
+  margin:0;
+  padding:8px clamp(16px,3vw,32px);
+  background:var(--bg3);
+  font-size:14px;
+  max-height:28dvh;
+  overflow:auto;
+}
+#p-mj-panel .mj-dossier-body,
+#p-mj-panel .mj-dossier-editor {
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-color:var(--border2) transparent;
+  min-height:0;
+}
+#p-mj-panel .mj-dossier-body {
+  display:grid;
+  grid-template-columns:minmax(245px,31%) minmax(0,1fr);
+  flex:1;
+}
+#p-mj-panel .mj-dossier-side {
+  background:color-mix(in srgb, var(--bg) 42%, transparent);
+  border-right:1px solid var(--mj-rule);
+  padding:26px clamp(18px,2.4vw,28px);
+  font-size:13px;
+}
+#p-mj-panel .mj-dossier-id {
+  display:grid;
+  grid-template-columns:clamp(54px,6vw,72px) minmax(0,1fr);
+  gap:14px;
+  align-items:center;
+  margin-bottom:18px;
+}
+#p-mj-panel .mj-dossier-portrait {
+  position:relative;
+  aspect-ratio:1;
+  display:grid;
+  place-items:center;
+  background:var(--bg3);
+  color:var(--mj-accent);
+  font:500 36px/1 var(--mj-heading);
+  border:1px solid var(--border2);
+  border-radius:50%;
+  overflow:hidden;
+}
+#p-mj-panel .mj-dossier-portrait img { position:absolute; width:100%; height:100%; object-fit:cover; }
+#p-mj-panel .mj-dossier-profile strong { font:600 24px/1.2 var(--mj-heading); }
+#p-mj-panel .mj-dossier-profile p { text-wrap:pretty; }
+#p-mj-panel .mj-dossier-profile progress { display:block; accent-color:var(--mj-accent); margin:9px 0; width:100%; height:5px; }
+#p-mj-panel .mj-dossier-profile summary { padding-bottom:6px; }
+#p-mj-panel .mj-dossier-sync { border-top:1px solid var(--mj-rule); margin-top:12px; padding-top:18px; color:var(--mj-muted); }
+#p-mj-panel .mj-dossier-sync button { display:block; margin-top:14px; }
+#p-mj-panel .mj-dossier-main { min-width:0; padding:24px clamp(18px,3vw,34px); }
+#p-mj-panel .mj-dossier-main .mj-scene-title { gap:16px; }
+#p-mj-panel .mj-dossier-main h3, #p-mj-panel .mj-dossier-editor h3 {
+  margin-right:auto;
+  font:600 29px/1.2 var(--mj-heading);
+}
+#p-mj-panel .mj-dossiers h4 { margin:0 0 8px; font-size:16px; }
+#p-mj-panel .mj-dossiers label {
+  display:grid;
+  gap:5px;
+  min-width:0;
+  color:var(--mj-muted);
+  font:600 13px/1.5 var(--fb);
+}
+#s-app #p-mj-panel .mj-dossiers :is(input,select) {
+  box-sizing:border-box;
+  min-width:0;
+  width:100%;
+  max-width:100%;
+  min-height:44px;
+  margin:0;
+  padding:8px 11px;
+  font:500 15px/1.4 var(--fb) !important;
+}
+#s-app #p-mj-panel .mj-dossiers select { appearance:auto !important; }
+#p-mj-panel .mj-dossier-controls,
+#p-mj-panel .mj-dossier-channel {
+  display:flex;
+  flex-wrap:wrap;
+  gap:12px;
+  align-items:end;
+  margin:16px 0 12px;
+}
+#p-mj-panel .mj-dossier-controls label { flex:1 1 152px; }
+#p-mj-panel .mj-dossier-controls select { text-overflow:ellipsis; }
+#p-mj-panel .mj-dossier-main section { border-top:1px solid var(--mj-rule); margin-top:20px; padding-top:16px; }
+#p-mj-panel .mj-dossier-main > h3 { margin-bottom:12px; }
+#p-mj-panel .mj-dossier-channel { align-items:center; justify-content:space-between; }
+#p-mj-panel .mj-dossier-channel .mj-note { margin:4px 0; }
+#p-mj-panel .mj-dossier-main article { padding:18px 0 6px; border-top:1px solid var(--mj-rule); outline-color:var(--mj-accent); }
+#p-mj-panel .mj-dossier-main .mj-meta { margin:0 0 10px; gap:4px 10px; }
+#p-mj-panel .mj-dossier-main time { margin-left:auto; }
+#p-mj-panel .mj-dossier-main .mj-prose { font-size:16px; }
+#p-mj-panel .mj-dossier-main .mj-memory-actions { justify-content:flex-end; }
+#p-mj-panel .mj-dossier-main .mj-memory-actions .mj-link:last-child { color:var(--mj-muted) !important; }
+#p-mj-panel .mj-dossiers blockquote { margin:2px 0 12px; padding:0 16px; color:var(--mj-muted); border-inline-start:2px solid var(--mj-rule); }
+#p-mj-panel .mj-dossier-main .mj-more { display:block; margin:16px auto; }
+#p-mj-panel .mj-dossier-empty { border-top:1px solid var(--mj-rule); padding:22px 0; color:var(--mj-muted); }
+#p-mj-panel .mj-dossier-editor { width:min(100%,700px); margin-inline:auto; padding:clamp(20px,4vw,42px); }
+#p-mj-panel .mj-dossier-editor > * + * { margin-top:16px; }
+@media (max-width:760px) {
+  #p-mj-panel .mj-dossier-body { display:block; }
+  #p-mj-panel .mj-dossiers > header { padding-block:8px; }
+  #p-mj-panel .mj-dossiers > header h2 { font-size:26px; }
+  #p-mj-panel .mj-dossier-side { padding:14px 16px; border:0; border-bottom:1px solid var(--mj-rule); }
+  #p-mj-panel .mj-dossier-id { margin-bottom:10px; }
+  #p-mj-panel .mj-dossier-sync { display:grid; grid-template-columns:1fr auto; column-gap:10px; align-items:center; margin-top:0; padding-top:10px; }
+  #p-mj-panel .mj-dossier-sync button { grid-area:1 / 2 / span 4; margin:0; }
+  #p-mj-panel .mj-dossier-main { padding:16px; }
+  #p-mj-panel .mj-dossier-main .mj-scene-title { gap:4px; }
+  #s-app #p-mj-panel .mj-dossier-main .mj-dossier-refresh { min-width:44px; font-size:0 !important; text-decoration:none; padding:0 !important; }
+  #s-app #p-mj-panel .mj-dossier-refresh::after { content:'↻'; font:400 25px/1 sans-serif; }
+  #p-mj-panel .mj-dossier-main h3 { font-size:25px; }
+  #p-mj-panel .mj-dossier-controls { gap:10px; }
+  #p-mj-panel .mj-dossier-controls label:first-child { flex-basis:100%; }
+  #p-mj-panel .mj-dossier-controls button { flex:1 0 auto; }
+  #s-app #p-mj-panel .mj-dossiers :is(input,select) { font-size:16px !important; }
+}

@@ -25,12 +25,13 @@ window.npJournal = (function(){
     clearSession(id && prefix + encodeURIComponent(id) + ':');
   }
   function hasDraft(){
+    if(!isStaffRole(CU)) return false;
     if(Array.from(editors.values()).some(state => state.text !== state.base)) return true;
     try { return Object.keys(sessionStorage).some(key => key.startsWith(prefix)); }
     catch { return false; }
   }
   function current(state){
-    return !window.__logoutBusy && state.generation === _dbSessionGeneration &&
+    return isStaffRole(CU) && !window.__logoutBusy && state.generation === _dbSessionGeneration &&
       editors.get(state.key) === state && accountId() === state.account;
   }
   function saveLocal(state){
@@ -150,6 +151,10 @@ window.npJournal = (function(){
   }
 
   function render(player, content, owner){
+    if(!isStaffRole(CU)){
+      if(CU?.pid === player.id) renderJournalReading(player,content);
+      return;
+    }
     const state = getEditor(player);
     if(active === state && content.contains(state.field)){
       update(state);

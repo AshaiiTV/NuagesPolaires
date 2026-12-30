@@ -142,6 +142,15 @@ function inspectFamily(selector) {
     for (const viewport of VIEWPORTS) {
       const size = viewport.width < 600 ? 'mobile' : 'desktop';
       const context = await browser.newContext({ viewport, reducedMotion: 'reduce' });
+      // The character portrait is edited in a distinct, authorised session.
+      const staffContext = await browser.newContext({ viewport, reducedMotion: 'reduce' });
+      await staffContext.addCookies([{ name: 'np_session', value: (await app.cookie('admin')).slice('np_session='.length), url: app.origin, httpOnly: true }]);
+      const staff = await staffContext.newPage();
+      staff.on('pageerror', error => errors.push(size + '/staff: ' + (error.stack || error.message)));
+      await staff.route('https://**/*', route => route.abort());
+      await staff.goto(app.origin + '/#profil');
+      await staff.locator('#profil.active').waitFor();
+      await staff.getByRole('button', { name: 'Ma collection', exact: true }).click();
       await context.addCookies([{ name: 'np_session', value: (await app.cookie('alice')).slice('np_session='.length), url: app.origin, httpOnly: true }]);
       page = await context.newPage();
       page.setDefaultTimeout(15000);
@@ -176,8 +185,8 @@ function inspectFamily(selector) {
         }
         await page.locator('#' + target + '.active').waitFor({ state: 'visible' });
       }
-      async function audit(theme, family, selector) {
-        await page.waitForFunction(query => {
+      async function audit(theme, family, selector, target = page) {
+        await target.waitForFunction(query => {
           const el = document.querySelector(query);
           if (!el) return false;
           for (let at = el; at; at = at.parentElement) {
@@ -185,7 +194,7 @@ function inspectFamily(selector) {
           }
           return true;
         }, selector);
-        const report = await page.evaluate(inspectFamily, selector);
+        const report = await target.evaluate(inspectFamily, selector);
         rows.push({ theme, viewport: size, family, ...report });
         check(!report.missing, `${size}/${theme}/${family}: famille présente`, report);
         if (report.missing) return;
@@ -197,24 +206,26 @@ function inspectFamily(selector) {
         check(report.contrast.length > 0, `${size}/${theme}/${family}: au moins un fond simple mesuré`);
         const referenceCapture = ['dark', 'light', 'easter'].includes(theme) || (theme === 'bloodmoon' && size === 'mobile');
         if (SCREENSHOTS || (referenceCapture && ['fiche', 'collection', 'menu', 'modale'].includes(family)) || low.length || report.overflow.length) {
-          if (family === 'collection') await page.locator('.np-theme-vault-card').first().scrollIntoViewIfNeeded();
-          await page.screenshot({ path: path.join(OUTPUT, `${size}-${theme}-${family}.png`), animations: 'disabled' });
+          if (family === 'collection') await target.locator('.np-theme-vault-card').first().scrollIntoViewIfNeeded();
+          await target.screenshot({ path: path.join(OUTPUT, `${size}-${theme}-${family}.png`), animations: 'disabled' });
         }
       }
       const resourceColors = {};
       for (const theme of THEMES) {
         await navigate('Mon personnage', 'fiche');
-        await page.locator('#p-cnote').fill('Brouillon conservé : ' + theme + ' / ' + size);
+        const reading = page.locator('#p-journal-fiche-content .np-journal-reading');
+        assert.equal(await reading.textContent(), 'Journal alice');
+        assert.equal(await page.locator('#p-cnote, #journal-fiche-text').count(), 0);
         const preferenceWrites = app.requests.filter(request => request.action === 'self_set_theme').length;
         const immediate = await page.evaluate(id => {
-          const input = document.getElementById('p-cnote');
-          const before = { value: input.value, hash: location.hash, nav: window._navCurrent, history: history.length };
+          const reading = document.querySelector('#p-journal-fiche-content .np-journal-reading');
+          const before = { value: reading.textContent, hash: location.hash, nav: window._navCurrent, history: history.length };
           NPThemeEngine.apply(id);
           const html = getComputedStyle(document.documentElement), body = getComputedStyle(document.body);
           const tokenNames = ['--bg', '--bg2', '--bg3', '--text', '--dim', '--faint', '--glacier', '--tm-bg', '--tm-text', '--tm-page-bg', '--tm-primary-bg', '--tm-primary-text', '--tm-link', '--tm-focus', '--status-danger', '--status-warning', '--status-info', '--status-success'];
           return {
-            before, after: { value: input.value, hash: location.hash, nav: window._navCurrent, history: history.length },
-            sameInput: input === document.getElementById('p-cnote'),
+            before, after: { value: reading.textContent, hash: location.hash, nav: window._navCurrent, history: history.length },
+            sameReading: reading === document.querySelector('#p-journal-fiche-content .np-journal-reading'),
             htmlTheme: document.documentElement.dataset.themeActive,
             bodyTheme: document.body.dataset.themeActive,
             tokens: tokenNames.map(name => ({ name, html: html.getPropertyValue(name).trim(), body: body.getPropertyValue(name).trim() })),
@@ -225,7 +236,7 @@ function inspectFamily(selector) {
             })
           };
         }, theme);
-        check(immediate.sameInput, `${size}/${theme}: le changement conserve le nœud textarea`);
+        check(immediate.sameReading, `${size}/${theme}: le changement conserve le journal en lecture seule`);
         check(JSON.stringify(immediate.before) === JSON.stringify(immediate.after), `${size}/${theme}: valeur, navigation et historique conservés`, immediate);
         check(immediate.bodyTheme === theme && immediate.htmlTheme === theme, `${size}/${theme}: thème root/body appliqué immédiatement`, immediate);
         for (const token of immediate.tokens) {
@@ -245,7 +256,7 @@ function inspectFamily(selector) {
         // reset or remount as well as the synchronous result checked above.
         await page.waitForTimeout(220);
         check(app.requests.filter(request => request.action === 'self_set_theme').length === preferenceWrites, `${size}/${theme}: le moteur de rendu ne sauvegarde pas une préférence`);
-        check(await page.locator('#p-cnote').inputValue() === immediate.before.value, `${size}/${theme}: brouillon conservé après les anciens délais de rafraîchissement`);
+        check(await reading.textContent() === immediate.before.value, `${size}/${theme}: journal conservé après les anciens délais de rafraîchissement`);
         check(await page.evaluate(id => document.body.dataset.themeActive === id && document.documentElement.dataset.themeActive === id, theme), `${size}/${theme}: aucune réapplication différée d’une ancienne palette`);
         await page.locator('#np-sheet-resources-title').scrollIntoViewIfNeeded();
         await audit(theme, 'fiche', '#fiche');
@@ -272,10 +283,13 @@ function inspectFamily(selector) {
 
         // Created after apply(), this modal must inherit tokens without another
         // refresh. It is also a real interaction/focus target on small screens.
-        await page.getByRole('button', { name: 'Importer ou recadrer l’avatar', exact: true }).click();
-        await page.locator('#m-avatar-crop.open').waitFor({ state: 'visible' });
-        await audit(theme, 'modale', '#m-avatar-crop .modal');
-        await page.locator('#m-avatar-crop').getByRole('button', { name: 'Annuler', exact: true }).click();
+        const avatar = { name: 'Importer ou recadrer l’avatar', exact: true };
+        assert.equal(await page.getByRole('button', avatar).count(), 0);
+        await staff.evaluate(id => NPThemeEngine.apply(id), theme);
+        await staff.getByRole('button', avatar).click();
+        await staff.locator('#m-avatar-crop.open').waitFor({ state: 'visible' });
+        await audit(theme, 'modale', '#m-avatar-crop .modal', staff);
+        await staff.locator('#m-avatar-crop').getByRole('button', { name: 'Annuler', exact: true }).click();
         await navigate('Tableau de bord', 'accueil');
         if (size === 'mobile') {
           await page.locator('#burger-btn').click();
@@ -302,6 +316,7 @@ function inspectFamily(selector) {
         console.log(`Matrice ${size} / ${theme} : 8 familles inspectées.`);
       }
       await context.close();
+      await staffContext.close();
     }
     const adminContext = await browser.newContext({ viewport: VIEWPORTS[0], reducedMotion: 'reduce' });
     await adminContext.addCookies([{ name: 'np_session', value: (await app.cookie('admin')).slice('np_session='.length), url: app.origin, httpOnly: true }]);

@@ -124,6 +124,8 @@ async function notifications(browser,app,errors){
   alice.history=Array.from({length:8},(_,i)=>({
     ts:Date.now()-i*5000,text:'Invitation au phare '+(i+1),by:'Aloïse'
   }));
+  const admin=app.players.find(player=>player.id==='p_admin');
+  admin.history=structuredClone(alice.history);
   await app.seed('players',app.players);
   const p=await pageFor(browser,app,errors,{account:'alice'});
   await p.setViewportSize({width:667,height:320});
@@ -143,25 +145,36 @@ async function notifications(browser,app,errors){
   assert.equal(new URL(p.url()).hash,'#evenements');
   await p.setViewportSize({width:320,height:568});
   await bell.tap();
-  const items=panel.locator('[data-notice]');
+  assert.equal(await panel.locator('[data-notices] > div').count(),8);
+  assert.equal(await panel.locator('[data-own-player-action=notifications], [onclick*="Notif("]').count(),0);
+  assert.equal(app.requests.some(r=>r.action==='dismiss_notifications'),false);
+  await p.close();
+
+  const staff=await pageFor(browser,app,errors,{account:'admin'});
+  await staff.setViewportSize({width:320,height:568});
+  await open(staff,app.origin);
+  await staff.locator('#notif-bell').tap();
+  const items=staff.locator('#notif-panel [data-notice]');
   assert.equal(await items.count(),8);
   let calls=0;
-  await p.route('**/.netlify/functions/db',route=>{
+  await staff.route('**/.netlify/functions/db',route=>{
     if(route.request().postDataJSON().action==='dismiss_notifications' && ++calls===1) return route.abort();
     return route.continue();
   });
   const dismiss=items.first();
   await dismiss.tap();
-  await p.waitForFunction(()=>!document.querySelector('[data-notice]:disabled'));
+  await staff.waitForFunction(()=>!document.querySelector('[data-notice]:disabled'));
   assert.equal(await items.count(),8);
   await dismiss.tap();
-  await panel.locator('[data-notice]:focus').waitFor();
+  await staff.locator('#notif-panel [data-notice]:focus').waitFor();
   assert.equal(await items.count(),7);
   assert.equal(calls,2);
-  const stored=(await app.read('players')).value.find(player=>player.id===alice.id);
+  const players=(await app.read('players')).value;
+  assert.deepEqual(players.find(player=>player.id===alice.id),alice);
+  const stored=players.find(player=>player.id===admin.id);
   assert.equal(stored.history.length,8);
   assert.equal(stored.notifDeleted.length,1);
-  await p.close();
+  await staff.close();
   console.log('Notifications en paysage, Échap sans quitter la rubrique et effacement après coupure');
 }
 

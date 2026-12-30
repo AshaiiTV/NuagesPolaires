@@ -1,6 +1,6 @@
 # Activer le panel MJ de Nuages Polaires
 
-Un administrateur lance `/mj` dans le salon où les joueurs écrivent leur RP. Discord lui répond en privé avec un lien vers le brouillon. Sur le compagnon, un MJ ou un admin ouvre **Outils → Panel MJ** pour le relire.
+Dans **Outils → Panel MJ**, les MJ et administrateurs suivent les personnages et préparent les réponses du Veilleur. Les dossiers peuvent recevoir les contributions RP des salons choisis, même sans `/mj`. Pour demander un brouillon, un administrateur lance `/mj` dans le salon. Discord lui répond en privé avec un lien de relecture. Seule la validation humaine déclenche la publication.
 
 ## Essayer le panel
 
@@ -29,6 +29,42 @@ Quand le panel est vide, **Essayer une scène** ouvre une conversation fictive a
 
 6. Connecte-toi au compagnon avec ton compte **admin**. Dans **Outils → Panel MJ**, ouvre les réglages Discord et IA. Si la configuration est incomplète, le panel indique les variables à corriger. Une fois les réglages appliqués, clique sur **Enregistrer /mj sur Discord**. La commande est limitée au serveur configuré.
 
+Si la commande était déjà installée, enregistre-la à nouveau après le déploiement pour afficher l’option `groupe`.
+
+## Dossiers des personnages
+
+Ouvre **Outils → Panel MJ → Dossiers des personnages** et choisis une fiche. Le portrait, le Serment, le rang, l’expérience et les capacités acquises suivent la fiche du Compagnon. La chronologie réunit les lieux de la campagne. Tu peux filtrer les entrées par rubrique, chercher un mot ou un lieu, puis ouvrir le message source sur Discord si tu as accès au salon. **Souvenirs validés** ouvre la mémoire des scènes publiées.
+
+**Ajouter une note** permet de consigner une apparence, une capacité, une connaissance, une parole, une pensée, une émotion, une relation, une action ou un autre fait. Une tentative peut échouer et un personnage peut mentir. Indique uniquement ce que la fiction établit. Réserve les pensées et les émotions à ce que le joueur a explicitement écrit pour son personnage. Ne consigne aucune interprétation sur la personne réelle.
+
+Les notes manuelles fonctionnent aussi sans Discord. En l’absence de `DISCORD_GUILD_ID`, elles appartiennent à un espace distinct sans serveur. Configurer un serveur ensuite ne les transfère pas. Les dossiers, les liens de compte et les salons sont conservés dans les tables privées `np_mj_dossiers`, `np_mj_bindings` et `np_mj_channels`. Les sauvegardes limitées à `np_store` ne les couvrent pas.
+
+### Activer le suivi automatique
+
+Le suivi démarre sans salon ni compte sélectionné. **Seul un administrateur du Compagnon peut les configurer.**
+
+1. Informe les participants des salons concernés, du contenu conservé, des personnes qui y auront accès, du classement par IA et du moyen de demander une correction ou un retrait. Choisis des salons dédiés au RP. Garde le hors-jeu et les informations personnelles ailleurs.
+2. Configure le serveur, le jeton du bot et **Message Content Intent**. Pour la lecture seule, le bot a besoin de voir le salon et son historique. L’envoi et l’enregistrement de `/mj` sont indépendants du suivi. Le site doit avoir sa base, son adresse de production `NP_SITE_URL` et son secret de session `NP_JWT_SECRET` d’au moins 32 caractères.
+3. Dans le dossier, ouvre **Suivi Discord**. Copie l’identifiant du compte avec le mode développeur de Discord et choisis **Lier le compte** sur la bonne fiche. Un compte correspond à un personnage et réciproquement. Un pseudo, même identique, ne suffit pas pour la collecte.
+4. Copie l’identifiant de chaque salon textuel ou fil RP, puis choisis **Suivre le salon**. Le serveur vérifie l’accès du bot et fixe le début de la lecture au dernier message présent, ou à l’heure actuelle si le salon est vide. Sélectionne chaque fil séparément. Le choix vaut pour tous les personnages liés du serveur.
+5. Après déploiement, utilise **Actualiser** et consulte **Suivi Discord** pour contrôler la dernière lecture et les erreurs. Aucun historique antérieur à l’activation ou à la liaison n’est importé. Le suivi ne rédige et ne publie aucune réponse.
+
+### Ce que garde le dossier
+
+Le bot consulte les pages de messages des salons sélectionnés. Il conserve le texte admissible des comptes liés, jusqu’à 4 000 caractères par contribution. Les bots, webhooks et pièces jointes sont écartés. Le même filtre sert au dossier et à `/mj`. Les apartés entre doubles parenthèses, les fins de ligne introduites par `//`, les mentions seules et les relances d’organisation reconnues sont retirés. Un en-tête HRP, OOC ou hors-jeu interrompt le texte conservé jusqu’à une reprise explicite, par exemple `[RP]`. Les pensées entre parenthèses restent possibles. Les liens, adresses électroniques et mentions reconnues sont masqués. Un échange hors jeu sans marqueur peut échapper au filtre.
+
+Si une clé IA est configurée, le modèle d’analyse reçoit les textes filtrés avec les noms des personnages et des références temporaires. Il propose jusqu’à quatre extraits exacts par message, de 320 caractères chacun au maximum. Une citation peut être mal classée ou manquer de contexte. Vérifie la source avant de te fier au classement. Sans clé, les messages restent dans la rubrique **Messages RP** en attente du classement. En cas d’échec, la file est reprise ultérieurement.
+
+**Modifier** corrige une note ou son classement en gardant la citation d’origine. Le message RP importé reste en lecture seule. **Supprimer** sur un message le retire du dossier avec ses observations. Supprimer une observation seule conserve le message. Les suppressions et modifications faites directement sur Discord après la lecture ne sont pas synchronisées. Les opérations du dossier laissent les messages Discord, les passages déjà rédigés et les souvenirs validés intacts. Vérifie-les séparément si un retrait les concerne aussi.
+
+**Arrêter le suivi** suspend la lecture du salon pour tous. **Délier le compte** interrompt la collecte de ce personnage. L’historique reste consultable par le MJ. Les analyses en attente concernées sont annulées et les résultats tardifs ignorés. Une requête déjà transmise ne peut plus être retirée. Réactiver le salon repart du dernier message présent sans rattraper la pause.
+
+### Utilisation dans un brouillon
+
+Dans un salon suivi, seuls les personnages liés qui prennent part à la scène peuvent apporter des faits de dossier au Veilleur. Il reçoit jusqu’à trois faits récents par participant dans la limite commune de sept rappels, avec priorité aux souvenirs épinglés. Le texte intégral des sources du dossier, les pensées et les émotions sont exclus de ce rappel. Le RP du salon consulté par la commande reste une source directe de la scène.
+
+Une correction ou une suppression est prise en compte à la relecture et lors d’une variante. Arrêter le suivi du salon du brouillon ou délier le compte invalide les références concernées, même après réactivation. Après un changement de compte, les anciens extraits automatiques restent dans l’historique du MJ et cessent d’alimenter les rappels. Relis toujours le passage rédigé avant publication.
+
 ## Première scène
 
 Écris quelques lignes de RP dans le salon, puis lance par exemple `/mj consigne:Décris ce qu’Iris découvre derrière la porte.` Tu peux nommer les personnages dans la consigne si les pseudos Discord diffèrent des noms des fiches. Le lien du bot ouvre le brouillon sur le site.
@@ -37,6 +73,29 @@ Quand le panel est vide, **Essayer une scène** ouvre une conversation fictive a
 - Modifie le passage puis utilise **Enregistrer le brouillon** ou le raccourci Cmd+S sur Mac, Ctrl+S sur PC. Pour comparer une autre formulation, ouvre **Proposer une variante avec l’IA**, indique la modification souhaitée puis clique sur **Générer une variante**. Tu gardes la main sur le choix du texte et son enregistrement.
 - **Vérifier l’envoi** affiche le salon et le texte complet. **Retour** permet de le corriger. **Valider et envoyer sur Discord** publie uniquement le passage affiché, sous l’identité du bot.
 - **Archiver** garde le brouillon dans **Historique** sans l’envoyer. Quand un autre MJ a déjà répondu à la scène, le panel bloque la publication des brouillons dépassés.
+
+## Plusieurs groupes dans un salon
+
+- Si deux scènes se croisent, lance par exemple `/mj groupe:Iris, Nils` pour l’une et `/mj groupe:Ena, Sol` pour l’autre. Utilise les noms complets de personnages liés ou des mentions Discord séparées par des virgules. Pour un homonyme, choisis la mention. Un participant sans liaison peut contribuer par son compte mentionné. Il garde un libellé générique et aucune fiche ne lui est attribuée.
+- Le panel affiche le groupe dans la liste, la scène et la confirmation. Seuls ses intervenants alimentent le contexte, les fiches et les rappels. Le message public ne contient aucune étiquette de groupe. Chaque composition reprend sa dernière réponse validée et les contributions ultérieures à sa commande. Deux groupes disjoints gardent leurs brouillons. Une publication invalide les brouillons antérieurs ayant un participant commun et ceux qui concernaient tout le salon.
+- Après publication d’un groupe, `/mj` seul recherche la dernière composition attestée pour l’auteur du dernier message RP. Le bot consulte jusqu’à 100 publications du salon et ne reprend aucune composition remplacée. Pour réunir, séparer ou réorienter les participants, précise la nouvelle composition. Le texte de la scène précédente reste à l’écart quand la composition change. Pour un personnage engagé simultanément dans deux scènes, utilise des fils Discord distincts.
+- Les fragments successifs d’une prise de parole se lisent ensemble. Les réponses Discord et les mentions renvoient uniquement aux contributions retenues. Le Veilleur tient également compte des réponses implicites, des gestes et des lieux. Il laisse les joueurs décider de leur ordre et de leurs réactions.
+
+**En suspens** signifie qu’un joueur peut encore répondre, que le groupe reste incertain ou que l’échange semble hors jeu. Le panel donne le motif en privé. Aucun passage à envoyer n’est préparé. Archive cette demande et relance `/mj` une fois la scène prête, avec le groupe ou la consigne utile. Aucune relance automatique ne joue pour un absent.
+
+## Conséquences visibles sur la fiche
+
+Lie chaque personnage à son compte Discord dans **Suivi Discord**. La fiche du joueur et son inventaire affichent ses statuts actifs.
+
+**Le Compagnon est en lecture seule pour le rôle joueur.** Le joueur suit les événements, les récits, les statuts, le journal, les objets et l’équipement de son personnage. Il joue sur Discord. Il ne peut pas modifier la fiche, choisir une action ou une blessure, consommer des objets, gérer son équipement ou s’inscrire à un événement depuis le site. Les actions de jeu sont également bloquées par le serveur. La gestion du compte et les préférences d’affichage restent disponibles.
+
+**Quand le MJ répond**, ouvre **Vérifier l’envoi**. La rubrique **Effets sur les fiches** relit le texte final, y compris les corrections et les variantes. Une phrase comme « Iris est blessée à la jambe. » propose **Blessé**. « Iris est guérie. » propose de lever ce statut. Décoche une proposition inexacte ou sélectionne **Ajouter ou modifier un effet** pour préciser le personnage et le statut. Tu peux poser ou lever chacun des treize statuts pour les personnages liés de la scène. Les statuts posés manuellement sur la fiche restent protégés. Seul le texte part sur Discord. Les modifications de fiche sont enregistrées avec la confirmation d’envoi, jamais à l’aperçu, à l’archivage, au refus ou en cas d’envoi incertain.
+
+**Quand un joueur agit sans commande**, seuls les salons suivis et les comptes liés sont admissibles. Une narration directe comme « Je me blesse à la main. » peut poser un préjudice physique sur sa propre fiche. Une contribution de joueur ne peut ni guérir un personnage, ni lui attribuer un avantage, ni modifier un tiers. Une tentative, une négation, une réplique balisée et une hypothèse ne constituent pas une résolution. Le filtre repose sur des formulations simples. Une réplique sans guillemets ni tiret peut être prise pour une narration. Les formulations implicites peuvent lui échapper.
+
+Le système ne déduit aucun nombre de PV, objet, gain d’XP ou dépense de ressource du récit. Ni le texte Discord ni les notes privées ne sont copiés sur la fiche. Un ancien message collecté après une guérison ne rétablit pas la blessure. La table privée `np_mj_status_clock` conserve le dernier repère traité par statut et personnage. Corrige le statut sur la fiche si le message est modifié ou supprimé après traitement.
+
+**Délai visé** — La fiche d’un joueur connecté dans un onglet visible interroge le serveur environ toutes les 12 secondes et à la reprise de l’onglet ou de la connexion. Le changement est donc normalement visible dans la minute, même sans recharger. Les délais de collecte, une file chargée, les limites de Discord, une coupure ou un onglet suspendu peuvent retarder l’affichage.
 
 ## Donner une direction au Veilleur
 
@@ -64,7 +123,7 @@ Les anciennes fiches disposent du même profil à la lecture. Aucune ressaisie n
 
 ## Mémoire des personnages
 
-Chaque fiche conserve ses propres souvenirs d’un salon à l’autre sur le même serveur. Pour que le compagnon reconnaisse un intervenant, utilise son nom de personnage comme pseudo sur le serveur, par exemple `[RP] Iris`. Un prénom ou un alias unique de la fiche fonctionne aussi. Ce rapprochement repose sur les noms affichés. Si plusieurs fiches ou plusieurs auteurs correspondent, le compagnon écarte le rapprochement ambigu. Citer Iris dans une consigne ou dans le message d’un autre joueur peut faire apparaître sa fiche, sans donner accès à ses souvenirs ni lui en créer.
+Chaque fiche conserve ses propres souvenirs d’un salon à l’autre sur le même serveur. Une fiche liée est réservée à son compte Discord dans tous les salons. Une mention, une consigne ou un pseudo identique ne suffit pas pour l’activer. Pour les fiches sans liaison, le Compagnon utilise les pseudos, par exemple `[RP] Iris`, ainsi que les prénoms ou alias uniques. Il écarte les rapprochements ambigus. Citer un personnage sans liaison peut faire apparaître sa fiche sans donner accès à ses souvenirs ni lui en créer.
 
 Quand tu cliques sur **Valider et envoyer sur Discord**, Luna relit le texte retenu, corrections et variantes comprises. Elle peut proposer jusqu’à deux faits nouveaux par participant, par exemple une promesse, un indice découvert ou une blessure. Chaque proposition doit citer le message de ce personnage ou un extrait du passage du MJ qui le nomme. Les consignes, notes d’analyse et statistiques des fiches restent en dehors de cette étape.
 
@@ -74,7 +133,9 @@ Dans **Outils → Panel MJ → Mémoire des personnages**, les MJ et administrat
 
 ## Contexte et consommation
 
-La préparation démarre à la demande. Elle parcourt jusqu’à trois pages de 50 messages du salon avant la commande pour retrouver au plus 40 contributions humaines, dans une limite de 12 000 caractères de RP. Les messages des bots et des webhooks sont ignorés. Sur une scène déjà traitée, la préparation reprend la dernière réponse publiée et les nouveaux messages depuis la commande correspondante. Une longue scène peut dépasser cette fenêtre de lecture.
+Sur la version publiée, [la fonction planifiée](https://docs.netlify.com/build/functions/scheduled-functions/) `mj-collect-schedule` est configurée pour chaque minute. Avec les paramètres du bot et du site, elle adresse une demande signée à [la fonction de fond](https://docs.netlify.com/build/functions/background-functions/) `mj-collect-background`. Si le suivi est actif, celle-ci vise deux lectures espacées de 30 secondes. Chaque lecture couvre au plus dix salons à tour de rôle et une page de 100 messages par salon. Les statuts sont traités dès la lecture, indépendamment du classement IA qui traite au plus trois lots de six messages par déclenchement. La fréquence des lectures, la durée de la fonction de fond et les consultations de la fiche peuvent augmenter la consommation Netlify et de la base même sans nouveau message.
+
+La préparation d’un brouillon démarre à la demande. Elle parcourt jusqu’à trois pages de 50 messages du salon avant la commande pour retrouver au plus 40 contributions humaines, dans une limite de 12 000 caractères de RP. Les messages des bots et des webhooks sont ignorés. Sur une scène déjà traitée, la préparation reprend la dernière réponse publiée et les nouveaux messages depuis la commande correspondante. Une longue scène peut dépasser cette fenêtre de lecture.
 
 Quand l’historique omet les pseudos du serveur, le bot les demande à Discord pour les huit auteurs les plus récents au maximum. Si Discord ne répond pas à temps, le compagnon utilise les noms disponibles dans les messages.
 
@@ -86,7 +147,9 @@ Les deux modèles utilisent la même clé API, conservée dans les fonctions Net
 
 | Action | Appels à l’API OpenAI |
 | --- | --- |
-| Préparer un brouillon ou le relancer sur une scène lisible | Une analyse avec Luna puis une rédaction avec Terra |
+| Classer automatiquement les messages RP des comptes liés | Un appel au modèle d’analyse par lot de un à six textes, avec nouvelles tentatives possibles |
+| Préparer un brouillon ou le relancer sur une scène lisible | Une analyse avec Luna, puis une rédaction avec Terra seulement si une intervention est indiquée |
+| Repérer les statuts, vérifier les effets, actualiser la fiche | Aucun |
 | Demander une variante | Une réécriture avec Terra à partir du texte en cours et des sources enregistrées |
 | Valider un texte avec au moins un participant reconnu | Une extraction avec Luna avant la tentative d’envoi, même si Discord refuse ensuite le message |
 | Essayer la scène fictive, ouvrir, corriger, enregistrer ou archiver un brouillon | Aucun |

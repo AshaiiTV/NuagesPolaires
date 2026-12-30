@@ -54,7 +54,11 @@ async function queueAndNotify(job, interaction, enqueue) {
   try {
     await enqueue(job);
     content = 'Demande enregistrée. Le MJ pourra relire et valider sa réponse sur le site. ';
-  } catch {
+  } catch (error) {
+    if (error?.panelStatus === 400 && job.group) {
+      return updatePrivateResponse(interaction,
+        'Vérifie le groupe. Indique les noms complets de personnages liés ou des mentions Discord, séparés par des virgules.');
+    }
     content = 'Le site n’a pas confirmé la demande. Vérifie le panel avant de relancer /mj. ';
   }
   await updatePrivateResponse(interaction, content + panelLink(job.id));
@@ -99,10 +103,19 @@ export async function handleDiscordRequest(request, context, enqueue) {
   if (!Array.isArray(options)) return reply({}, 400);
   const instruction = options.find(option => option?.name === 'consigne')?.value ?? '';
   if (typeof instruction !== 'string' || instruction.length > 500) return reply({}, 400);
+  const groups = options.filter(option => option?.name === 'groupe');
+  const group = groups[0]?.value;
+  // An invalid selection must never silently broaden the request to the channel.
+  if (groups.length && (groups.length !== 1 || groups[0].type !== 3 ||
+      typeof group !== 'string' || group.length > 500 || /[\u0000-\u001f\u007f]/u.test(group) ||
+      group.split(',').some(name => !name.trim()))) {
+    return ephemeralMessage('Vérifie le groupe. Sépare les noms ou les mentions par des virgules, en 500 caractères maximum.');
+  }
   const job = {
     id: interaction.id, guildId: interaction.guild_id, channelId,
     channelName: String(interaction.channel?.name || '').slice(0, 100),
-    requestedBy: user.id, instruction: instruction.trim()
+    requestedBy: user.id, instruction: instruction.trim(),
+    ...(groups.length ? { group: group.trim() } : {})
   };
   context.waitUntil(queueAndNotify(job, interaction, enqueue));
   return reply({ type: 5, data: { flags: ephemeral } });

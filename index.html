@@ -6428,6 +6428,7 @@ body.theme-aquaris .home-title{
 <link rel="stylesheet" href="./assets/css/aurora-player.css">
 <link rel="stylesheet" href="./assets/css/aurora-staff.css">
 <link rel="stylesheet" href="./assets/css/aurora-public.css">
+<link rel="stylesheet" href="./assets/css/mj-dossiers.css">
 </head>
 <body>
 <div id="s-first-steps" class="screen">
@@ -7017,7 +7018,7 @@ body.theme-aquaris .home-title{
         </div>
         <div>
           <button type="button" onclick="scrollFicheSection('np-sheet-stories')">Journal</button>
-          <p>Notes personnelles et comptes rendus de combat.</p>
+          <p>Notes de voyage et comptes rendus de combat.</p>
         </div>
         <div>
           <button type="button" onclick="scrollFicheSection('np-sheet-oath')">Serment</button>
@@ -7037,6 +7038,7 @@ body.theme-aquaris .home-title{
           <div id="p-statuts-admin" class="panel-mj" style="display:none;"></div>
         </div>
         <div id="p-statuts-content"></div>
+        <div id="p-statuts-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
       </div>
       </div>
       <section id="np-sheet-equipment" class="np-sheet-chapter" tabindex="-1" aria-labelledby="np-sheet-equipment-title">
@@ -7071,8 +7073,13 @@ body.theme-aquaris .home-title{
       <div class="dv mt16" style="margin-bottom:20px;"></div>
       <div class="g2 np-sheet-inventory-grid" id="np-sheet-inventory" tabindex="-1" role="group" aria-label="Inventaire et historique">
         <div>
-          <div class="card"><div class="card-title">Inventaire</div><div id="p-inv-c"></div></div>
-          <div class="card mt16">
+          <div class="card">
+            <div class="card-title">Inventaire</div>
+            <div id="p-inv-statuts"></div>
+            <div id="p-inv-c"></div>
+          </div>
+          <template id="p-inv-controls">
+          <div class="card mt16" id="p-consume-card">
             <div class="card-title">Déclarer une consommation</div>
             <div class="frow"><label class="flbl" for="p-csel">Objet à consommer</label><select id="p-csel"></select></div>
             <div class="frow"><label class="flbl" for="p-cnote">Contexte de la consommation</label><textarea id="p-cnote" placeholder="Décris quand et comment ton personnage utilise cet objet…"></textarea></div>
@@ -7080,13 +7087,14 @@ body.theme-aquaris .home-title{
             <button class="btn btn-full" onclick="playerConsume()"><span>Confirmer la consommation</span></button>
             <p class="errmsg" id="p-cerr"></p>
           </div>
-          <div class="staff-panel panel-mj mt16">
+          <div class="staff-panel panel-mj mt16" id="p-inv-staff">
             <div class="staff-panel-title">⚙ MJ — Inventaire</div>
             <div class="fx">
               <button class="btn btn-sm btn-grn" onclick="oAI(getViewPid())"><span>+ Ajouter un item</span></button>
               <button class="btn btn-sm btn-red" onclick="oRI(getViewPid())"><span>− Retirer un item</span></button>
             </div>
           </div>
+          </template>
         </div>
         <div class="card"><div class="card-title">Historique</div>
           <div id="p-hist-filters" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px;"></div>
@@ -7355,6 +7363,7 @@ body.theme-aquaris .home-title{
 <script src="./assets/js/modal-focus.js"></script>
 <script src="./assets/js/main.js"></script>
 <script src="./assets/js/adventure-archives.js"></script>
+<script src="./assets/js/mj-dossiers.js"></script>
 <script src="./assets/js/mj-panel.js"></script>
 <!-- TRANSITION CONNEXION -->
 <div id="login-transition-overlay">

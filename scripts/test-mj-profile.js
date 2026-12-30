@@ -91,7 +91,7 @@ test('crÃ©ation, progression et changement de Serment alimentent le profil privÃ
     fetchImpl: async (url, opts) => {
       const body = JSON.parse(opts.body);
       prompts.push(body);
-      const data = body.model === 'gpt-6-luna' ? { appuis: [{ ref: 'S1', fait: 'Nora regarde dehors.' }] } : { texte: 'La rue est vide.' };
+      const data = body.model === 'gpt-6-luna' ? { decision: 'intervenir', appuis: [{ ref: 'S1', fait: 'Nora regarde dehors.' }] } : { texte: 'La rue est vide.' };
       return Response.json({status: 'completed', output: [{type: 'message', role: 'assistant',
         content: [{type: 'output_text', text: JSON.stringify(data)}]}]});
     }

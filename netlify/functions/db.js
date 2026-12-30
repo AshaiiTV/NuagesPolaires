@@ -169,7 +169,6 @@ function canWrite(caller, key) {
   const role = normalizeRole(caller && caller.role);
   const k = normalizeKey(key);
   if (!caller || k === "accounts" || !isValidKey(k)) return false;
-  if ((k.startsWith("combat_arc_") || k.startsWith("combat_arc_idx_") || k.startsWith("combat_arc_rec_")) && role === "joueur") return isOwnCombatArchiveKey(caller, k);
   const exact = EXACT_WRITE_RULES[role];
   const prefixes = PREFIX_WRITE_RULES[role] || [];
   if (exact && exact.has(k)) return true;
@@ -188,16 +187,6 @@ async function getLinkedPlayerName(caller) {
 }
 async function canReadResolved(caller, key) {
   if (canRead(caller, key)) return true;
-  const role = normalizeRole(caller && caller.role);
-  const k = normalizeKey(key);
-  if (!caller || role !== "joueur" || !k.startsWith("combat_arc_")) return false;
-  const owner = combatArchiveOwner(k);
-  if (!owner) return false;
-  const linkedPlayerName = await getLinkedPlayerName(caller);
-  return !!linkedPlayerName && owner === linkedPlayerName;
-}
-async function canWriteResolved(caller, key) {
-  if (canWrite(caller, key)) return true;
   const role = normalizeRole(caller && caller.role);
   const k = normalizeKey(key);
   if (!caller || role !== "joueur" || !k.startsWith("combat_arc_")) return false;
@@ -791,6 +780,40 @@ exports.handler = async (event) => {
 
     if (!caller) return { statusCode: 401, headers, body: JSON.stringify({ error: "Non authentifié" }) };
 
+    if (action === "player_status") {
+      if (!caller.pid) return playerActionError(headers, 403, "Aucun personnage lié.");
+      if (Object.keys(body).some(field => field !== "action")) {
+        return playerActionError(headers, 400, "Cette lecture concerne uniquement ton personnage.");
+      }
+      // Read the statuses and the version of the same snapshot without loading
+      // every character, inventory, journal and private profile into the function.
+      const [sheet] = await sql`
+        SELECT p.item->'statuts' AS statuts, md5(s.value::text) AS version
+        FROM np_store s CROSS JOIN LATERAL jsonb_array_elements(
+          CASE WHEN jsonb_typeof(s.value) = 'array' THEN s.value ELSE '[]'::jsonb END
+        ) AS p(item)
+        WHERE s.key = 'players' AND p.item->>'id' = ${caller.pid} LIMIT 1`;
+      if (!sheet) return playerActionError(headers, 404, "Personnage introuvable.");
+      const statuts = (Array.isArray(sheet.statuts) ? sheet.statuts.slice(0, 64) : [])
+        .filter(item => item && typeof item.id === "string")
+        .map(({ id, desc, posedBy, posedAt, source }) => ({
+          id, desc: typeof desc === "string" ? desc : "", posedBy: typeof posedBy === "string" ? posedBy : "",
+          posedAt: Number.isSafeInteger(posedAt) ? posedAt : null,
+          ...(source === "mj" || source === "rp" ? { source } : {})
+        }));
+      return { statusCode: 200, headers, body: JSON.stringify({ ok: true, playerId: caller.pid, statuts, version: sheet.version }) };
+    }
+
+    // All player reads end above. Only staff can reach game mutations, even
+    // with an existing archive, a valid version or a cookie issued before a role change.
+    if (!isStaff(caller)) {
+      // Preserve the server's audit trail for refused generic writes.
+      if (key && (action === "set" || action === "delete")) {
+        await auditDb(event, caller, "db_" + action + "_denied", { key });
+      }
+      return playerActionError(headers, 403, "Le jeu est en lecture seule pour les joueurs.", "PLAYER_READ_ONLY");
+    }
+
     if (["consume_own_item", "dismiss_notifications", "set_event_participation"].includes(action)) {
       if (!caller.pid) return playerActionError(headers, 403, "Aucun personnage lié.");
       if (!hasExpectedVersion(body)) return versionRequiredResponse(headers);
@@ -876,7 +899,7 @@ exports.handler = async (event) => {
 
     if (action === "set") {
       if (!key || !Object.prototype.hasOwnProperty.call(body, "value")) return { statusCode: 400, headers, body: JSON.stringify({ error: "key et value requis" }) };
-      if (!(await canWriteResolved(caller, key))) {
+      if (!canWrite(caller, key)) {
         await auditDb(event, caller, "db_set_denied", { key });
         return { statusCode: 403, headers, body: JSON.stringify({ error: "Permission refusée" }) };
       }
@@ -967,7 +990,7 @@ exports.handler = async (event) => {
 
     if (action === "delete") {
       if (!key) return { statusCode: 400, headers, body: JSON.stringify({ error: "key requis" }) };
-      if (CRITICAL_COLLECTION_KEYS.has(key) || !(await canWriteResolved(caller, key))) {
+      if (CRITICAL_COLLECTION_KEYS.has(key) || !canWrite(caller, key)) {
         await auditDb(event, caller, "db_delete_denied", { key });
         return { statusCode: 403, headers, body: JSON.stringify({ error: "Permission refusée" }) };
       }

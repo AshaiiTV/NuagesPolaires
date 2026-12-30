@@ -1,6 +1,6 @@
 # Nuages Polaires
 
-Compagnon de jeu et portail staff Nuages Polaires. Version **v298 publiée le 24 septembre 2026** : personnalisation unifiée, aperçu réversible des thèmes et sauvegarde confirmée avec contrôle des droits côté serveur. Voir la [fiche de publication](docs/release-v298-2026-09-24.md).
+Compagnon de jeu et portail de l’équipe de Nuages Polaires. Le rôle joueur consulte le jeu en lecture seule. La fiche et l’inventaire suivent les changements de statut sans rechargement. Les joueurs conservent la gestion de leur compte et leurs préférences d’affichage.
 
 Le compagnon utilise un niveau et une barre d'XP communs aux statistiques et aux capacités du serment. La reprise des anciennes fiches conserve la progression la plus avancée. Règles et migration : [docs/fusion-xp.md](docs/fusion-xp.md).
 
@@ -56,4 +56,4 @@ Les commandes `npm run backup:store -- --output <nouveau-fichier>` et `npm run b
 
 ## Panel MJ pour Discord
 
-La commande `/mj` prépare un brouillon privé. Dans **Outils → Panel MJ**, le MJ peut consulter ses appuis, modifier la réponse et la publier dans le salon d’origine. Après confirmation de l’envoi, la [mémoire des personnages](docs/panel-mj.md#mémoire-des-personnages) conserve les faits utiles pour les prochaines scènes. [Configurer le bot et activer la commande](docs/panel-mj.md).
+La commande `/mj` tient compte du groupe, distingue le RP des apartés et peut laisser les joueurs poursuivre leur échange. Dans **Outils → Panel MJ**, le MJ relit le passage et vérifie les effets proposés sur les fiches avant publication. Les statuts et les souvenirs sont enregistrés à la confirmation de l’envoi. Le suivi facultatif des salons RP peut aussi mettre à jour le dossier et les statuts physiques d’un personnage lié en dehors d’une commande. [Configurer le bot et activer la commande](docs/panel-mj.md).

@@ -2,6 +2,8 @@
 
 const { createHash } = require('node:crypto');
 const { prose, words } = require('./mj-ai');
+const { roleplayOnly } = require('./mj-narrator');
+const { withStatusEffects } = require('./mj-status-store');
 
 function fingerprint(text) {
   return createHash('sha256').update(text).digest('hex');
@@ -14,7 +16,7 @@ function prepareMemory({ text, memories = [] }) {
 }
 
 function usableQuote(text, limit) {
-  if (!text || text.length > limit || prose(text, limit) !== text ||
+  if (!text || text.length > limit || prose(text, limit) !== text || roleplayOnly(text) !== text ||
       /\[(?:lien|adresse|joueur|mention)\]|\b(?:hrp|ooc)\b|^\(\(|^\/\//iu.test(text)) return '';
   return text;
 }
@@ -87,7 +89,7 @@ function searchTerms(playerId, sources) {
   return [...terms].join(' | ');
 }
 
-function createMemoryStore({ sql, guild, readPlayers, problem }) {
+function createMemoryStore({ sql, guild, readPlayers, problem, dossiers }) {
   async function ensureSchema() {
     await sql`ALTER TABLE np_mj_drafts ADD COLUMN IF NOT EXISTS memory_plan JSONB`;
     await sql`CREATE TABLE IF NOT EXISTS np_mj_memories (
@@ -105,8 +107,8 @@ function createMemoryStore({ sql, guild, readPlayers, problem }) {
 
   // The publish receipt and every character's new entries commit together.
   // Concurrent or repeated confirmations see zero rows in the first CTE.
-  async function confirm(row, messageId, entries) {
-    const [sent] = await sql`
+  async function confirm(row, messageId, entries, effects = []) {
+    const [sent] = await withStatusEffects(sql, 'mj', effects)`
       WITH published AS (
         UPDATE np_mj_drafts SET status = 'sent', message_id = ${messageId},
           memory_plan = NULL, revision = revision + 1, updated_at = now()
@@ -120,12 +122,11 @@ function createMemoryStore({ sql, guild, readPlayers, problem }) {
           AS s(player_id text, position smallint, fact text, quote text, source_id text)
         ON CONFLICT (guild_id, player_id, draft_id, position) DO NOTHING
         RETURNING id
-      )
-      SELECT * FROM published`;
+      ), result AS (SELECT * FROM published)`;
     return sent;
   }
 
-  async function recall(playerIds, sources = []) {
+  async function recall(playerIds, sources = [], linked = new Map()) {
     if (!playerIds.length || !guild()) return [];
     const actors = playerIds.map(pid => ({pid, terms: searchTerms(pid, sources)}));
     const rows = await sql`
@@ -145,6 +146,10 @@ function createMemoryStore({ sql, guild, readPlayers, problem }) {
             AND to_tsvector('french', fact) @@ to_tsquery('french', NULLIF(actor.terms, ''))
           ORDER BY score DESC, id DESC LIMIT 4)
       ) m ORDER BY m.score DESC NULLS LAST, m.id DESC`;
+    // The AI passes only active speakers here. A linked character cannot
+    // enter that set by name. Do not query their dossier outside the allowlist.
+    const participants = playerIds.filter(id => linked.has(id));
+    const notes = participants.length ? await dossiers.recall(participants) : [];
     // Reserve room for the two latest facts, then favor topical memories
     // before filling any remaining space with recent events.
     return playerIds.flatMap(id => {
@@ -153,20 +158,35 @@ function createMemoryStore({ sql, guild, readPlayers, problem }) {
       const recent = own.filter(row => !row.pinned && !row.related);
       const selected = [...recent.slice(0, 2), ...own.filter(row => row.related), ...recent.slice(2)];
       const unique = new Map(selected.map(row => [row.id, row]));
-      return [...pinned, ...[...unique.values()].slice(0, 4)];
+      const history = [...unique.values()].slice(0, 4);
+      const facts = notes.filter(row => row.playerId === id).map(row => ({ ...row, id: 'dossier-' + row.id }));
+      // Share the existing seven slots. Pinned memories always stay first.
+      return [...pinned, ...history.slice(0, 1), ...facts.slice(0, 1), ...history.slice(1, 2),
+        ...facts.slice(1), ...history.slice(2)];
     });
   }
 
   // A draft retains only references. A later correction or removal must also
   // apply to a rewrite of a draft that was already open when the MJ made it.
-  async function resolve(sources) {
-    const ids = sources.filter(item => item.kind === 'memory').map(item => item.id);
-    if (!ids.length) return sources;
-    const rows = await sql`SELECT id::text AS id, player_id, fact, revision FROM np_mj_memories
+  async function resolve(sources, channelId, players) {
+    const refs = sources.filter(item => item.kind === 'memory');
+    if (!refs.length) return sources;
+    const ids = refs.map(ref => ref.id).filter(id => /^[1-9]\d{0,18}$/.test(id) && BigInt(id) <= 9223372036854775807n);
+    const rows = !ids.length ? [] : await sql`SELECT id::text AS id, player_id AS "playerId", fact, revision FROM np_mj_memories
       WHERE guild_id = ${guild()} AND id IN (
         SELECT value::bigint FROM jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb)
       )`;
     const current = new Map(rows.map(row => [row.id, row]));
+    const notes = refs.filter(ref => /^dossier-[1-9]\d{0,18}$/.test(ref.id));
+    const watchId = notes.length ? await dossiers.watchId(channelId) : null;
+    if (watchId) {
+      const speakers = new Set(sources.filter(s => s.kind === 'message' && s.playerId).map(s => s.playerId));
+      const linked = new Map((await dossiers.bindings(players)).map(link => [link.playerId, link.bindingId]));
+      const eligible = notes.filter(ref => speakers.has(ref.playerId) && ref.watchId === watchId &&
+        ref.bindingId && linked.get(ref.playerId) === ref.bindingId);
+      const facts = await dossiers.resolve(eligible.map(ref => ref.id.slice('dossier-'.length)));
+      for (const fact of facts) current.set('dossier-' + fact.id, fact);
+    }
     const result = [];
     for (const source of sources) {
       if (source.kind !== 'memory') {
@@ -174,8 +194,9 @@ function createMemoryStore({ sql, guild, readPlayers, problem }) {
         continue;
       }
       const memory = current.get(source.id);
-      if (!memory || memory.player_id !== source.playerId) continue;
-      result.push({ ...source, excerpt: memory.fact, revision: memory.revision });
+      if (!memory || memory.playerId !== source.playerId) continue;
+      const { kind, id, playerId, label } = source;
+      result.push({ kind, id, playerId, label, excerpt: memory.fact, revision: memory.revision });
     }
     return result;
   }

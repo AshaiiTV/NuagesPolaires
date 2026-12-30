@@ -154,6 +154,34 @@ html[data-np-design] #s-app #fiche .iitm {
   border-radius: 12px;
 }
 html[data-np-design] #s-app #fiche :is(#p-journal-fiche-content,#p-inv-c,#p-equip) { overflow-wrap: anywhere; }
+#s-app #fiche :is(#p-statuts-content,#p-inv-statuts) {
+  color:var(--tm-text-muted); font:500 14px/1.5 var(--au-sans); overflow-wrap:anywhere;
+}
+#s-app #fiche #p-inv-statuts {
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px;
+  margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--tm-border);
+}
+#s-app #fiche .np-sheet-effects {
+  display:flex; flex-wrap:wrap; gap:8px; list-style:none; padding:0; margin:0; min-width:0;
+}
+#s-app #fiche .np-sheet-effects li {
+  display:flex; align-items:center; flex-wrap:wrap; gap:3px 10px;
+  min-width:0; max-width:100%; padding:8px 12px;
+  border-radius:10px; background:var(--tm-bg3);
+}
+#s-app #fiche .np-sheet-effects strong {
+  display:flex; align-items:center; gap:8px; color:var(--tm-text); font-size:15px; font-weight:650;
+}
+#s-app #fiche .np-sheet-effects strong::before {
+  content:""; width:9px; height:9px; flex:none; border-radius:50%; background:var(--effect-color);
+}
+#s-app #fiche .np-sheet-effects small { color:var(--tm-text-muted); font-size:13px; }
+#s-app #fiche .np-sheet-effects button {
+  background:none; border:none; color:var(--tm-link); cursor:pointer; padding:0;
+  width:36px; height:36px; margin:-5px 0; font-size:20px;
+}
+#s-app #fiche #p-inv-statuts li { padding:4px 10px; }
+#s-app #fiche #p-inv-statuts strong { font-size:14px; }
 #p-journal-fiche .journal-meta { color: var(--tm-text-muted); font-size: 13px; margin-top: 6px; }
 #p-journal-fiche #journal-status:not(:empty) { color: var(--tm-text); margin: 10px 0; line-height: 1.5; }
 #p-journal-fiche :is(#journal-actions, #journal-compare) .fx { gap: 8px; flex-wrap: wrap; }
@@ -370,6 +398,8 @@ html[data-np-design] #s-app #fiche .np-sheet-stories-grid:has(#journal-compare[o
 #np-item-review strong {color:var(--tm-text);font-size:14px}
 #s-app #fiche #p-hist-filters button { min-height:36px;font-size:12px!important;font-family:var(--au-sans)!important;letter-spacing:normal!important }
 #s-app #fiche #p-journal-fiche-content {min-width:0;max-width:72ch;margin-inline:auto;font-size:16px}
+#s-app #fiche .np-journal-reading {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+#s-app #fiche #p-hist-filters:empty {display:none!important}
 #s-app #fiche #journal-privacy {margin:0 0 12px;font-size:14px;line-height:1.5;color:var(--tm-text-soft)}
 html[data-np-design] #s-app #fiche #journal-fiche-text {font-size:16px!important;line-height:1.6}
 #s-app #fiche #journal-draft-label {display:none}

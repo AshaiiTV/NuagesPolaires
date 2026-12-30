@@ -36,21 +36,31 @@ function bounded(promise, label) {
       { ts: now - 1000, type: 'xp', text: 'XP de la dernière session', by: 'Maitre' }
     ];
     bob.inventory = [{ id: 'potion', name: 'Potion de Bob', category: 'Consommable', qty: 7 }];
+    const admin=players.find(player=>player.id==='p_admin');
+    admin.inventory=structuredClone(alice.inventory);
+    admin.history=structuredClone(alice.history);
+    alice.history.push({ts:now-500,type:'combat',text:'Combat sur la glace',by:'Maitre'});
+    alice.equipment.helmet='Casque de voyage';
+    alice.statuts=[{id:'blesse',desc:'Blessure légère',source:'mj',posedBy:'MJ Discord',posedAt:now}];
+    alice.classe='Duelliste';
+    alice.journal='Du haut du col, le camp est visible.\nRetour par le sentier du lac.';
     const originalBob = JSON.parse(JSON.stringify(bob));
     await app.seed('players', players);
     const visibleEvent = { id: 'expedition', nom: 'Expédition du navigateur', date: now + 86400000, type: 'exploration', desc: 'Rendez-vous au camp.', max: 3, hidden: false, inscrits: ['Bob'] };
     const hiddenEvent = { id: 'secret', nom: 'Événement masqué de test', date: now + 43200000, type: 'social', max: 0, hidden: true, inscrits: [] };
-    await app.seed('events', [visibleEvent, hiddenEvent]);
+    const joined={...visibleEvent,id:'already',nom:'Au refuge',date:now+172800000,inscrits:['Alice','Bob']};
+    await app.seed('events', [visibleEvent, hiddenEvent, joined]);
+    const initialPlayers=await app.read('players'), initialEvents=await app.read('events');
 
     browser = await chromium.launch({ headless: true });
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     page = await context.newPage();
     page.setDefaultTimeout(15000);
     page.on('pageerror', error => errors.push(error.stack || error.message));
-    await page.route('https://**/*', route => route.abort());
+    await page.route('**/*', route => route.request().url().startsWith(app.origin+'/') ? route.continue() : route.abort());
 
     async function ready(pseudo = 'Alice') {
-      await page.waitForFunction(name => window.CU && CU.pseudo === name, pseudo);
+      await page.waitForFunction(name => window.CU && (CU.pseudo || CU.name) === name, pseudo);
       await page.waitForFunction(() => {
         const overlay = document.getElementById('login-transition-overlay');
         const flash = document.getElementById('lto-flash');
@@ -78,26 +88,21 @@ function bounded(promise, label) {
       await ready(pseudo);
       await spyNotices();
     }
-    async function reload() {
+    async function reload(pseudo='Admin') {
       await page.reload({ waitUntil: 'load' });
-      await ready();
+      await ready(pseudo);
       await spyNotices();
     }
     async function profile() {
-      await page.locator('#dd-aventure-btn').click();
-      await page.locator('#dd-aventure-menu').getByRole('button', { name: 'Mon personnage', exact: true }).click();
+      await page.evaluate(() => forceOpenOwnProfile());
       await page.locator('#p-csel').waitFor({ state: 'visible' });
       await page.locator('button[onclick="playerConsume()"]').scrollIntoViewIfNeeded();
     }
-    async function events() {
-      await page.locator('[data-app-tab="evenements"]').click();
-      await page.locator('#p-events-c').waitFor({ state: 'visible' });
+    async function adminState() {
+      return (await app.read('players')).value.find(player => player.id === 'p_admin');
     }
-    async function aliceState() {
-      return (await app.read('players')).value.find(player => player.id === 'p_alice');
-    }
-    async function cachedAlice() {
-      return page.evaluate(() => gpid('p_alice'));
+    async function cachedAdmin() {
+      return page.evaluate(() => gpid('p_admin'));
     }
     function responseFor(action) {
       const pending = page.waitForResponse(response => response.url().endsWith('/.netlify/functions/db') && response.request().postDataJSON()?.action === action);
@@ -136,7 +141,7 @@ function bounded(promise, label) {
     await page.waitForFunction(() => document.getElementById('mobile-drawer').getBoundingClientRect().right <= 1);
     await page.screenshot({ path: path.join(output, 'home-mobile.png'), fullPage: true, animations: 'disabled' });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-    await reload();
+    await reload('Alice');
     await page.waitForFunction(() => document.getElementById('mobile-drawer').getBoundingClientRect().right <= 1);
     await page.screenshot({ path: path.join(output, 'home-mobile-reload.png'), fullPage: true, animations: 'disabled' });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
@@ -152,7 +157,118 @@ function bounded(promise, label) {
     await page.setViewportSize({ width: 1440, height: 1000 });
     observations.push('Login réel ; accueil et agenda cohérents ; navigation joueur desktop/mobile par vrais clics, sans débordement horizontal.');
 
+    const noMutations = () => assert.deepEqual(app.requests.filter(r => r.name === 'db' &&
+      ['set','delete','patch_own_player','set_event_participation','dismiss_notifications','consume_own_item'].includes(r.action)), []);
+    async function readOnly(width, height) {
+      await page.setViewportSize({width,height});
+      const capture = async (label, selector) => {
+        await page.locator(selector).scrollIntoViewIfNeeded();
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, label);
+        await page.screenshot({path:path.join(output, label+'-'+width+'.png'),animations:'disabled'});
+      };
+      await page.evaluate(() => switchTab('accueil'));
+      const shortcut = page.locator('#p-accueil-c [data-au-route="journal"]').first();
+      assert.equal(await page.locator('#p-accueil-c [aria-label*="Écrire"]').count(), 0);
+      await shortcut.click();
+      const journal = page.locator('#p-journal-fiche-content');
+      await journal.waitFor({state:'visible'});
+      assert.equal(await journal.locator('.np-journal-reading').textContent(), alice.journal);
+      assert.equal(await journal.locator('textarea,button,form,[contenteditable],em').count(), 0);
+      assert.equal(await journal.locator('.np-journal-reading').evaluate(el => getComputedStyle(el).whiteSpace), 'pre-wrap');
+      await capture('journal','#np-sheet-stories');
+      assert.match(await page.locator('#p-statuts-content').innerText(),/Blessé/);
+      assert.match(await page.locator('#p-inv-statuts').innerText(),/Blessé/);
+      assert.match(await page.locator('#p-inv-c').innerText(),/Potion boréale/);
+      assert.match(await page.locator('#p-inv-c').innerText(),/×4/);
+      assert.match(await page.locator('#p-equip').innerText(),/Casque de voyage/);
+      assert.equal(await page.locator('#fiche :is(input,textarea,select,form,[contenteditable]):visible, #p-csel, #p-cnote, #p-consume-card, #p-inv-staff, #fiche .np-sheet-avatar-edit, #fiche [onclick*="StatutFiche"]').count(),0);
+      assert.doesNotMatch(await page.locator('#fiche').innerText(),/déclarer une consommation|enregistrer le journal|modifier le portrait/i);
+      await page.locator('#p-hist-filters button').last().click();
+      assert.equal(await page.locator('#p-hist-filters [aria-pressed=true]').count(),1);
+      await page.locator('#p-hist-filters button').first().click();
+      await capture('inventaire','#np-sheet-inventory');
+      await page.evaluate(() => switchTab('evenements'));
+      const agenda=page.locator('#p-events-c');
+      await agenda.waitFor({state:'visible'});
+      assert.match(await agenda.innerText(),/Expédition du navigateur/);
+      assert.match(await agenda.textContent(),/Tu participes/);
+      assert.match(await agenda.textContent(),/Bob/);
+      assert.doesNotMatch(await agenda.textContent(),/Événement masqué|Rejoins le groupe|depuis l.agenda/);
+      assert.equal(await agenda.locator('button,form,.np-agenda-actions').count(),0);
+      await capture('agenda','#p-events-c .np-agenda-card:first-child');
+      await page.evaluate(() => toggleNotifPanel());
+      await page.locator('#notif-panel [data-notices]').waitFor({state:'visible'});
+      assert.equal(await page.locator('#notif-panel [data-notices] > div').count(),alice.history.length);
+      assert.equal(await page.locator('#notif-panel [data-notices] button,#notif-panel [data-own-player-action],#notif-panel [onclick*=Notif]').count(),0);
+      assert.doesNotMatch(await page.locator('#notif-panel').innerText(),/effacer/i);
+      await capture('notifications','#notif-panel');
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => switchTab('archives'));
+      await page.locator('.np-archives-toolbar input').fill('glace');
+      await page.locator('.np-archive-item').click();
+      assert.match(await page.locator('.np-archive-detail').innerText(),/glace/);
+      assert.equal(await page.locator('.np-archive-tools').count(),0);
+      await page.evaluate(() => openFirstSteps());
+      const guide = await page.locator('#p-first-steps-c').textContent();
+      assert.match(guide, /Les actions se jouent sur Discord/);
+      assert.doesNotMatch(guide, /participer depuis|déclarer une consommation|inscription aux événements/);
+      await page.evaluate(() => openSettings('compte'));
+      await page.locator('#del-account-open').waitFor({state:'visible'});
+      assert.equal(await page.locator('.np-account-password-card input:visible').count()>0,true);
+      assert.equal(await page.locator('.np-account-view [onclick*="AvatarCrop"],button.np-account-avatar').count(),0);
+      await page.evaluate(() => openSettings('collection'));
+      await page.locator('.profile-collection-shell').waitFor({state:'visible'});
+      const commands=await page.evaluate(() => getCommandItems().map(item=>item.id));
+      for (const id of ['journal','inventory','archives','evenements','collection']) assert.ok(commands.includes(id),id);
+      for (const id of ['combat-mj','panel-mj','joueurs','database','apparitions']) assert.ok(!commands.includes(id),id);
+      await page.evaluate(() => { for(const tab of ['joueurs','combat-mj','panel-mj','database','apparitions']) switchTab(tab); });
+      assert.equal(await page.locator(':is(#joueurs,#combat-mj,#panel-mj,#database,#apparitions).active').count(),0);
+      for (const key of ['Space','Shift+Enter','Control+z']) await page.keyboard.press(key);
+      const untouched=await page.evaluate(async () => {
+        const pid=CU.pid;
+        const detached=document.createElement('div');
+        renderJournalReading({name:'Voyageur', journal:'<em>Note</em>'}, detached);
+        if(detached.querySelector('em') || !detached.textContent.includes('<em>Note</em>')) return false;
+        const snapshot=()=>JSON.stringify([CU.pid,gpid(pid),getEvents(),getLieux(),_cs,_csHist]);
+        const before=snapshot();
+        await playerConsume(); await clearAllNotifs(pid); await deleteNotif(pid,gpid(pid).history[0].ts);
+        await eventInscrit('expedition'); await eventDesinscrit('already');
+        await saveJournalFiche(pid); await saveJournal(); await npJournal.save(pid);
+        openAvatarCropFor(pid); openModal('m-drop'); openModal('m-event'); openModal('m-avatar-crop');
+        await addStatutFiche(pid); await removeStatutFiche(pid,0); addNotifToPlayer(pid,'essai');
+        openProgPanel(pid); oAI(pid); oRI(pid); await saveProgressionPlayer({...gpid(pid),xp:10});
+        carteAddMode(); _openLieuModal(); await saveLieu(); await _toggleLieuVisible('camp');
+        combatStart(); combatToggleFighter(pid,'player'); cDeclareAction(0,'pass'); combatResolve();
+        combatNewFromArchive(); await combatSaveArchive(); await combatLoadArchive('x'); await combatDeleteArchive('x');
+        await combatEnd(); await saveCombatArchives([]); await _migrateLegacyCombatArchivesForCurrentSession();
+        loadPlayer('p_bob');
+        try { await sv('players',[]); } catch { /* écriture refusée */ }
+        return before===snapshot() && !document.querySelector('.moverlay.open');
+      });
+      assert.equal(untouched,true,'Les anciennes commandes ne changent ni la fiche ni le combat local');
+      noMutations();
+    }
+    await readOnly(1440,1000);
+    await readOnly(390,844);
+    assert.deepEqual(await app.read('players'), initialPlayers);
+    assert.deepEqual(await app.read('events'), initialEvents);
+    observations.push('Joueur sur PC et mobile, fiche, journal, historique, agenda, notifications, archives, guide, compte et raccourcis en consultation. Aucune écriture de jeu.');
+
+    await page.setViewportSize({width:1440,height:1000});
+    await login('Maitre');
+    await page.evaluate(() => switchTab('evenements'));
+    await page.locator('#p-events-c [onclick^="openEventModal"]').first().waitFor({state:'visible'});
+    await page.evaluate(() => switchTab('combat-mj'));
+    await page.locator('#combat-mj.active').waitFor({state:'visible'});
+    await page.evaluate(() => loadPlayer('p_alice'));
+    await page.locator('#p-inv-staff button').first().waitFor({state:'visible'});
+    assert.equal(await page.locator('#journal-fiche-text').count(),0);
+    observations.push('Outils MJ disponibles pour la gestion de l’agenda, la simulation et les objets.');
+    await login('Admin');
     await profile();
+    await page.locator('#journal-fiche-text').waitFor({state:'visible'});
+    assert.equal(await page.locator('#p-av button.np-sheet-avatar-edit').count(),1);
     await page.locator('#p-cnote').fill('Après la chasse');
     await page.locator('#p-csel').selectOption('potion');
     let captured;
@@ -175,72 +291,56 @@ function bounded(promise, label) {
     releasePending();
     releasePending = null;
     assert.equal((await firstResponse).status(), 200);
-    await page.waitForFunction(() => gpid('p_alice').inventory.find(item => item.id === 'potion').qty === 3);
+    await page.waitForFunction(() => gpid('p_admin').inventory.find(item => item.id === 'potion').qty === 3);
     await page.unroute(dbUrl, holdConsume);
-    assert.equal((await aliceState()).inventory[0].qty, 3);
-    assert.equal((await aliceState()).history.length, 3);
-    assert.match((await aliceState()).history[2].text, /Après la chasse/);
+    assert.equal((await adminState()).inventory[0].qty, 3);
+    assert.equal((await adminState()).history.length, 3);
+    assert.match((await adminState()).history[2].text, /Après la chasse/);
     assert.deepEqual((await app.read('players')).value.find(player => player.id === 'p_bob'), originalBob);
     await reload();
     await profile();
-    assert.equal((await cachedAlice()).inventory[0].qty, 3);
+    assert.equal((await cachedAdmin()).inventory[0].qty, 3);
     assert.match(await page.locator('#p-hist').textContent(), /Après la chasse/);
     observations.push('Consommation persistée une seule fois malgré un double clic ; inventaire et historique relus, Bob inchangé.');
 
     await page.locator('#notif-bell').click();
     // Select a known original notification, independently of history sort order.
-    const knownSelector = '#notif-panel button[onclick="deleteNotif(\'p_alice\',' + (now - 2000) + ')"]';
+    const knownSelector = '#notif-panel button[onclick="deleteNotif(\'p_admin\',' + (now - 2000) + ')"]';
     assert.equal((await clickAction(page.locator(knownSelector), 'dismiss_notifications')).status(), 200);
-    await page.waitForFunction(ts => (gpid('p_alice').notifDeleted || []).includes(ts), now - 2000);
-    assert.equal((await aliceState()).history.length, 3, 'Masquer une notification conserve l’historique.');
+    await page.waitForFunction(ts => (gpid('p_admin').notifDeleted || []).includes(ts), now - 2000);
+    assert.equal((await adminState()).history.length, 3, 'Masquer une notification conserve l’historique.');
     await reload();
     await page.locator('#notif-bell').click();
     assert.equal(await page.locator(knownSelector).count(), 0);
-    const beforeDismissFailure = await cachedAlice();
+    const beforeDismissFailure = await cachedAdmin();
     await simulateFailure('dismiss_notifications', () => clickAction(page.getByRole('button', { name: 'TOUT EFFACER', exact: true }), 'dismiss_notifications'));
-    assert.deepEqual((await cachedAlice()).notifDeleted, beforeDismissFailure.notifDeleted);
-    assert.deepEqual((await aliceState()).notifDeleted, beforeDismissFailure.notifDeleted);
+    assert.deepEqual((await cachedAdmin()).notifDeleted, beforeDismissFailure.notifDeleted);
+    assert.deepEqual((await adminState()).notifDeleted, beforeDismissFailure.notifDeleted);
     await reload();
     await page.locator('#notif-bell').click();
     assert.equal((await clickAction(page.getByRole('button', { name: 'TOUT EFFACER', exact: true }), 'dismiss_notifications')).status(), 200);
-    await page.waitForFunction(() => getPlayerNotifs('p_alice').length === 0);
+    await page.waitForFunction(() => getPlayerNotifs('p_admin').length === 0);
     await reload();
     await page.locator('#notif-bell').click();
     assert.match(await page.locator('#notif-panel').textContent(), /Aucune notification/);
-    assert.equal((await aliceState()).history.length, 3);
+    assert.equal((await adminState()).history.length, 3);
     await page.locator('#notif-bell').click();
     observations.push('Suppression individuelle et globale des notifications persistée ; refus API sans effacement local et historique conservé.');
 
-    await events();
-    const join = page.locator('button[onclick="eventInscrit(\'expedition\')"]');
-    const leave = page.locator('button[onclick="eventDesinscrit(\'expedition\')"]');
-    assert.equal((await clickAction(join, 'set_event_participation')).status(), 200);
-    await leave.waitFor({ state: 'visible' });
-    assert.deepEqual((await app.read('events')).value.find(event => event.id === 'expedition').inscrits, ['Bob', 'Alice']);
-    assert.deepEqual((await app.read('events')).value.find(event => event.id === 'secret'), hiddenEvent);
-    await reload();
-    await events();
-    await leave.waitFor({ state: 'visible' });
-    assert.equal((await clickAction(leave, 'set_event_participation')).status(), 200);
-    await join.waitFor({ state: 'visible' });
-    await reload();
-    await events();
-    await join.waitFor({ state: 'visible' });
-    assert.deepEqual((await app.read('events')).value.find(event => event.id === 'expedition').inscrits, ['Bob']);
-    const beforeEventFailure = await app.read('events');
-    await simulateFailure('set_event_participation', () => clickAction(join, 'set_event_participation'));
-    assert.deepEqual(await page.evaluate(() => getEvents().find(event => event.id === 'expedition').inscrits), ['Bob']);
-    assert.equal((await app.read('events')).version, beforeEventFailure.version);
-    observations.push('Inscription/désinscription persistées après rechargement ; autres participants et événement masqué préservés ; refus sans fausse inscription.');
+    await page.evaluate(() => switchTab('evenements'));
+    await page.locator('#p-events-c [onclick^="openEventModal"]').first().click();
+    await page.locator('#m-event.open').waitFor({state:'visible'});
+    await page.keyboard.press('Escape');
+    observations.push('Administration des événements accessible au staff.');
 
     await reload();
     await profile();
     await page.locator('#p-csel').selectOption('potion');
     await page.locator('#p-cnote').fill('Brouillon conservé si erreur');
     const beforeConsumeFailure = await app.read('players');
-    const beforeConsumeCache = await cachedAlice();
+    const beforeConsumeCache = await cachedAdmin();
     await simulateFailure('consume_own_item', () => clickAction(page.locator('button[onclick="playerConsume()"]'), 'consume_own_item'));
-    assert.deepEqual(await cachedAlice(), beforeConsumeCache);
+    assert.deepEqual(await cachedAdmin(), beforeConsumeCache);
     assert.equal((await app.read('players')).version, beforeConsumeFailure.version);
     assert.equal(await page.locator('#p-cnote').inputValue(), 'Brouillon conservé si erreur');
 
@@ -256,15 +356,15 @@ function bounded(promise, label) {
     assert.equal((await clickAction(page.locator('button[onclick="playerConsume()"]'), 'consume_own_item')).status(), 409);
     await page.waitForFunction(() => __playerActionNotices.some(notice => notice.type === 'err'));
     assert.equal(await page.evaluate(() => __playerActionNotices.some(notice => notice.type === 'ok')), false);
-    assert.equal((await aliceState()).inventory[0].qty, 3);
-    assert.equal((await cachedAlice()).inventory[0].qty, 3);
+    assert.equal((await adminState()).inventory[0].qty, 3);
+    assert.equal((await cachedAdmin()).inventory[0].qty, 3);
     assert.equal((await app.read('players')).value.find(player => player.id === 'p_bob').journal, 'Modification concurrente conservée');
     observations.push('Consommation refusée sur erreur réseau ou révision périmée : aucune quantité perdue, brouillon conservé, modification concurrente intacte.');
 
     await reload();
     await profile();
     await page.locator('#p-csel').selectOption('potion');
-    await page.locator('#p-cnote').fill('Consommation Alice avant changement de session');
+    await page.locator('#p-cnote').fill('Consommation Admin avant changement de session');
     let saved;
     const savedOnServer = new Promise(resolve => { saved = resolve; });
     const lateGate = new Promise(resolve => { releasePending = resolve; });
@@ -288,12 +388,16 @@ function bounded(promise, label) {
     await page.waitForFunction(() => window.__lateConsumeSettled);
     assert.equal(await page.evaluate(() => CU.pseudo), 'Bob');
     assert.deepEqual(await page.evaluate(() => gpid('p_bob')), bobBeforeLateReply);
-    assert.equal(await page.evaluate(() => !!gpid('p_alice')), false);
+    assert.equal(await page.evaluate(() => !!gpid('p_admin')), false);
     assert.deepEqual(await page.evaluate(() => __playerActionNotices), []);
     assert.doesNotMatch(await page.locator('body').innerText(), /La session a changé pendant le chargement/);
-    assert.equal((await aliceState()).inventory[0].qty, 2);
+    assert.equal((await adminState()).inventory[0].qty, 2);
     await page.unroute(dbUrl, lateReply);
-    observations.push('Réponse Alice retardée après connexion Bob ignorée : aucun cache ni message de la session précédente.');
+    await page.evaluate(() => forceOpenOwnProfile());
+    await page.locator('#p-journal-fiche-content .np-journal-reading').waitFor({state:'visible'});
+    assert.equal(await page.locator('#p-csel,#p-cnote,#p-inv-staff,#journal-fiche-text,#p-statuts-admin button,#shero-admin-btns button').count(),0);
+    assert.match(await page.locator('#p-inv-c').textContent(),/Potion de Bob/);
+    observations.push('Réponse Admin retardée après connexion Bob ignorée : aucun cache ni message de la session précédente.');
 
     assert.deepEqual(errors, []);
     assert.deepEqual(app.errors, []);

@@ -15,7 +15,8 @@ const patches = app => app.requests.filter(r => r.action === 'patch_own_player')
 async function shot(page, key){
   // Allow the native smooth chapter jump and the page transition to settle.
   await page.waitForTimeout(1150);
-  await page.screenshot({path: path.join(output, 'joueur-' + key + '.png'), animations:'disabled'});
+  const role = await page.evaluate(() => CU.role);
+  await page.screenshot({path: path.join(output, role + '-' + key + '.png'), animations:'disabled'});
 }
 async function journal(page){
   await page.locator('#main-tabs [data-app-tab=accueil]').click();
@@ -28,11 +29,13 @@ async function ready(page){
 async function run(){
   const app = await createLocalApp({httpPreview:true});
   const alice = app.players.find(p => p.id === 'p_alice');
+  const admin = app.players.find(p => p.id === 'p_admin');
   Object.assign(alice,{level:4, xp:105, xpMax:120, pvCur:32, pvMax:48, epCur:42, epMax:68, emCur:19, emMax:26,
     inventory:[{id:'potion', name:'Potion boréale', category:'Consommable', qty:2}],
     history:[{ts:Date.now(), type:'item', text:'Réserve reçue', by:'MJ'}]});
+  Object.assign(admin, {inventory: structuredClone(alice.inventory), history: structuredClone(alice.history)});
   await app.seed('players', app.players);
-  const player = async () => (await app.read('players')).value.find(p => p.id === alice.id);
+  const player = async () => (await app.read('players')).value.find(p => p.id === admin.id);
   const errors = [];
   fs.mkdirSync(output, {recursive:true});
   let browser;
@@ -60,6 +63,29 @@ async function run(){
     await shot(page,'fiche');
     console.log('06 · Ressources consultables sans défilement.');
 
+    const reading = page.locator('#p-journal-fiche-content .np-journal-reading');
+    const initial = await app.read('players');
+    await journal(page);
+    assert.equal(await reading.innerText(), alice.journal);
+    assert.equal(await page.locator(field + ', ' + save).count(), 0);
+    await page.locator(journalButton).tap();
+    await page.locator(journalButton).tap();
+    await page.locator('#np-sheet-stories:focus').waitFor();
+    assert.equal(await reading.innerText(), alice.journal);
+    await shot(page, 'journal');
+    await page.click('#main-tabs [data-app-tab=accueil]');
+    await page.click('.au-tile[data-au-route=inventory]');
+    await page.locator('#np-sheet-inventory:focus').waitFor();
+    assert.equal(await page.innerText('#p-inv-c .iiqty'), '×2');
+    assert.equal(await page.locator('#p-csel, #p-cnote, [onclick="playerConsume()"]').count(), 0);
+    await page.locator('#p-hist-filters').getByRole('button',{name:/Objets/}).click();
+    assert.match(await page.innerText('#p-hist'), /Réserve reçue/);
+    assert.equal((await app.read('players')).version, initial.version);
+    assert.equal(app.requests.filter(r => ['patch_own_player','consume_own_item'].includes(r.action)).length, 0);
+    console.log('07 · Journal, stock et historique du joueur accessibles en lecture seule.');
+
+    await signIn('admin');
+    await page.goto(app.origin);
     await journal(page);
     const draft = 'Nous avons franchi le col au crépuscule.\nLa tempête a effacé les traces du groupe.';
     await page.fill(field, draft);
@@ -79,7 +105,7 @@ async function run(){
     await shot(page,'brouillon');
     page.once('dialog', d => d.accept());
     await page.click('#journal-discard');
-    assert.equal(await page.inputValue(field), alice.journal);
+    assert.equal(await page.inputValue(field), admin.journal);
     assert.equal(await page.evaluate(() => Object.keys(sessionStorage).some(k => k.startsWith('np:journal:'))), false);
     console.log('07 · Double appui, changement de page, actualisation, abandon.');
 
@@ -93,6 +119,10 @@ async function run(){
     await reason.fill('Une pause au camp');
     await consume.click();
     assert.match(await page.innerText('#p-cerr'),/Choisis/);
+    await select.selectOption('potion');
+    assert.match(await page.innerText('#np-item-review'), /Potion boréale · 2 en stock/);
+    await select.selectOption('');
+    assert.ok(await page.locator('#np-item-review').isHidden());
     await select.selectOption('potion');
     assert.equal(await page.innerText('#p-cerr'),'');
     for(const filter of ['Objets','Tous']){
@@ -251,9 +281,15 @@ async function run(){
     assert.equal(patches(app).at(-1).status,403);
     await page.reload();
     await journal(page);
-    assert.equal(await page.inputValue(field),'Journal bob');
+    assert.equal(await reading.innerText(),'Journal bob');
+    assert.equal(await page.locator(field + ', ' + save).count(),0);
     assert.equal(await page.evaluate(() => JSON.stringify(sessionStorage).includes('Brouillon privé')),false);
-    await page.fill(field,'Brouillon de Bob');
+    assert.equal((await player()).journal, merged);
+    assert.deepEqual((await app.read('players')).value.find(p => p.id === alice.id), alice);
+    await signIn('admin');
+    await page.goto(app.origin);
+    await journal(page);
+    await page.fill(field,'Brouillon de sortie');
     page.once('dialog', d => d.accept());
     await Promise.all([page.waitForEvent('load'), page.evaluate(() => logout(true))]);
     assert.equal(await page.evaluate(() => Object.keys(sessionStorage).some(k => k.startsWith('np:journal:'))),false);

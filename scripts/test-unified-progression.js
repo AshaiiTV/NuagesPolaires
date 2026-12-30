@@ -171,16 +171,22 @@ test('MJ can save migrated progression but still cannot alter protected characte
   assert.equal((await app.call('db', { action: 'set', key: 'players', value: next, expectedVersion: read.data.version }, mj)).status, 409);
 });
 
-test('A player cannot award XP and their journal patch only changes permitted stored fields', async () => {
+test('Player progress and journals are read-only, admin journal edits preserve legacy progress', async () => {
   const raw = await app.read('players');
   assert.equal((await app.call('db', { action: 'set', key: 'players', value: raw.value, expectedVersion: raw.version }, alice)).status, 403);
-  assert.equal((await app.call('db', { action: 'patch_own_player', patch: { xp: 500 }, expectedVersion: raw.version }, alice)).status, 400);
-  const patch = await app.call('db', { action: 'patch_own_player', patch: { journal: 'Note' }, expectedVersion: raw.version }, alice);
+  assert.equal((await app.call('db', { action: 'patch_own_player', patch: { xp: 500 }, expectedVersion: raw.version }, alice)).status, 403);
+  const request = { action: 'patch_own_player', patch: { journal: 'Note' }, expectedVersion: raw.version };
+  assert.equal((await app.call('db', request, alice)).status, 403);
+  assert.deepEqual(await app.read('players'), raw);
+  const patch = await app.call('db', { ...request, journalAccount: 'admin', journalPid: 'p_alice' }, admin);
   assert.equal(patch.status, 200);
   assertUnified(patch.data.value[0], 5, 75);
   const expected = clone(raw.value);
   expected.find(player => player.id === 'p_alice').journal = 'Note';
   assert.deepEqual((await app.read('players')).value, expected);
+  const read = await app.call('db', { action: 'get', key: 'players' }, alice);
+  assert.equal(read.data.value[0].journal, 'Note');
+  assertUnified(read.data.value[0], 5, 75);
 });
 
 

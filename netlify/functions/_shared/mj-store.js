@@ -4,8 +4,13 @@ const { createHmac, timingSafeEqual } = require('node:crypto');
 const { companion } = require('../db');
 const discord = require('./mj-discord');
 const ai = require('./mj-ai');
+const groups = require('./mj-groups');
+const { publishedEffects } = require('./mj-effects');
+const { labels: statusLabels } = require('./mj-status-store');
 const { createMemoryStore, prepareMemory, approvedMemories } = require('./mj-memory');
-const outdatedMessage = 'Une autre réponse a déjà été publiée ou reste à vérifier dans ce salon. Vérifie Discord avant de relancer /mj.';
+const { createDossierStore } = require('./mj-dossiers');
+const outdatedMessage = 'Une autre réponse a déjà été publiée ou reste à vérifier pour cette scène. Vérifie Discord avant de relancer /mj.';
+const changedLink = 'La liaison d’un personnage a changé. Vérifie les participants et relance /mj.';
 
 function problem(status, message) {
   return Object.assign(new Error(message), { panelStatus: status });
@@ -34,15 +39,29 @@ async function startWorker(id) {
   if (result.status !== 202) throw new Error('Worker unavailable');
 }
 
+function actorLinks(row) {
+  const links = new Set(Object.keys(row.scene || {}).sort().map(key => row.scene[key].binding).filter(Boolean));
+  for (const s of row.sources || []) {
+    if (s.kind === 'message' && s.bindingId) links.add(s.bindingId);
+  }
+  return links;
+}
+
 function present(row) {
   const result = {
     id: row.id, guildId: row.guild_id, channelId: row.channel_id, channelName: row.channel_name,
     status: row.status, revision: row.revision, createdAt: row.created_at,
     updatedAt: row.updated_at, messageId: row.message_id, error: row.error, outdated: Boolean(row.outdated)
   };
+  if (Object.keys(row.scene || {}).length) result.group = groups.groupLabels(row.scene);
   if (row.draft_text != null) {
+    if (row.status === 'ready' && actorLinks(row).size) result.hasLinkedActors = true;
     result.text = row.draft_text;
-    result.sources = row.sources;
+    result.sources = row.sources.map(source => {
+      if (source.kind !== 'message') return source;
+      const { bindingId, ...visible } = source;
+      return visible;
+    });
     result.instruction = row.instruction;
   }
   return result;
@@ -55,7 +74,8 @@ function createStore({
   guild = () => process.env.DISCORD_GUILD_ID || ''
 } = {}) {
   let schemaReady;
-  const memory = createMemoryStore({ sql, guild, readPlayers, problem });
+  const dossiers = createDossierStore({ sql, guild, readPlayers, problem });
+  const memory = createMemoryStore({ sql, guild, readPlayers, problem, dossiers });
 
   async function memories(body) {
     if (guild()) await ensureSchema();
@@ -64,7 +84,7 @@ function createStore({
 
   async function detail(row) {
     const draft = present(row);
-    draft.sources = await memory.resolve(draft.sources);
+    draft.sources = await memory.resolve(draft.sources, row.channel_id);
     return draft;
   }
 
@@ -72,6 +92,8 @@ function createStore({
     // On cold starts avoid taking DDL locks during another MJ's publication.
     const [existing] = await sql`SELECT 1 FROM pg_attribute
       WHERE attrelid = to_regclass('np_mj_drafts') AND attname = 'memory_plan' AND NOT attisdropped
+        AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('np_mj_drafts')
+          AND attname = 'scene' AND NOT attisdropped)
         AND to_regclass('np_mj_one_sender') IS NOT NULL AND to_regclass('np_mj_sent_history') IS NOT NULL
         AND to_regclass('np_mj_memory_recency') IS NOT NULL AND to_regclass('np_mj_memory_search') IS NOT NULL`;
     if (existing) return;
@@ -84,6 +106,7 @@ function createStore({
         reviewed_by TEXT, message_id TEXT, error TEXT, dispatch_after TIMESTAMPTZ,
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
       )`;
+    await sql`ALTER TABLE np_mj_drafts ADD COLUMN IF NOT EXISTS scene JSONB NOT NULL DEFAULT '{}'::jsonb`;
     // Two different drafts have independent revisions. Only one of them can
     // claim a Discord channel, across all concurrent Netlify instances.
     await sql`CREATE UNIQUE INDEX IF NOT EXISTS np_mj_one_sender
@@ -115,11 +138,12 @@ function createStore({
     }
   }
 
-  async function enqueue({ id, guildId, channelId, channelName, requestedBy, instruction }) {
+  async function enqueue({ id, guildId, channelId, channelName, requestedBy, instruction, group }) {
     if (!guild() || guildId !== guild()) throw problem(403, 'Serveur Discord non autorisé.');
     await ensureSchema();
-    await sql`INSERT INTO np_mj_drafts (id, guild_id, channel_id, channel_name, requested_by, instruction)
-      VALUES (${id}, ${guildId}, ${channelId}, ${channelName || ''}, ${requestedBy}, ${instruction || ''})
+    const scene = group === undefined ? {} : groups.selectGroup(group, guildId, await dossiers.bindings(), problem);
+    await sql`INSERT INTO np_mj_drafts (id, guild_id, channel_id, channel_name, requested_by, instruction, scene)
+      VALUES (${id}, ${guildId}, ${channelId}, ${channelName || ''}, ${requestedBy}, ${instruction || ''}, ${JSON.stringify(scene)}::jsonb)
       ON CONFLICT (id) DO NOTHING`;
     await kick(id);
   }
@@ -138,14 +162,16 @@ function createStore({
   }
 
   async function readDrafts(id = null, detail = false) {
-    return sql`SELECT d.id, d.guild_id, d.channel_id, d.channel_name, d.status, d.revision,
+    return sql`SELECT d.id, d.guild_id, d.channel_id, d.channel_name, d.status, d.revision, d.scene,
         d.created_at, d.updated_at, d.message_id, d.error, d.dispatch_after <= now() OR d.dispatch_after IS NULL AS due,
         CASE WHEN ${detail} THEN d.draft_text END AS draft_text,
         CASE WHEN ${detail} THEN d.sources END AS sources,
         CASE WHEN ${detail} THEN d.instruction END AS instruction,
         d.status IN ('ready', 'failed') AND EXISTS (
           SELECT 1 FROM np_mj_drafts published WHERE published.guild_id = d.guild_id
-            AND published.channel_id = d.channel_id AND (
+            AND published.channel_id = d.channel_id
+            AND (published.scene = '{}'::jsonb OR d.scene = '{}'::jsonb
+              OR published.scene ?| ARRAY(SELECT jsonb_object_keys(d.scene))) AND (
               (published.status = 'sent' AND published.message_id::numeric >= d.id::numeric)
               OR (published.status = 'uncertain' AND published.updated_at >= d.created_at)
             )
@@ -176,8 +202,10 @@ function createStore({
   async function lastPublished(row) {
     // An uncertain POST also fences drafts already open at that point. A new
     // command launched after checking Discord remains possible in this channel.
-    const [previous] = await sql`SELECT id, message_id, draft_text, status FROM np_mj_drafts
-      WHERE guild_id = ${row.guild_id} AND channel_id = ${row.channel_id} AND (
+    const [previous] = await sql`SELECT id, message_id, draft_text, status, scene FROM np_mj_drafts
+      WHERE guild_id = ${row.guild_id} AND channel_id = ${row.channel_id}
+        AND (scene = '{}'::jsonb OR ${JSON.stringify(row.scene)}::jsonb = '{}'::jsonb
+          OR scene ?| ARRAY(SELECT jsonb_object_keys(${JSON.stringify(row.scene)}::jsonb))) AND (
         (status = 'sent' AND message_id IS NOT NULL) OR
         (status = 'uncertain' AND updated_at >= (SELECT created_at FROM np_mj_drafts WHERE id = ${row.id}))
       ) ORDER BY message_id::numeric DESC NULLS FIRST LIMIT 1`;
@@ -187,24 +215,62 @@ function createStore({
     return previous;
   }
 
+  async function resumeScene(job) {
+    if (Object.keys(job.scene).length) return;
+    const history = await sql`SELECT scene FROM np_mj_drafts WHERE guild_id = ${job.guild_id}
+      AND channel_id = ${job.channel_id} AND status = 'sent' ORDER BY message_id::numeric DESC LIMIT 100`;
+    if (!history.length || !Object.keys(history[0].scene).length) return;
+    // Look up the latest RP author without sending any unfiltered text to the model.
+    const recent = await readScene({ guildId: job.guild_id, channelId: job.channel_id, before: job.id, latestAuthorOnly: true });
+    const scene = groups.resumeGroup(history, job.guild_id, recent.at(-1)?.authorId);
+    if (!scene) throw Object.assign(problem(422,
+      'Le groupe de cette action est incertain. Relance /mj avec l’option groupe pour préciser les participants.'), { waiting: true });
+    job.scene = scene;
+    await sql`UPDATE np_mj_drafts SET scene = ${JSON.stringify(scene)}::jsonb
+      WHERE id = ${job.id} AND status = 'generating' AND revision = ${job.revision}`;
+  }
+
   async function generate(id) {
     await ensureSchema();
     const [job] = await sql`UPDATE np_mj_drafts SET status = 'generating', error = NULL, revision = revision + 1,
       updated_at = now() WHERE id = ${id} AND guild_id = ${guild()} AND status = 'queued' RETURNING *`;
     if (!job) return;
     try {
+      await resumeScene(job);
+      const scoped = Object.keys(job.scene).length > 0;
+      const allowed = groups.permits(job.scene, job.guild_id);
       const previous = await lastPublished(job);
-      const messages = await readScene({
-        guildId: job.guild_id, channelId: job.channel_id, before: id, after: previous?.id
+      const recent = await readScene({
+        guildId: job.guild_id, channelId: job.channel_id, before: id, after: previous?.id,
+        ...(scoped ? { allowAuthor: allowed } : {})
       });
+      const messages = scoped ? recent.filter(m => allowed(m.authorId)) : recent;
       if (!messages.length) throw problem(422, 'Aucun nouveau message de RP lisible dans ce salon. Vérifie le salon et les permissions du bot.');
+      const players = await readPlayers();
+      const bindings = await dossiers.bindings(players);
+      if (scoped && !groups.linksUnchanged(job.scene, job.guild_id, bindings)) throw problem(409, changedLink);
+      const linked = new Map(bindings.map(link => [link.playerId, link.bindingId]));
+      const watchId = linked.size ? await dossiers.watchId(job.channel_id) : null;
       const result = await generateDraft({
-        messages, players: await readPlayers(), instruction: job.instruction, previous: previous?.draft_text || '',
-        readMemories: memory.recall
+        messages, bindings, players, scoped, instruction: job.instruction,
+        previous: previous && groups.sameGroup(job.scene, previous.scene) ? previous.draft_text : '',
+        readMemories: (ids, sources) => memory.recall(ids, sources, watchId ? linked : undefined)
       });
-      const sources = result.sources.map(source => source.kind === 'memory'
-        ? {kind: 'memory', id: source.id, playerId: source.playerId, label: source.label, revision: source.revision}
-        : source);
+      const sources = result.sources.map(source => {
+        if (source.kind === 'message' && linked.has(source.playerId)) {
+          return { ...source, bindingId: linked.get(source.playerId) };
+        }
+        if (source.kind !== 'memory') return source;
+        const { id, playerId, label, revision } = source;
+        // Keep only a reference and its grant versions, never a copy of the
+        // fact, the model's paraphrase of it, or a Discord user identifier.
+        const ref = { kind: 'memory', id, playerId, label, revision };
+        if (id.startsWith('dossier-')) {
+          ref.bindingId = linked.get(playerId);
+          ref.watchId = watchId;
+        }
+        return ref;
+      });
       await sql`UPDATE np_mj_drafts SET status = 'ready', draft_text = ${result.text},
         sources = ${JSON.stringify(sources)}::jsonb, memory_plan = ${JSON.stringify(prepareMemory(result))}::jsonb,
         revision = revision + 1, updated_at = now()
@@ -212,7 +278,7 @@ function createStore({
     } catch (err) {
       const message = (err.panelStatus ? err.message : err.panelMessage) ||
         'Génération impossible. Vérifie la configuration Discord et OpenAI, puis relance le brouillon.';
-      await sql`UPDATE np_mj_drafts SET status = 'failed', error = ${message},
+      await sql`UPDATE np_mj_drafts SET status = ${err.waiting ? 'waiting' : 'failed'}, error = ${message},
         revision = revision + 1, updated_at = now() WHERE id = ${id}
         AND status = 'generating' AND revision = ${job.revision}`;
     }
@@ -222,7 +288,8 @@ function createStore({
     if (!row.sources.some(s => s.kind === 'message' && s.playerId)) return [];
     try {
       // Resolve corrections and deletions again, even if the draft has been open for hours.
-      const [sources, players] = await Promise.all([memory.resolve(row.sources), readPlayers()]);
+      const players = await readPlayers();
+      const sources = await memory.resolve(row.sources, row.channel_id, players);
       const text = row.draft_text;
       const memories = await extractMemories({ text, sources, players });
       return approvedMemories({ ...row, memory_plan: prepareMemory({ text, memories }) });
@@ -234,7 +301,65 @@ function createStore({
     }
   }
 
-  async function review({ action, id, revision, text }, reviewer) {
+  // The dialog may amend a suggestion, but cannot supply a binding, a new
+  // status type or a target outside this draft. Recompute grants on send.
+  async function statusPlan(row, text, edited) {
+    const active = actorLinks(row);
+    if (!active.size && !Object.keys(row.scene).length && edited === undefined) return { effects: [], players: [] };
+    const sheets = await readPlayers();
+    const bindings = await dossiers.bindings(sheets);
+    const linked = new Map(bindings.map(link => [link.bindingId, link]));
+    const participants = [...active].map(binding => linked.get(binding)).filter(Boolean);
+    if (participants.length !== active.size || !groups.linksUnchanged(row.scene, row.guild_id, bindings)) {
+      throw problem(409, changedLink);
+    }
+    const byId = new Map(sheets.map(s => [String(s.id), s]));
+    const messages = row.sources.filter(source => source.kind === 'message');
+    const players = participants.map(({playerId, bindingId, name}, index) => {
+      const current = byId.get(playerId)?.statuts || [];
+      const blocked = Object.keys(statusLabels).filter(id => {
+        const same = current.filter(s => s?.id === id);
+        if (!same.length) return current.length >= 64;
+        return same.some(s => !['mj','rp'].includes(s.source) || (s.desc != null && s.desc !== statusLabels[id]));
+      });
+      const ambiguous = participants.some((b, i) => index !== i && ai.words(b.name) === ai.words(name));
+      const line = messages.findIndex(s => s.bindingId === bindingId);
+      const hint = line >= 0 ? ' · message ' + (line + 1) : ' · sans message ' + (index + 1);
+      return { playerId, name: ai.prose(name, 100) + (ambiguous ? hint : ''), blocked };
+    });
+    const allowed = new Map(players.map((p, i) => [p.playerId, {...p, bindingId: participants[i].bindingId}]));
+    const proposals = edited ?? publishedEffects(text, participants, sheets);
+    const invalid = () => problem(400, 'Vérifie les personnages et les statuts à appliquer à cette scène.');
+    if (edited === null || !Array.isArray(proposals) || proposals.length > players.length * Object.keys(statusLabels).length) throw invalid();
+    const effects = [];
+    for (const item of proposals) {
+      const actor = allowed.get(item?.playerId);
+      if (!actor || typeof item.id !== 'string' || !Object.hasOwn(statusLabels, item.id) || typeof item.active !== 'boolean' ||
+          effects.some(e => e.id === item.id && e.playerId === item.playerId)) throw invalid();
+      if (actor.blocked.includes(item.id)) {
+        if (edited !== undefined) throw invalid();
+        continue;
+      }
+      effects.push({playerId: actor.playerId, bindingId: actor.bindingId, id: item.id, active: item.active});
+    }
+    return {players, effects};
+  }
+
+  async function previewEffects({id, revision, text}) {
+    if (typeof text !== 'string' || !text.trim() || text.length > 2000) throw problem(400, 'Vérifie le texte de la réponse.');
+    await ensureSchema();
+    const [row] = await readDrafts(id, true);
+    if (!row || row.status !== 'ready' || row.revision !== revision || row.outdated) {
+      throw problem(409, 'Cette scène a évolué. Recharge le brouillon pour voir la dernière version.');
+    }
+    const {players, effects} = await statusPlan(row, text);
+    return {
+      players, statuses: Object.entries(statusLabels).map(([id,label]) => ({id, label})),
+      effects: effects.map(({playerId, id, active}) => ({playerId, id, active}))
+    };
+  }
+
+  async function review({ action, id, revision, text, effects: edited }, reviewer) {
     await ensureSchema();
     if (!Number.isSafeInteger(revision) || revision < 1) throw problem(400, 'Version du brouillon requise.');
     const conflict = () => problem(409, 'Ce brouillon a changé. Actualise-le avant de continuer.');
@@ -247,7 +372,7 @@ function createStore({
       const [row] = await sql`UPDATE np_mj_drafts SET status = 'archived', memory_plan = NULL, reviewed_by = ${reviewer},
         draft_text = CASE WHEN status = 'ready' THEN COALESCE(${text ?? null}, draft_text) ELSE draft_text END,
         revision = revision + 1, updated_at = now(), error = NULL WHERE id = ${id} AND guild_id = ${guild()}
-        AND revision = ${revision} AND status IN ('ready', 'failed') RETURNING *`;
+        AND revision = ${revision} AND status IN ('ready', 'failed', 'waiting') RETURNING *`;
       if (!row) throw conflict();
       return detail(row);
     }
@@ -281,9 +406,10 @@ function createStore({
 
     // A previous sender can have finished between the first read and our
     // exclusive claim. Recheck against a fresh snapshot before any Discord POST.
-    let entries;
+    let entries, effects = [];
     try {
       await lastPublished(row);
+      ({effects} = await statusPlan(row, row.draft_text, edited));
       entries = await memoriesForPublication(row);
     }
     catch (err) {
@@ -305,12 +431,12 @@ function createStore({
       if (!failed) throw conflict();
       return detail(failed);
     }
-    const final = await memory.confirm(row, sent.id, entries);
+    const final = await memory.confirm(row, sent.id, entries, effects);
     if (!final) throw conflict();
     return detail(final);
   }
 
-  return { enqueue, generate, list, get, review, memories };
+  return { enqueue, generate, list, get, review, previewEffects, memories, dossiers };
 }
 
 module.exports = { ...createStore(), createStore, validJob, signedJob, problem };

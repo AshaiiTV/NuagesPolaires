@@ -70,7 +70,7 @@ test('La mémoire suit chaque personnage après validation du MJ et confirmation
         prompts.push({task, model, ...prompt});
         let proposal;
         if (task === 'analyse_mj') {
-          proposal = {appuis: [{ref: 'S1', fait: name + ' tend les mains.'}]};
+          proposal = { decision: 'intervenir', appuis: [{ref: 'S1', fait: name + ' tend les mains.'}]};
         } else if (task === 'brouillon_mj') {
           proposal = {texte: name + ' reçoit une boussole.'};
         } else if (task === 'souvenirs_mj') {
@@ -103,7 +103,10 @@ test('La mémoire suit chaque personnage après validation du MJ et confirmation
     VALUES ('820000000000000099', ${guildId}, '820000000000000090', 'col', 'admin', 'ready', 'La neige tombe.')`;
   const instance = store.createStore();
   assert.equal((await instance.get('820000000000000099')).text, 'La neige tombe.');
+  await app.sql`ALTER TABLE np_mj_drafts DROP COLUMN scene`;
   assert.equal((await store.createStore().list()).length, 1);
+  const [migrated] = await app.sql`SELECT draft_text, scene FROM np_mj_drafts WHERE id='820000000000000099'`;
+  assert.deepEqual(migrated, {draft_text:'La neige tombe.', scene:{}});
   const mj = await app.cookie('mj');
   const admin = await app.cookie('admin');
   const call = (action, params = {}, cookie = mj) => app.call('mj-panel', {action, ...params}, cookie);

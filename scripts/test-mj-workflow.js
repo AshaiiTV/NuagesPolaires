@@ -56,7 +56,7 @@ test('Le MJ peut comparer une réécriture, sauvegarder, valider ou archiver une
         const task = text.format.name;
         const prompt = JSON.parse(input);
         prompts.push({model, task, input, prompt});
-        if (task === 'analyse_mj') return modelResponse({appuis});
+        if (task === 'analyse_mj') return modelResponse({ decision: 'intervenir', appuis});
         if (task === 'brouillon_mj') return modelResponse({texte: prompt.direction ? 'Un craquement.' : 'La glace gémit.'});
         // A rate limit during extraction must not prevent the MJ's publication.
         if (task === 'souvenirs_mj') return new Response(null, {status: 429});

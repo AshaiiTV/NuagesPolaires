@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { test, before, after, beforeEach } = require('node:test');
 const { createLocalApp } = require('./helpers/local-app');
 const clone = value => JSON.parse(JSON.stringify(value));
-let app, players, events, alice, bob;
+let app, players, events, alice, mj, admin;
 
 before(async () => { app = await createLocalApp(); });
 after(async () => { if (app) await app.close(); });
@@ -30,19 +30,70 @@ beforeEach(async () => {
     { id: 'legacy-hidden', titre: 'Ancien masqué', dateTs: future, published: false, inscrits: [] },
     { id: 'republished', titre: 'Republié', dateTs: future, published: false, hidden: false, inscrits: [] }
   ];
-  await app.seed('accounts', app.accounts);
+  // Exercise the same characters through a player session and through staff
+  // sessions with their own linked characters. The designer stays unlinked.
+  const accounts = clone(app.accounts);
+  accounts.find(account => account.id === 'mj').pid = 'p_alice';
+  accounts.find(account => account.id === 'admin').pid = 'p_bob';
+  await app.seed('accounts', accounts);
   await app.seed('players', players);
   await app.seed('events', events);
-  alice = await app.cookie('alice');
-  bob = await app.cookie('bob');
+  [alice, mj, admin] = await Promise.all(['alice', 'mj', 'admin'].map(id => app.cookie(id)));
 });
 
-async function action(name, fields, cookie = alice, expectedVersion) {
+async function action(name, fields, cookie = mj, expectedVersion) {
   const key = name === 'set_event_participation' ? 'events' : 'players';
   const revision = expectedVersion === undefined ? (await app.read(key)).version : expectedVersion;
   return app.call('db', { action: name, ...fields, expectedVersion: revision }, cookie);
 }
 const consumption = fields => action('consume_own_item', { itemId: 'potion', ...fields });
+
+test('Linked players can inspect their sheet, journal, inventory and notifications but cannot change game data', async () => {
+  const own = players.find(p => p.id === 'p_alice');
+  own.statuts = [{ id: 'blesse', desc: 'Blessé', posedBy: 'MJ Discord', posedAt: 123, source: 'mj' }];
+  own.equipment.helmet = { id: 'helm' };
+  await app.seed('players', players);
+  const before = await app.read('players');
+  const agenda = await app.read('events');
+  const requests = [
+    ['consume_own_item', { itemId: 'potion' }],
+    ['dismiss_notifications', { timestamp: 102 }],
+    ['dismiss_notifications', { all: true }],
+    ['set_event_participation', { eventId: 'open', participating: true }],
+    ['set_event_participation', { eventId: 'past', participating: false }],
+    ['patch_own_player', { patch: { journal: 'Nouvelle entrée' } }],
+    ['patch_own_player', { patch: { avatar: 'assets/avatar.png' } }],
+    ['patch_own_player', { patch: { statuts: [], pvCur: 1, equipment: {} } }],
+    ['set', { key: 'players', value: [{ ...own, statuts: [], equipment: {}, inventory: [] }] }],
+    ['delete', { key: 'players' }]
+  ];
+  for (const [name, fields] of requests) {
+    const response = await action(name, fields, alice);
+    assert.equal(response.status, 403, name);
+    assert.equal(response.data.code, 'PLAYER_READ_ONLY');
+    assert.equal((await app.call('db', { action: name, ...fields, role: 'admin' }, alice)).status, 403);
+  }
+  const sheet = await app.call('db', { action: 'get', key: 'players', journalAccount: 'alice' }, alice);
+  assert.equal(sheet.status, 200);
+  assert.deepEqual(sheet.data.value, [own]);
+  const statuses = await app.call('db', { action: 'player_status' }, alice);
+  assert.deepEqual(statuses.data, { ok: true, playerId: own.id, statuts: own.statuts, version: before.version });
+  assert.deepEqual(await app.read('players'), before);
+  assert.deepEqual(await app.read('events'), agenda);
+});
+
+test('Removing staff rights takes effect for the existing session immediately', async () => {
+  const { value: accounts } = await app.read('accounts');
+  accounts.find(account => account.id === 'mj').role = 'joueur';
+  await app.seed('accounts', accounts);
+  assert.equal((await consumption()).status, 403);
+  assert.equal((await action('dismiss_notifications', { all: true })).status, 403);
+  assert.equal((await action('set_event_participation', { eventId: 'open', participating: true })).status, 403);
+  const read = await app.call('db', { action: 'get', key: 'players' }, mj);
+  assert.deepEqual(read.data.value.map(p => p.id), ['p_alice']);
+  assert.deepEqual((await app.read('players')).value, players);
+  assert.deepEqual((await app.read('events')).value, events);
+});
 
 test('Item consumption persists one item, escapes history markup and preserves all other records and stats', async () => {
   const owner = players.find(player => player.id === 'p_alice');
@@ -52,8 +103,7 @@ test('Item consumption persists one item, escapes history markup and preserves a
   const result = await consumption({ note: ' Test <svg onload="alert(2)"> & fin ' });
   assert.equal(result.status, 200);
   assert.equal(result.data.key, 'players');
-  assert.equal(result.data.value.length, 1);
-  assert.equal(result.data.value[0].id, 'p_alice');
+  assert.equal(result.data.value.find(p => p.id === owner.id).inventory[0].qty, 1);
   const stored = await app.read('players');
   const after = stored.value.find(player => player.id === owner.id);
   assert.equal(stored.version, result.data.version);
@@ -70,20 +120,20 @@ test('Item consumption persists one item, escapes history markup and preserves a
   assert.deepEqual(stored.value.filter(player => player.id !== owner.id), players.filter(player => player.id !== owner.id));
   const reloaded = await app.call('db', { action: 'get', key: 'players' }, alice);
   assert.deepEqual(reloaded.data.value, [after]);
-  assert.equal(JSON.stringify(result.data).includes('Journal bob'), false);
+  assert.equal(JSON.stringify(reloaded.data).includes('Journal bob'), false);
 });
 
-test('Player actions require authentication, a linked existing character and a revision', async () => {
+test('Staff actions require authentication, a linked existing character and a revision', async () => {
   for (const [name, fields] of [
     ['consume_own_item', { itemId: 'potion' }],
     ['dismiss_notifications', { timestamp: 102 }],
     ['set_event_participation', { eventId: 'open', participating: true }]
   ]) {
     assert.equal((await app.call('db', { action: name, ...fields })).status, 401);
-    assert.equal((await action(name, fields, await app.cookie('mj'))).status, 403);
-    assert.equal((await app.call('db', { action: name, ...fields }, alice)).status, 428);
-    assert.equal((await action(name, fields, alice, 'bad')).status, 428);
-    assert.equal((await action(name, fields, alice, null)).status, 409);
+    assert.equal((await action(name, fields, await app.cookie('designer'))).status, 403);
+    assert.equal((await app.call('db', { action: name, ...fields }, mj)).status, 428);
+    assert.equal((await action(name, fields, mj, 'bad')).status, 428);
+    assert.equal((await action(name, fields, mj, null)).status, 409);
   }
   await app.seed('players', players.filter(player => player.id !== 'p_alice'));
   assert.equal((await consumption()).status, 404);
@@ -107,20 +157,19 @@ test('Invalid consumption and identity/stat payloads cannot change any player', 
 
 test('Concurrent consumptions cannot use the same inventory revision twice', async () => {
   const original = await app.read('players');
-  const responses = await Promise.all([1, 2].map(() => action('consume_own_item', { itemId: 'potion' }, alice, original.version)));
+  const responses = await Promise.all([1, 2].map(() => action('consume_own_item', { itemId: 'potion' }, mj, original.version)));
   assert.deepEqual(responses.map(response => response.status).sort(), [200, 409]);
   assert.equal(responses.find(response => response.status === 409).data.code, 'VERSION_CONFLICT');
   const owner = (await app.read('players')).value.find(player => player.id === 'p_alice');
   assert.equal(owner.inventory[0].qty, 1);
   assert.equal(owner.history.length, 4);
-  assert.equal((await action('consume_own_item', { itemId: 'potion' }, alice, original.version)).status, 409);
+  assert.equal((await action('consume_own_item', { itemId: 'potion' }, mj, original.version)).status, 409);
 });
 
 test('Notification dismissal merges relevant masks and leaves history and other characters intact', async () => {
   const first = await action('dismiss_notifications', { timestamp: 102 });
   assert.equal(first.status, 200);
-  assert.equal(first.data.value.length, 1);
-  assert.deepEqual(first.data.value[0].notifDeleted, [101, 102]);
+  assert.deepEqual(first.data.value.find(p => p.id === 'p_alice').notifDeleted, [101, 102]);
   const expected = clone(players);
   expected.find(player => player.id === 'p_alice').notifDeleted = [101, 102];
   assert.deepEqual((await app.read('players')).value, expected);
@@ -144,7 +193,7 @@ test('Invalid or stale notification commands cannot hide unknown, other-player o
   const newer = clone(players);
   newer.find(player => player.id === 'p_alice').history.push({ ts: 104, text: 'Nouvelle notification' });
   await app.seed('players', newer);
-  assert.equal((await action('dismiss_notifications', { all: true }, alice, original.version)).status, 409);
+  assert.equal((await action('dismiss_notifications', { all: true }, mj, original.version)).status, 409);
   assert.deepEqual((await app.read('players')).value, newer);
 });
 
@@ -157,9 +206,12 @@ test('Participation uses the linked character name and preserves all event attri
   const stored = await app.read('events');
   assert.deepEqual(stored.value, expected);
   assert.equal(stored.version, result.data.version);
-  assert.equal(result.data.value.some(event => event.id === 'hidden' || event.id === 'legacy-hidden'), false);
-  assert.equal(result.data.value[0].adminNotes, undefined);
-  assert.deepEqual(result.data.value[0].nested, { label: 'Visible' });
+  assert.deepEqual(result.data.value, expected);
+  const visible = (await app.call('db', { action: 'get', key: 'events' }, alice)).data.value;
+  assert.equal(visible.some(event => event.id === 'hidden' || event.id === 'legacy-hidden'), false);
+  assert.equal(visible[0].adminNotes, undefined);
+  assert.deepEqual(visible[0].nested, { label: 'Visible' });
+  assert.deepEqual(visible[0].inscrits, expected[0].inscrits);
   assert.equal(JSON.stringify(result.data).includes('Journal bob'), false);
   assert.deepEqual((await app.read('players')).value, players);
   const repeated = await action('set_event_participation', { eventId: 'open', participating: true });
@@ -188,7 +240,7 @@ test('Event restrictions reject hidden, past, undated, full and malformed partic
   assert.deepEqual(await app.read('events'), original);
 });
 
-test('Players can leave hidden and past events without disturbing anyone else', async () => {
+test('Linked staff can leave hidden and past events without disturbing anyone else', async () => {
   for (const eventId of ['hidden', 'past']) {
     assert.equal((await action('set_event_participation', { eventId, participating: false })).status, 200);
   }
@@ -203,7 +255,7 @@ test('Homonymous characters cannot register or remove each other from legacy par
   events[0] = { ...events[0], max: 3, inscrits: ['Personnage Alice', 'Autre participant'] };
   await app.seed('events', events);
   const original = await app.read('events');
-  for (const cookie of [alice, bob]) {
+  for (const cookie of [mj, admin]) {
     for (const participating of [true, false]) {
       const result = await action('set_event_participation', { eventId: 'open', participating }, cookie);
       assert.equal(result.status, 409);
@@ -241,12 +293,12 @@ test('Legacy event dates and canonical publication overrides remain usable', asy
 test('Two concurrent registrations cannot overbook the last place, and stale retries preserve the winner', async () => {
   await app.seed('events', [{ ...events[0], max: 1, inscrits: [] }]);
   const version = (await app.read('events')).version;
-  const responses = await Promise.all([alice, bob].map(cookie => action('set_event_participation', { eventId: 'open', participating: true }, cookie, version)));
+  const responses = await Promise.all([mj, admin].map(cookie => action('set_event_participation', { eventId: 'open', participating: true }, cookie, version)));
   assert.deepEqual(responses.map(response => response.status).sort(), [200, 409]);
   const winnerIndex = responses.findIndex(response => response.status === 200);
   const stored = await app.read('events');
   assert.deepEqual(stored.value[0].inscrits, [winnerIndex === 0 ? 'Personnage Alice' : 'Bob']);
-  const loser = winnerIndex === 0 ? bob : alice;
+  const loser = winnerIndex === 0 ? admin : mj;
   const retry = await action('set_event_participation', { eventId: 'open', participating: true }, loser);
   assert.equal(retry.status, 409);
   assert.equal(retry.data.code, 'EVENT_FULL');
@@ -279,9 +331,11 @@ test('Dedicated actions do not open generic player/event writes or accept revoke
     assert.equal((await app.call('db', { action: 'set', key, value: [], expectedVersion: original.version }, alice)).status, 403);
     assert.deepEqual(await app.read(key), original);
   }
-  const accounts = clone(app.accounts);
+  const { value: accounts } = await app.read('accounts');
+  accounts.find(account => account.id === 'mj').sessionVersion++;
   accounts.find(account => account.id === 'alice').sessionVersion++;
   await app.seed('accounts', accounts);
+  assert.equal((await action('consume_own_item', { itemId: 'potion' }, alice)).status, 401);
   assert.equal((await consumption()).status, 401);
   assert.equal((await action('dismiss_notifications', { all: true })).status, 401);
   assert.equal((await action('set_event_participation', { eventId: 'open', participating: true })).status, 401);

@@ -43,7 +43,7 @@ const clone = value => JSON.parse(JSON.stringify(value));
       for (const cookie of [alice, admin]) {
         for (const action of ['rpg_get_character', 'rpg_save_character']) {
           const response = await app.call('db', { action, character, expectedVersion: null }, cookie);
-          assert.equal(response.status, 400);
+          assert.equal(response.status, cookie === alice ? 403 : 400);
         }
         assert.equal((await set(key, [character], cookie, null)).status, 403);
       }
@@ -108,21 +108,36 @@ const clone = value => JSON.parse(JSON.stringify(value));
       assert.deepEqual(await app.read('accounts'), accounts);
     });
 
-    await check('Player patch changes only own journal/avatar and preserves every other stored field', async () => {
+    await check('Denied player writes stay visible in the staff audit without storing the submitted game data', async () => {
+      const before = await app.read('players');
+      assert.equal((await set('players', [{ journal: 'Unsubmitted draft' }], alice)).status, 403);
+      assert.equal((await app.call('db', { action: 'delete', key: 'players', expectedVersion: before.version }, alice)).status, 403);
+      assert.equal((await app.call('db', { action: 'get_audit_log' }, alice)).status, 403);
+      const audit = await app.call('db', { action: 'get_audit_log' }, admin);
+      const entries = audit.data.logs.filter(row => row.actorId === 'alice' && row.details.key === 'players');
+      assert.deepEqual(entries.map(row => row.action).sort(), ['db_delete_denied', 'db_set_denied']);
+      assert.doesNotMatch(JSON.stringify(entries), /Unsubmitted draft/);
+      assert.deepEqual(await app.read('players'), before);
+    });
+
+    await check('Only authorized staff can patch their own journal/avatar and other fields stay intact', async () => {
       const before = (await app.read('players')).value;
       // Include a legacy record without normalized fields to detect unrelated rewrites.
       before.push({ id: 'legacy', name: 'Legacy', opaque: { kept: true } });
       await app.seed('players', before);
       const version = (await app.read('players')).version;
-      const response = await app.call('db', { action: 'patch_own_player', expectedVersion: version, patch: { journal: 'Nouvelle note', avatar: 'https://example.com/avatar.png' } }, alice);
+      const request = { action: 'patch_own_player', expectedVersion: version, patch: { journal: 'Nouvelle note', avatar: 'https://example.com/avatar.png' } };
+      assert.equal((await app.call('db', request, alice)).status, 403);
+      assert.deepEqual((await app.read('players')).value, before);
+      const response = await app.call('db', request, admin);
       assert.equal(response.status, 200);
       assert.equal(response.data.value.length, 1);
-      assert.equal(response.data.value[0].id, 'p_alice');
+      assert.equal(response.data.value[0].id, 'p_admin');
       const expected = clone(before);
-      Object.assign(expected.find(player => player.id === 'p_alice'), { journal: 'Nouvelle note', avatar: 'https://example.com/avatar.png' });
+      Object.assign(expected.find(player => player.id === 'p_admin'), request.patch);
       assert.deepEqual((await app.read('players')).value, expected);
       assert.equal(response.data.version, (await app.read('players')).version);
-      assert.equal((await app.call('db', { action: 'patch_own_player', expectedVersion: response.data.version, patch: { level: 99 } }, alice)).status, 400);
+      assert.equal((await app.call('db', { action: 'patch_own_player', expectedVersion: response.data.version, patch: { level: 99 } }, admin)).status, 400);
       assert.equal((await set('players', expected, alice)).status, 403);
       await app.seed('players', app.players);
     });
@@ -134,14 +149,18 @@ const clone = value => JSON.parse(JSON.stringify(value));
         expectedVersion: before.version, patch: { journal: 'Rendez-vous au col.' }
       };
       const bob = await app.cookie('bob');
+      assert.equal((await app.call('db', payload, alice)).status, 403);
       assert.equal((await app.call('db', payload, bob)).status, 403);
+      assert.equal((await app.call('db', payload, admin)).status, 403);
       assert.equal((await app.call('db', {action:'get', key:'players', journalAccount:'alice'}, bob)).status, 403);
       assert.equal((await app.call('db', {...payload, journalPid:'p_bob'}, alice)).status, 403);
       assert.equal((await app.call('db', {...payload, journalAccount:'mj'}, mj)).status, 403);
       assert.deepEqual(await app.read('players'), before);
       const staffSave = { ...payload, journalAccount: 'admin' };
       assert.equal((await app.call('db', staffSave, admin)).status, 200);
-      assert.equal((await app.call('db', payload, alice)).status, 409);
+      assert.equal((await app.call('db', payload, alice)).status, 403);
+      assert.equal((await app.call('db', staffSave, admin)).status, 409);
+      assert.equal((await get('players', alice)).data.value[0].journal, payload.patch.journal);
       const expected = clone(before.value);
       expected.find(p => p.id === 'p_alice').journal = payload.patch.journal;
       assert.deepEqual((await app.read('players')).value, expected);
@@ -151,7 +170,7 @@ const clone = value => JSON.parse(JSON.stringify(value));
     await check('Malicious avatar URLs are rejected before text sanitization can disguise them', async () => {
       const before = await app.read('players');
       for (const avatar of ['x" onerror="alert(1)', 'javascript:alert(1)', 'data:image/svg+xml;base64,PHN2Zz4=', '//evil.example/x', '\\evil.example/x']) {
-        const patch = await app.call('db', { action: 'patch_own_player', expectedVersion: before.version, patch: { avatar } }, alice);
+        const patch = await app.call('db', { action: 'patch_own_player', expectedVersion: before.version, patch: { avatar } }, admin);
         assert.equal(patch.status, 400, avatar);
         const next = clone(before.value); next[0].avatar = avatar;
         assert.equal((await set('players', next, admin, before.version)).status, 400, avatar);
@@ -194,7 +213,7 @@ const clone = value => JSON.parse(JSON.stringify(value));
       assert.deepEqual(creates.map(result => result.status).sort(), [200, 409]);
     });
 
-    await check('Detailed archives round-trip intact and archive ownership handles all three prefixes', async () => {
+    await check('Archive ownership grants read-only access for all three prefixes, account aliases and character names', async () => {
       for (const key of ['combat_arc_rec_Alice__missing', 'combat_arc_idx_missing', 'combat_arc_missing']) {
         const missing = await get(key, admin);
         assert.equal(missing.status, 200);
@@ -204,14 +223,25 @@ const clone = value => JSON.parse(JSON.stringify(value));
       const players = (await app.read('players')).value;
       players.find(player => player.id === 'p_alice').name = 'Alice Character';
       await app.seed('players', players);
-      for (const owner of ['Alice', 'Alice Character']) {
-        const detailKey = 'combat_arc_rec_' + owner + '__record';
-        const archive = { id: 'record', phase: 'idle', log: ['Tour 1', 'Tour 2'], fighters: [{ id: 'wolf', pvCur: 0, type: 'beast' }] };
-        assert.equal((await set(detailKey, archive, alice, null)).status, 200);
-        assert.deepEqual((await get(detailKey, alice)).data.value, archive);
-        assert.equal((await get(detailKey, await app.cookie('bob'))).status, 401);
-        assert.equal((await set('combat_arc_idx_' + owner, [{ id: 'record' }], alice, null)).status, 200);
-        assert.equal((await set('combat_arc_' + owner, [archive], alice, null)).status, 200);
+      const bob = await app.cookie('bob');
+      const archive = { id: 'record', phase: 'idle', log: ['Tour 1', 'Tour 2'], fighters: [{ id: 'wolf', pvCur: 0, type: 'beast' }] };
+      for (const owner of ['alice', 'Alice', 'Alice Character']) {
+        for (const [key, value] of [
+          ['combat_arc_rec_' + owner + '__record', archive],
+          ['combat_arc_idx_' + owner, [{ id: 'record' }]],
+          ['combat_arc_' + owner, [archive]]
+        ]) {
+          assert.equal((await set(key, value, alice, null)).status, 403);
+          assert.equal((await app.read(key)).version, null);
+          const created = await set(key, value, mj, null);
+          assert.equal(created.status, 200);
+          const expectedVersion = created.data.version;
+          assert.equal((await set(key, [], alice, expectedVersion)).status, 403);
+          assert.equal((await app.call('db', { action: 'delete', key, expectedVersion }, alice)).status, 403);
+          assert.deepEqual((await get(key, alice)).data, { key, value, version: expectedVersion });
+          assert.equal((await get(key, bob)).status, 401);
+          assert.equal((await app.call('db', { action: 'delete', key, expectedVersion }, mj)).status, 200);
+        }
       }
       const key = 'combat_arc_idx_Admin';
       const many = Array.from({ length: 5001 }, (_, i) => ({ id: String(5001 - i) }));

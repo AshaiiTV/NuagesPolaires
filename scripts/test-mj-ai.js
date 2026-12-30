@@ -15,7 +15,7 @@ const input = {
   ],
   instruction: 'Fais intervenir Chêne.', previous: 'La veille, le pont a gelé.',
 };
-const draft = { texte: 'La glace gémit sous leurs pas.', appuis: [{ ref: 'S1', fait: 'La glace se fend.' }] };
+const draft = { decision: 'intervenir', texte: 'La glace gémit sous leurs pas.', appuis: [{ ref: 'S1', fait: 'La glace se fend.' }] };
 function completed(data) {
   return { ok: true, json: async () => ({ status: 'completed', output: [
     { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: JSON.stringify(data) }] },
@@ -37,9 +37,9 @@ test('Luna relève les faits privés puis Terra écrit à partir des sources, sa
     assert.deepEqual(material.sources.map(s => s.nom), ['Élise', 'Chêne', 'Élise', 'Dernière réponse validée du MJ']);
     assert.match(material.sources[2].contenu, /Mizu.*Niveau : 2.*12\/20.*Capuche/);
     if (request.model === 'gpt-6-luna') {
-      assert.deepEqual(request.text.format.schema.required, ['appuis']);
+      assert.deepEqual(request.text.format.schema.required, ['decision', 'appuis']);
       assert.doesNotMatch(request.instructions, /La plume du Veilleur/);
-      return completed({ appuis: draft.appuis, texte: 'Texte à ignorer.' });
+      return completed({ decision: 'intervenir', appuis: draft.appuis, texte: 'Texte à ignorer.' });
     }
     assert.deepEqual(request.text.format.schema.required, ['texte']);
     assert.deepEqual(material.analyse, draft.appuis);
@@ -79,7 +79,7 @@ test('Luna extrait les souvenirs des seuls participants à partir du texte corri
   const options = { env, fetchImpl: async (_, opts) => {
     const request = JSON.parse(opts.body);
     prompts.push(request);
-    if (request.text.format.name === 'analyse_mj') return completed({ appuis: draft.appuis });
+    if (request.text.format.name === 'analyse_mj') return completed({ decision: 'intervenir', appuis: draft.appuis });
     if (request.text.format.name === 'brouillon_mj') return completed({ texte: draft.texte });
     return completed({ souvenirs: [
       null, { ...corde, personnage: 'S5' }, { ...corde, personnage: 'S4' }, { ...corde, personnage: 'S1' },
@@ -131,7 +131,7 @@ test('aucune mémoire ni demande de souvenirs en cas de simple mention ou d’id
   const result = await generateDraft({ ...input, messages, characterNames: ['Élise'], readMemories: assert.fail },
     { env, fetchImpl: async (_, opts) => {
       const request = JSON.parse(opts.body);
-      assert.deepEqual(request.text.format.schema.required, request.model === 'gpt-6-luna' ? ['appuis'] : ['texte']);
+      assert.deepEqual(request.text.format.schema.required, request.model === 'gpt-6-luna' ? ['decision', 'appuis'] : ['texte']);
       assert.doesNotMatch(request.instructions, /souvenir privé/);
       return completed({ ...draft, souvenirs: [
         { personnage: 'S7', source: 'mj', fait: 'Invention', citation: draft.texte },
@@ -260,7 +260,7 @@ test('une analyse sans source valide est arrêtée avant toute demande de narrat
   const calls = [];
   await assert.rejects(generateDraft(input, { env, fetchImpl: async (_, opts) => {
     calls.push(JSON.parse(opts.body).model);
-    return completed({ appuis: [{ ref: 'S900', fait: 'La glace casse.' }] });
+    return completed({ decision: 'intervenir', appuis: [{ ref: 'S900', fait: 'La glace casse.' }] });
   } }), /incomplète/);
   assert.deepEqual(calls, ['gpt-6-luna']);
 });
@@ -324,7 +324,7 @@ test('les noms courts uniques et les alias identifient les fiches sans exposer d
     assert.match(evidence[2].nom, /^Joueur \d+$/);
     assert.match(evidence[4].nom, /^Joueur \d+$/);
     assert.match(evidence[5].contenu, /EP : 2\/10.*EM : 4\/8/);
-    return completed({ texte: draft.texte, appuis: [{ ref: 'S6', fait: 'Il lui reste deux EP.' }] });
+    return completed({ decision: 'intervenir', texte: draft.texte, appuis: [{ ref: 'S6', fait: 'Il lui reste deux EP.' }] });
   } });
   assert.deepEqual(result.sources.map(s => s.id), ['m1','m2','m3','m4','m5','f1','f2']);
   assert.deepEqual(result.sources.filter(s => s.reason).map(s => s.id), ['f1']);

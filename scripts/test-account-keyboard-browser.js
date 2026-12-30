@@ -25,7 +25,7 @@ const { createLocalApp } = require('./helpers/local-app');
       return page;
     }
 
-    const page = await accountPage('alice');
+    let page = await accountPage('alice');
     const card = id => page.locator('[data-theme-preview="' + id + '"]');
     const previews = page.locator('#profil [data-theme-preview]');
     await previews.first().waitFor();
@@ -62,6 +62,14 @@ const { createLocalApp } = require('./helpers/local-app');
     }
     assert.equal(app.requests.filter(request => request.action === 'self_set_theme').length, savesBeforeLocked);
 
+    assert.equal(await page.locator('#profil [onclick*="openAvatarCrop"]').count(), 0);
+    await page.evaluate(() => openAvatarCrop());
+    assert.equal(await page.locator('#m-avatar-crop.open').count(), 0);
+    await page.context().close();
+
+    // The linked administrator can still edit the character portrait.
+    const staff = await accountPage('admin');
+    page = staff;
     const opener = page.getByRole('button', { name: 'Importer ou recadrer l’avatar', exact: true });
     await opener.focus();
     await page.keyboard.press('Enter');
@@ -98,7 +106,6 @@ const { createLocalApp } = require('./helpers/local-app');
     assert.equal(await page.evaluate(() => _currentTheme), 'dark');
     await page.evaluate(() => closeModal('m-editpass'));
 
-    const staff = await accountPage('admin');
     await staff.evaluate(() => {
       window.__keyboardCombatCalls = { pass: 0, next: 0, undo: 0 };
       combatPassTurn = () => { __keyboardCombatCalls.pass++; };

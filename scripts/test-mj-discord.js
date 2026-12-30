@@ -113,6 +113,64 @@ test('un échec de mise en file est signalé dans la réponse privée', async t 
   assert.match(message, /n’a pas confirmé/);
 });
 
+test('la sélection privée reste séparée de la consigne et de l’accusé de réception', async t => {
+  const notifications = [];
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    notifications.push(JSON.parse(init.body));
+    return Response.json({});
+  });
+  const group = 'Iris, <@' + playerId + '>';
+  for (const withInstruction of [true, false]) {
+    const scene = command();
+    if (!withInstruction) scene.data.options = [];
+    scene.data.options.unshift({ name:'groupe', type:3, value:'  ' + group + '  ' });
+    let task, saved;
+    const response = await handle(request(scene), {waitUntil(p) { task = p; }}, async job => { saved = job; });
+    assert.deepEqual(await response.json(), {type:5, data:{flags:64}});
+    await task;
+    assert.equal(saved.group, group);
+    assert.equal(saved.instruction, withInstruction ? 'Le givre fond.' : '');
+  }
+  assert.equal(notifications.length, 2);
+  assert.doesNotMatch(JSON.stringify(notifications), new RegExp('Iris|givre|' + playerId));
+});
+
+test('un groupe vide, mal formé ou dupliqué ne lance jamais une demande pour tout le salon', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', assert.fail);
+  for (const extra of [
+    {value:''}, {value:'   '}, {value:null}, {value:123}, {value:'Iris,,Chêne'},
+    {value:'Iris,\nChêne'}, {value:'a'.repeat(501)}, {type:6,value:playerId}, {}, 'duplicate'
+  ]) {
+    const scene = command();
+    const option = {name:'groupe', type:3};
+    if (extra === 'duplicate') scene.data.options.push({...option,value:'Iris'}, {...option,value:'Chêne'});
+    else scene.data.options.push({...option, ...extra});
+    const result = await handle(request(scene), {waitUntil:assert.fail}, assert.fail);
+    const body = await result.json();
+    assert.equal(body.type, 4);
+    assert.equal(body.data.flags, 64);
+    assert.doesNotMatch(body.data.content, /Iris|Chêne/);
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('un membre introuvable produit une consigne privée sans faux lien ni donnée du joueur', async t => {
+  const scene = command();
+  scene.data.options.push({name:'groupe',type:3,value:'Iris'});
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({}));
+  let work;
+  const response = await handle(request(scene), {waitUntil(p){ work=p; }}, async () => {
+    throw Object.assign(new Error('Iris est ambiguë.'), {panelStatus:400});
+  });
+  assert.deepEqual(await response.json(), {type:5,data:{flags:64}});
+  await work;
+  assert.equal(fetch.mock.callCount(),1);
+  const body = JSON.parse(fetch.mock.calls[0].arguments[1].body);
+  assert.match(body.content,/noms complets/);
+  assert.doesNotMatch(body.content,/Iris|https|brouillon/);
+  assert.deepEqual(body.allowed_mentions,{parse:[]});
+});
+
 function channel() { return Response.json({ id: channelId, guild_id: guildId }); }
 function sceneMessage(id, extras) {
   return { id: String(BigInt(draftId) + BigInt(id)), channel_id: channelId, type: 0,
@@ -159,6 +217,93 @@ test('des robots très actifs ne masquent pas le dernier tour de RP et la lectur
   const next = await readScene({guildId, channelId, before:draftId, after:sceneMessage(-42).id});
   assert.deepEqual(next, []);
   assert.deepEqual(cursors, [draftId]);
+});
+
+test('la lecture du groupe traverse les pages des autres sans résoudre leurs pseudos ou signaler leur contenu vide', async t => {
+  const cursors = [], members = [];
+  const outsider = { id:appId, username:'Hors groupe' };
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url.endsWith('/channels/' + channelId)) return channel();
+    if (url.includes('/members/')) {
+      members.push(url.split('/').pop());
+      return Response.json({ user:{id:playerId}, nick:'Iris' });
+    }
+    const offset = cursors.length * 50;
+    cursors.push(new URL(url).searchParams.get('before'));
+    return Response.json(Array.from({length:50}, (_, i) => {
+      const n = -offset - i - 1;
+      if (n === -103) return sceneMessage(n, {content:'Elle ouvre la porte.'});
+      return sceneMessage(n, {author:outsider,content:i === 0 ? '' : 'Autre scène.'});
+    }));
+  });
+  const args = {guildId, channelId, before:draftId};
+  assert.deepEqual(await readScene({...args,latestAuthorOnly:true}), [{authorId:appId}]);
+  assert.equal(cursors.length, 1);
+  assert.deepEqual(members, []);
+  cursors.length = 0;
+  const scene = await readScene({...args, allowAuthor:id => id === playerId});
+  assert.deepEqual(cursors,[draftId,sceneMessage(-50).id,sceneMessage(-100).id]);
+  assert.deepEqual(members,[playerId]);
+  assert.deepEqual(scene,[{
+    id:sceneMessage(-103).id, author:'Iris', authorAliases:['Joueur'], authorId:playerId, content:'Elle ouvre la porte.'
+  }]);
+  cursors.length = 0;
+  assert.deepEqual(await readScene({...args,allowAuthor:() => false}),[]);
+  assert.equal(cursors.length, 3);
+  assert.deepEqual(members,[playerId]);
+});
+
+test('réponses et mentions explicites ne reprennent ni citation externe, ni notification implicite, ni aparté', async t => {
+  const other = '423456789012345679';
+  const target = sceneMessage(-20).id;
+  const reference = {channel_id:channelId, guild_id:guildId, message_id:target};
+  const payload = {
+    type:19, member:{}, message_reference:reference, mentions:[{id:appId}],
+    referenced_message:{id:target, content:'Citation privée.', author:{id:appId}}
+  };
+  const text = 'Je me tourne vers <@' + other + '> et lui tends la main, <@!' + other + '>.';
+  const calls = t.mock.method(globalThis, 'fetch', async url => {
+    if (url.endsWith('/channels/' + channelId)) return channel();
+    assert.ok(url.includes('/messages?limit=50'));
+    return Response.json([
+      sceneMessage(-1,{...payload,content:text + ' (( <@' + appId + '> )) // <@' + playerId + '>'}),
+      sceneMessage(-2,{...payload,content:'Je recule.'}),
+      sceneMessage(-3,{member:{},content:'Je désigne <@' + appId + '>.'})
+    ]);
+  });
+  const args = {guildId,channelId,before:draftId};
+  const all = await readScene(args);
+  assert.deepEqual(all[0].mentionIds,[appId]);
+  assert.deepEqual(all[1],{id:sceneMessage(-2).id,author:'Joueur',authorId:playerId,content:'Je recule.',replyTo:target});
+  assert.deepEqual(all[2].mentionIds,[other]);
+  assert.equal(all[2].content,text);
+  assert.equal(all[2].replyTo,target);
+  const selected = await readScene({...args,allowAuthor:id => id !== appId});
+  assert.equal(selected[0].content,'Je désigne [joueur].');
+  assert.equal(Object.hasOwn(selected[0],'mentionIds'),false);
+  assert.doesNotMatch(JSON.stringify(selected),new RegExp('Citation privée|' + appId));
+  assert.equal(calls.mock.callCount(),4);
+});
+
+test('seules les réponses natives visant un message antérieur du même salon gardent leur référence', async t => {
+  const valid = {channel_id:channelId, message_id:sceneMessage(-20).id};
+  const invalid = [
+    {type:0}, {message_reference:undefined}, {message_reference:{message_id:valid.message_id}},
+    ...[{channel_id:appId},{guild_id:otherGuild},{type:1},{message_id:'abc'},{message_id:draftId}]
+      .map(extra => ({message_reference:{...valid,...extra}}))
+  ];
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url.endsWith('/channels/' + channelId)) return channel();
+    return Response.json([
+      sceneMessage(-10,{type:19,member:{},message_reference:valid}),
+      sceneMessage(-11,{guild_id:otherGuild}),
+      ...invalid.map((extra,i)=>sceneMessage(-1-i,{member:{},type:19,message_reference:valid,...extra}))
+    ]);
+  });
+  const entries = await readScene({guildId,channelId,before:draftId});
+  assert.equal(entries.length,invalid.length+1);
+  assert.equal(entries[0].replyTo,valid.message_id);
+  assert.ok(entries.slice(1).every(row => !Object.hasOwn(row,'replyTo')));
 });
 
 test('les pseudos absents de l’historique sont résolus une fois pour chaque auteur du RP seulement', async t => {
@@ -267,6 +412,13 @@ test('le script enregistre uniquement la commande /mj du serveur avec le droit a
     assert.equal(body.name, 'mj');
     assert.equal(body.default_member_permissions, '8');
     assert.equal(body.options[0].name, 'consigne');
+    assert.deepEqual(body.options.map(o=>o.name), ['consigne','groupe']);
+    const group = body.options[1];
+    assert.equal(group.type,3);
+    assert.equal(group.min_length,1);
+    assert.equal(group.max_length,500);
+    assert.equal(group.required,false);
+    assert.ok(group.description.length <= 100);
     return Response.json({ id: draftId });
   });
   await registerGuildCommand();

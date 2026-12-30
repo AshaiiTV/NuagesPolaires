@@ -4,6 +4,27 @@ const { companion } = require('./db');
 const store = require('./_shared/mj-store');
 const { aiConfigured, modelLabels, rewriteDraft } = require('./_shared/mj-ai');
 const { isSnowflake, registerGuildCommand } = require('./_shared/mj-discord');
+const { inspectChannel } = require('./_shared/mj-collector');
+
+async function dossier(body, role) {
+  const { action, enabled, channelId } = body;
+  if ((action === 'dossier_watch' || action === 'dossier_link') && role !== 'admin') {
+    throw store.problem(403, 'Seul un administrateur peut gérer les salons et les liaisons.');
+  }
+  const guildId = process.env.DISCORD_GUILD_ID;
+  const configured = Boolean(isSnowflake(guildId) && process.env.DISCORD_BOT_TOKEN?.trim());
+  if (action === 'dossier_watch' && enabled === true) {
+    if (!isSnowflake(channelId)) throw store.problem(400, 'Identifiant de salon invalide.');
+    if (!configured) throw store.problem(503, 'Configure le serveur et le bot Discord avant de suivre un salon.');
+    // The browser cannot choose a starting point or override the channel name.
+    try {
+      body = { ...body, ...await inspectChannel({ guildId, channelId }) };
+    } catch (error) {
+      throw store.problem(502, error.panelMessage || 'Impossible de vérifier le salon Discord.');
+    }
+  }
+  return { ok: true, configured, ai: aiConfigured(), ...await store.dossiers.manage(body, role) };
+}
 
 function configurationFor(role) {
   const env = process.env;
@@ -44,7 +65,7 @@ async function suggestRewrite(body) {
 }
 
 exports.handler = async event => {
-  const headers = companion.getCorsHeaders(event);
+  const headers = { ...companion.getCorsHeaders(event), 'Cache-Control': 'no-store' };
   const reply = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
   if (event.httpMethod !== 'POST') return reply(405, { ok: false, error: 'Méthode non autorisée.' });
   if (!process.env.NP_SITE_URL || !companion.isTrustedOrigin(event)) return reply(403, { ok: false, error: 'Origine non autorisée.' });
@@ -68,10 +89,14 @@ exports.handler = async event => {
       const configuration = configurationFor(caller.role);
       return reply(200, { ok: true, configuration, drafts: await store.list() });
     }
+    if (['dossier', 'dossier_add', 'dossier_edit', 'dossier_delete', 'dossier_link', 'dossier_watch'].includes(body.action)) {
+      return reply(200, await dossier(body, caller.role));
+    }
     if (['memories', 'edit_memory', 'pin_memory', 'forget_memory'].includes(body.action)) {
       return reply(200, { ok: true, ...await store.memories(body) });
     }
     if (typeof body.id !== 'string' || !/^\d{17,20}$/.test(body.id)) throw store.problem(400, 'Identifiant de brouillon invalide.');
+    if (body.action === 'preview_effects') return reply(200, { ok: true, ...await store.previewEffects(body) });
     if (body.action === 'rewrite') {
       const { text } = await suggestRewrite(body);
       return reply(200, { ok: true, text });

@@ -39,6 +39,7 @@ html[data-np-design="polar"] #s-app .np-agenda-date > strong { font:500 48px/1.0
 html[data-np-design="polar"] #s-app .np-agenda-month { font:400 12px/1.6 var(--fb);color:var(--dim);margin-bottom:12px;text-align:center; }
 html[data-np-design="polar"] #s-app .np-agenda-date > time { display:block;width:calc(100% + 10px);border-top:1px solid var(--border);padding:8px 4px;text-align:center;font:500 13px/1.5 var(--fb);font-variant-numeric:tabular-nums;color:var(--text); }
 html[data-np-design="polar"] #s-app .np-agenda-content { min-width:0; }
+html[data-np-design="polar"] #s-app .np-agenda-content:last-child { grid-column:2/-1; }
 html[data-np-design="polar"] #s-app .np-agenda-meta { display:flex;flex-wrap:wrap;align-items:center;gap:9px 14px;margin-bottom:12px; }
 html[data-np-design="polar"] #s-app .np-agenda-type { font:500 13px/1.6 var(--fb);color:var(--dim); }
 html[data-np-design="polar"] #s-app .np-agenda-type > span { margin-right:3px; }

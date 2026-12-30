@@ -168,6 +168,7 @@ const { createLocalApp } = require('./helpers/local-app');
     const panel = await player.locator('#notif-panel').innerText();
     assert.match(panel,/Expédition du navigateur/);
     assert.doesNotMatch(panel,/Expédition silencieuse|Au phare/);
+    assert.equal(await player.locator('#notif-panel [data-own-player-action]').count(),0);
     await player.close();
     console.log('13 · Brouillon, publication avec ou sans alerte, archivage et cloche joueur · ' + motion);
   }
@@ -201,14 +202,11 @@ const { createLocalApp } = require('./helpers/local-app');
   }
   const expedition = {id:'phare',nom:'Expédition du navigateur au phare boréal',type:'exploration',
     max:3,inscrits:[],date:Date.now()+86400000};
-  async function participation(width, height, motion) {
+  async function attendance(width, height, motion) {
     await app.seed('events', [expedition]);
     const page = await visit('alice','accueil',width,height,motion);
     await page.locator('.au-spot').tap();
     const card = page.locator('.np-agenda-card');
-    const join = card.getByRole('button',{name:/Participer/});
-    const cancel = card.getByRole('button',{name:/Se désinscrire/});
-    const message = card.locator('.np-agenda-action-label.is-confirmed');
     async function checkBar(phase) {
       const buttons = await page.locator('#main-tabs button:visible').evaluateAll(nodes => nodes.map(button => {
         const r = button.getBoundingClientRect();
@@ -220,59 +218,49 @@ const { createLocalApp } = require('./helpers/local-app');
     await page.locator('#db-loader').waitFor({state:'detached'});
     await page.waitForTimeout(450);
     const topBar = await page.locator('#main-tabs').boundingBox();
-    assert.equal(await join.innerText(),'Participer');
+    assert.equal(await card.getByRole('button').count(),0);
+    assert.match(await card.innerText(),/0\s*\/\s*3/);
     assert.match(await card.locator('.np-agenda-meta .np-agenda-places').innerText(),/3 places libres/);
     for (const selector of ['.np-agenda-date','.np-agenda-places','h3']) {
       const rect = await card.locator(selector).boundingBox();
       assert.ok(rect.y>=0 && rect.y+rect.height<=topBar.y, selector+' visible à l’ouverture · '+width);
     }
-    await join.scrollIntoViewIfNeeded();
     await checkBar('Avant');
-    await join.tap();
-    await cancel.waitFor();
-    assert.match(await card.innerText(),/1\s*\/\s*3/);
-    await message.waitFor();
-    assert.equal(await message.getAttribute('role'),'status');
-    assert.match(await message.innerText(), /Inscription confirmée/);
-    const notice = await message.boundingBox();
-    assert.ok(notice.y>=0 && notice.y+notice.height<=topBar.y);
-    assert.ok(notice.y+notice.height<=(await cancel.boundingBox()).y);
-    assert.ok((await card.locator('.np-agenda-attendance').boundingBox()).y<notice.y);
-    assert.equal(await page.locator('#notif.show').count(),0);
-    assert.ok(await message.evaluate(el => {
-      const r=el.getBoundingClientRect();
-      return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-    }));
-    await checkBar('Pendant');
-    await capture(page,'11-confirmation-' + width);
+    // The group is supplied by the game. A player can only inspect its members.
+    assert.equal(await page.evaluate(()=>eventInscrit('phare')),false);
+    assert.deepEqual((await app.read('events')).value[0].inscrits,[]);
+    await app.seed('events', [{...expedition,inscrits:['Alice']}]);
     await page.locator('#burger-btn').tap();
     await page.locator('#mobile-drawer:not([inert])').waitFor();
     await page.reload();
-    await cancel.waitFor();
+    await card.locator('.np-agenda-participant-own').filter({hasText:/Alice.*toi/}).waitFor();
     assert.match(await card.innerText(),/1\s*\/\s*3/);
     await page.locator('#db-loader').waitFor({state:'detached'});
-    assert.equal(await message.count(),0);
+    assert.equal(await card.getByRole('button').count(),0);
+    assert.match(await card.locator('.np-agenda-meta .np-agenda-places').innerText(),/2 places libres/);
+    await capture(page,'11-lecture-' + width);
     await checkBar('Après rechargement');
     await page.close();
-    console.log('11 · 5 cibles avant, pendant, après. Menu et inscription persistante · ' + width + ' · ' + motion);
+    console.log('11 · Agenda en lecture seule, groupe actualisé et 5 cibles tactiles · ' + width + ' · ' + motion);
   }
   async function withdraw() {
     const page = await visit('alice','evenements');
     const card = page.locator('.np-agenda-card');
     assert.match(await card.innerText(),/1\s*\/\s*3/);
-    await card.getByRole('button',{name:/Se désinscrire/}).click();
-    const join = card.getByRole('button',{name:/Participer/});
-    await join.waitFor();
-    await card.getByRole('status').filter({hasText:'Désinscription effectuée'}).waitFor();
-    assert.match(await card.innerText(),/0\s*\/\s*3/);
-    assert.equal(await page.locator('#notif.show').count(),0);
+    assert.equal(await card.getByRole('button').count(),0);
+    assert.equal(await page.evaluate(()=>eventDesinscrit('phare')),false);
+    assert.deepEqual((await app.read('events')).value[0].inscrits,['Alice']);
+    assert.equal(app.requests.filter(r=>r.action==='set_event_participation').length,0);
+    await app.seed('events', [expedition]);
     await page.reload();
-    await join.waitFor();
+    await card.waitFor();
+    assert.equal(await card.getByRole('button').count(),0);
+    assert.equal(await card.locator('.np-agenda-participant-own').count(),0);
     assert.match(await card.innerText(),/0\s*\/\s*3/);
     await card.scrollIntoViewIfNeeded();
     await capture(page, '12-annulation');
     await page.close();
-    console.log('12 · 1/3 puis 0/3 et bouton Participer rétabli après rechargement.');
+    console.log('12 · 1/3 puis 0/3 après rechargement, sans intervention du joueur.');
   }
   async function dates() {
     await app.seed('events', [{...expedition, date:Date.parse('2026-12-16T20:30:00+01:00')}]);
@@ -304,8 +292,8 @@ const { createLocalApp } = require('./helpers/local-app');
     await workshop(390,844);
     for (const motion of ['no-preference','reduce']) {
       await eventEditor(motion);
-      await participation(320,640,motion);
-      await participation(375,667,motion);
+      await attendance(320,640,motion);
+      await attendance(375,667,motion);
     }
     await withdraw();
     await dates();

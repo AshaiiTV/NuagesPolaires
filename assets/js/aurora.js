@@ -85,7 +85,7 @@
     const action = linked ? ['fiche','Ouvrir ma fiche'] : lead ? ['joueurs','Personnages'] :
       staff ? ['bestiaire-admin','Atelier bestiaire'] : ['premiers-pas','Comprendre la liaison'];
     const pending = !staff && !linked;
-    const journal = pending ? '' : linked ? '<button class="au-round" data-au-route="journal" aria-label="Écrire dans le journal" title="Écrire dans le journal">' + quill + '</button>' :
+    const journal = pending ? '' : linked ? '<button class="au-round" data-au-route="journal" aria-label="Consulter mon journal" title="Consulter mon journal">' + quill + '</button>' :
       '<button class="au-round" data-au-route="synopsis" aria-label="Découvrir le monde">' + peaks + '</button>';
     let html = '<section class="au-hero"><div class="au-intro"><div class="au-kicker">Tableau de bord</div>' +
       '<h1>Nuages <br>Polaires</h1><p>' + greeting + (name ? ', ' + esc(name) : '') + '.<br>' +

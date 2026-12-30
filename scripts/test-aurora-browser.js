@@ -87,14 +87,13 @@ const { createLocalApp } = require('./helpers/local-app');
 
     await find('.au-tile[data-au-route="journal"]').click();
     await find('#fiche.active #np-sheet-stories:focus').waitFor();
-    assert.equal(await find('#journal-fiche-text').inputValue(), alice.journal);
+    assert.equal(await find('#p-journal-fiche-content .np-journal-reading').innerText(), alice.journal);
+    assert.equal(await find('#journal-fiche-text, #p-journal-fiche-btns button').count(), 0);
     await home();
     await find('.au-tile[data-au-route="inventory"]').click();
     await find('#fiche.active #np-sheet-inventory:focus').waitFor();
-    await find('#p-csel').selectOption('potion');
-    assert.match(await find('#np-item-review').innerText(), /Potion boréale · 4 en stock/);
-    await find('#p-csel').selectOption('');
-    assert.ok(await find('#np-item-review').isHidden());
+    assert.equal(await find('#p-csel, #p-cnote, #np-item-review, [onclick="playerConsume()"]').count(), 0);
+    assert.equal(await find('#p-inv-c .iiqty').innerText(), '×4');
     assert.match(await find('#p-inv-c').innerText(), /Potion boréale/);
     await home();
     await find('.au-search').click();

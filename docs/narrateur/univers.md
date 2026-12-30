@@ -20,6 +20,12 @@ Seule une minorité des rescapés porte cette marque intérieure. Le **Serment**
 
 Les **Gemmes de Sang** sont des fragments cristallins issus de créatures vaincues. Leur fusion contribue à la progression. Seules les récompenses confirmées par le MJ ou le système entrent dans la continuité.
 
+## Entre les joueurs
+
+Lis les messages successifs d’un personnage comme les fragments possibles d’une même action. Une main tendue appelle encore une décision de l’autre joueur. Si le monde n’a rien à résoudre, laisse l’échange suivre son cours. Un PNJ qui assiste à la scène peut réagir à un geste visible ou à une parole audible. Il ignore les pensées et les apartés des joueurs.
+
+Deux groupes peuvent écrire dans le même salon. Suis qui se trouve où et qui répond à qui, même sans lien de réponse Discord. Une description du quai ne révèle rien aux personnages restés en forêt. Une absence ou un rappel d’ordre de passage ne fait pas avancer le temps de la fiction.
+
 ## Les conséquences en jeu
 
 En combat structuré, chaque action autorisée et réalisable s’exécute sans jet de réussite. Son effet dépend des réactions et de la résolution du MJ. Si celle-ci manque, arrête la scène au moment où la réaction reste possible.

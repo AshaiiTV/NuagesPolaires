@@ -1203,7 +1203,7 @@ function _combatArchiveListsEqual(a,b){
   try{ return JSON.stringify(Array.isArray(a)?a:[]) === JSON.stringify(Array.isArray(b)?b:[]); }catch(e){ return false; }
 }
 async function _migrateLegacyCombatArchivesForCurrentSession(){
-  if(!_dbToken || _dbOffline) return false;
+  if(!_dbToken || _dbOffline || CU?.role==='joueur') return false;
   var owners = combatArchiveCurrentOwners();
   if(owners.length < 2) return false;
   var merged = [];
@@ -1232,6 +1232,11 @@ function _dbWriteFailure(key, response){
   return err;
 }
 function _enqueueDbMutation(key, payload){
+  if(window.CU?.role==='joueur'){
+    var denied=Promise.reject(new Error('Données de jeu en lecture seule.'));
+    denied.catch(function(){});
+    return denied;
+  }
   var sessionGeneration = _dbSessionGeneration;
   var previous = _DB_WRITE_QUEUE[key];
   var expected = Object.prototype.hasOwnProperty.call(_dbVersions, key) ? _dbVersions[key] : null;
@@ -1296,7 +1301,8 @@ function sv(k, v){
     refused.catch(function(){});
     return refused;
   }
-  _dbCache[k] = normalized;
+  // Ne jamais afficher de changement optimiste sur une fiche en lecture seule.
+  if(window.CU?.role!=='joueur' || _LOCAL_ONLY_KEYS.indexOf(k)>=0) _dbCache[k] = normalized;
   if(_isPrivateKey(k) && !_isLegacyCombatArchiveStorageKey(k)){
     try{ localStorage.removeItem('np_' + k); }catch(e){}
   }
@@ -1310,12 +1316,7 @@ function sv(k, v){
   return unsupported;
 }
 async function _savePlayerPatch(pid, patch){
-  if(CU && roleKey(CU) === 'joueur'){
-    if(String(CU.pid) !== String(pid)) throw new Error('Ce personnage ne t’appartient pas.');
-    var resp = await _enqueueDbMutation('players', {action:'patch_own_player', patch:_cloneForDb(patch)});
-    if(Array.isArray(resp.value)) _dbCache.players = resp.value.map(_normalizePlayerRecord);
-    return resp;
-  }
+  if(!isStaffRole(CU)) throw new Error('Fiche en lecture seule.');
   var players = _cloneForDb(gp());
   var target = players.find(function(p){ return String(p.id) === String(pid); });
   if(!target) throw new Error('Personnage introuvable.');
@@ -1517,9 +1518,8 @@ function _hoistModalToRoot(el){
   return el;
 }
 function openModal(id){
-  // Guard: modales privées inaccessibles sans auth
-  var PUBLIC_MODALS=["m-drop"];
-  if(PUBLIC_MODALS.indexOf(id)<0 && !CU){ return; }
+  // Ces formulaires concernent les outils du staff, y compris les butins.
+  if(!isStaffRole(CU)) return false;
   var el=ge(id);
   if(!el) return;
   el=_hoistModalToRoot(el) || el;
@@ -2638,6 +2638,7 @@ document.addEventListener('keydown',function(e){
   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
 },true);
 function _openCropModal(title){
+  if(!isStaffRole(CU)) return false;
   var modal=ge('m-avatar-crop');
   if(modal&&!modal.classList.contains('open')) _avatarModalFocusReturn={element:document.activeElement,generation:_dbSessionGeneration};
   _resetCropState();
@@ -2677,7 +2678,7 @@ function openAvatarCrop(){
 }
 
 function openAvatarCropFor(pid){
-  if(!CU){ return; }
+  if(!isStaffRole(CU)) return;
   if(!pid) return;
   _cropTargetPid=pid;
   _cropBeastId=null;
@@ -2693,6 +2694,7 @@ function openAvatarCropFor(pid){
 }
 
 function openNewPlayerAvatarCrop(){
+  if(!can('manage_players')) return;
   _cropTargetPid=null;
   _cropBeastId=null;
   _cropDraftInputId="np-av";
@@ -2840,6 +2842,7 @@ function cropAutoFit(mode){
   cropRecenter();
 }
 async function cropRemoveStoredImage(){
+  if(!isStaffRole(CU)) return;
   if(_cropBeastId){
     var beasts=gb();
     var bi=beasts.findIndex(function(x){return x.id===_cropBeastId;});
@@ -2910,6 +2913,7 @@ function _cropExportCompressed(){
 }
 
 async function cropApply(){
+  if(!isStaffRole(CU)) return;
   if(!_cropImg){ge("crop-err").textContent="Aucune image chargée.";return;}
   var dataUrl=_cropExportCompressed();
   if(!dataUrl){
@@ -3083,7 +3087,7 @@ function renderProfil(){
 
   h+='<div class="np-account-top'+((!isCollectionTab&&hasPerso&&p2)?'':' np-account-top-solo')+'">';
   h+='<section class="np-account-identity" aria-label="Identité du compte">';
-  if(hasPerso){
+  if(hasPerso && isStaffRole(CU)){
     h+='<button type="button" class="np-account-avatar" onclick="openAvatarCrop()" title="Importer ou recadrer l’avatar"><span class="sr-only">Importer ou recadrer l’avatar</span>'+avInner+'<span class="av-overlay" aria-hidden="true">✎</span></button>';
   }else{
     h+='<div class="np-account-avatar np-account-avatar-static">'+avInner+'</div>';
@@ -3092,7 +3096,7 @@ function renderProfil(){
   h+='<span class="np-account-role" style="--account-role-color:'+col+';">'+esc(roleLabels[role]||role)+'</span>';
   if(p2) h+='<p class="np-account-character">'+(role==='joueur'?'Personnage lié':'Fiche consultée')+' <span aria-hidden="true">·</span> <strong>'+esc(p2.name||'Personnage')+'</strong></p>';
   else if(role==='joueur') h+='<p class="np-account-character">'+(hasPerso?'Ta fiche est indisponible pour le moment.':'Ton compte attend sa liaison à un personnage par un administrateur.')+'</p>';
-  if(hasPerso) h+='<button type="button" class="np-account-text-action" onclick="openAvatarCrop()">Modifier l’avatar <span aria-hidden="true">↗</span></button>';
+  if(hasPerso && isStaffRole(CU)) h+='<button type="button" class="np-account-text-action" onclick="openAvatarCrop()">Modifier l’avatar <span aria-hidden="true">↗</span></button>';
   h+='</div></section>';
 
   if(!isCollectionTab&&hasPerso&&p2){
@@ -4340,6 +4344,7 @@ function _restoreRememberedAppTab(saved){
 }
 
 function launchApp(){
+  _playerStatusSync.stop();
   if(window.npJournal) npJournal.startSession();
   document.body.setAttribute('data-np-authenticated', 'true');
   _themeSelection = null;
@@ -5242,6 +5247,7 @@ async function logout(checkDrafts,otherTab){
   }
   signoutLock(ref,true);
   _dbSessionGeneration++;
+  _playerStatusSync.stop();
   _themeSelection = null;
   document.body.removeAttribute('data-np-authenticated');
   applyTheme('dark', false);
@@ -5622,6 +5628,7 @@ function switchTab(id, btn, _isBack){
       if(savedSheet) _restoreSheetPosition(savedSheet);
     },30);
   }
+  if(id==="fiche" || id==="accueil") _playerStatusSync.refresh();
   if(id==="database"){ if(!window._dbTab) window._dbTab="dashboard"; if(window._dbTab==="audit"){ loadAuditLogAdmin(false).then(function(){ renderDatabase(); }); } else { renderDatabase(); } }
   if(id==="combat-mj"){
     rCombat("p-combat-mj-c");
@@ -5690,7 +5697,8 @@ function renderFicheState(title,msg){
   if(ge("p-br")) ge("p-br").innerHTML="";
   ["pv-v","ep-v","em-v","p-niv","xp-v"].forEach(function(id){ if(ge(id)) ge(id).textContent='—'; });
   ["pv-b","ep-b","em-b","xp-b"].forEach(function(id){ if(ge(id)) ge(id).style.width='0%'; });
-  ["p-gems","p-equip","p-inv-c","p-hist","p-journal-fiche-content","p-combat-hist-content","p-statuts-content"].forEach(function(id){ if(ge(id)) ge(id).innerHTML=""; });
+  ["p-gems","p-equip","p-inv-c","p-hist","p-journal-fiche-content","p-combat-hist-content","p-statuts-content","p-statuts-admin","p-statuts-live","p-inv-statuts"].forEach(function(id){ if(ge(id)) ge(id).innerHTML=""; });
+  if(ge("p-statuts-content")) _renderedStatuses.delete(ge("p-statuts-content"));
   if(ge("p-serm-c")) ge("p-serm-c").innerHTML='<div class="card mt16"><div class="card-title">'+esc(title||'Ma fiche')+'</div><p style="color:var(--dim);line-height:1.8;">'+esc(msg||'La fiche est momentanément indisponible.')+'</p></div>';
 }
 async function _reloadOwnPlayerIntoCache(activePid){
@@ -5753,6 +5761,7 @@ function _restoreSheetPosition(position){
 function scrollFicheSection(id){
   var section=ge(id),fiche=ge('fiche');
   if(!section||!fiche||!fiche.classList.contains('active')||!fiche.contains(section)) return;
+  if(id==='np-sheet-inventory') _playerStatusSync.refresh();
   if(history.state?.tab==='fiche' && _sheetChapter(id)){
     history.replaceState({...history.state,sheet:{chapter:id}},'');
   }
@@ -5813,7 +5822,10 @@ function renderView(){
           +'<button class="btn btn-sm btn-gold" onclick="oES(\''+jsesc(p.id)+'\')" style="white-space:nowrap;"><span>✎ Stats</span></button>'
           +'<button class="btn btn-sm" onclick="openChangeSerm(\''+jsesc(p.id)+'\')" style="border-color:var(--glacier-dim);color:var(--glacier-dim);white-space:nowrap;"><span>⇄ Serment</span></button>'
           +'<button class="btn btn-sm" onclick="openChangeBranch(\''+jsesc(p.id)+'\')" style="border-color:var(--purple);color:var(--purple);white-space:nowrap;"><span>⇄ Branche</span></button>';
-      }else adminBtnsEl.style.display="none";
+      }else {
+        adminBtnsEl.replaceChildren();
+        adminBtnsEl.style.display="none";
+      }
     }
     ge("pv-v").textContent=p.pvCur+" / "+p.pvMax;
     ge("ep-v").textContent=p.epCur+" / "+p.epMax;
@@ -5845,36 +5857,38 @@ function renderView(){
 
 
 
+function renderJournalReading(p, content){
+  var heading=document.createElement('h3');
+  heading.className='card-title';
+  heading.textContent='Notes de voyage';
+  var text=document.createElement('div');
+  text.className='np-journal-reading';
+  text.textContent=p.journal || 'Aucune entrée pour le moment.';
+  content.replaceChildren(heading,text);
+}
+
 function renderJournalFiche(p){
   var contentEl=ge("p-journal-fiche-content");
   if(!contentEl) return;
 
-  // Permissions : le joueur lié OU admin peut modifier
   var isOwner=CU&&CU.pid===p.id;
-  var isAdmin=can("manage_stats");
-  var canEdit=isOwner||isAdmin;
-  // MJ peut lire mais pas modifier
-  var canRead=canEdit||can("manage_players");
+  var canEdit=can("manage_stats") || (isOwner && isStaffRole(CU));
+  var canRead=isOwner||can("manage_players");
 
   if(!canRead){
     contentEl.innerHTML='<p style="color:var(--faint);font-style:italic;font-size:13px;">Accès restreint.</p>';
     return;
   }
 
-  var journal=p.journal||"";
-
   if(canEdit){
     npJournal.render(p, contentEl, isOwner);
   } else {
-    // Lecture seule pour MJ
-    contentEl.innerHTML=journal
-      ?'<div style="font-size:14px;color:var(--dim);font-style:italic;line-height:1.8;white-space:pre-wrap;padding:4px 0;">'+escHtml(journal)+'</div>'
-        +'<p style="font-size:11px;color:var(--faint);margin-top:8px;">Journal en lecture seule.</p>'
-      :'<p style="color:var(--faint);font-style:italic;font-size:13px;">Aucune entrée.</p>';
+    renderJournalReading(p,contentEl);
   }
 }
 
 async function saveJournalFiche(pid){
+  if(!isStaffRole(CU)) return false;
   return npJournal.save(pid);
 }
 
@@ -5968,6 +5982,14 @@ function renderInv(p){
       return'<div class="isec"><div class="iset">'+cat+'</div><div class="igrd">'+it.map(function(i){return'<div class="iitm '+gc(i.name)+'"><div class="iiname">'+i.name+'</div><div class="iitype">'+i.category+'</div><div class="iiqty">×'+i.qty+'</div></div>';}).join("")+'</div></div>';
     }).join("");
   }
+  if(!isStaffRole(CU)){
+    ge('p-consume-card')?.remove();
+    ge('p-inv-staff')?.remove();
+    renderInventoryHistory(p);
+    return;
+  }
+  var controls=ge('p-inv-controls');
+  if(controls && !ge('p-csel')) controls.before(controls.content.cloneNode(true));
   var sel=ge("p-csel"), note=ge("p-cnote"), error=ge("p-cerr");
   var samePlayer=sel.dataset.pid===String(p.id);
   var selected=samePlayer?sel.value:'';
@@ -6094,6 +6116,9 @@ async function delHistEntry(pid,idx){
 
 // Dedicated own-player actions only update the cache after server confirmation.
 var _OWN_PLAYER_ACTIONS=Object.create(null);
+// A newer status snapshot can reveal that players changed. It cannot certify
+// the inventory. Recheck a pending item or notification against the full record.
+var _stalePlayerRead=null;
 // Only the revision and player identity survive a failed attempt in this tab.
 // Keep them separate from the queue: a journal save can refresh that queue too.
 var _OWN_ACTION_RECHECK=Object.create(null);
@@ -6196,6 +6221,7 @@ async function _recheckOwnPlayerAction(key,payload,operation,previous){
   return 'retry';
 }
 async function _runOwnPlayerMutation(key,payload,lockKey,onSaved){
+  if(!isStaffRole(CU)) return false;
   if(!CU||!CU.pid||!gpid(CU.pid)){
     notif(CU?'Ton compte doit être lié à un personnage pour effectuer cette action.':'Connecte-toi pour effectuer cette action.','err');
     return false;
@@ -6212,7 +6238,9 @@ async function _runOwnPlayerMutation(key,payload,lockKey,onSaved){
   _OWN_PLAYER_ACTIONS[lockKey]=operation;
   _refreshOwnPlayerActionControls();
   try{
-    if(recoverable && (previous || _dbOffline || _DB_WRITE_QUEUE[key]?._failed)){
+    var changed=key==='players' && _stalePlayerRead?.generation===operation.generation &&
+      _stalePlayerRead.pid===operation.pid && _stalePlayerRead.version===operation.version;
+    if(recoverable && (previous || changed || _dbOffline || _DB_WRITE_QUEUE[key]?._failed)){
       var result=await _recheckOwnPlayerAction(key,payload,operation,previous);
       _assertDbSessionGeneration(operation.generation);
       if(_OWN_ACTION_RECHECK[checkKey]===previous) delete _OWN_ACTION_RECHECK[checkKey];
@@ -6264,6 +6292,7 @@ async function _runOwnPlayerMutation(key,payload,lockKey,onSaved){
   }
 }
 async function playerConsume(){
+  if(!isStaffRole(CU)) return false;
   var p=CU&&CU.pid?gpid(CU.pid):null;
   if(!p){ notif('Ton compte doit être lié à un personnage pour déclarer une consommation.','err'); return false; }
   if(String(getViewPid())!==String(p.id)){ notif('La consommation se déclare depuis ton propre personnage.','err'); return false; }
@@ -9031,7 +9060,7 @@ function renderSPList(){
 // Charger un joueur dans la vue principale (staff peut switcher)
 function loadPlayer(pid){
   pid=pid||resolveOwnProfilePid();
-  if(!pid) return;
+  if(!pid || !CU || (CU.role==="joueur" && pid!==CU.pid)) return;
   // Pour les admins : on garde CU.pid intact (compte lié en haut à droite)
   // On stocke la fiche affichée dans _viewPid
   if(CU.role!=="joueur") _viewPid=pid;
@@ -9061,12 +9090,14 @@ function ensureProgModal(){
 }
 
 function openProgPanel(pid){
+  if(!can('manage_players')) return false;
   ensureProgModal();
   renderProgPanel(pid);
   openModal("m-prog");
 }
 
 function renderProgPanel(pid){
+  if(!can('manage_players')) return false;
   var p=gpid(pid);if(!p)return;
   ensureProgModal();
   var det=ge("prog-modal-body");if(!det)return;
@@ -9188,6 +9219,7 @@ function doLvlUp(p){
 // Save a detached draft; rejected writes must not grant local XP or consume gems.
 var _progressionSaving=Object.create(null);
 async function saveProgressionPlayer(player){
+  if(window.CU?.role==='joueur') return false;
   if(_progressionSaving.players){notif("Une sauvegarde de progression est déjà en cours. Réessaie après sa confirmation.","inf");return false;}
   _progressionSaving.players=true;
   var before=_dbCache.players;
@@ -9852,6 +9884,7 @@ function _getNotifDeleted(pid){
   var p=gpid(pid); return p?(p.notifDeleted||[]):[];
 }
 async function _saveNotifDeleted(pid,selection){
+  if(!isStaffRole(CU)) return false;
   if(!CU||!CU.pid||String(pid)!==String(CU.pid)){
     notif('Tu peux effacer uniquement tes propres notifications.','err');
     return false;
@@ -10108,7 +10141,7 @@ function renderNotifPanel(removed){
 
   var h='<div style="padding:10px 14px;border-bottom:0.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;">';
   h+='<span style="font-family:var(--fd);font-size:9px;letter-spacing:2px;color:var(--glacier);">NOTIFICATIONS</span>';
-  if(notifs.length>0){
+  if(notifs.length>0 && isStaffRole(CU)){
     h+='<button data-own-player-action="notifications" '+(_ownPlayerActionBusy('notifications')?'disabled aria-busy="true" ':'')+'onclick="clearAllNotifs(\''+jsesc(pid)+'\')" style="background:transparent;border:0.5px solid rgba(201,74,74,.35);color:rgba(201,74,74,.7);font-family:var(--fd);font-size:7px;letter-spacing:2px;padding:3px 8px;cursor:pointer;transition:all .15s;" onmouseover="this.style.borderColor=\'var(--red)\';this.style.color=\'var(--red)\'" onmouseout="this.style.borderColor=\'rgba(201,74,74,.35)\';this.style.color=\'rgba(201,74,74,.7)\'">TOUT EFFACER</button>';
   }
   h+='</div>';
@@ -10151,7 +10184,7 @@ function renderNotifPanel(removed){
       if(n.by) h+='<div style="font-size:10px;color:var(--faint);margin-top:2px;">'+n.by+' · '+fdt(n.ts)+'</div>';
       else h+='<div style="font-size:10px;color:var(--faint);margin-top:2px;">'+fdt(n.ts)+'</div>';
       h+='</div>';
-      h+='<button data-own-player-action="notifications" '+(_ownPlayerActionBusy('notifications')?'disabled aria-busy="true" ':'')+'onclick="deleteNotif(\''+jsesc(pid)+'\','+n.ts+')" title="Effacer" style="background:transparent;border:none;color:var(--faint);cursor:pointer;font-size:14px;line-height:1;padding:2px 4px;flex-shrink:0;transition:color .15s;" onmouseover="this.style.color=\'var(--red)\'" onmouseout="this.style.color=\'var(--faint)\'">✕</button>';
+      if(isStaffRole(CU)) h+='<button data-own-player-action="notifications" '+(_ownPlayerActionBusy('notifications')?'disabled aria-busy="true" ':'')+'onclick="deleteNotif(\''+jsesc(pid)+'\','+n.ts+')" title="Effacer" style="background:transparent;border:none;color:var(--faint);cursor:pointer;font-size:14px;line-height:1;padding:2px 4px;flex-shrink:0;transition:color .15s;" onmouseover="this.style.color=\'var(--red)\'" onmouseout="this.style.color=\'var(--faint)\'">✕</button>';
       h+='</div>';
     });
     h+='</div>';
@@ -10189,6 +10222,7 @@ function renderJournal(tid){
   var el=ge(tid); if(!el) return;
   if(!CU||!CU.pid){ el.innerHTML='<p style="color:var(--faint);">Non connecté.</p>'; return; }
   var p=gpid(CU.pid); if(!p) return;
+  if(!isStaffRole(CU)) return renderJournalReading(p,el);
   var journal=p.journal||"";
   var h='<div style="max-width:720px;">';
   h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px;">';
@@ -10208,7 +10242,7 @@ function escAttr(s){ return escHtml(s).replace(/"/g,"&quot;").replace(/'/g,"&#x2
 function esc(s){ return escAttr(s); }
 
 async function saveJournal(){
-  if(!CU || !CU.pid) return;
+  if(!isStaffRole(CU) || !CU.pid) return;
   var txt=ge('journal-text'); if(!txt) return;
   try{
     await _savePlayerPatch(CU.pid, {journal:txt.value});
@@ -10812,6 +10846,7 @@ function exportDB(){
 }
 
 function importDB(input){
+  if(!isAdminRole(CU)) return false;
   var file=input.files[0]; if(!file) return;
   var reader=new FileReader();
   reader.onload=async function(e){
@@ -10937,6 +10972,7 @@ function combatIsInProgressState(state){
   return false;
 }
 function combatPersistCurrentDraft(reason){
+  if(!can('manage_players')) return false;
   if(!combatHasMeaningfulState(_cs)) return null;
   if(!_cs.id) _cs.id='c'+Date.now();
   var owner = combatArchiveOwnerKey((_cs&&_cs._owner) || combatArchiveCurrentOwner());
@@ -10955,6 +10991,7 @@ function combatPersistCurrentDraft(reason){
   return arc;
 }
 function combatQueueAutosave(reason, delay){
+  if(!can('manage_players')) return false;
   if(typeof window==='undefined') return;
   try{ if(_combatAutosaveTimer) clearTimeout(_combatAutosaveTimer); }catch(_e){}
   _combatAutosaveTimer=setTimeout(function(){
@@ -10969,10 +11006,12 @@ function csGet(k,fi){ return _cs._iv[k+fi]||""; }
 
 // ── Snapshot / Undo ───────────────────────────────────────────────────────────
 function combatSnapshot(){
+  if(!can('manage_players')) return false;
   if(_csHist.length>=30) _csHist.shift();
   _csHist.push(JSON.stringify(_cs));
 }
 function combatUndo(){
+  if(!can('manage_players')) return false;
   if(!_csHist.length){ notif("Rien à annuler.","inf"); return; }
   _cs=JSON.parse(_csHist.pop());
   notif("Annulé.","ok");
@@ -11063,6 +11102,7 @@ function combatArchiveCacheRecord(owner, record){
 }
 var _combatArchivePromotionQueue = Object.create(null);
 function _combatArchivePromoteLegacyOwner(owner){
+  if(CU?.role==='joueur') return Promise.resolve(false);
   owner = combatArchiveOwnerKey(owner);
   if(!owner || !_dbToken || _dbOffline) return Promise.resolve(false);
   if(_combatArchivePromotionQueue[owner]) return _combatArchivePromotionQueue[owner];
@@ -11178,6 +11218,7 @@ async function _resolveCombatArchiveRevision(snapshot, generation, isRecord, des
   snapshot.version=response.version;
 }
 async function _writeCombatArchiveSnapshot(snapshot, value, generation){
+  if(CU?.role==='joueur') throw new Error('Archives en lecture seule.');
   _assertCombatArchiveRevision(snapshot,generation);
   var normalized=_normalizeDbValueForKey(snapshot.key,_cloneForDb(value));
   // Keep the revision paired with the original data, even if a bundle arrives while details save.
@@ -11191,6 +11232,7 @@ async function _writeCombatArchiveSnapshot(snapshot, value, generation){
   return normalized;
 }
 function saveCombatArchives(arr, ownerOverride){
+  if(CU?.role==='joueur') return Promise.resolve(false);
   var owner = combatArchiveOwnerKey(ownerOverride || (_cs&&_cs._owner) || combatArchiveCurrentOwner());
   if(!owner) return Promise.reject(new Error('Propriétaire de l’archive introuvable.'));
   var source = _cloneForDb(Array.isArray(arr) ? arr : []);
@@ -11830,6 +11872,7 @@ function cActionsLeft(fi){
 
 // ── Démarrer ──────────────────────────────────────────────────────────────────
 function combatStart(){
+  if(!can('manage_players')) return false;
   if(_cs.active){ notif("Combat déjà en cours.","inf"); return; }
   if(!_cs.fighters.length){ notif("Ajoute des combattants.","err"); return; }
   _cs.active=true; _cs.round=1;
@@ -11849,6 +11892,7 @@ function combatStart(){
 }
 
 function _nextDeclarant(){
+  if(!can('manage_players')) return false;
   // Avancer au prochain combattant vivant
   while(_cs.turn<_cs.order.length){
     var fi=_cs.order[_cs.turn];
@@ -11867,6 +11911,7 @@ function _nextDeclarant(){
 
 // ── Déclarer une action ───────────────────────────────────────────────────────
 function cDeclareAction(fi, action, opts){
+  if(!can('manage_players')) return false;
   opts=opts||{};
   var f=_cs.fighters[fi]; if(!f) return;
   if(_cs.phase!=="declaration"){ notif("Phase de déclaration terminée.","inf"); return; }
@@ -12003,6 +12048,7 @@ function cDeclareAction(fi, action, opts){
 
 // Retirer la dernière déclaration du combattant actuel
 function cUndoLastDecl(fi){
+  if(!can('manage_players')) return false;
   if(!_cs.decl||!_cs.decl[fi]||!_cs.decl[fi].length) return;
   _cs.decl[fi].pop();
   rCombat("p-combat-mj-c");
@@ -12010,6 +12056,7 @@ function cUndoLastDecl(fi){
 
 // Revenir à la déclaration d'un combattant précédent
 function cEditDecl(fi){
+  if(!can('manage_players')) return false;
   if(_cs.phase!=="declaration"&&_cs.phase!=="resolution") return;
   // Vider les déclarations de tous les combattants APRÈS fi dans l'ordre
   var pos=_cs.order.indexOf(fi);
@@ -12202,6 +12249,7 @@ function cResolveAttackInstance(attacker, fi, atk){
   }
 }
 function combatResolve(){
+  if(!can('manage_players')) return false;
   if(_cs.phase!=="resolution"){ notif("Les déclarations ne sont pas complètes.","inf"); return; }
   combatSnapshot();
   cLog("— Résolution Round "+_cs.round+" —","round");
@@ -12294,6 +12342,7 @@ function combatResolve(){
 
 // ── Terminer manuellement ─────────────────────────────────────────────────────
 async function combatEnd(){
+  if(!CU || !['admin','mj'].includes(CU.role)) return false;
   if(combatEnd._pending) return false;
   if(_DB_WRITE_QUEUE.players || !Object.prototype.hasOwnProperty.call(_dbVersions,'players')){
     notif('Attends la sauvegarde des fiches ou recharge-les avant de terminer le combat.','err');
@@ -12340,6 +12389,7 @@ async function combatEnd(){
 
 // ── Combattants ───────────────────────────────────────────────────────────────
 function combatToggleFighter(id,type){
+  if(!can('manage_players')) return false;
   if(type==="player"){
     var i=_cs.fighters.findIndex(function(f){return f.pid===id&&f.type==="player";});
     if(i>=0){ _cs.fighters.splice(i,1); _cs._iv={}; }
@@ -12359,6 +12409,7 @@ function combatToggleFighter(id,type){
 }
 
 function combatAddBeast(id){
+  if(!can('manage_players')) return false;
   var b=gb().find(function(x){return x.id===id;}); if(!b) return;
   var existing=_cs.fighters.filter(function(f){return f.bid===id;});
   // Renommer rétroactivement le premier si c'est le deuxième ajout
@@ -12378,6 +12429,7 @@ function combatAddBeast(id){
 }
 
 function combatRemoveFighter(fi){
+  if(!can('manage_players')) return false;
   combatSnapshot();
   _cs.fighters.splice(fi,1);
   _cs._iv={}; _cs.decl={};
@@ -12389,12 +12441,14 @@ function combatRemoveFighter(fi){
 }
 
 function combatSetInit(fi){
+  if(!can('manage_players')) return false;
   _cs.initiative=fi;
   var f=_cs.fighters[fi]; if(f) cLog("★ Initiative : "+f.name,"info");
   rCombat("p-combat-mj-c");
 }
 
 function combatMovePos(fi,newPos){
+  if(!can('manage_players')) return false;
   var o=_cs.order, cur=o.indexOf(fi); if(cur<0) return;
   newPos=Math.max(0,Math.min(o.length-1,newPos-1));
   if(newPos===cur) return;
@@ -12411,6 +12465,7 @@ function combatMovePos(fi,newPos){
 
 // ── Référentiel central des statuts ──────────────────────────────────────────
 var STATUT_EFFECTS = window.STATUT_EFFECTS || {
+  blesse:     { label:"Blessé", col:"#e47976", icon:"✚" },
   saignement: { label:"Saignement", col:"#c94a4a", icon:"🩸" },
   empoisonne: { label:"Empoisonné", col:"#77b36b", icon:"☠" },
   brulure:    { label:"Brûlure", col:"#d88a3d", icon:"🔥" },
@@ -12428,6 +12483,7 @@ window.STATUT_EFFECTS = STATUT_EFFECTS;
 
 // ── Statuts de combat ─────────────────────────────────────────────────────────
 function combatAddStatut(fi){
+  if(!can('manage_players')) return false;
   var f=_cs.fighters[fi]; if(!f) return;
   var sel=ge("cst-sel-"+fi), toursEl=ge("cst-t-"+fi);
   if(!sel||!sel.value) return;
@@ -12440,6 +12496,7 @@ function combatAddStatut(fi){
 }
 
 function combatRemoveStatut(fi,si){
+  if(!can('manage_players')) return false;
   var f=_cs.fighters[fi]; if(!f) return;
   combatSnapshot();
   var st=f.statuts[si]; if(!st) return;
@@ -12461,6 +12518,7 @@ function cTickStatuts(f,fi){
 
 // ── Ajustements manuels ───────────────────────────────────────────────────────
 function cAdj(fi,stat,delta){
+  if(!can('manage_players')) return false;
   var f=_cs.fighters[fi]; if(!f) return;
   combatSnapshot();
   if(stat==="pv"&&delta<0&&(f.pvMaxBonus||0)>0){
@@ -12476,6 +12534,7 @@ function cAdj(fi,stat,delta){
 
 // ── Drop ──────────────────────────────────────────────────────────────────────
 function openDropModal(beast,fi){
+  if(!can('manage_players')) return false;
   var b=gb().find(function(x){return x.id===beast.bid;});
   if(!b||!b.gem) return;
   var rows=parseGemTable(b.gem);
@@ -12507,6 +12566,7 @@ function combatGemTone(gem){
   return gem==="Aucune"?"var(--faint)":gem.indexOf("Blanche")>-1?"var(--dim)":gem.indexOf("Incarnate")>-1?"var(--purple)":"var(--red)";
 }
 async function combatGrantGemToPlayer(pid,gem,bnom,meta){
+  if(!can('manage_players')) return false;
   var p=gpid(pid); if(!p) return false;
   var ex=(p.inventory||[]).find(function(i){return i.name===gem&&i.category==="Gemme";});
   if(ex) ex.qty=(ex.qty||1)+1;
@@ -12521,6 +12581,7 @@ async function combatGrantGemToPlayer(pid,gem,bnom,meta){
   return true;
 }
 function queuePendingDropDecision(beastId,gem,roll,fi){
+  if(!can('manage_players')) return false;
   var b=gb().find(function(x){return x.id===beastId;}); if(!b) return;
   var list=combatPendingDrops();
   list.unshift({
@@ -12540,6 +12601,7 @@ function queuePendingDropDecision(beastId,gem,roll,fi){
   rCombat("p-combat-mj-c");
 }
 async function attributePendingDrop(dropId,pid){
+  if(!can('manage_players')) return false;
   var list=combatPendingDrops();
   var idx=list.findIndex(function(x){ return String(x&&x.id||'')===String(dropId||''); });
   if(idx<0) return;
@@ -12550,6 +12612,7 @@ async function attributePendingDrop(dropId,pid){
   rCombat("p-combat-mj-c");
 }
 function deletePendingDrop(dropId){
+  if(!can('manage_players')) return false;
   var list=combatPendingDrops();
   var idx=list.findIndex(function(x){ return String(x&&x.id||'')===String(dropId||''); });
   if(idx<0) return;
@@ -12562,6 +12625,7 @@ function deletePendingDrop(dropId){
   rCombat("p-combat-mj-c");
 }
 function rollDropDie(beastId,fi){
+  if(!can('manage_players')) return false;
   var roll=Math.floor(Math.random()*100)+1;
   var b=gb().find(function(x){return x.id===beastId;}); if(!b) return;
   var rows=parseGemTable(b.gem);
@@ -12582,6 +12646,7 @@ function rollDropDie(beastId,fi){
   ge("drop-attrib").innerHTML=h;
 }
 async function attributeDrop(pid,gem,bnom,roll,pendingId){
+  if(!can('manage_players')) return false;
   if(!await combatGrantGemToPlayer(pid,gem,bnom,{roll:roll,pending:!!pendingId})) return;
   if(pendingId){
     var list=combatPendingDrops();
@@ -12645,17 +12710,20 @@ function _copyFallback(text){
 
 // ── Notes + Archives ──────────────────────────────────────────────────────────
 async function combatSaveNotes(){
+  if(!can('manage_players')) return false;
   var a=ge('c-notes'); if(a) _cs.notes=a.value;
   try{ await combatSaveArc({manual:false,reason:'notes'}); notif('Notes sauvegardées.','ok'); }
   catch(e){ notif('Notes non enregistrées : '+e.message,'err'); }
 }
 function combatNewFromArchive(opts){
+  if(!can('manage_players')) return false;
   opts=opts||{};
   _cs=combatBlankState();
   _csHist=[]; _csRedoHist=[];
   if(!opts.skipRender) rCombat("p-combat-mj-c");
 }
 function combatSaveArc(opts){
+  if(!can('manage_players')) return Promise.resolve(false);
   opts=opts||{};
   if(!_cs.id) _cs.id="c"+Date.now();
   var owner = combatArchiveOwnerKey((_cs&&_cs._owner) || combatArchiveCurrentOwner());
@@ -12673,11 +12741,13 @@ function combatSaveArc(opts){
   return saveCombatArchives(arr, owner).then(function(){ return arc; });
 }
 async function combatSaveArchive(){
+  if(!can('manage_players')) return false;
   try{ await combatSaveArc({manual:true,reason:'manual_save'}); notif('Combat sauvegardé.','ok'); }
   catch(e){ notif('Combat non enregistré : '+e.message,'err'); }
 }
 
 async function combatLoadArchive(id){
+  if(!can('manage_players')) return false;
   var source=(can("manage_mjs")?getAllCombatArchives():getCombatArchives());
   var arc=source.find(function(a){return a.id===id;});
   if(!arc) return;
@@ -12692,6 +12762,7 @@ async function combatLoadArchive(id){
   try{ combatQueueAutosave('load_archive', 60); }catch(_e){}
 }
 async function combatDeleteArchive(id){
+  if(!can('manage_players')) return false;
   id=String(id||'');
   if(!id) return false;
   var source=(can("manage_mjs")?getAllCombatArchives():getCombatArchives());
@@ -12732,21 +12803,125 @@ async function combatDeleteArchive(id){
 }
 
 // ── Statuts IRP fiche ─────────────────────────────────────────────────────────
-function renderStatutsFiche(p){
-  var el=ge("p-statuts-content"),adminEl=ge("p-statuts-admin"); if(!el) return;
-  var sts=p.statuts||[],cm=can("manage_stats");
-  if(!sts.length){el.innerHTML='<span style="color:var(--faint);font-style:italic;font-size:13px;">Aucun statut actif.</span>';}
-  else{
-    var h='<div style="display:flex;flex-wrap:wrap;gap:8px;">';
-    sts.forEach(function(st,si){
-      var def=STATUT_EFFECTS[st.id]||{label:st.id,col:"var(--dim)"};var col=def.col||"var(--dim)";
-      h+='<div style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid '+col+';color:'+col+';font-family:var(--fd);font-size:9px;letter-spacing:1px;text-transform:uppercase;">'+def.label;
-      if(st.desc) h+=' <span style="font-family:var(--fb);font-size:11px;font-style:italic;text-transform:none;opacity:.7;">('+st.desc+')</span>';
-      if(cm) h+='<button onclick="removeStatutFiche(\''+jsesc(p.id)+'\','+si+')" style="background:transparent;border:none;cursor:pointer;font-size:12px;padding:0;opacity:.5;color:'+col+';">✕</button>';
-      h+='</div>';
-    });
-    el.innerHTML=h+'</div>';
+var _playerStatusSync = (function(){
+  var timer, request;
+  // Le transport de fond ne doit pas ouvrir la bannière d'erreur des actions interactives.
+  var read=window.fetch.bind(window);
+  function stop(){
+    clearTimeout(timer);
+    if(request) request.abort();
+    request=null;
   }
+  function active(){
+    return CU && CU.pid && _dbToken && !window.__logoutBusy && !document.hidden &&
+      navigator.onLine!==false && ge('s-app')?.classList.contains('active');
+  }
+  async function refresh(){
+    if(!active()){ stop(); return; }
+    if(request) return;
+    clearTimeout(timer);
+    var session=CU, generation=_dbSessionGeneration, pid=CU.pid, player=gpid(pid), snapshot=_playerReadSnapshot();
+    if(!player || snapshot.pending || _dbOffline){
+      timer=setTimeout(refresh,12000);
+      return;
+    }
+    var controller=request=new AbortController();
+    var deadline=setTimeout(function(){controller.abort();},10000);
+    try{
+      // Une lecture partielle ne valide jamais la version du registre complet.
+      var response=await read('/.netlify/functions/db',{
+        method:'POST',credentials:'same-origin',signal:controller.signal,
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'player_status'})
+      });
+      if(!response.ok) return;
+      var result=await response.json();
+      _assertDbSessionGeneration(generation);
+      if(controller.signal.aborted || !active() || CU!==session || CU.pid!==pid || gpid(pid)!==player) return;
+      var current=_playerReadSnapshot();
+      if(current.pending || snapshot.version!==current.version || !result.ok ||
+         result.playerId!==pid || !result.version || !Array.isArray(result.statuts) ||
+         !result.statuts.every(function(st){ return st && typeof st.id==='string'; })) return;
+      _stalePlayerRead=result.version===current.version ? null : {generation:generation,pid:String(pid),version:current.version};
+      var known=player.statuts||[];
+      player.statuts=result.statuts.slice(0,64).map(function(st){
+        // Ne pas perdre les attributs de gestion absents de la projection joueur.
+        var old=known.find(function(item){return item.id===st.id && item.posedAt===st.posedAt;});
+        return old ? Object.assign({},old,st) : st;
+      });
+      if(getViewPid()===pid) _renderPlayerStatuses(player,true);
+    }catch(error){
+      // Conserver les derniers effets connus en cas de coupure ou de session expirée.
+    }finally{
+      clearTimeout(deadline);
+      if(request===controller){
+        request=null;
+        if(active()) timer=setTimeout(refresh,12000);
+      }
+    }
+  }
+  document.addEventListener('visibilitychange',refresh);
+  window.addEventListener('offline',stop);
+  window.addEventListener('online',refresh);
+  window.addEventListener('pagehide',stop);
+  window.addEventListener('pageshow',refresh);
+  return {refresh:refresh,stop:stop};
+})();
+
+var _renderedStatuses=new WeakMap();
+function _renderPlayerStatuses(p, live){
+  var sheet=ge('p-statuts-content'), inventory=ge('p-inv-statuts'), announcement=ge('p-statuts-live');
+  if(!sheet || !inventory) return;
+  var previous=_renderedStatuses.get(sheet);
+  if(live && previous?.pid!==p.id) return;
+  var manage=can('manage_stats');
+  var effects=(p.statuts||[]).map(function(st){
+    var def=STATUT_EFFECTS[st.id]||{};
+    var origin=st.source==='mj'?'MJ Discord':st.source==='rp'?'RP':'';
+    return {label:def.label||st.id,color:def.col||'var(--tm-text-muted)',desc:st.desc||'',origin:origin};
+  });
+  var key=JSON.stringify([manage,effects]);
+  if(previous?.pid===p.id && previous.key===key) return;
+  _renderedStatuses.set(sheet,{pid:p.id,key:key});
+  function element(tag,text){
+    var node=document.createElement(tag);
+    node.textContent=text;
+    return node;
+  }
+  [sheet,inventory].forEach(function(container){
+    var compact=container===inventory;
+    var list=document.createElement('ul');
+    list.className='np-sheet-effects';
+    list.setAttribute('aria-label','Statuts actifs');
+    effects.forEach(function(effect,index){
+      var row=document.createElement('li');
+      row.style.setProperty('--effect-color',effect.color);
+      row.append(element('strong',effect.label));
+      if(!compact){
+        if(effect.desc && effect.desc!==effect.label) row.append(element('span',effect.desc));
+        if(effect.origin) row.append(element('small',effect.origin));
+        if(manage){
+          var remove=element('button','×');
+          remove.type='button';
+          remove.setAttribute('aria-label','Retirer le statut '+effect.label);
+          remove.addEventListener('click',function(){removeStatutFiche(p.id,index);});
+          row.append(remove);
+        }
+      }
+      list.append(row);
+    });
+    container.replaceChildren();
+    if(compact && effects.length) container.append(element('span','Statuts'));
+    container.append(effects.length?list:element('span','Aucun statut actif.'));
+  });
+  if(announcement){
+    announcement.textContent=live && _navCurrent==='fiche' ?
+      (effects.length?'Statuts actifs. '+effects.map(function(effect){return effect.label;}).join(', ')+'.':'Aucun statut actif.') : '';
+  }
+}
+
+function renderStatutsFiche(p){
+  _renderPlayerStatuses(p,false);
+  var adminEl=ge("p-statuts-admin"),cm=can("manage_stats");
   if(adminEl){
     if(cm){
       var opts=Object.keys(STATUT_EFFECTS).map(function(k){return'<option value="'+k+'">'+STATUT_EFFECTS[k].label+'</option>';}).join("");
@@ -12754,10 +12929,14 @@ function renderStatutsFiche(p){
       adminEl.innerHTML='<select id="statut-add-sel-'+escAttr(p.id)+'" style="font-size:12px;padding:4px 8px;background:var(--bg3);border:1px solid var(--border2);color:var(--text);"><option value="">+ Ajouter…</option>'+opts+'</select>'
         +'<input type="text" id="statut-add-desc-'+escAttr(p.id)+'" placeholder="Note (optionnel)" style="font-size:12px;padding:4px 8px;width:150px;">'
         +'<button class="btn btn-sm" onclick="addStatutFiche(\''+jsesc(p.id)+'\')" style="border-color:var(--glacier-dim);color:var(--glacier-dim);"><span>Poser</span></button>';
-    } else adminEl.style.display="none";
+    } else {
+      adminEl.replaceChildren();
+      adminEl.style.display="none";
+    }
   }
 }
 async function addStatutFiche(pid){
+  if(!can('manage_stats')) return false;
   var p=gpid(pid); if(!p) return;
   var sel=ge("statut-add-sel-"+pid); if(!sel||!sel.value) return;
   var descEl=ge("statut-add-desc-"+pid),desc=descEl?descEl.value.trim():"";
@@ -12770,6 +12949,7 @@ async function addStatutFiche(pid){
   notif(lbl+" posé.","ok");renderStatutsFiche(p);
 }
 async function removeStatutFiche(pid,si){
+  if(!can('manage_stats')) return false;
   var p=gpid(pid); if(!p) return;
   var st=p.statuts[si]; if(!st) return;
   var lbl=(STATUT_EFFECTS[st.id]||{}).label||st.id;
@@ -12778,6 +12958,7 @@ async function removeStatutFiche(pid,si){
   if(!await _confirmDbSave(up(p))) return false;notif(lbl+" retiré.","ok");renderStatutsFiche(p);
 }
 function addNotifToPlayer(pid,text,by){
+  if(!isStaffRole(CU)) return false;
   var p=gpid(pid); if(!p) return;
   p.history=p.history||[];p.history.push({ts:Date.now(),type:"add",text,by:by||"Système"});up(p);
 }
@@ -14156,6 +14337,7 @@ function _spawnLabRunTimeLabel(ts){
   catch(_e){ return 'Date inconnue'; }
 }
 async function spawnLabGenerate(){
+  if(!can('manage_players')) return false;
   var s=_spawnLabEnsure();
   _spawnLabSyncInputs();
   var beasts=gb().slice();
@@ -14195,6 +14377,7 @@ async function spawnLabGenerate(){
   notif(runs.length ? 'Apparitions générées et poids globaux synchronisés.' : 'Aucun tirage possible.', runs.length ? 'ok' : 'err');
 }
 async function spawnLabDeleteHistory(id){
+  if(!can('manage_players')) return false;
   if(!can("manage_beasts")){ notif("Réservé à l’admin.","err"); return; }
   id=String(id||'');
   if(!id){ notif("Entrée introuvable.","err"); return; }
@@ -14232,6 +14415,7 @@ if(!window.__spawnLabHistoryDeleteBound){
   },true);
 }
 async function spawnLabResetHistory(){
+  if(!can('manage_players')) return false;
   if(!_spawnLabCanResetGlobal()){ notif("Réservé au fondateur.","err"); return; }
   var s=_spawnLabEnsure();
   s.totals={};
@@ -14268,6 +14452,7 @@ function _spawnLabFindBeastForPack(pack){
   return beasts.find(function(b){ return String(b&&b.nom||'').trim().toLowerCase()===name; }) || null;
 }
 function _spawnLabPushBeastToCombat(beast){
+  if(!can('manage_players')) return false;
   if(!beast) return false;
   if(typeof _cs==='undefined' || !_cs || !Array.isArray(_cs.fighters)){
     _cs=(typeof combatBlankState==='function') ? combatBlankState() : {active:false,round:1,initiative:0,fighters:[],log:[],id:null,name:'',order:[],turn:0,phase:'idle',_new:true,notes:'',_iv:{},decl:{},pendingDrops:[]};
@@ -14302,6 +14487,7 @@ function _spawnLabPushBeastToCombat(beast){
   return true;
 }
 function spawnLabTransferLastToSimulator(){
+  if(!can('manage_players')) return false;
   var s=_spawnLabEnsure();
   var run=s.lastRuns&&s.lastRuns[0];
   if(!run || !Array.isArray(run.packs) || !run.packs.length){ notif('Aucun roll à transférer.','err'); return; }
@@ -14661,6 +14847,7 @@ function _arcSetSelected(id){
   renderArcFiltered();
 }
 function _arcDeleteWithConfirm(id){
+  if(!can('manage_players')) return false;
   if(!confirm('Supprimer cette archive de combat ?')) return;
   combatDeleteArchive(String(id||''));
 }
@@ -14671,6 +14858,7 @@ function _arcDeleteClick(ev,id){
   return false;
 }
 function _arcArchiveActionClick(btn, action, id){
+  if(!can('manage_players')) return false;
   var ev=null;
   try{ ev=window.event||null; }catch(_e){}
   try{ if(ev&&ev.stopPropagation) ev.stopPropagation(); }catch(_e2){}
@@ -14757,6 +14945,7 @@ function _arcSummaryHtml(filtered, options, search, creator, status, selectedPla
     +'</div>';
 }
 function renderArcFiltered(){
+  if(!can('manage_players')) return false;
   var el=ge('arc-list'); if(!el) return;
   var summaryEl=ge('arc-filter-summary');
   var allArcs=can('manage_mjs')?getAllCombatArchives():getCombatArchives();
@@ -15108,6 +15297,7 @@ function renderEvents(tid,confirmation){
 }
 
 function renderEventCard(ev,canEdit,isStaff,isPast){
+  canEdit=canEdit && isStaff && CU?.role!=='joueur';
   var typeKey=Object.prototype.hasOwnProperty.call(EV_TYPES,ev.type)?ev.type:'autre';
   var type=EV_TYPES[typeKey];
   var date=ev.date?new Date(ev.date):null;
@@ -15120,10 +15310,8 @@ function renderEventCard(ev,canEdit,isStaff,isPast){
   var myName=linkedPlayer?linkedPlayer.name:'';
   var isInscrit=myName&&inscrits.indexOf(myName)>-1;
   var isHidden=!!ev.hidden;
-  var participationBusy=_ownPlayerActionBusy('event:'+ev.id);
-  var participationAttrs=' data-own-player-action="'+escAttr('event:'+ev.id)+'"'+(participationBusy?' disabled aria-busy="true"':'');
   var state=isHidden?'hidden':isPast?'past':!date?'undated':isInscrit?'joined':isFull?'full':'open';
-  var stateLabel={hidden:'Masqué · staff',past:'Passé',undated:'Date à confirmer',joined:'Tu participes',full:'Complet',open:'Inscriptions ouvertes'}[state];
+  var stateLabel={hidden:'Masqué · staff',past:'Passé',undated:'Date à confirmer',joined:'Tu participes',full:'Complet',open:canEdit?'Inscriptions ouvertes':'À venir'}[state];
   if(isHidden&&ev.draft) stateLabel='Brouillon · staff';
 
   var h='<article data-event-id="'+escAttr(ev.id)+'" class="np-agenda-card np-agenda-type-'+typeKey+(isPast?' np-agenda-past':'')+(isHidden?' np-agenda-hidden':'')+'">';
@@ -15154,24 +15342,12 @@ function renderEventCard(ev,canEdit,isStaff,isPast){
     h+='</ul>';
   }
   h+='</div></div>';
+  if(!canEdit) return h+'</article>';
   h+='<div class="np-agenda-actions">';
-  if(!isPast&&!isStaff&&!isHidden){
-    if(!linkedPlayer){
-      h+='<p class="np-agenda-action-note">Un personnage doit être lié à ton compte pour participer.</p>';
-    } else if(!date||date.getTime()<Date.now()){
-      h+='<p class="np-agenda-action-note">Inscriptions fermées — date à confirmer.</p>';
-    } else if(isInscrit){
-      h+='<span class="np-agenda-action-label" role="status" aria-atomic="true">Ta place est réservée</span><button'+participationAttrs+' onclick="eventDesinscrit(\''+jsesc(ev.id)+'\')" class="btn btn-sm np-agenda-secondary"><span>Se désinscrire</span></button>';
-    } else if(!isFull){
-      h+='<span class="np-agenda-action-label" role="status" aria-atomic="true">Rejoins le groupe</span><button'+participationAttrs+' onclick="eventInscrit(\''+jsesc(ev.id)+'\')" class="btn btn-sm btn-grn np-agenda-primary"><span>Participer</span></button>';
-    } else h+='<p class="np-agenda-action-note">Ce rendez-vous est complet.</p>';
-  }
-  if(canEdit){
-    h+='<span class="np-agenda-action-label">Gestion du rendez-vous</span>';
-    h+='<button'+_eventStaffButtonAttrs()+' onclick="toggleEventHidden(\''+jsesc(ev.id)+'\')" class="btn btn-sm np-agenda-secondary"><span>'+(isHidden?(isPast?'Archiver sans notifier':'Publier sans notifier'):'🔒 Masquer')+'</span></button>';
-    h+='<button'+_eventStaffButtonAttrs()+' onclick="openEventModal(\''+jsesc(ev.id)+'\')" class="btn btn-sm np-agenda-secondary"><span>✎ Modifier</span></button>';
-    h+='<button'+_eventStaffButtonAttrs()+' onclick="deleteEvent(\''+jsesc(ev.id)+'\')" class="btn btn-sm np-agenda-delete"><span>Supprimer</span></button>';
-  } else if(isPast) h+='<span class="np-agenda-action-label">Rendez-vous passé</span>';
+  h+='<span class="np-agenda-action-label">Gestion du rendez-vous</span>';
+  h+='<button'+_eventStaffButtonAttrs()+' onclick="toggleEventHidden(\''+jsesc(ev.id)+'\')" class="btn btn-sm np-agenda-secondary"><span>'+(isHidden?(isPast?'Archiver sans notifier':'Publier sans notifier'):'🔒 Masquer')+'</span></button>';
+  h+='<button'+_eventStaffButtonAttrs()+' onclick="openEventModal(\''+jsesc(ev.id)+'\')" class="btn btn-sm np-agenda-secondary"><span>✎ Modifier</span></button>';
+  h+='<button'+_eventStaffButtonAttrs()+' onclick="deleteEvent(\''+jsesc(ev.id)+'\')" class="btn btn-sm np-agenda-delete"><span>Supprimer</span></button>';
   h+='</div></article>';
   return h;
 }
@@ -15363,6 +15539,7 @@ async function deleteEvent(id){
 }
 
 async function _setOwnEventParticipation(id,participating){
+  if(!isStaffRole(CU)) return false;
   var player=CU&&CU.pid?gpid(CU.pid):null;
   if(!player){
     notif(CU?'Ton compte doit être lié à un personnage pour participer aux événements.':"Connecte-toi pour t'inscrire.",'err');
@@ -15423,6 +15600,7 @@ function renderCarte(tid){
 }
 
 function _initCarte(tid,isStaff){
+  isStaff=isStaff && isStaffRole(CU);
   var el=ge(tid); if(!el) return;
 
   // Détruire l'ancienne instance si elle existe
@@ -15556,6 +15734,7 @@ function _drawMapBackground(map,bounds){
 }
 
 function _renderMarkers(isStaff){
+  isStaff=isStaff && isStaffRole(CU);
   if(!_carteLayer||!_carteMap) return;
   _carteLayer.clearLayers();
   var lieux=getLieux();
@@ -15599,6 +15778,7 @@ function _renderMarkers(isStaff){
     // Drag & drop staff
     if(isStaff){
       marker.on("dragend",function(e){
+        if(!isStaffRole(CU)) return;
         var pos=e.target.getLatLng();
         var lieux2=getLieux();
         var idx=lieux2.findIndex(function(x){return x.id===l.id;});
@@ -15610,6 +15790,7 @@ function _renderMarkers(isStaff){
 }
 
 function carteAddMode(){
+  if(!isStaffRole(CU)) return false;
   if(!_carteMap) return;
   _cartePendingClick={};
   var hint=ge("carte-hint"); if(hint) hint.style.display="block";
@@ -15626,6 +15807,7 @@ function carteToggleFog(){
 }
 
 function _openLieuModal(id,lat,lng){
+  if(!isStaffRole(CU)) return false;
   var lieu=id?getLieux().find(function(l){return l.id===id;}):null;
   ge("m-lieu-title").textContent=lieu?"Modifier le lieu":"Nouveau lieu";
   ge("lieu-id").value=lieu?lieu.id:"";
@@ -15643,6 +15825,7 @@ function _openLieuModal(id,lat,lng){
 }
 
 async function saveLieu(){
+  if(!isStaffRole(CU)) return false;
   var nom=(ge("lieu-nom").value||"").trim();
   if(!nom){ notif("Donne un nom au lieu.","err"); return; }
   var m=ge("m-lieu");
@@ -15673,6 +15856,7 @@ function _editLieu(id){
 }
 
 async function _deleteLieu(id){
+  if(!isStaffRole(CU)) return false;
   if(!confirm("Supprimer ce lieu ?")) return;
   if(!await _confirmDbSave(saveLieux(getLieux().filter(function(l){return l.id!==id;})))) return false;
   notif("Lieu supprimé.","inf");
@@ -15682,6 +15866,7 @@ async function _deleteLieu(id){
 }
 
 async function _toggleLieuVisible(id){
+  if(!isStaffRole(CU)) return false;
   var lieux=getLieux();
   var l=lieux.find(function(x){return x.id===id;});
   if(!l) return;
@@ -16672,7 +16857,7 @@ function getCommandItems(){
   push("bestiaire","Bestiaire","Voir les créatures",function(){ switchTab("bestiaire",null); },"B");
   push("reglement","Règlement","Consulter le cadre HRP",function(){ switchTab("reglement",null); },"R");
   push("combat","Système de jeu","Règles et combat",function(){ switchTab("combat",null); });
-  push("evenements","Événements","Agenda et inscriptions",function(){ switchTab("evenements",null); },"E");
+  push("evenements","Événements","Agenda et participants",function(){ switchTab("evenements",null); },"E");
   if(CU) push("profil","Paramètres","Compte, collection et apparence",function(){ switchTab("profil",null); },"P");
   push("collection","Ma collection","Thèmes et apparence",function(){ openSettings('collection'); });
   if(CU.pid){

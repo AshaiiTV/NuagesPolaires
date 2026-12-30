@@ -31,27 +31,31 @@ async function position(p,selector){
   return r.y;
 }
 async function checkPlayer(browser,app,errors){
-  const p=await account(browser,app,errors,'alice');
-  const field='#journal-fiche-text';
   const text='Trois jours au port.';
+  app.players.find(player=>player.id==='p_alice').journal=text;
+  await app.seed('players',app.players);
+  const p=await account(browser,app,errors,'alice');
+  const field='#p-journal-fiche-content .np-journal-reading';
   const agenda=p.locator('#main-tabs [data-app-tab=evenements]');
   await p.locator('#accueil .au-round[data-au-route=journal]').tap();
   const first=await position(p,field);
-  await p.fill(field,text);
+  assert.equal(await p.innerText(field),text);
+  assert.equal(await p.locator('#journal-fiche-text').count(),0);
   await agenda.tap();
   await p.locator('#evenements.active').waitFor();
   await p.goBack();
   await p.locator('#fiche.active').waitFor();
   const second=await position(p,field);
   assert.ok(Math.abs(first-second)<6,'Décalage après retour '+[first,second]);
-  assert.equal(await p.inputValue(field),text);
+  assert.equal(await p.innerText(field),text);
   assert.ok(await p.isVisible('#main-tabs [data-sheet-tab=journal][aria-current=page]'));
   assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(history.state)),/Trois jours/);
   await shot(p,'reprise-journal');
   await p.reload();
   await p.locator('#db-loader').waitFor({state:'detached'});
   await position(p,field);
-  assert.equal(await p.inputValue(field),text);
+  assert.equal(await p.innerText(field),text);
+  assert.equal(app.requests.some(r=>r.action==='patch_own_player'),false);
   await p.locator('#burger-btn').tap();
   await p.locator('#mobile-drawer').getByRole('button',{name:'Mon compte et ma collection'}).tap();
   await p.locator('#profil .settings-tab').filter({hasText:'Ma collection'}).tap();

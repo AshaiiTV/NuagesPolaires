@@ -43,7 +43,12 @@ async function discordRequest(path, { method = 'GET', body, sending = false, sig
   }
   if (!response.ok) {
     const rejected = response.status >= 400 && response.status < 500 && response.status !== 408;
-    throw discordError(failureMessage(response, sending), !sending || rejected, response.status);
+    const error = discordError(failureMessage(response, sending), !sending || rejected, response.status);
+    if (response.status === 429) {
+      const seconds = Number(response.headers.get('retry-after'));
+      error.retryAfter = Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 120;
+    }
+    throw error;
   }
   try {
     return await response.json();
@@ -88,7 +93,17 @@ async function sceneNicknames(guildId, messages) {
   return nicknames;
 }
 
-async function readScene({ guildId, channelId, before, after }) {
+function replyTarget(message, guildId) {
+  const ref = message.message_reference;
+  // Keep the link only. The embedded referenced_message can contain an
+  // unrelated player's text and need not belong to this scene.
+  if (message.type !== 19 || ref?.channel_id !== message.channel_id ||
+      (ref.type !== undefined && ref.type !== 0) || (ref.guild_id !== undefined && ref.guild_id !== guildId) ||
+      !isSnowflake(ref.message_id) || BigInt(ref.message_id) >= BigInt(message.id)) return;
+  return ref.message_id;
+}
+
+async function readScene({ guildId, channelId, before, after, allowAuthor = () => true, latestAuthorOnly = false }) {
   if (!isSnowflake(before) || (after != null && !isSnowflake(after))) {
     throw discordError('Le repère de lecture Discord est invalide.');
   }
@@ -99,25 +114,35 @@ async function readScene({ guildId, channelId, before, after }) {
   let missingText = false;
   // Discord returns newest first. In a noisy channel a full page of bot
   // messages may hide the actual RP. Keep the same 40-line AI budget.
-  for (let page = 0; page < 3 && scene.size < 40; page++) {
+  for (let page = 0; page < 3 && scene.size < (latestAuthorOnly ? 1 : 40); page++) {
     const messages = await discordRequest(path + '/messages?limit=50&before=' + cursor);
     if (!Array.isArray(messages)) throw discordError('L’historique Discord est illisible.');
     let next = cursor;
     for (const message of messages) {
-      if (!isSnowflake(message?.id) || message.channel_id !== channelId) continue;
+      if (!isSnowflake(message?.id) || message.channel_id !== channelId ||
+          (message.guild_id !== undefined && message.guild_id !== guildId)) continue;
       const messageId = BigInt(message.id);
       if (messageId >= cursor) continue;
       if (messageId < next) next = messageId;
       if (messageId <= oldest || (message.type !== 0 && message.type !== 19)) continue;
-      if (!message.author || message.author.bot || message.author.system || message.webhook_id) continue;
+      if (!isSnowflake(message.author?.id) || message.author.bot || message.author.system || message.webhook_id) continue;
+      if (allowAuthor(message.author.id) !== true) continue;
       if (typeof message.content !== 'string' || !message.content.trim()) {
         missingText = true;
         continue;
       }
-      const content = roleplayOnly(message.content);
+      // Discord's mentions array also includes reply notifications and HRP
+      // mentions. Only the explicit addresses left in the RP are relevant.
+      const mentions = new Set();
+      const content = roleplayOnly(message.content).replace(/<@!?(\d+)>/g, (tag, id) => {
+        if (!isSnowflake(id) || allowAuthor(id) !== true) return '[joueur]';
+        mentions.add(id);
+        return tag;
+      });
       if (!content) continue;
       scene.set(message.id, {
         id: message.id, authorId: message.author.id, content, hasMember: Boolean(message.member),
+        replyTo: replyTarget(message, guildId), mentionIds: [...mentions],
         names: [message.member?.nick, message.author.global_name, message.author.username]
       });
     }
@@ -128,11 +153,15 @@ async function readScene({ guildId, channelId, before, after }) {
     throw discordError('Le bot ne voit aucun texte. Vérifie le réglage « Message Content Intent » et la présence de messages écrits dans ce salon.');
   }
   const recent = [...scene.values()].sort((a, b) => BigInt(a.id) < BigInt(b.id) ? -1 : 1).slice(-40);
+  if (latestAuthorOnly) return recent.slice(-1).map(({ authorId }) => ({ authorId }));
   const nicknames = await sceneNicknames(guildId, recent);
-  return recent.map(({ id, authorId, content, names }) => {
+  return recent.map(({ id, authorId, content, names, replyTo, mentionIds }) => {
     const labels = [nicknames.get(authorId), ...names].filter(name => typeof name === 'string' && name.trim());
     const [author = 'Joueur', ...aliases] = new Set(labels);
-    return { id, author, authorId, content, ...(aliases.length ? { authorAliases: aliases } : {}) };
+    return {
+      id, author, authorId, content, ...(aliases.length ? { authorAliases: aliases } : {}),
+      ...(replyTo ? { replyTo } : {}), ...(mentionIds.length ? { mentionIds } : {})
+    };
   });
 }
 
@@ -169,9 +198,12 @@ async function registerGuildCommand() {
       options: [{
         type: 3, name: 'consigne', description: 'Indication facultative pour le maître du jeu',
         required: false, max_length: 500
+      }, {
+        type: 3, name: 'groupe', description: 'Noms des personnages liés ou mentions Discord, séparés par des virgules',
+        required: false, min_length: 1, max_length: 500
       }]
     }
   });
 }
 
-module.exports = { USER_AGENT, isSnowflake, readScene, sendApproved, registerGuildCommand };
+module.exports = { USER_AGENT, isSnowflake, readScene, sendApproved, registerGuildCommand, discordRequest, discordError };

@@ -12,6 +12,7 @@ function section(start, end) {
   return source.slice(from, to);
 }
 const code = [
+  section('function roleKey(user){','function isAdminLike(user){'),
   section('function _dbSessionChangedError(){', 'async function _jsonPost('),
   section('function _rememberDbVersions(versions){', 'var _dbToken ='),
   section('function _dbWriteFailure(key, response){', 'function _enqueueDbWrite(key, value){'),
@@ -21,7 +22,7 @@ const code = [
   section('async function _setOwnEventParticipation(id,participating){', '\n\n// ==========================================\n// CARTE DU MONDE')
 ].join('\n');
 const tick = () => new Promise(resolve => setImmediate(resolve));
-function fixture() {
+function fixture(role = 'mj') {
   const requests = [], notices = [], renders = [], reports = [], fields = new Map();
   function element() { return { value: '', textContent: '', disabled: false, setAttribute() {}, getClientRects() { return []; } }; }
   const consumeButton = element();
@@ -29,7 +30,7 @@ function fixture() {
   const stranger = { id: 'other', name: 'Other', journal: 'Preserved', inventory: [] };
   const event = { id: 'quest', nom: 'Quest', date: Date.now() + 86400000, inscrits: [], max: 3 };
   const context = {
-    Date, Promise, CU: { pid: 'hero', name: 'Hero', role: 'joueur' },
+    Date, Promise, CU: { pid: 'hero', name: 'Hero', role },
     _dbToken: true, _dbOffline: false, _dbSessionGeneration: 1, _notifPanelOpen: true,
     _dbVersions: { players: 'p1', events: 'e1' }, _dbCache: { players: [hero, stranger], events: [event] }, _DB_WRITE_QUEUE: {},
     _cloneForDb: clone, _normalizePlayerRecord: clone, _normalizeDbValueForKey: (_key,value) => clone(value),
@@ -179,16 +180,39 @@ test('Participation sends only event ID and intention and never mutates an uncon
   assert.equal(f.notices.filter(notice => notice.type === 'ok').length, 1);
 });
 
-test('Pending accounts receive a linking explanation without an API request', async () => {
-  const f = fixture(); f.context.CU.pid = null;
-  assert.equal(await f.context.eventInscrit('quest'), false);
-  assert.match(f.notices[0].message, /lié à un personnage/);
-  assert.equal(f.requests.length, 0);
-  assert.match(f.context.renderEventCard(f.event, false, false, false), /personnage doit être lié/);
-});
+for (const pid of [null, 'hero']) {
+  test('Le compte joueur ' + (pid ? 'lié' : 'en attente') + ' peut lire, sans écrire ni modifier le cache', async () => {
+    const f = fixture('joueur'), c = f.context;
+    c.CU.pid = pid;
+    const before = clone(c._dbCache);
+    for (const inscrits of [[], ['Hero', 'Other']]) {
+      const card = c.renderEventCard({ ...f.event, inscrits }, false, false, false);
+      assert.match(card, /Quest/);
+      assert.doesNotMatch(card, /onclick|<button|np-agenda-actions|pour participer|Inscriptions ouvertes/);
+      assert.equal(c.renderEventCard({ ...f.event, inscrits }, true, true, false), card);
+      if (inscrits.length) {
+        assert.match(card, /Other/);
+        assert.equal(card.includes('Tu participes'), Boolean(pid));
+      }
+    }
+    assert.equal(await c.playerConsume(), false);
+    assert.equal(await c.deleteNotif('hero',111), false);
+    assert.equal(await c.clearAllNotifs('hero'), false);
+    assert.equal(await c.eventInscrit('quest'), false);
+    assert.equal(await c.eventDesinscrit('quest'), false);
+    assert.equal(await c._runOwnPlayerMutation('players', {action:'consume_own_item'}, 'consume'), false);
+    await assert.rejects(c._enqueueDbMutation('players', {action:'set'}), /lecture seule/);
+    await tick();
+    assert.deepEqual(c._dbCache, before);
+    assert.deepEqual(c._DB_WRITE_QUEUE, {});
+    assert.equal(f.requests.length, 0);
+    assert.equal(f.renders.length, 0);
+    assert.equal(f.notices.length, 0);
+  });
+}
 
 test('Hidden, past and undated events offer no participation action', () => {
-  const f = fixture();
+  const f = fixture('joueur');
   for (const [event, past] of [[{ ...f.event, hidden: true }, false], [{ ...f.event, date: null }, false], [{ ...f.event, date: Date.now() - 2000 }, true]]) {
     assert.doesNotMatch(f.context.renderEventCard(event, false, false, past), /onclick="event(?:Inscrit|Desinscrit)/);
   }
