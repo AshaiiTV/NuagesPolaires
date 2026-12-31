@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { render } = require('../assets/horibot/format');
+const { render } = require('../assets/annonces/format');
 
 // Dom minimal. Aucune API de navigation ni d'interprétation de HTML.
 class Element {
@@ -28,7 +28,7 @@ function preview(value) {
   return el;
 }
 
-test('Aperçu HoriBot — mise en forme, imbrication et code littéral', () => {
+test('Aperçu NP · Annonces — mise en forme, imbrication et code littéral', () => {
   const el = preview('**En *route*** __vers__ ~~le sud~~ `**Nord**`');
   assert.equal(el.content, 'En route vers le sud **Nord**');
   assert.deepEqual(el.nodes.filter(n => n.tag !== 'span').map(n => n.tag),
@@ -36,7 +36,7 @@ test('Aperçu HoriBot — mise en forme, imbrication et code littéral', () => {
   assert.equal(el.children[0].children[1].content, 'route');
 });
 
-test('Aperçu HoriBot — citation, paragraphes, échappements et remplacement', () => {
+test('Aperçu NP · Annonces — citation, paragraphes, échappements et remplacement', () => {
   const el = preview('> **Salut**\r\n\n\\*étoile\\* \\_mot\\_');
   assert.equal(el.children[0].className, 'hori-quote');
   assert.equal(el.children[0].children[0].tag, 'strong');
@@ -49,7 +49,7 @@ test('Aperçu HoriBot — citation, paragraphes, échappements et remplacement',
   assert.equal(el.children.length, 0);
 });
 
-test('Aperçu HoriBot — les liens sont visuels et le HTML reste du texte', () => {
+test('Aperçu NP · Annonces — les liens sont visuels et le HTML reste du texte', () => {
   const unsafe = '<img src=x onerror=alert(1)> [clic](javascript:alert(1))';
   const el = preview('[Guide](https://example.org/a) ' + unsafe);
   assert.equal(el.content, 'Guide ' + unsafe);
@@ -60,7 +60,7 @@ test('Aperçu HoriBot — les liens sont visuels et le HTML reste du texte', () 
   }
 });
 
-test('Aperçu HoriBot — borne UTF-16 et séquences mal formées', () => {
+test('Aperçu NP · Annonces — borne UTF-16 et séquences mal formées', () => {
   assert.equal(preview('a'.repeat(4095) + '🧊x').content.length, 4095);
   assert.equal(preview('['.repeat(50000)).content.length, 4096);
   assert.equal(preview('**a '.repeat(1024)).content, '**a '.repeat(1024));

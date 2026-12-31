@@ -1,6 +1,7 @@
 'use strict';
 // Browser → Compagnon session and functions → simulated Discord. Nothing leaves loopback.
 const assert = require('node:assert/strict');
+const {createHash} = require('node:crypto');
 const { chromium } = require('playwright');
 const { createLocalApp } = require('./helpers/local-app');
 const guildId = '123456789012345678', appId = '223456789012345678', channelId = '323456789012345678';
@@ -30,7 +31,7 @@ async function main() {
   const app = await createLocalApp({fetchImpl:fakeDiscord,httpPreview:true});
   Object.assign(app.env,{DISCORD_BOT_TOKEN:'test-only',DISCORD_APPLICATION_ID:appId,DISCORD_GUILD_ID:guildId});
   const browser = await chromium.launch();
-  const url = app.origin + '/assets/horibot/index.html';
+  const url = app.origin + '/assets/annonces/index.html';
   const errors = [];
   try {
     for (const role of ['alice','mj','admin']) {
@@ -53,20 +54,24 @@ async function main() {
         continue;
       }
       await home.goto(app.origin+'/#panel-mj');
-      const [page] = await Promise.all([ctx.waitForEvent('page'),home.locator('.mj-horibot').click()]);
+      const [page] = await Promise.all([ctx.waitForEvent('page'),home.getByRole('link',{name:'NP · Annonces',exact:true}).click()]);
       await page.locator('main').waitFor();
       assert.equal(await page.url(),url);
+      assert.equal(await page.title(),'NP · Annonces — Nuages Polaires');
+      assert.match(await page.locator('.brand').innerText(),/NP · Annonces/);
       await page.getByText('Premiers pas',{exact:true}).first().waitFor();
       const dlg = page.getByRole('dialog');
       const publish = dlg.getByRole('button',{name:'Publier sur Discord'});
+      const video = dlg.locator('input[type=file][accept="video/mp4"]');
+      const channelList = dlg.getByRole('combobox',{name:'Salon de destination'});
       async function choose() {
         await page.locator('#review').click();
         await dlg.getByText('Salon de destination').waitFor();
-        const channelList = dlg.getByRole('combobox').first();
         assert.equal(await channelList.locator('option').count(),2);
         assert.equal(await channelList.inputValue(),'');
         await channelList.selectOption(channelId);
-        const recipients = dlg.getByRole('combobox').last();
+        assert.equal(await video.inputValue(),'');
+        const recipients = dlg.getByRole('combobox',{name:'Notifications'});
         assert.equal(await recipients.inputValue(),'');
         return recipients;
       }
@@ -79,6 +84,8 @@ async function main() {
         await dlg.getByRole('button',{name:'Terminer'}).click();
       }
       await choose();
+      assert.equal(await video.isDisabled(),true);
+      await dlg.getByText(/choisis « Aucune »/).waitFor();
       await confirm();
       assert.equal(messages.length,0);
       await finish();
@@ -119,6 +126,71 @@ async function main() {
       assert.deepEqual(messages[2].message.allowed_mentions,{parse:[],users:[]});
       assert.equal(messages[2].message.content,undefined);
       assert.equal(await page.evaluate(()=>localStorage.getItem('horiNP:model')),null);
+      // Simule seulement le transfert temporaire et la publication avec vidéo.
+      const parts = [], posts = [];
+      let interrupted = true;
+      await page.route(app.origin+'/.netlify/functions/horibot',async route => {
+        const body = route.request().postDataJSON();
+        if (!body.video) return route.fallback();
+        if (body.action === 'video-part') {
+          parts.push(body);
+          if (interrupted && body.index === 1)
+            return route.fulfill({status:503,json:{ok:false,error:'Transfert interrompu.'}});
+          return route.fulfill({json:{ok:true}});
+        }
+        posts.push(body);
+        return route.fulfill({json:{ok:true,url:'https://discord.com/channels/'+guildId+'/'+channelId+'/523456789012345678'}});
+      });
+      await choose();
+      assert.equal(await video.isEnabled(),true);
+      for (const [mimeType,size] of [['video/mp4',0],['video/webm',32],['video/mp4',10 * 1024 * 1024 + 1]]) {
+        await video.setInputFiles({name:'invalide.mp4',mimeType,buffer:Buffer.alloc(size)});
+        await confirm();
+        await dlg.getByRole('alert').waitFor();
+      }
+      await dlg.getByRole('button',{name:'Retirer la vidéo'}).click();
+      assert.equal(await video.inputValue(),'');
+      const fileName = 'Exemple-interne.mp4';
+      const buffer = Buffer.alloc(8632504,17);
+      buffer.write('ftypisom',4);
+      buffer.write('fin',buffer.length-3);
+      const meta = {sha256:createHash('sha256').update(buffer).digest('hex'),size:buffer.length};
+      await video.setInputFiles({name:fileName,mimeType:'video/mp4',buffer});
+      assert.equal(await dlg.evaluate(node=>node.scrollWidth<=node.clientWidth),true);
+      await confirm();
+      await dlg.getByText(/Exemple-interne.mp4 · 8,63 Mo/).waitFor();
+      await dlg.getByText(/Nom sur Discord · teaser.mp4/).waitFor();
+      await dlg.getByRole('button',{name:'Modifier'}).click();
+      assert.equal(await video.evaluate(node => node.files[0].name),fileName);
+      assert.equal(await channelList.inputValue(),channelId);
+      await confirm();
+      await dlg.getByText(/Exemple-interne.mp4/).waitFor();
+      assert.equal(await dlg.evaluate(node=>node.scrollWidth<=node.clientWidth),true);
+      assert.equal(parts.length,0);
+      await publish.click();
+      await dlg.getByText('Transfert interrompu.').waitFor();
+      assert.equal(posts.length,0);
+      assert.equal(messages.length,3);
+      assert.deepEqual(parts.map(p=>p.index),[0,1]);
+      interrupted = false;
+      parts.length = 0;
+      await finish();
+      assert.deepEqual(parts.map(p=>p.index),[0,1,2]);
+      const chunks = parts.map(p=>Buffer.from(p.data,'base64'));
+      assert.deepEqual(chunks.map(p=>p.length),[3145728,3145728,buffer.length-6291456]);
+      assert.ok(Buffer.concat(chunks).equals(buffer));
+      for (const part of parts) assert.deepEqual(part.video,meta);
+      assert.equal(posts.length,1);
+      const [post] = posts;
+      assert.equal(post.action,'publish');
+      assert.deepEqual(post.video,meta);
+      assert.equal(post.channelId,channelId);
+      assert.equal(post.file,undefined);
+      assert.equal(post.embed.image,undefined);
+      assert.equal(post.everyone,false);
+      assert.deepEqual(post.userIds,[]);
+      assert.notEqual(post.nonce,messages[2].message.nonce);
+      assert.ok(!JSON.stringify(post).includes(fileName));
       await ctx.clearCookies();
       await choose();
       await confirm();
@@ -129,7 +201,7 @@ async function main() {
     }
     assert.deepEqual(app.errors,[]);
     assert.deepEqual(errors,[]);
-    console.log('HoriBot, accès admin, session expirée, confirmation, PNG, JPEG, texte et mentions vérifiés. Discord simulé.');
+    console.log('NP · Annonces, accès admin, session expirée, confirmation, PNG, JPEG, MP4, texte et mentions vérifiés. Discord simulé.');
   } finally { await browser.close(); await app.close(); }
 }
 main().catch(e=>{ console.error(e); process.exitCode = 1; });

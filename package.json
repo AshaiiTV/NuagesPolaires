@@ -7,7 +7,8 @@
     "node": ">=24 <25"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^0.10.4"
+    "@neondatabase/serverless": "^0.10.4",
+    "@netlify/blobs": "^11.1.15"
   },
   "private": true,
   "scripts": {

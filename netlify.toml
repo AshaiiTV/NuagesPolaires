@@ -19,6 +19,22 @@
   external_node_modules = ["@neondatabase/serverless"]
   included_files = ["node_modules/@neondatabase/serverless/**"]
 
+[functions."horibot"]
+  node_bundler = "esbuild"
+  external_node_modules = ["@neondatabase/serverless", "@netlify/blobs"]
+  included_files = ["node_modules/@neondatabase/serverless/**"]
+
+# Conserve les anciens favoris du studio NP.
+[[redirects]]
+  from = "/assets/horibot"
+  to = "/assets/annonces/"
+  status = 301
+
+[[redirects]]
+  from = "/assets/horibot/*"
+  to = "/assets/annonces/:splat"
+  status = 301
+
 # ── Headers de sécurité ────────────────────────────────────────
 [[headers]]
   for = "/*"

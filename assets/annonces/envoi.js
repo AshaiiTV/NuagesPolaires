@@ -65,8 +65,8 @@ window.horiDelivery = helpers => {
     if (!connection) return connect(true);
     choose();
   };
-  function choose() {
-    const {guild,channels} = connection;
+  function choose(edit) {
+    const {guild,channels,videoUpload} = connection;
     resetTarget();
     modal('Préparer l’envoi',cancel(),primary('Relire avant envoi',validate));
     content.append(el('p',guild.name + ' · ' + get().type));
@@ -91,6 +91,28 @@ window.horiDelivery = helpers => {
       groups.get(key).append(new Option('#' + channel.name,channel.id));
     }
     if (!channels.length) error('Aucun salon disponible pour ce bot.');
+    let clip;
+    if (videoUpload === true) {
+      const label = el('label','Vidéo facultative · MP4 de 10 Mio maximum');
+      clip = edit?.clip || el('input');
+      clip.type = 'file';
+      clip.accept = 'video/mp4';
+      label.append(clip);
+      content.append(label);
+      if (get().art !== 'none') {
+        clip.disabled = true;
+        content.append(el('p','Pour joindre une vidéo, ferme cette fenêtre et choisis « Aucune » dans la rubrique Illustration.','hint'));
+      } else {
+        const remove = button('Retirer la vidéo',() => {
+          clip.value = '';
+          clip.onchange();
+          clip.focus();
+        },'plain');
+        clip.onchange = () => { remove.hidden = !clip.files.length; error(); };
+        remove.hidden = !clip.files.length;
+        content.append(remove);
+      }
+    }
     const mentions = select('Notifications','Aucune mention');
     mentions.append(new Option('Membres précis','members'),new Option('Tout le monde (@everyone)','all'));
     const users = field('Identifiants ou mentions de 1 à 10 membres','','Un identifiant par membre');
@@ -102,21 +124,32 @@ window.horiDelivery = helpers => {
       users.parentElement.hidden = mentions.value !== 'members';
       warning.hidden = mentions.value !== 'all';
     };
+    if (edit) {
+      target.value = edit.channel.id;
+      mentions.value = edit.everyone ? 'all' : edit.userIds.length ? 'members' : '';
+      users.value = edit.userIds.join(' ');
+      mentions.onchange();
+    }
     function validate() {
       const channel = channels.find(ch => ch.id === target.value);
       if (!channel) return error('Choisis le salon qui recevra l’annonce.');
+      const video = clip?.files[0];
+      if (video && get().art !== 'none') return error('Retire l’illustration avant de joindre la vidéo.');
+      if (video && (video.type !== 'video/mp4' || !video.size || video.size > 10 * 1024 * 1024))
+        return error('Choisis une vidéo MP4 non vide de 10 Mio maximum.');
       const everyone = mentions.value === 'all';
       const ids = mentions.value === 'members' ? [...new Set(users.value.trim().split(/[\s,;]+/).map(x => x.replace(/^<@!?(\d+)>$/,'$1')))] : [];
       if (ids.length > 10 || ids.some(id => !/^[1-9]\d{16,19}$/.test(id) || BigInt(id) > 18446744073709551615n))
         return error('Indique jusqu’à dix identifiants Discord valides, séparés par des espaces.');
-      finalReview(channel,everyone,ids);
+      finalReview({channel,everyone,userIds:ids,clip,video});
     }
   }
-  function finalReview(channel,everyone,userIds) {
+  function finalReview(selection) {
+    const {channel,everyone,userIds,video} = selection;
     const d = get();
     const dest = [connection.guild.name,channel.category,'#'+channel.name].filter(Boolean).join(' → ');
     const who = everyone ? '@everyone' : userIds.map(id => '<@'+id+'>').join(' ');
-    const back = button('Modifier',choose);
+    const back = button('Modifier',() => choose(selection));
     const send = primary('Publier sur Discord',submit);
     modal('Confirmer la publication',back,send);
     $('channelName').textContent = channel.name;
@@ -127,6 +160,10 @@ window.horiDelivery = helpers => {
     const card = document.querySelector('article').cloneNode(true);
     card.querySelectorAll('[id]').forEach(node => { node.className = node.id; node.removeAttribute('id'); });
     content.append(card);
+    if (video) {
+      const size = (video.size / 1000000).toLocaleString('fr-FR',{maximumFractionDigits:2});
+      content.append(el('p','Vidéo jointe · ' + video.name + ' · ' + size + ' Mo'),el('p','Nom sur Discord · teaser.mp4','hint'));
+    }
     if (d.url) content.append(el('p',d.url,'hint'));
     const check = el('input');
     check.type = 'checkbox';
@@ -152,7 +189,11 @@ window.horiDelivery = helpers => {
         if (d.footer.trim()) embed.footer = {text:d.footer};
         if (d.art === 'url') embed.image = {url:d.url};
         const body = {action:'publish',confirm:true,channelId:channel.id,everyone,userIds,embed};
-        if (viewSrc()) body.file = await imageFile(d);
+        if (video) {
+          if (d.art !== 'none') throw new Error('Retire l’illustration avant de joindre la vidéo.');
+          const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256',await video.arrayBuffer()));
+          body.video = {sha256:[...bytes].map(x => x.toString(16).padStart(2,'0')).join(''),size:video.size};
+        } else if (viewSrc()) body.file = await imageFile(d);
         // Une nouvelle tentative après une interruption doit conserver le même nonce.
         const hash = new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(body))));
         const key = hash.join('-');
@@ -160,6 +201,15 @@ window.horiDelivery = helpers => {
           previous = {key,nonce:[...crypto.getRandomValues(new Uint32Array(2))].map(x => String(x).padStart(10,'0')).join('')};
         }
         body.nonce = previous.nonce;
+        if (video) {
+          const step = 3 * 1024 * 1024;
+          const count = Math.ceil(video.size / step);
+          for (let index = 0; index < count; index++) {
+            result.textContent = 'Transfert de la vidéo · ' + (index + 1) + ' / ' + count;
+            const part = await readData(video.slice(index * step,(index + 1) * step));
+            await api({action:'video-part',video:body.video,index,data:part.slice(part.indexOf(',') + 1)});
+          }
+        }
         result.textContent = 'Envoi en cours…';
         const out = await api(body);
         if (!/^https:\/\/discord\.com\/channels\/\d+\/\d+\/\d+$/.test(out.url)) throw new Error('Résultat incertain. Vérifie le salon avant de réessayer.');

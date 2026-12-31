@@ -147,6 +147,10 @@ dialog .head{margin-bottom:17px}
 #content{display:grid;gap:14px;color:#cbdbed;font-size:14px;overflow-wrap:anywhere}
 #content label{flex-wrap:wrap;gap:7px}
 #content :is(select,input:not([type=checkbox])){background:var(--field)}
+#content label:has(input[type=file]){min-width:0}
+#content input[type=file]{padding:7px;cursor:pointer}
+#content input[type=file]::file-selector-button{background:#193348;color:var(--ice);font:inherit;border:0;border-radius:6px;padding:6px 10px;margin-right:10px;cursor:pointer}
+#content input[type=file]:disabled{opacity:.55;cursor:default}
 #content .row{justify-content:start;text-align:left;overflow-wrap:anywhere}
 .row span{margin-left:auto;font-size:11px;color:var(--soft)}
 #content .caution{color:#f5c990}
@@ -192,7 +196,7 @@ dialog .head{margin-bottom:17px}
 }
 @media(max-width:550px){
   .bar{gap:4px}
-  .brand{font-size:23px}
+  .brand{font-size:clamp(17px,5.25vw,23px);white-space:nowrap}
   .brand img{width:34px;height:34px}
   .tools{gap:8px}
   .tools button{padding:8px 10px;font-size:12px;min-height:38px}

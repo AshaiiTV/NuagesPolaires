@@ -1,9 +1,10 @@
 'use strict';
 
-const { companion } = require('./db');
-const { run, StudioError, MAX_REQUEST } = require('./_shared/horibot');
+const { companion } = require('../db');
+const { run, StudioError, MAX_REQUEST } = require('./horibot');
+const { stagePart, takeVideo } = require('./horibot-video');
 
-exports.handler = async event => {
+exports.handler = async (event, openStore) => {
   const headers = { ...companion.getCorsHeaders(event), 'Cache-Control': 'no-store' };
   const reply = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
   const deny = (status, error) => reply(status, { ok: false, error });
@@ -22,7 +23,15 @@ exports.handler = async event => {
     let body;
     try { body = JSON.parse(event.body); } catch { return deny(400, 'Requête invalide.'); }
     if (body?.action === 'access') return reply(200, { ok: true });
-    return reply(200, await run(body));
+    if (body?.action === 'video-part') {
+      await stagePart(openStore(), caller.sub, body);
+      return reply(200, { ok: true });
+    }
+    const result = await run(body, {
+      readVideo: video => takeVideo(openStore(), caller.sub, video)
+    });
+    if (body.action === 'channels') result.videoUpload = true;
+    return reply(200, result);
   } catch (error) {
     if (error instanceof StudioError) return deny(error.status, error.message);
     return deny(503, 'Studio temporairement indisponible.');

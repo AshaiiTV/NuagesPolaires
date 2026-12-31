@@ -16435,8 +16435,8 @@ function getCommandItems(){
   page('serments-admin','Gérer les serments','équipe');
   page('database','Comptes et données','équipe logs accès');
   if(roleKey(CU)==='admin'){
-    add('horibot','HoriBot','Annonces Discord · Nouvel onglet','hori bot studio publication équipe',()=>{
-      window.open('./assets/horibot/index.html','_blank','noopener,noreferrer');
+    add('horibot','NP · Annonces','Studio Discord · Nouvel onglet','nuages polaires bot studio annonces publication équipe',()=>{
+      window.open('./assets/annonces/index.html','_blank','noopener,noreferrer');
     });
   }
   return items;

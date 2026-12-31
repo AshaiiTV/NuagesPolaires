@@ -1107,7 +1107,7 @@
     p.dossiers = button('Dossiers des personnages', () => openDossier(p), 'mj-button mj-primary mj-open-dossiers');
     heading.append(create('h1', 'Panel MJ'), p.refresh, button('Mémoire des personnages', () => memoryDialog(p), 'mj-button mj-open-memory'), p.dossiers);
     if (roleKey(CU) === 'admin') {
-      const studio = link('HoriBot · Annonces', './assets/horibot/index.html');
+      const studio = link('NP · Annonces', './assets/annonces/index.html');
       studio.title = 'Ouvrir le studio d’annonces Discord dans un nouvel onglet';
       studio.className = 'mj-button mj-horibot';
       heading.append(studio);

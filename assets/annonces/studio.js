@@ -23,7 +23,7 @@
   const names = ['Annonce','Session','Rumeur RP','Chronique','Compagnon','Maintenance','Libre'];
   const palette = {'#70DFCC':'Aurore','#8BBEFF':'Glacier','#C3ABFA':'Brume','#F2C582':'Ambre','#F19595':'Corail'};
   const textFields = ['title','description','footer'];
-  const local = location.hostname === '127.0.0.1' && !location.pathname.includes('/assets/horibot');
+  const local = location.hostname === '127.0.0.1' && !location.pathname.startsWith('/assets/');
   const dialog = $('dialog');
   const content = $('content');
   const cache = new Map();
@@ -141,7 +141,7 @@
     if (!raw || typeof raw.id !== 'string' || !model(raw.id) ||
         !textFields.every(k => typeof raw[k] === 'string' && raw[k].length <= $(k).maxLength) ||
         typeof raw.color !== 'string' || !/^#[a-f0-9]{6}$/i.test(raw.color) ||
-        ![...Object.keys(art),'none','file','url'].includes(raw.art)) throw new Error('Brouillon HoriBot NP invalide.');
+        ![...Object.keys(art),'none','file','url'].includes(raw.art)) throw new Error('Brouillon NP · Annonces invalide.');
     const d = {...model(raw.id), title:raw.title, description:raw.description, footer:raw.footer, color:raw.color.toUpperCase(), art:raw.art};
     if (raw.art === 'file') {
       if (typeof raw.picture !== 'string' || raw.picture.length > 4194330 || !pictureType(raw.picture)) throw new Error('Fichier image incorrect.');
@@ -346,8 +346,8 @@
     setTimeout(() => URL.revokeObjectURL(link.href),30000);
   }
   function exportDraft() {
-    const json = JSON.stringify({format:'HoriBot-NP/1',draft:clean(draft)},null,2);
-    download('HoriBot-NP-' + draft.id + '.json',new Blob([json],{type:'application/json'}));
+    const json = JSON.stringify({format:'NP-Annonces/1',draft:clean(draft)},null,2);
+    download('NP-Annonces-' + draft.id + '.json',new Blob([json],{type:'application/json'}));
     unsaved.delete(draft.id);
     notify('Brouillon exporté sans salon ni destinataire.');
   }
@@ -359,11 +359,11 @@
     try {
       if (file.size > 4400000) throw new Error();
       const saved = JSON.parse(await file.text());
-      if (saved?.format !== 'HoriBot-NP/1') throw new Error();
+      if (!['NP-Annonces/1','HoriBot-NP/1'].includes(saved?.format)) throw new Error();
       const imported = clean(saved.draft);
       if (imported.picture) await checkPicture(imported.picture);
       confirmChange('Ouvrir ce brouillon ?', '« ' + (imported.title || 'Sans titre') + ' » remplacera le brouillon du modèle « ' + imported.label + ' ».','Ouvrir',() => selectDraft(imported,true));
-    } catch { notify('Choisis un fichier JSON exporté par HoriBot NP.'); }
+    } catch { notify('Choisis un brouillon JSON du studio NP · Annonces.'); }
   };
   $('drafts').onclick = () => {
     modal('Mes brouillons',button('Importer un fichier',() => { close(); $('loadFile').click(); }),primary('Exporter le brouillon',() => { close(); exportDraft(); }));

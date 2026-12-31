@@ -75,7 +75,7 @@ function decodeFile(file) {
   return new Blob([bytes], { type });
 }
 
-function publication({ channelId, nonce, confirm, everyone, userIds, embed: input, file }) {
+async function publication({ channelId, nonce, confirm, everyone, userIds, embed: input, file, video }, readVideo) {
   if (confirm !== true) throw new StudioError(400, 'Confirme la publication avant l’envoi.');
   if (!isId(channelId) || typeof nonce !== 'string' || !/^\d{16,24}$/.test(nonce)) {
     throw new StudioError(400, 'Salon ou identifiant d’envoi invalide.');
@@ -93,15 +93,19 @@ function publication({ channelId, nonce, confirm, everyone, userIds, embed: inpu
   };
   if (everyone) message.content = '@everyone';
   if (users.length) message.content = users.map(id => '<@' + id + '>').join(' ');
-  if (file === undefined) return JSON.stringify(message);
-  if (embed.image) throw new StudioError(400, 'Choisis un fichier ou un lien pour le visuel.');
-
-  const blob = decodeFile(file);
-  embed.image = { url: 'attachment://' + file.name };
-  message.attachments = [{ id: 0, filename: file.name }];
+  if (file === undefined && video === undefined) return JSON.stringify(message);
+  if (embed.image || (file !== undefined && video !== undefined)) {
+    throw new StudioError(400, 'Choisis une seule pièce jointe ou un lien pour le visuel.');
+  }
+  const isVideo = video !== undefined;
+  if (isVideo && !readVideo) throw new StudioError(400, 'La vidéo nécessite le studio en ligne.');
+  const blob = isVideo ? new Blob([await readVideo(video)], { type: 'video/mp4' }) : decodeFile(file);
+  const filename = isVideo ? 'teaser.mp4' : file.name;
+  if (!isVideo) embed.image = { url: 'attachment://' + filename };
+  message.attachments = [{ id: 0, filename }];
   const form = new FormData();
   form.append('payload_json', JSON.stringify(message));
-  form.append('files[0]', blob, file.name);
+  form.append('files[0]', blob, filename);
   return form;
 }
 
@@ -128,16 +132,16 @@ function channelList(list, guildId) {
     .map(row => ({ id: row.id, name: row.name, category: categories.get(row.parent_id)?.name || '' }));
 }
 
-async function run(body, { env = process.env, fetchImpl = globalThis.fetch } = {}) {
+async function run(body, { env = process.env, fetchImpl = globalThis.fetch, readVideo } = {}) {
   if (!isRecord(body) || !['channels', 'publish'].includes(body.action)) {
-    throw new StudioError(400, 'Commande HoriBot inconnue.');
+    throw new StudioError(400, 'Commande inconnue dans NP · Annonces.');
   }
   const { DISCORD_GUILD_ID: guildId, DISCORD_APPLICATION_ID: appId } = env;
   const token = env.DISCORD_BOT_TOKEN?.trim();
   if (!isId(guildId) || !isId(appId) || !token) {
     throw new StudioError(503, 'Discord n’est pas configuré sur cet hôte. Tu peux préparer et exporter ton annonce.');
   }
-  const payload = body.action === 'publish' ? publication(body) : undefined;
+  const payload = body.action === 'publish' ? await publication(body, readVideo) : undefined;
   const signal = AbortSignal.timeout(15000);
   async function request(path, data) {
     const headers = { Authorization: 'Bot ' + token, 'User-Agent': 'DiscordBot (https://nuages-polaires.netlify.app, 1.0)' };
@@ -177,6 +181,10 @@ async function run(body, { env = process.env, fetchImpl = globalThis.fetch } = {
   const message = await request(path + '/messages', payload);
   if (!isId(message?.id) || message.channel_id !== body.channelId || message.author?.id !== appId) {
     throw discordFailure(0, true);
+  }
+  if (body.video !== undefined && !message.attachments?.some(file =>
+    file.filename === 'teaser.mp4' && file.size === body.video.size)) {
+    throw new StudioError(502, 'Message reçu par Discord, vidéo non confirmée. Vérifie le salon avant tout nouvel envoi.');
   }
   return { ok: true, url: 'https://discord.com/channels/' + guildId + '/' + body.channelId + '/' + message.id, id: message.id };
 }

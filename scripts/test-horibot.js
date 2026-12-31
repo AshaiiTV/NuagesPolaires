@@ -1,6 +1,8 @@
 'use strict';
 
 const { test } = require('node:test');
+const { createHash } = require('node:crypto');
+const { stagePart, takeVideo } = require('../netlify/functions/_shared/horibot-video');
 const assert = require('node:assert/strict');
 const { run, StudioError, MAX_REQUEST } = require('../netlify/functions/_shared/horibot');
 
@@ -140,6 +142,86 @@ test('aucune répétition automatique ni fuite de détail Discord après un inci
   }
 });
 
+function mockStore() {
+  const rows = new Map();
+  return {
+    rows,
+    async set(key, blob, { metadata }) { rows.set(key, { metadata, data: await blob.arrayBuffer() }); },
+    async getWithMetadata(key) { return rows.get(key) || null; },
+    async delete(key) { rows.delete(key); }
+  };
+}
+
+function videoUpload() {
+  const size = 8632504;
+  const bytes = Buffer.alloc(size, 42);
+  bytes.writeUInt32BE(32, 0);
+  bytes.write('ftypisom', 4);
+  const video = { sha256: createHash('sha256').update(bytes).digest('hex'), size };
+  const parts = [];
+  const chunk = 3 * 1024 * 1024;
+  for (let i = 0; i < size; i += chunk) {
+    const data = bytes.subarray(i, i + chunk).toString('base64');
+    parts.push({ action: 'video-part', index: parts.length, video, data });
+  }
+  return { bytes, video, parts };
+}
+
+test('vidéo : vérification des fragments, du compte, de la durée de validité et de l’intégrité', async () => {
+  const store = mockStore();
+  const { video, parts } = videoUpload();
+  for (const changes of [
+    { index: -1 }, { index: 3 }, { data: 'AAAA' }, { index: '0' },
+    { video: { ...video, sha256: '../test' } }, { video: { ...video, size: 10485761 } },
+    { data: Buffer.alloc(3 * 1024 * 1024).toString('base64') }
+  ]) await assert.rejects(stagePart(store, 'a', { ...parts[0], ...changes }), StudioError);
+  assert.equal(store.rows.size, 0);
+  await stagePart(store, 'a', parts[0]);
+  await assert.rejects(takeVideo(store, 'a', video), { status: 409 });
+  await stagePart(store, 'a', parts[1]);
+  await stagePart(store, 'a', parts[2]);
+  await assert.rejects(takeVideo(store, 'b', video), { status: 409 });
+  const first = [...store.rows.values()][0];
+  new Uint8Array(first.data)[100] ^= 1;
+  await assert.rejects(takeVideo(store, 'a', video), { status: 400 });
+  first.metadata.expires = Date.now() - 1;
+  await assert.rejects(takeVideo(store, 'a', video), { status: 409 });
+});
+
+test('vidéo : pas d’envoi partiel, MP4 unique sans image, aucune mention et contrôle du retour Discord', async () => {
+  const { bytes, video, parts } = videoUpload();
+  const store = mockStore();
+  const target = '/channels/' + channelId + '/messages';
+  const discord = mockDiscord({ [target]: { ...routes[target], attachments: [{ filename: 'teaser.mp4', size: video.size }] } });
+  const body = { ...publish, video };
+  const deps = { ...discord, readVideo: v => takeVideo(store, 'admin', v) };
+  await assert.rejects(run(body, discord), { status: 400 });
+  await assert.rejects(run(body, deps), { status: 409 });
+  for (const part of parts) {
+    assert.ok(Buffer.byteLength(JSON.stringify(part)) <= MAX_REQUEST);
+    await stagePart(store, 'admin', part);
+  }
+  await assert.rejects(run({ ...body, file: {} }, deps), { status: 400 });
+  await assert.rejects(run({ ...body, embed: { ...embed, image: { url: 'https://example.invalid/i' } } }, deps), { status: 400 });
+  assert.equal(discord.calls.length, 0);
+  assert.equal((await run(body, deps)).id, messageId);
+  assert.equal(store.rows.size, 0);
+  const posts = discord.calls.filter(c => c.method === 'POST');
+  assert.equal(posts.length, 1);
+  const file = posts[0].body.get('files[0]');
+  assert.equal(file.type, 'video/mp4');
+  assert.ok(Buffer.from(await file.arrayBuffer()).equals(bytes));
+  const message = JSON.parse(posts[0].body.get('payload_json'));
+  assert.deepEqual(message.attachments, [{ id: 0, filename: 'teaser.mp4' }]);
+  assert.deepEqual(message.allowed_mentions, { parse: [], users: [] });
+  assert.deepEqual(message.embeds, [embed]);
+  assert.equal(message.enforce_nonce, true);
+  assert.equal(message.content, undefined);
+  const missing = mockDiscord();
+  await assert.rejects(run(body, { ...missing, readVideo: async () => bytes }), /vidéo non confirmée/);
+  assert.equal(missing.calls.filter(call => call.method === 'POST').length, 1);
+});
+
 test('la fonction Compagnon exige un POST JSON de même origine et une session admin active', async t => {
   const origin = 'https://studio.invalid';
   for (const [key, value] of Object.entries({ ...env, NP_SITE_URL: origin, NP_JWT_SECRET: 'a'.repeat(40) })) {
@@ -148,7 +230,7 @@ test('la fonction Compagnon exige un POST JSON de même origine et une session a
     t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
   }
   const { companion } = require('../netlify/functions/db');
-  const { handler } = require('../netlify/functions/horibot');
+  const { handler } = require('../netlify/functions/_shared/horibot-handler');
   const fetch = t.mock.method(globalThis, 'fetch', mockDiscord().fetchImpl);
   let caller;
   t.mock.method(companion, 'resolveCaller', async () => caller);
@@ -166,6 +248,7 @@ test('la fonction Compagnon exige un POST JSON de même origine et une session a
     assert.equal((await handler({ ...event, body: JSON.stringify({ action: 'access' }) })).statusCode, 403);
     assert.equal((await handler(event)).statusCode, 403);
     assert.equal((await handler({ ...event, body: JSON.stringify(publish) })).statusCode, 403);
+    assert.equal((await handler({ ...event, body: '{"action":"video-part"}' })).statusCode, 403);
   }
   caller = { role: 'admin' };
   assert.equal((await handler({ ...event, body: '{' })).statusCode, 400);
@@ -177,6 +260,13 @@ test('la fonction Compagnon exige un POST JSON de même origine et une session a
   assert.equal(result.statusCode, 200);
   assert.equal(result.headers['Cache-Control'], 'no-store');
   assert.equal(JSON.parse(result.body).guild.id, guildId);
+  assert.equal(JSON.parse(result.body).videoUpload, true);
   assert.ok(!result.body.includes(env.DISCORD_BOT_TOKEN));
   assert.equal((await handler({ ...event, body: JSON.stringify(publish) })).statusCode, 200);
+  const { default: entry } = await import('../netlify/functions/horibot.mjs');
+  const response = await entry(new Request(origin + '/.netlify/functions/horibot', {
+    method: 'POST', headers: event.headers, body: event.body
+  }));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).videoUpload, true);
 });
