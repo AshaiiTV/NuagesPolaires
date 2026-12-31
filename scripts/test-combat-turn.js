@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const NPCombatTurn = require('../assets/js/combat-turn');
 const NPCombatRange = require('../assets/js/combat-range');
+const NPCombatEffects = require('../assets/js/combat-effects');
 const NPCombatStatus = require('../assets/js/combat-status');
 const {native} = require('../assets/js/serments');
 
@@ -31,7 +32,8 @@ function fight(...actors) {
   }));
   const state = {active:false, round:1, fighters, order:[], log:[]};
   const context = vm.createContext({
-    _cs:state, _csHist:[], NPCombatTurn, NPCombatStatus, NPCombatRange,
+    _cs:state, _csHist:[], NPCombatTurn, NPCombatStatus, NPCombatRange, NPCombatEffects,
+    gp:()=>[], gpid:()=>null,
     cLog:message=>state.log.push({text:message}), notif:noop, can:()=>true,
     combatQueueFx:noop, combatPlayPendingFx:noop, rCombat:noop, setTimeout:noop,
     STATUT_EFFECTS:{}, getAllSD:()=>native
@@ -42,7 +44,7 @@ function fight(...actors) {
   function resolve(){
     for(let i=0; state.phase==='declaration' && i<fighters.length; i++) act(state.order[state.turn],'passer');
     assert.equal(state.phase,'resolution');
-    context.combatResolve();
+    context.cResolveRound();
   }
   return {context,state,act,resolve,fighters};
 }
@@ -109,7 +111,7 @@ test('Un ancien tour invalide ne donne ni soin gratuit ni dégâts supplémentai
   state.phase='resolution';
   const hit = {action:'frappe',value:16,target:1,epCost:6};
   state.decl={0:[{...hit,target:2},{action:'soin',healAmt:10,emCost:8},hit,hit]};
-  context.combatResolve();
+  context.cResolveRound();
   assert.deepEqual(fighters.map(f=>f.pvCur),[50,184,184]);
 });
 
@@ -255,7 +257,7 @@ test('Sauvegarder puis reprendre un combat préserve la zone, la cible et le co�
   assert.equal(context.cActionsLeft(0),1);
   act(0,'passer');
   act(1,'passer');
-  context.combatResolve();
+  context.cResolveRound();
   assert.equal(context._cs.fighters[0].epCur,58);
   assert.equal(context._cs.fighters[1].pvCur,188);
 });
@@ -269,4 +271,82 @@ test('Reprise d’une ancienne archive sans positions ni ordre complet', () => {
   assert.equal(state.fighters[0].zone,1);
   assert.deepEqual(Array.from(state.order),[1,0,2]);
   assert.equal(state.turn,1);
+});
+
+test('Le soutien disparaît pendant la série si le porteur est repoussé, puis revient au contact', () => {
+  const {act,resolve,fighters} = fight({},{},{statuts:[{id:'renforce',tours:3}]});
+  act(0,'capacite',{target:1,value:20});
+  act(0,'capacite',{target:2,value:2,repulse:true});
+  act(0,'capacite',{target:1,value:20});
+  resolve();
+  assert.equal(fighters[1].pvCur,162);
+  assert.equal(fighters[2].zone,2);
+  act(0,'passer');
+  act(1,'passer');
+  act(2,'deplacer',{zone:1});
+  resolve();
+  act(0,'capacite',{target:1,value:20});
+  resolve();
+  assert.equal(fighters[1].pvCur,144);
+  act(0,'capacite',{target:1,value:20});
+  resolve();
+  assert.equal(fighters[1].pvCur,124);
+});
+
+test('Le soutien cesse dès le KO et ne protège pas la cible du coup suivant', () => {
+  const {act,resolve,fighters} = fight({},{},{pvCur:1,statuts:[{id:'renforce',tours:2}]});
+  act(0,'frappe',{target:2});
+  act(0,'frappe',{target:1});
+  resolve();
+  assert.equal(fighters[2].pvCur,0);
+  assert.equal(fighters[1].pvCur,188);
+});
+
+test('Une pièce et un effet de fiche changés après la déclaration affectent les impacts sans être copiés', () => {
+  const {act,resolve,fighters,context,state} = fight({pid:'hero'},{dmgBase:19});
+  const player={id:'hero',equipment:{chest:'Plastron'},statuts:[{id:'inspire'}]};
+  context.gp=()=>[player];
+  act(0,'frappe',{target:1});
+  act(0,'passer');
+  act(1,'frappe',{target:0});
+  player.equipment={helmet:'Casque',legs:'Jambières',chest:'Plastron'};
+  player.statuts=[{id:'renforce'}];
+  const before=JSON.stringify(player);
+  resolve();
+  assert.deepEqual(fighters.map(f=>f.pvCur),[186,188]);
+  assert.equal(JSON.stringify(player),before);
+  assert.equal(fighters[0].statuts.length,0);
+  assert.equal(fighters[0].equipment,undefined);
+  assert.ok(state.log.some(row=>/Armure −20 %.*Renforcé −10 %.*20 → 14/.test(row.text)));
+});
+
+test('Les protections suivent les défenses et ne changent ni le saignement ni le soin', () => {
+  const {act,resolve,fighters} = fight({pvCur:150,statuts:[{id:'saignement',tours:2},{id:'renforce',tours:2}],
+    equipment:{helmet:'Casque',legs:'Jambières',chest:'Plastron'}},{dmgBase:19});
+  act(0,'bloquer');
+  act(0,'soin',{healAmt:10});
+  act(0,'esquive');
+  act(1,'frappe',{target:0});
+  act(1,'frappe',{target:0});
+  resolve();
+  assert.equal(fighters[0].pvCur,150,'150 + 10 de soin − 7 après blocage et protection − 0 après esquive − 3 saignement');
+});
+
+test('L’interposition déplace le calcul de l’armure sur la cible réelle', () => {
+  const {act,resolve,fighters,context} = fight({pid:'hero'},{dmgBase:19},
+    {isSummon:true,autoInterpose:true,ownerPid:'hero',pid:'hero',type:'player'});
+  context.gp=()=>[{id:'hero',equipment:{chest:'Plastron'}}];
+  act(0,'passer');
+  act(1,'frappe',{target:0});
+  resolve();
+  assert.equal(fighters[0].pvCur,200);
+  assert.equal(fighters[2].pvCur,180);
+});
+
+test('Chaque impact et les dégâts bonus directs sont réduits une seule fois', () => {
+  const {act,resolve,fighters} = fight({},{equipment:{chest:'Plastron'}});
+  act(0,'capacite',{target:1,value:20,hits:2,elementKey:'ice'});
+  act(0,'capacite',{target:1,value:20,comboDamage:10,elementKey:'fire'});
+  resolve();
+  assert.equal(fighters[1].pvCur,200-3*18-9);
 });

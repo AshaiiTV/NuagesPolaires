@@ -141,6 +141,7 @@ window.NPInventory = (() => {
     const missing = item.key==='weapon' ? 'Arme non renseignée' : 'Aucun équipement';
     detail.innerHTML = '<div class="np-inv-portrait">'+pictures(item.kind)+'</div>'+
       '<p class="np-inv-type">'+esc(label)+'</p><h2 id="np-inv-name">'+esc(item.name || missing)+'</h2>'+
+      (item.armorPct ? '<p class="np-inv-effect"><strong>Protection</strong> −'+item.armorPct+' % de dégâts reçus en combat.</p>' : '')+
       (item.desc ? '<p class="np-inv-desc">'+esc(item.desc)+'</p>' : '')+
       (item.effect ? '<p class="np-inv-effect"><strong>Effet</strong> '+esc(item.effect)+'</p>' : '')+
       (movement && text(movement.text) ? '<section class="np-inv-origin"><h3>Dernier mouvement</h3><p>'+
@@ -227,7 +228,7 @@ window.NPInventory = (() => {
     const state=current();
     if (!state) return;
     close(state,false);
-    for (const key of ['p-equip','np-inv-points','np-inv-filters','np-inv-total','p-inv-c','p-gems']) byId(key)?.replaceChildren();
+    for (const key of ['p-equip','np-inv-points','np-inv-armor','np-inv-filters','np-inv-total','p-inv-c','p-gems']) byId(key)?.replaceChildren();
     Object.assign(state,{pid:null,category:null,items:[],history:[],rows:[],equipment:[],categories:[]});
   }
 
@@ -272,7 +273,11 @@ window.NPInventory = (() => {
       return {id:i.id,name,category,qty:+i.qty,kind:pictureKind(name,category),desc:description(i),effect:text(i.effect)};
     });
     for (const item of items) item.ambiguous=counts.get(item.name)>1;
-    const model=slots.map(slot=>entryForSlot(slot,player,weapon));
+    const armor=NPCombatEffects.armor(player.equipment);
+    const model=slots.map(slot=>({
+      ...entryForSlot(slot,player,weapon),
+      armorPct:armor.parts.find(piece=>piece.slot===slot.key)?.pct || 0
+    }));
     const history=player.history||[];
     const changedHistory=JSON.stringify(history)!==JSON.stringify(state.history);
     state.history=history;
@@ -286,6 +291,9 @@ window.NPInventory = (() => {
     const scroll=byId('p-inv-c').scrollTop;
     Object.assign(state,{pid:player.id,session:_dbSessionGeneration,items,equipment:model,categories:Array.from(new Set(items.map(i=>i.category)))});
     equipment(model);
+    byId('np-inv-armor').textContent=armor.pct
+      ? 'Armure portée · −'+armor.pct+' % de dégâts reçus'
+      : 'Aucune protection d’armure active';
     bag(state);
     byId('p-inv-c').scrollTop=scroll;
     restoreReading(state,entry,focus);

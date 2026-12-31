@@ -107,3 +107,47 @@
   color: #f0fbff !important;
   flex-wrap: wrap;
 }
+
+/* Modificateurs actifs et prévision au prochain impact */
+#p-combat-mj-c .sim-effects:not(:empty),
+#p-combat-mj-c .sim-impact:not([hidden]) {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  color: #bcdce7;
+  background: #102837;
+  border-radius: 9px;
+  border: 1px solid #33586b;
+  font: 500 13px/1.5 var(--font-body, system-ui);
+  overflow-wrap: anywhere;
+}
+#p-combat-mj-c .sim-effects summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #a4e7de;
+  padding: 2px 0;
+}
+#p-combat-mj-c .sim-effects ul { margin: 7px 0 2px; padding-left: 17px; }
+#p-combat-mj-c .sim-impact strong { display: block; font-size: 15px; color: #f0fbff; }
+#p-combat-mj-c .sim-impact small { display: block; color: #c4d8e6; font-size: 12px; }
+#p-combat-mj-c .sim-status-editor {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0,1fr) 60px 44px;
+  margin: 0 0 10px;
+}
+#p-combat-mj-c .sim-fighter-card .sim-status-editor :is(select,input,button) {
+  min-height: 44px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  padding: 5px !important;
+  box-sizing: border-box;
+  background: #102231 !important;
+  border: 1px solid #39596c !important;
+  color: #e3f1fa !important;
+  font-size: 14px !important;
+  border-radius: 8px !important;
+  letter-spacing: normal !important;
+}
+@media (max-width:620px) {
+  #p-combat-mj-c .sim-fighter-card .sim-status-editor :is(select,input) { font-size: 16px !important; }
+}

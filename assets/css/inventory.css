@@ -313,3 +313,11 @@ html:has(#np-inv-detail[open]) {overflow:hidden}
 @media(prefers-reduced-motion:reduce){
   #s-app #app-root #fiche #np-sheet-inventory *{transition:none!important;animation:none!important}
 }
+
+#np-sheet-equipment #np-inv-armor {
+  margin:16px 0 0;
+  padding-top:12px;
+  border-top:1px solid #78cbd341;
+  color:#b3f2e7;
+  font:600 14px/1.45 var(--au-sans);
+}

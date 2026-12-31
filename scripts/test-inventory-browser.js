@@ -136,17 +136,22 @@ async function inspect(app, browser, width, height, user = 'alice') {
       assert.doesNotMatch(await find('#np-sheet-inventory').innerText(), /Solveig|Baume boréal|Heaume de givre/);
       assert.match(await find('#p-inv-c').innerText(), /vide|aucun|rien/i);
       await read(find('#p-equip button[data-inv-slot="helmet"]'), 'Aucun équipement');
+      assert.match(await find('#np-inv-armor').innerText(),/aucune protection/i);
       await mark('vide');
     } else {
       await find('#p-inv-statuts').getByText('Blessé',{exact:true}).waitFor();
       assert.equal(await rows.count(), items.length - 1);
       assert.doesNotMatch(await find('#p-inv-c').textContent(), /Flacon épuisé/);
+      assert.match(await find('#np-inv-armor').innerText(),/−20 %/);
       await mark('inventaire');
       for (const [slot,label] of Object.entries(slots)) {
         const point = find('#np-sheet-equipment button[data-inv-point="'+slot+'"]');
         const button = find('#p-equip button[data-inv-slot="'+slot+'"]');
         assert.ok((await button.innerText()).includes(label), 'Équipement visible pour ' + slot);
         assert.equal(await button.locator('svg.np-inv-art').count(),1);
+        if (slot !== 'weapon') {
+          await read(point,'−'+(slot==='chest'?10:5)+' % de dégâts');
+        }
         await read(point,label);
         await read(button,label,{keyboard:!mobile});
       }

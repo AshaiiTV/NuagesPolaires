@@ -50,6 +50,8 @@ for (const classe of ['Custom', 'Native']) {
 const persistenceCode = section('function _enqueueDbMutation(key, payload){', 'function _deleteDbKey(key){') +
   section('function sv(k, v){', 'async function _savePlayerPatch(pid, patch){') +
   section('function gp(){', 'function gb(){') +
+  section('const COMBAT_PASSIVES=', 'function cManualStatusSheet(') +
+  section('function cResourceSnapshot(', 'function cEnsureFighterCid(') +
   section('async function combatEnd(){', '// ── Combattants');
 let app;
 before(async () => { app = await createLocalApp(); });
@@ -205,4 +207,34 @@ test('A double click while combat archiving is pending cannot duplicate its hist
   const owner = (await app.read('players')).value.find(player => player.id === 'p_alice');
   assert.equal(owner.history.length, 1);
   assert.equal(f.writes.length, 1);
+});
+
+test('Une actualisation des armures ne permet pas de remplacer des PV modifiés par un autre MJ', async () => {
+  const f=await fixture(), fighter=f.context._cs.fighters[0];
+  fighter.sheetResources=f.context.cResourceSnapshot(f.context.gp().find(p=>p.id===fighter.pid));
+  const players=(await app.read('players')).value;
+  players.find(p=>p.id===fighter.pid).pvCur=7;
+  await app.seed('players',players);
+  await f.refresh();
+  assert.equal(await f.context.combatEnd(),false);
+  assert.equal(f.context._cs.active,true);
+  assert.equal(f.writes.length,0);
+  assert.deepEqual((await app.read('players')).value,players);
+});
+
+test('Un soutien temporaire reste en combat et les mises à jour de la fiche sont conservées',async () => {
+  const f=await fixture(), fighter=f.context._cs.fighters[0];
+  fighter.sheetResources=f.context.cResourceSnapshot(f.context.gp().find(p=>p.id===fighter.pid));
+  fighter.statuts=[{id:'renforce',tours:2},{id:'fragilise',tours:1}];
+  const players=(await app.read('players')).value;
+  const hero=players.find(p=>p.id===fighter.pid);
+  hero.equipment.chest='Plastron du nord';
+  hero.statuts=[{id:'inspire',source:'mj'}];
+  await app.seed('players',players);
+  await f.refresh();
+  assert.equal(await f.context.combatEnd(),true);
+  const updated=(await app.read('players')).value.find(p=>p.id===fighter.pid);
+  assert.equal(updated.pvCur,19);
+  assert.equal(updated.equipment.chest,'Plastron du nord');
+  assert.deepEqual(updated.statuts,hero.statuts);
 });
