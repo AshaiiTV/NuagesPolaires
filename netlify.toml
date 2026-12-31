@@ -24,6 +24,11 @@
   external_node_modules = ["@neondatabase/serverless"]
   included_files = ["node_modules/@neondatabase/serverless/**"]
 
+[functions."atlas-admin"]
+  node_bundler = "esbuild"
+  external_node_modules = ["@neondatabase/serverless"]
+  included_files = ["node_modules/@neondatabase/serverless/**"]
+
 [functions."auth"]
   node_bundler = "esbuild"
   # Inclure jose dans le bundle de la fonction CommonJS, y compris si le

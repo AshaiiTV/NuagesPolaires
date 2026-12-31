@@ -142,7 +142,7 @@
         inverseView:{value:inverse}, eye:{value:eye},retreat,skyline:{value:1.},
         distantSky:{value:fogNoise},aurora:{value:sky.texture}
       },
-      defines:{TABLE_FLOAT:+table.floats,TABLE_SIZE:columns,HAS_DEPTH:+useDepth,MIP_BLUR:+gl2,LENS_VIEW:+!!camera.isPerspectiveCamera},
+      defines:{INSPECTION:+(window.NPAtlasAdminReady===true&&window!==window.top),TABLE_FLOAT:+table.floats,TABLE_SIZE:columns,HAS_DEPTH:+useDepth,MIP_BLUR:+gl2,LENS_VIEW:+!!camera.isPerspectiveCamera},
       vertexShader:`
         varying vec2 coord;
         void main(){
@@ -300,6 +300,13 @@
             (1.-smoothstep(-6.,1.,pos.y));
           haze=max(haze,spray);
           blur=max(blur,spray);
+          #if INSPECTION
+            // Garder le bord du monde hors champ et dégager jusqu'aux
+            // lisières des décors pendant l'inspection des vallons.
+            float rim=smoothstep(.85,1.08,edge);
+            haze*=rim;
+            blur*=rim;
+          #endif
           vec3 ground=blurredGround(blur);
           // Fronts en coordonnées du relief. Les ellipses se recouvrent, les
           // teintes de deux biomes contigus se fondent jusque dans leurs vallées.
@@ -347,7 +354,9 @@
           float low=marsh*(1.-smoothstep(2.,6.,pos.y))*
             (.06+.50*smoothstep(.36,.86,wisps.r*.62+wisps.g*.38));
           vec3 marshMist=mix(vec3(.46,.79,.73),vec3(.84,.55,.42),dusk);
-          ground=mix(ground,mix(marshMist,vec3(.042,.25,.32),night),low);
+          #if !INSPECTION
+            ground=mix(ground,mix(marshMist,vec3(.042,.25,.32),night),low);
+          #endif
           // Two moving cloud decks. Their shadow footprint follows the light.
           vec2 upper=plane+rise*19.+drift;
           vec2 uvA=(upper-wind*1.7)*vec2(.0085,.013)+vec2(.27,.47);
@@ -393,6 +402,9 @@
           lit=mix(lit,pearl,softness*.67);
           float blanket=(cloud*.32+cirrus*.14)*(1.-.62*opening*smoothstep(46.,85.,-pos.z));
           blanket*=1.-.52*smoothstep(1.25,2.8,edge);
+          #if INSPECTION
+            blanket*=rim;
+          #endif
           lit=mix(lit,pearl,blanket*(.72+.28*smoothstep(.49,.97,edge)));
           #if MIP_BLUR
             // Le halo suit les feuilles de l’arbre, y compris au zoom.

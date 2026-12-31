@@ -18,6 +18,14 @@ Dans **Exploration RP**, choisir le groupe de la région puis une piste de **1**
 
 Les cartes ouvertes vérifient les changements toutes les 20 secondes. Une découverte en direct déclenche un survol de 7,2 secondes lorsque la vue est libre. **Passer** ou Échap termine la séquence. Le bouton de lecture dans **Régions** permet de la revoir sans modifier la campagne. Avec les animations en pause ou une préférence de mouvement réduit, une relecture cadre directement le lieu.
 
+## Vue administrateur
+
+Dans **Carte**, le bouton **Sans brume** ouvre une vue en lecture seule. **Régions** permet de parcourir les dix régions et de filtrer leurs cinq lieux. Les repères de campagne et les commandes de confirmation RP restent dans la carte ordinaire. Le bord nuageux marque la fin du terrain modélisé.
+
+**Retour à la carte**, Échap ou le passage à un autre onglet ferment la vue privée et détruisent son contenu. La consultation laisse les découvertes, les pistes, les demandes et les lectures de cinématiques inchangées.
+
+La fonction `atlas-admin` vérifie la session, l’origine et le rôle administrateur courant. Une requête GET fournit tous les décors dans un document séparé sans cache et une requête HEAD revérifie les droits toutes les trente secondes. Un refus ferme l’accès aux décors. Le rôle MJ seul ne donne pas accès à cette vue.
+
 ## Cinématique du menu
 
 Après confirmation, l’accueil public et l’accueil connecté projettent la dernière région découverte. Une personne absente la retrouve à sa prochaine visite. Les autres écrans restent disponibles pour le jeu en cours. L’accueil vérifie les changements toutes les 20 secondes lorsqu’il est visible.
@@ -42,4 +50,4 @@ Pour remplacer un paquet, utiliser `node scripts/pack-atlas.js <dossier-prive>` 
 
 ## Vérification
 
-Les tests publics emploient des scènes fictives et des clés éphémères. Les paramètres locaux `NP_ATLAS_FIXTURE_DIR` et `NP_ATLAS_SITE_FIXTURE_DIR` permettent de tester respectivement les grandes régions et les petits lieux sur les sources privées. Exécuter `npm run build`, puis `node scripts/test-atlas-premiere-browser.js`, `node scripts/test-atlas-discovery-browser.js`, `node scripts/test-atlas-sites-browser.js`, `node scripts/test-atlas-expeditions-browser.js` et `node scripts/test-atlas-horizon-browser.js` avec Chromium. Les tests utilisent une base en mémoire.
+Les tests publics emploient des scènes fictives et des clés éphémères. Les paramètres locaux `NP_ATLAS_FIXTURE_DIR` et `NP_ATLAS_SITE_FIXTURE_DIR` permettent de tester respectivement les grandes régions et les petits lieux sur les sources privées. Exécuter `npm run build`, puis `node scripts/test-atlas-admin-browser.js`, `node scripts/test-atlas-premiere-browser.js`, `node scripts/test-atlas-discovery-browser.js`, `node scripts/test-atlas-sites-browser.js`, `node scripts/test-atlas-expeditions-browser.js` et `node scripts/test-atlas-horizon-browser.js` avec Chromium. Les tests utilisent une base en mémoire.

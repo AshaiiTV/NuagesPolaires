@@ -365,6 +365,7 @@
     }
     host.innerHTML=markup();
     const root=host.firstElementChild;
+    const inspection=window.NPAtlasAdminReady===true&&window!==window.top;
     const get=s=>root.querySelector(s), all=s=>Array.from(root.querySelectorAll(s));
     const action=name=>get('[data-action="'+name+'"]');
     const view=get('.np-at-view'), info=get('.np-at-info'), heading=get('.np-at-heading');
@@ -487,6 +488,32 @@
     }
     // Une scène par réponse. Aucun regroupement qui pourrait distribuer une zone voisine.
     window.NPAtlasZones ||= Object.create(null);
+    function mountNorth(){
+      const button=document.createElement('button');
+      button.type='button';button.className='np-at-tool';button.dataset.action='north';
+      button.setAttribute('aria-pressed','false');
+      button.setAttribute('aria-label',north.name);
+      button.title=north.name;
+      button.innerHTML=icon('north')+'<span></span>';
+      button.querySelector('span').textContent=north.name;
+      get('.np-at-weather').prepend(button);
+      root.dataset.north='open';
+    }
+    function prepareInspection(){
+      // L'unique réponse administrative est déjà chargée dans cette fenêtre.
+      // Aucun événement de campagne, aucune confirmation de découverte.
+      north=window.NPAtlasNorth;
+      mountNorth();
+      for(const id of [...identifiers,...siteKeys])discovered.set(id,source(id));
+      root.dataset.sites=siteKeys.join(' ');
+      root.dataset.zones=identifiers.join(' ');
+      skies='clear';
+      const title='Régions et lieux';
+      get('.np-at-head strong').textContent=title;
+      regionToggle.title=title;
+      regionToggle.setAttribute('aria-label',title);
+      makeDirectory();
+    }
     function loadRegion(key,firstVisit) {
       if(known(key))return Promise.resolve();
       if(pending.has(key))return pending.get(key);
@@ -496,15 +523,7 @@
         if(!root.isConnected)return;
         if(isNorth){
           model?.extend(region);north=region;
-          const button=document.createElement('button');
-          button.type='button';button.className='np-at-tool';button.dataset.action='north';
-          button.setAttribute('aria-pressed','false');
-          button.setAttribute('aria-label',north.name);
-          button.title=north.name;
-          button.innerHTML=icon('north')+'<span></span>';
-          button.querySelector('span').textContent=north.name;
-          get('.np-at-weather').prepend(button);
-          root.dataset.north='open';
+          mountNorth();
         }else{
           if(key==='z5'&&!north)return;
           model?.attach(key,region);discovered.set(key,region);
@@ -751,12 +770,14 @@
           unavailable('La carte 3D nécessite WebGL. Vérifie que l’accélération graphique est activée dans ton navigateur.');
           return;
         }
+        if(inspection&&!north)prepareInspection();
         if(north){model.extend(north);unveil(model,'north',1);}
         for(const [key,region] of discovered){model.attach(key,region);unveil(model,key,1);}
         trace(0);
         root.dataset.engine='three';
         applyClimate();
         root.dataset.threeRevision=model.revision;
+        if(inspection)visit('world');
         size();
         if(w && h) {updateLight(0);paint();}
         if(routes) itinerary();
@@ -936,6 +957,7 @@
       });
     }
     function viewed(key){
+      if(inspection)return;
       root.dispatchEvent(new CustomEvent('np:discovery-viewed',{bubbles:true,detail:{zone:zoneOf(key)}}));
     }
     function playDiscovery(key){
@@ -1021,7 +1043,7 @@
       action('routes').setAttribute('aria-pressed',String(routes));
       journey.hidden=!routes;
       heading.innerHTML=(active||routes?tool('back','back','Vue d’ensemble'):'')+
-        '<h1>'+(panorama?'Monde exploré':scope?scope.name:active?regions[active].name:routes?'Itinéraires':'Atlas du monde')+'</h1>';
+        '<h1>'+(panorama?(inspection?'Atlas complet':'Monde exploré'):scope?scope.name:active?regions[active].name:routes?'Itinéraires':'Atlas du monde')+'</h1>';
       info.hidden=true;
       refresh();
     }

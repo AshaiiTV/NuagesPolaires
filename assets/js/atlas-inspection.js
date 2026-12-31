@@ -1,0 +1,104 @@
+/* L'aperçu utilise son propre document. Aucune scène privée ne rejoint le
+ * registre de la carte RP, même à la réouverture ou au changement de compte. */
+(()=>{
+  'use strict';
+  const endpoint='/.netlify/functions/atlas-admin';
+  const documentSource='<!doctype html><html lang="fr"><head><meta charset="utf-8">'+
+    '<meta name="viewport" content="width=device-width, initial-scale=1">'+
+    '<title>Atlas · vue administrateur</title><link rel="stylesheet" href="/assets/css/cartes.css">'+
+    '<style>@font-face{font-family:Manrope;font-weight:400 700;src:url(/assets/fonts/manrope-latin.woff2)}'+
+    '@font-face{font-family:"Cormorant Garamond";font-weight:400 600;src:url(/assets/fonts/cormorant-garamond-latin.woff2)}'+
+    'html,body{background:#07141f;color:#fff9e9;margin:0}main [data-atlas]:not([data-wide=true]) .np-at-scene{height:100dvh;border-radius:0}'+
+    '</style></head><body><main></main>'+
+    '<script src="/assets/js/atlas-lieux.js"></script><script src="/assets/js/atlas-itineraires.js"></script>'+
+    '<script src="/assets/js/cartes.js"></script>'+
+    '<script crossorigin="use-credentials" src="'+endpoint+'"></script></body></html>';
+
+  function mount(atlas,authorized){
+    const bar=document.createElement('div');
+    bar.className='np-at-admin-bar';
+    const trigger=document.createElement('button');
+    trigger.type='button';
+    trigger.dataset.atlasDefog='';
+    trigger.setAttribute('aria-haspopup','dialog');
+    trigger.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">'+
+      '<path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/></svg>Sans brume';
+    trigger.title='Consulter tous les lieux en privé';
+    bar.append(trigger);
+    atlas.append(bar);
+    let dialog,frame,timer,checking;
+    function cleanup(){
+      clearTimeout(timer);
+      checking?.abort();checking=null;
+      frame?.remove();frame=null;
+      const previous=dialog;
+      dialog=null;
+      previous?.close();previous?.remove();
+      document.removeEventListener('visibilitychange',hide);
+      window.removeEventListener('pagehide',cleanup);
+    }
+    function hide(){if(document.hidden)cleanup();}
+    function refuse(){
+      if(!dialog)return;
+      clearTimeout(timer);
+      frame?.remove();frame=null;
+      dialog.querySelector('[role=status]').hidden=true;
+      dialog.querySelector('[data-defog-error]').hidden=false;
+    }
+    async function verify(){
+      const current=frame;
+      if(!current)return;
+      if(!authorized()){cleanup();return;}
+      const controller=checking=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),8000);
+      try{
+        const result=await fetch(endpoint,{method:'HEAD',credentials:'same-origin',cache:'no-store',signal:controller.signal});
+        if(current!==frame)return;
+        if(result.status!==204||!authorized())return refuse();
+        timer=setTimeout(verify,30000);
+      }catch{if(current===frame)refuse();}
+      finally{clearTimeout(timeout);}
+    }
+    function open(){
+      if(dialog||!authorized()||document.hidden)return;
+      dialog=document.createElement('dialog');
+      dialog.dataset.defogDialog='';
+      dialog.setAttribute('aria-labelledby','np-defog-title');
+      dialog.innerHTML='<header><div><span id="np-defog-title">Atlas sans brume</span>'+
+        '<small>Admin · '+Object.keys(window.NPAtlasLieux.siteParents).length+' lieux · Lecture seule</small></div>'+
+        '<button type="button" autofocus data-defog-close>Retour à la carte <span aria-hidden="true">×</span></button></header>'+
+        '<p role="status">Ouverture de l’atlas privé…</p>'+
+        '<p data-defog-error role="alert" hidden>Atlas privé indisponible. Vérifie ta session administrateur.</p>';
+      document.body.append(dialog);
+      dialog.querySelector('[data-defog-close]').addEventListener('click',cleanup);
+      dialog.addEventListener('cancel',e=>{e.preventDefault();cleanup();});
+      dialog.showModal();
+      document.addEventListener('visibilitychange',hide);
+      window.addEventListener('pagehide',cleanup);
+      const current=frame=document.createElement('iframe');
+      current.title='Vue administrateur de tous les lieux';
+      current.dataset.defogFrame='';
+      current.addEventListener('load',()=>{
+        if(frame!==current)return;
+        if(!authorized())return cleanup();
+        const view=current.contentWindow;
+        if(!view?.NPAtlasAdminReady||!view.NPCartes)return refuse();
+        try{
+          view.document.addEventListener('keydown',e=>{
+            if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cleanup();}
+          },true);
+          view.NPCartes.render(view.document.querySelector('main'));
+          dialog.querySelector('[role=status]').hidden=true;
+          clearTimeout(timer);
+          timer=setTimeout(verify,30000);
+        }catch{refuse();}
+      },{once:true});
+      timer=setTimeout(refuse,30000);
+      current.srcdoc=documentSource;
+      dialog.append(current);
+    }
+    trigger.addEventListener('click',open);
+    return {bar,dispose(){cleanup();bar.remove();}};
+  }
+  window.NPAtlasInspection={mount};
+})();

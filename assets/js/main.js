@@ -11655,6 +11655,7 @@ async function combatDeleteArchive(id){
 // La brume est commune à la campagne, indépendamment de la fiche et de la position RP.
 // Aucune action sur la carte ne suffit à confirmer une découverte.
 var _atlasDiscovery=(function(){
+  var inspection=null;
   var atlas, session, generation, control, timer, request, state, region, activity, reported, decision, writing;
   var labels={
     nord:'Nord · depuis le Marais',
@@ -11698,6 +11699,8 @@ var _atlasDiscovery=(function(){
     pause();
     atlas?.removeEventListener('np:position',position);
     atlas?.removeEventListener('np:region-ready',regionReady);
+    inspection?.dispose();
+    inspection=null;
     atlas=session=reported=null;
   }
   function regionReady(){
@@ -11766,7 +11769,7 @@ var _atlasDiscovery=(function(){
       if(decision) cancel();
       else {this.open=false; field('summary').focus();}
     });
-    atlas.append(control);
+    (inspection?.bar||atlas).append(control);
   }
   function offer(){
     var manage=!!manager();
@@ -11950,6 +11953,9 @@ var _atlasDiscovery=(function(){
     atlas?.addEventListener('np:position',position);
     atlas?.addEventListener('np:region-ready',regionReady);
     session=CU; generation=_dbSessionGeneration;
+    if(atlas&&_dbToken&&isAdminRole(CU)){
+      inspection=window.NPAtlasInspection?.mount(atlas,()=>current()&&!!_dbToken&&isAdminRole(CU));
+    }
     refresh();
   }
   document.addEventListener('visibilitychange',refresh);

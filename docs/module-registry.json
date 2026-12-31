@@ -7,6 +7,7 @@
     "./assets/js/atlas-lieux.js",
     "./assets/js/atlas-itineraires.js",
     "./assets/js/cartes.js",
+    "./assets/js/atlas-inspection.js",
     "./assets/js/inventory-art.js",
     "./assets/js/inventory.js",
     "./assets/js/main.js",

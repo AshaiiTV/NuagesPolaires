@@ -56,6 +56,7 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
   let auth, db, panel;
   function handlerFor(name) {
     if (name === 'atlas-nord') return load(path.join(ROOT,'netlify/functions/atlas-nord.js'));
+    if (name === 'atlas-admin') return load(path.join(ROOT,'netlify/functions/atlas-admin.js'));
     if (name === 'horibot') return load(path.join(ROOT,'netlify/functions/_shared/horibot-handler.js'));
     return {auth,db,'mj-panel':panel}[name];
   }
