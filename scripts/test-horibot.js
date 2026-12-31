@@ -245,7 +245,7 @@ test('la fonction Compagnon exige un POST JSON de même origine et une session a
   ]) assert.equal((await handler({ ...event, ...changes })).statusCode, status);
   for (const role of ['player', 'mj']) {
     caller = { role };
-    for (const action of ['schedule', 'schedule-status', 'schedule-cancel']) {
+    for (const action of ['schedule', 'schedule-status', 'schedule-cancel', 'schedule-mention']) {
       assert.equal((await handler({ ...event, body: JSON.stringify({ action }) }, null,
         () => assert.fail('Accès au planning'))).statusCode, 403);
     }
@@ -278,9 +278,14 @@ test('la fonction Compagnon exige un POST JSON de même origine et une session a
 const plan = require('../netlify/functions/_shared/horibot-planning');
 const card = { ...publish, action:'schedule', slot:new Date(plan.at).toISOString(),
   file:{ name:'visuel.jpg', data:'data:image/jpeg;base64,/9j/AAAA' } };
-function scheduledFixture(overwrites = []) {
+const mention = { action:'schedule-mention', slot:card.slot, nonce:card.nonce, channelId,
+  confirm:true, everyone:true, confirmEveryone:true };
+const mentionBit = String(1 << 17);
+function scheduledFixture(overwrites = [], rolePermissions = '0') {
   const discord = mockDiscord({
-    ['/guilds/'+guildId]: { id:guildId, roles:[{ id:guildId, permissions:'52224' }] },
+    ['/guilds/'+guildId]: { id:guildId, roles:[
+      { id:guildId, permissions:'52224' }, { id:otherId, permissions:rolePermissions }
+    ] },
     ['/guilds/'+guildId+'/members/'+appId]: { user:{ id:appId }, roles:[otherId] },
     ['/channels/'+channelId]: { ...channel, permission_overwrites:overwrites }
   });
@@ -352,4 +357,80 @@ test('minuit, reprise sur indisponibilité avec le même nonce',async () => {
   await tick(60000);
   assert.equal(discord.calls.filter(c => c.method === 'POST').length,1);
   assert.equal((await book({action:'schedule-status'})).planned.state,'sent');
+});
+
+test('minuit, @everyone exige une confirmation distincte sur la réservation en attente', async () => {
+  const { book,store,discord } = scheduledFixture([],mentionBit);
+  await assert.rejects(book(mention),StudioError);
+  await assert.rejects(book({...card,everyone:true,confirmEveryone:true}),StudioError);
+  await book();
+  const original = await store.getWithMetadata();
+  for (const changes of [
+    {confirm:false}, {confirmEveryone:undefined}, {confirmEveryone:'true'}, {confirmEveryone:false},
+    {everyone:'true'}, {everyone:undefined}, {channelId:otherId}, {nonce:otherId}, {slot:'autre'}
+  ]) await assert.rejects(book({...mention,...changes}),StudioError);
+  await assert.rejects(plan.manage(store,mention,{...discord,now:plan.at}),StudioError);
+  assert.deepEqual(await store.getWithMetadata(),original);
+  assert.ok(discord.calls.every(c => c.method === 'GET'));
+});
+
+test('minuit, un refus de mention ne modifie pas les vœux déjà réservés', async () => {
+  for (const { book,store,discord } of [
+    scheduledFixture(),
+    scheduledFixture([{type:0,id:guildId,deny:mentionBit,allow:'0'}],mentionBit),
+    scheduledFixture([{type:0,id:otherId,deny:'0',allow:mentionBit},
+      {type:1,id:appId,deny:mentionBit,allow:'0'}])
+  ]) {
+    await book();
+    const original = await store.getWithMetadata();
+    await assert.rejects(book(mention),{status:403});
+    assert.deepEqual(await store.getWithMetadata(),original);
+    assert.ok(discord.calls.every(c => c.method === 'GET'));
+  }
+});
+
+test('minuit, @everyone et image dans un seul envoi, contenu et nonce conservés', async () => {
+  const { book,tick,discord } = scheduledFixture([
+    {type:0,id:guildId,deny:mentionBit,allow:'0'}, {type:0,id:otherId,deny:'0',allow:mentionBit}
+  ]);
+  await book();
+  await book(mention);
+  const { planned } = await book({action:'schedule-status'});
+  assert.equal(planned.everyone,true);
+  assert.equal(planned.nonce,card.nonce);
+  await tick(-1);
+  assert.ok(discord.calls.every(c => c.method === 'GET'));
+  await Promise.all([tick(0),tick(0)]);
+  await tick(60000);
+  await assert.rejects(book({...mention,everyone:false}),StudioError);
+  const posts = discord.calls.filter(c => c.method === 'POST');
+  assert.equal(posts.length,1);
+  const [{url,body}] = posts;
+  assert.ok(url.endsWith('/channels/'+channelId+'/messages'));
+  assert.ok(body instanceof FormData);
+  const payload = JSON.parse(body.get('payload_json'));
+  assert.equal(payload.content,'@everyone');
+  assert.deepEqual(payload.allowed_mentions,{parse:['everyone']});
+  assert.equal(payload.nonce,card.nonce);
+  assert.equal(payload.enforce_nonce,true);
+  assert.deepEqual(payload.embeds,[{...card.embed,image:{url:'attachment://visuel.jpg'}}]);
+  assert.deepEqual(Buffer.from(await body.get('files[0]').arrayBuffer()),Buffer.from(card.file.data.split(',')[1],'base64'));
+});
+
+test('minuit, la mention peut être retirée sans annuler ni recréer le message', async () => {
+  const { book,tick,discord } = scheduledFixture([],mentionBit);
+  await book();
+  await book(mention);
+  assert.equal((await book({action:'schedule-status'})).planned.everyone,true);
+  await book({...mention,everyone:false});
+  const { planned } = await book({action:'schedule-status'});
+  assert.equal(planned.everyone ?? false,false);
+  assert.equal(planned.state,'pending');
+  assert.equal(planned.nonce,card.nonce);
+  await tick(0);
+  const posts = discord.calls.filter(c => c.method === 'POST');
+  assert.equal(posts.length,1);
+  const payload = JSON.parse(posts[0].body.get('payload_json'));
+  assert.equal(payload.content,undefined);
+  assert.deepEqual(payload.allowed_mentions,{parse:[],users:[]});
 });

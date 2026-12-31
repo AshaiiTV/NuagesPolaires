@@ -24,7 +24,7 @@ exports.handler = async (event, openStore, getStore) => {
     let body;
     try { body = JSON.parse(event.body); } catch { return deny(400, 'Requête invalide.'); }
     if (body?.action === 'access') return reply(200, { ok: true });
-    if (getStore && ['schedule', 'schedule-status', 'schedule-cancel'].includes(body?.action)) {
+    if (getStore && ['schedule', 'schedule-status', 'schedule-cancel', 'schedule-mention'].includes(body?.action)) {
       return reply(200, await planning.manage(planning.open(getStore), body));
     }
     if (body?.action === 'video-part') {

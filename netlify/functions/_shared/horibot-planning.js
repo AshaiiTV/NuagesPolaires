@@ -15,6 +15,37 @@ async function manage(store, body, { now = Date.now(), ...discord } = {}) {
   if (now >= at - 30000 || body.slot !== slot || body.confirm !== true) {
     throw new StudioError(409, 'Créneau fermé ou non confirmé.');
   }
+  if (body.action === 'schedule-mention') {
+    if (typeof body.everyone !== 'boolean' || body.confirmEveryone !== true) {
+      throw new StudioError(400, 'Confirme le changement de mention pour cette annonce.');
+    }
+    if (!entry?.etag || current?.slot !== slot || current.summary?.state !== 'pending' ||
+        current.summary.nonce !== body.nonce || current.summary.channelId !== body.channelId ||
+        current.message?.nonce !== body.nonce || current.message.channelId !== body.channelId ||
+        current.message.action !== 'publish' || current.message.userIds.length !== 0) {
+      throw new StudioError(409, 'Annonce modifiée ou déjà traitée. Actualise la programmation.');
+    }
+    // Seule la mention varie. Ne jamais annuler l'envoi initial, ni reprendre
+    // un texte, une pièce jointe ou une destination fournis par le navigateur.
+    const message = { ...current.message, everyone:body.everyone };
+    if (body.everyone) {
+      const target = await run(message, { ...discord, inspectOnly:true });
+      if (target.guildId !== current.target.guildId || target.appId !== current.target.appId ||
+          target.channelName !== current.target.channelName) {
+        throw new StudioError(409, 'La destination de l’annonce a changé.');
+      }
+    }
+    const summary = { ...current.summary, everyone:body.everyone };
+    const saved = await store.setJSON(key, { ...current, message, summary }, { onlyIfMatch:entry.etag });
+    if (!saved.modified) throw new StudioError(409, 'Annonce modifiée. Actualise la programmation.');
+    const check = (await store.getWithMetadata(key, { type:'json' }))?.data;
+    if (check?.summary?.nonce !== body.nonce || check.summary.everyone !== body.everyone ||
+        check.message?.everyone !== body.everyone || check.message.file.data !== message.file.data ||
+        check.message.embed.description !== message.embed.description) {
+      throw new StudioError(503, 'Vérifie la programmation avant de réessayer.');
+    }
+    return { ok:true, slot, planned:check.summary };
+  }
   if (body.action === 'schedule-cancel') {
     if (!entry?.etag || current?.summary?.state !== 'pending' || current.summary.nonce !== body.nonce) {
       throw new StudioError(409, 'Annonce modifiée ou déjà traitée.');
@@ -51,7 +82,7 @@ async function dispatch(store, { now = Date.now(), env = process.env, fetchImpl 
   const { message, summary, target } = job;
   if (target.guildId !== env.DISCORD_GUILD_ID || target.appId !== env.DISCORD_APPLICATION_ID ||
       message.channelId !== summary.channelId || message.nonce !== summary.nonce ||
-      message.action !== 'publish' || message.everyone !== false || message.userIds.length !== 0) {
+      message.action !== 'publish' || message.everyone !== (summary.everyone === true) || message.userIds.length !== 0) {
     throw new Error('La destination de l’annonce ne correspond plus.');
   }
   // Une seule prise par minute. Si Discord a reçu le POST mais que la réponse

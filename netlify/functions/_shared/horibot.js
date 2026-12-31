@@ -133,7 +133,7 @@ function channelList(list, guildId) {
 }
 
 // Les droits du serveur peuvent être restreints dans un salon d'annonces.
-function checkPermissions(guild, member, channel, withFile) {
+function checkPermissions(guild, member, channel, withFile, everyone) {
   const roles = new Set(member.roles);
   let bits = guild.roles.filter(r => r.id === guild.id || roles.has(r.id))
     .reduce((mask, role) => mask | BigInt(role.permissions), 0n);
@@ -151,6 +151,7 @@ function checkPermissions(guild, member, channel, withFile) {
   apply(row => row.type === 1 && row.id === member.user.id);
   const need = [[1024n,'voir le salon'], [2048n,'envoyer des messages'], [16384n,'intégrer des liens']];
   if (withFile) need.push([32768n,'joindre des fichiers']);
+  if (everyone) need.push([1n << 17n,'mentionner @everyone']);
   const missing = need.filter(([mask]) => !(bits & mask)).map(([,label]) => label);
   if (missing.length) throw new StudioError(403, 'Droits manquants de NP pour ce salon · ' + missing.join(', ') + '.');
 }
@@ -206,7 +207,7 @@ async function run(body, { env = process.env, fetchImpl = globalThis.fetch, read
       request('/guilds/' + guildId), request('/guilds/' + guildId + '/members/' + appId)
     ]);
     if (guild?.id !== guildId || member?.user?.id !== appId) throw discordFailure();
-    checkPermissions(guild, member, channel, !!body.file);
+    checkPermissions(guild, member, channel, !!body.file, body.everyone);
     return { guildId, appId, channelName: channel.name };
   }
   const message = await request(path + '/messages', payload);

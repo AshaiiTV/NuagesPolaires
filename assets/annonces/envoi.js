@@ -60,6 +60,23 @@ window.horiDelivery = helpers => {
     if (connection.slot) content.append(button('Programmation de minuit',showPlan));
   }
   const midnight = '1ᵉʳ janvier 2027 à 00 h 00 (Paris)';
+  function confirmPlanMention(planned,slot) {
+    const everyone = planned.everyone !== true;
+    modal(everyone ? 'Ajouter @everyone ?' : 'Retirer @everyone ?',button('Retour',showPlan),
+      primary(everyone ? 'Confirmer l’ajout' : 'Confirmer le retrait',async () => {
+        lock(true);
+        try {
+          await api({action:'schedule-mention',slot,nonce:planned.nonce,channelId:planned.channelId,
+            confirm:true,everyone,confirmEveryone:true});
+          await showPlan();
+        } catch (e) { error(e.message); } finally { lock(false); }
+      }));
+    content.append(el('strong',planned.title || 'Sans titre'),
+      el('p',connection.guild.name + ' · #' + planned.channelName + ' · ' + midnight),
+      el('p',everyone
+        ? 'À minuit, @everyone pourra prévenir tous les membres qui ont accès à ce salon.'
+        : 'À minuit, cette annonce sera publiée sans mention générale.',everyone ? 'caution' : 'hint'));
+  }
   async function showPlan() {
     modal('Programmation de minuit',button('Fermer',close));
     lock(true);
@@ -67,8 +84,10 @@ window.horiDelivery = helpers => {
       const {planned,slot} = await api({action:'schedule-status'});
       if (!planned) return content.append(el('p','Aucune annonce prévue pour le ' + midnight + '.'));
       content.append(el('strong',planned.title),el('p','#' + planned.channelName + ' · ' + midnight),
-        el('p','Image jointe · Aucune mention'));
+        el('p',planned.everyone === true ? 'Image jointe · Mention @everyone' : 'Image jointe · Aucune mention'));
       if (planned.state === 'pending') {
+        content.append(button(planned.everyone === true ? 'Retirer @everyone' : 'Ajouter @everyone',
+          () => confirmPlanMention(planned,slot)));
         content.append(button('Annuler la programmation',() => {
           modal('Annuler cette annonce ?',button('Conserver',close),primary('Confirmer l’annulation',async () => {
             lock(true);
