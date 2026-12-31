@@ -1,5 +1,9 @@
 /* Contenu unique pour le portail et le règlement de l’espace joueur. */
 function renderRegles(tid){
+  document.getElementById(tid).innerHTML = npRulesContent(tid);
+}
+
+function npRulesContent(tid){
   var h='<div class="premium-doc premium-doc-rules">';
 
   // ── PRÉAMBULE ──
@@ -307,6 +311,10 @@ function renderRegles(tid){
   h+='<p>Quand vous demandez une invitation ou une aide à la connexion, les administrateurs reçoivent votre nom d’utilisateur Discord, le type et la date de votre demande et, pour une aide à la connexion, votre pseudo du Compagnon. Ces informations leur servent à vous répondre sur Discord. La clôture efface la demande. Les demandes encore ouvertes expirent au bout de 7 jours et sont supprimées à la prochaine utilisation de la file.</p>';
   h+='<ul><li><strong>Pseudo de compte</strong> — identifiant de connexion et de gestion interne.</li><li><strong>Mot de passe</strong> — jamais stocké en clair ; il est haché et renforcé avant stockage. Le staff ne peut pas le lire.</li><li><strong>Données de personnage</strong> — nom, avatar éventuel, classe, niveau, statistiques, inventaire, historique, progression, appartenance aux Serments et éléments utiles au jeu.</li><li><strong>Données de modération et d\'administration</strong> — rôles, décisions staff, actions sensibles, suppressions, transferts, historiques de roll ou de combat lorsque ces éléments sont nécessaires au suivi.</li><li><strong>Données techniques de sécurité</strong> — journaux d\'authentification, horodatages, erreurs, actions administratives et, si nécessaire, adresse IP ou informations techniques associées à une connexion.</li><li><strong>Session technique</strong> — cookie sécurisé strictement nécessaire au maintien de la connexion.</li></ul>';
   h+='<p>Aucun e-mail, nom réel, numéro de téléphone, adresse postale ou document d\'identité n\'est requis pour créer un compte joueur classique.</p>';
+  h+='<h3>Connexion facultative par Discord, Google ou Apple</h3>';
+  h+='<p>Quand vous choisissez un de ces services, vous êtes redirigé vers sa page de connexion. Il reçoit la demande du Compagnon et votre navigateur lui transmet les données techniques habituelles de visite. Vous pouvez aussi continuer avec votre pseudo et votre mot de passe.</p>';
+  h+='<p>Google autorise la lecture du profil de base et Discord celle du compte. Apple est interrogé sans demande de nom ni d’adresse e-mail. Pour retrouver votre compte, le Compagnon utilise uniquement l’identifiant stable fourni par le service. Il conserve son empreinte avec le nom du service et la référence de votre compte. Il ne conserve ni les jetons du fournisseur ni les photos, noms ou adresses e-mail de votre profil externe.</p>';
+  h+='<p>La demande utilise un cookie temporaire et expire après dix minutes. L’association se fait dans <strong>Mon compte → Autres modes de connexion</strong>, avec confirmation du mot de passe du Compagnon. Vous pouvez la retirer au même endroit. Cette opération concerne la connexion au site et laisse votre fiche de jeu inchangée.</p>';
   h+='<h3>Finalités</h3>';
   h+='<ul><li>permettre la connexion au site et la gestion du compte ;</li><li>faire fonctionner les personnages, inventaires, progressions et sauvegardes ;</li><li>assurer la modération, la traçabilité des actions sensibles et la sécurité du service ;</li><li>prévenir les abus, intrusions, contournements de sanctions et utilisations malveillantes.</li></ul>';
   h+='<h3>Accès et confidentialité</h3>';
@@ -322,12 +330,14 @@ function renderRegles(tid){
   h+='<p>Une réponse sera apportée dans un délai raisonnable après vérification de l\'identité du compte demandeur. En cas de désaccord persistant sur le traitement d\'une donnée personnelle, le membre peut contacter l\'autorité de contrôle compétente.</p>';
   h+='<h3>Responsabilités du membre</h3>';
   h+='<ul><li>Ne partagez jamais votre mot de passe.</li><li>Utilisez un mot de passe fort et distinct.</li><li>Évitez d\'utiliser le même identifiant que sur vos autres services publics.</li><li>Prévenez le staff rapidement en cas de doute sur une compromission de compte.</li></ul>';
-  h+='<p style="color:var(--faint);font-style:italic;font-size:13px;margin-top:16px;">Dernière mise à jour : mai 2026.</p>';
+  h+='<p style="color:var(--faint);font-style:italic;font-size:13px;margin-top:16px;">Mis à jour le 31 décembre 2026.</p>';
   h+='</div>';
 
 
-  document.getElementById(tid).innerHTML=h;
+  return h+'</div>';
 }
+
+if (typeof module !== 'undefined' && module.exports) module.exports = npRulesContent;
 
 function initRulesNavigation(panel){
   var menu=document.getElementById('hrp-section'), progress=document.getElementById('hrp-progress');

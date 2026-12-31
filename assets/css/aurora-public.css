@@ -383,6 +383,11 @@ html[data-np-design="polar"] #s-home .np-text-link {
   position:relative;display:flex;align-items:center;justify-content:space-between;
   gap:20px;padding-block:35px 40px;
 }
+#s-home .np-colophon { flex-wrap:wrap }
+#s-home .np-colophon div { display:flex;flex-wrap:wrap;gap:0 20px }
+#s-home .np-colophon a { display:inline-flex;align-items:center;min-height:44px;color:var(--text);font:500 14px var(--public-body);text-underline-offset:.25em }
+#s-home .np-colophon a:hover {color:var(--glacier)}
+#s-home .np-colophon small {line-height:1.55!important}
 #s-home .np-colophon>span { font:500 11px var(--public-body);letter-spacing:.17em }
 #s-home .np-colophon small { display:block;font:400 12px var(--public-body);letter-spacing:normal;color:var(--dim);margin-top:9px }
 #s-home .np-section button:hover { color:var(--glacier) }

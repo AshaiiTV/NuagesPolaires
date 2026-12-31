@@ -1,0 +1,21 @@
+@font-face{font-family:Manrope;src:url(../fonts/manrope-latin.woff2) format('woff2');font-weight:200 800;font-display:swap}
+:root{color-scheme:dark;--dim:#bcd3e6;--glacier:#a2eee7;--faint:#bdd4ea}
+*{box-sizing:border-box}
+body{margin:0;color:#e3edf8;background:linear-gradient(#03132691,#081526 22rem),#081526 url('../images/passage-nord.svg') center top/auto 24rem no-repeat;font:500 1.04rem/1.72 Manrope,system-ui,sans-serif}
+main{width:min(100% - 2.5rem,68ch);margin:0 auto;padding:1.5rem 0 3.5rem;overflow-wrap:anywhere}
+nav{display:flex;flex-wrap:wrap;column-gap:1.2rem}
+nav a,.top,summary{display:inline-flex;align-items:center;min-height:44px}
+a,summary{color:var(--glacier);text-underline-offset:.2em;cursor:pointer}
+a:hover,a:focus-visible{color:white}
+h1,h2{font:500 clamp(2.2rem,6.6vw,4rem)/1.07 Georgia,serif;color:#fff;text-wrap:balance}
+h2{font-size:clamp(1.7rem,4vw,2.4rem)}
+h3{margin:1.7em 0 .4em;font-size:1.12em;color:#a7e6ea;line-height:1.4}
+section{padding:1.4rem 0;border-top:1px solid #8cc9ee40;margin-top:2rem}
+p{margin:.65em 0 1.05em}
+li{margin:.35em 0}
+ul,ol{padding-left:1.45rem}
+table{display:block;max-width:100%;overflow:auto;border-collapse:collapse;font-size:.95em}
+td,th{padding:.5rem;border:1px solid #649cb766;vertical-align:top}
+details,.warnbox,.hlbox,.quote{background:#12283ed9;border-radius:1rem;padding:1rem 1.25rem;margin:1.2rem 0}
+summary{display:list-item;line-height:44px;font-weight:700}
+.top{margin-top:2rem}
