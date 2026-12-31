@@ -35,3 +35,7 @@ coverage/
 
 # Local browser validation
 test-results/
+
+# Sources privées des régions de l'atlas
+/netlify/functions/_shared/atlas-nord-scene.js
+/netlify/functions/_shared/atlas-z[1-5].js

@@ -1,0 +1,247 @@
+'use strict';
+
+const { test, before, beforeEach, afterEach, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { createLocalApp } = require('./helpers/local-app');
+
+const zones = ['z1', 'z2', 'z3', 'z4', 'z5'];
+const scenes = [undefined, ...zones];
+const key = zone => 'np_atlas_' + (zone ?? 'nord');
+const source = zone => 'netlify/functions/_shared/atlas-' + (zone ?? 'nord-scene') + '.js';
+const hidden = { ok:true, discovered:false, canManage:false, zones:[] };
+let app, url, admin, mj, player, designer, originalPlayers;
+
+before(async () => {
+  app = await createLocalApp();
+  url = app.origin + '/.netlify/functions/atlas-nord';
+  [admin, mj, player, designer] = await Promise.all(['admin','mj','alice','designer'].map(app.cookie));
+  originalPlayers = (await app.read('players')).version;
+});
+beforeEach(async () => {
+  await app.sql`DELETE FROM np_store WHERE key LIKE 'np_atlas_%' OR key = 'np_audit_log'`;
+  await app.seed('accounts', app.accounts);
+});
+afterEach(async () => {
+  assert.deepEqual(app.errors, []);
+  assert.equal((await app.read('players')).version, originalPlayers);
+});
+after(async () => { await app?.close(); });
+
+const state = cookie => app.call('db', {action:'atlas_discovery'}, cookie);
+const reveal = (cookie, zone) => app.call('db', {action:'atlas_reveal', zone}, cookie);
+const audit = async () => ((await app.read('np_audit_log')).value || []).filter(item => item.action === 'atlas_reveal');
+const revisions = () => app.sql`SELECT key, xmin::text AS revision FROM np_store ORDER BY key`;
+const scene = (zone, cookie) => fetch(zone === undefined ? url : url + '?zone=' + zone, cookie ? {headers:{cookie}} : {});
+
+async function denied(response, status = 404) {
+  assert.equal(response.status, status);
+  assert.match(response.headers.get('cache-control'), /no-store/);
+  assert.equal(await response.text(), '');
+}
+
+async function checkScene(zone) {
+  const response = await scene(zone);
+  assert.equal(response.status, 200, source(zone));
+  assert.equal(response.headers.get('content-type').split(';')[0], 'text/javascript');
+  assert.equal(response.headers.get('cross-origin-resource-policy'), 'same-origin');
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.match(response.headers.get('cache-control'), /no-store/);
+  const expected = Buffer.from(app.atlas.scenes[zone ?? 'nord']);
+  assert.ok(expected.length > 0);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), expected);
+}
+
+test('La lecture reste sans écriture, même à la première visite et avec une session MJ', async () => {
+  const before = await revisions();
+  await app.database.exec('BEGIN READ ONLY');
+  try {
+    for (const cookie of [undefined, player, designer, mj, admin]) {
+      const result = await state(cookie);
+      assert.equal(result.status, 200);
+      assert.deepEqual(result.data, {...hidden, canManage:cookie === admin || cookie === mj});
+      assert.match(result.headers['Cache-Control'], /no-store/);
+    }
+    for (const zone of scenes) await denied(await scene(zone, admin));
+    assert.deepEqual(await revisions(), before);
+  } finally {
+    await app.database.exec('ROLLBACK');
+  }
+});
+
+test('Migration du booléen historique sans créer de zone ni réécrire la découverte du nord', async () => {
+  await app.seed(key(), true);
+  const before = await revisions();
+  assert.deepEqual((await state()).data, {...hidden, discovered:true});
+  await checkScene();
+  for (const zone of zones) await denied(await scene(zone));
+  assert.deepEqual((await reveal(mj)).data, {...hidden, discovered:true, canManage:true});
+  assert.deepEqual(await revisions(), before);
+  assert.deepEqual((await reveal(admin, 'z5')).data, {...hidden, discovered:true, canManage:true, zones:['z5']});
+  assert.equal((await app.read(key())).value, true);
+  assert.deepEqual((await audit()).map(entry => entry.details), [{zone:'z5'}]);
+});
+
+test('Seul le booléen true est accepté, les clés importées inconnues ou sans prérequis restent masquées', async () => {
+  await app.seed(key('z6'), true);
+  await app.seed(key('z5'), true);
+  for (const malformed of [false, null, 'true', 1, [true], {discovered:true, zones:['z1']}]) {
+    await app.seed(key(), malformed);
+    await app.seed(key('z1'), malformed);
+    const before = await revisions();
+    assert.deepEqual((await state()).data, hidden);
+    for (const zone of [undefined, 'z1', 'z5', 'z6']) await denied(await scene(zone));
+    assert.equal((await reveal(mj, 'z5')).status, 409);
+    assert.deepEqual(await revisions(), before);
+  }
+  assert.deepEqual((await reveal(admin, 'z1')).data, {...hidden, canManage:true, zones:['z1']});
+  assert.equal((await app.read(key('z1'))).value, true);
+});
+
+test('Les droits en vigueur et la révocation de session s’appliquent à chaque confirmation', async () => {
+  for (const zone of scenes) {
+    assert.equal((await reveal(undefined, zone)).status, 401);
+    for (const cookie of [player, designer]) assert.equal((await reveal(cookie, zone)).status, 403);
+  }
+  for (const [change, status] of [[{role:'joueur'},403], [{sessionVersion:1},401], [{forcePasswordReset:true},401]]) {
+    await app.seed('accounts', app.accounts.map(a => a.id === 'mj' ? {...a, ...change} : a));
+    for (const zone of [undefined, 'z2']) assert.equal((await reveal(mj, zone)).status, status);
+    assert.deepEqual((await state(mj)).data, hidden);
+  }
+  assert.deepEqual(await audit(), []);
+  assert.deepEqual((await state()).data, hidden);
+});
+
+test('Seule l’absence de zone désigne le nord, aucune autre donnée n’est admise', async () => {
+  const before = await revisions();
+  for (const zone of [null, false, 1, {}, [], ['z1'], '', 'nord', 'z0', 'z6', 'Z1', ' z1', 'z1\n', 'z1,z2', '../z1', '__proto__', 'constructor']) {
+    assert.equal((await reveal(admin, zone)).status, 400, JSON.stringify(zone));
+  }
+  for (const extra of [{discovered:true}, {zone:'z1', key:'z1'}, {zones:['z1']}, {expectedVersion:null}, {role:'mj'}]) {
+    assert.equal((await app.call('db', {action:'atlas_reveal', ...extra}, admin)).status, 400);
+    assert.equal((await app.call('db', {action:'atlas_discovery', ...extra}, admin)).status, 400);
+  }
+  assert.equal((await app.call('db', {action:'atlas_discovery', zone:'z1'}, mj)).status, 400);
+  assert.deepEqual(await revisions(), before);
+});
+
+test('Chaque zone indépendante peut être la première et ne donne accès qu’à son propre script', async () => {
+  for (const zone of zones.slice(0, 4)) {
+    const expected = {...hidden, zones:[zone]};
+    assert.deepEqual((await reveal(mj, zone)).data, {...expected, canManage:true});
+    for (const cookie of [undefined, player, designer]) assert.deepEqual((await state(cookie)).data, expected);
+    for (const other of scenes) if (other !== zone) await denied(await scene(other, admin));
+    await checkScene(zone);
+    await app.sql`DELETE FROM np_store WHERE key = ${key(zone)}`;
+  }
+});
+
+test('Les confirmations concurrentes ne perdent aucune zone et ne génèrent qu’un audit par ouverture', async () => {
+  const order = ['z4', 'z2', 'z4', 'z3', 'z1', 'z2', 'z1', 'z3'];
+  const results = await Promise.all(order.map((zone, i) => reveal(i < 4 ? admin : mj, zone)));
+  for (const [i, result] of results.entries()) {
+    assert.equal(result.status, 200);
+    assert.equal(result.data.discovered, false);
+    assert.ok(result.data.zones.includes(order[i]));
+    assert.deepEqual(result.data.zones, zones.filter(zone => result.data.zones.includes(zone)));
+  }
+  const firstFour = zones.slice(0, 4);
+  assert.deepEqual((await state()).data, {...hidden, zones:firstFour});
+  assert.equal((await reveal(mj, 'z5')).status, 409);
+  assert.equal((await app.read(key('z5'))).value, null);
+  const north = {...hidden, discovered:true, canManage:true, zones:firstFour};
+  for (const result of await Promise.all([reveal(mj), reveal(admin)])) assert.deepEqual(result.data, north);
+  await denied(await scene('z5'));
+  for (const result of await Promise.all([reveal(mj, 'z5'), reveal(admin, 'z5')])) {
+    assert.deepEqual(result.data, {...north, zones});
+  }
+  const before = await revisions();
+  for (const zone of scenes) assert.deepEqual((await reveal(mj, zone)).data, {...north, zones});
+  assert.deepEqual(await revisions(), before);
+  assert.deepEqual((await audit()).map(entry => entry.details.zone ?? 'nord').sort(), ['nord', ...zones]);
+  assert.deepEqual((await state(player)).data, {...hidden, discovered:true, zones});
+});
+
+test('Une course avec le nord ne rend jamais z5 accessible avant son prérequis', async () => {
+  const [last, north] = await Promise.all([reveal(mj, 'z5'), reveal(admin)]);
+  assert.equal(north.status, 200);
+  assert.equal(north.data.discovered, true);
+  assert.ok([200, 409].includes(last.status));
+  if (last.status === 200) assert.deepEqual(last.data, {...hidden, discovered:true, canManage:true, zones:['z5']});
+  const opened = last.status === 200;
+  assert.deepEqual((await state()).data, {...hidden, discovered:true, zones:opened ? ['z5'] : []});
+  assert.equal((await audit()).length, opened ? 2 : 1);
+});
+
+test('Les clés internes restent inaccessibles via les actions génériques, même à un admin', async () => {
+  for (const zone of scenes) {
+    const name = key(zone);
+    assert.equal((await app.call('db', {action:'set', key:name, value:true, expectedVersion:null}, admin)).status, 403);
+    assert.equal((await reveal(admin, zone)).status, 200);
+    const snapshot = await app.read(name);
+    assert.equal(snapshot.value, true);
+    assert.equal((await app.call('db', {action:'get', key:name}, admin)).status, 401);
+    assert.equal((await app.call('db', {action:'delete', key:name, expectedVersion:snapshot.version}, admin)).status, 403);
+  }
+  for (const result of [await app.call('db', {action:'get_public_bundle'}), await app.call('db', {action:'get_all'}, admin)]) {
+    assert.equal(result.status, 200);
+    for (const zone of scenes) {
+      assert.equal(key(zone) in result.data.data, false);
+      assert.equal(key(zone) in result.data.versions, false);
+    }
+  }
+});
+
+test('Seule la fonction GET sert chaque fichier privé, même une fois toutes les scènes ouvertes', async () => {
+  const config = await fs.readFile(path.join(app.ROOT, 'netlify.toml'), 'utf8');
+  const section = config.split('[functions."atlas-nord"]')[1]?.split(/\r?\n\[/)[0];
+  assert.ok(section);
+  assert.doesNotMatch(section, /atlas-nord-vue|atlas-z[1-5]|atlas-nord-scene/);
+  const bundle = require('../netlify/functions/_shared/atlas-scenes.json');
+  assert.deepEqual(Object.keys(bundle), ['nord', ...zones]);
+  assert.equal((await fetch(app.origin + '/netlify/functions/_shared/atlas-scenes.json')).status, 404);
+  for (const zone of scenes) {
+    const name = source(zone);
+    assert.ok(Buffer.from(bundle[zone ?? 'nord'], 'base64').length>28);
+    assert.equal((await reveal(mj, zone)).status, 200);
+    for (const route of ['/' + name, '/assets/..%2f' + name, '/.netlify/functions/_shared/' + path.basename(name), '/.netlify/functions/' + path.basename(name, '.js')]) {
+      assert.equal((await fetch(app.origin + route)).status, 404, route);
+    }
+  }
+  for (const suffix of ['', '?zone=z1']) await denied(await fetch(url + suffix, {method:'POST'}), 405);
+  for (const query of ['vue=illustration', 'vue=autre', 'zones=z1', 'zone=', 'zone=nord', 'zone=z6', 'zone=Z1',
+    'zone=__proto__', 'zone=../z1', 'zone=z1%00', 'zone=z1&vue=autre', 'zone=z1&zone=z1', 'zone=z1&zone=z2']) {
+    await denied(await fetch(url + '?' + query));
+  }
+  for (const zone of scenes) await checkScene(zone);
+});
+
+test('Une base indisponible ne donne accès à aucun décor, même après confirmation', async () => {
+  for (const zone of scenes) assert.equal((await reveal(admin, zone)).status, 200);
+  const previous = app.env.NETLIFY_DATABASE_URL;
+  delete app.env.NETLIFY_DATABASE_URL;
+  try {
+    assert.equal((await state()).status, 503);
+    assert.equal((await reveal(mj, 'z2')).status, 503);
+    for (const zone of scenes) await denied(await scene(zone), 503);
+  } finally {
+    app.env.NETLIFY_DATABASE_URL = previous;
+  }
+});
+
+test('Une clé manquante ou une substitution de scène ne livre aucun script', async () => {
+  await reveal(mj, 'z1');
+  const saved = app.atlas.encrypted.z1;
+  try {
+    delete app.env.NP_ATLAS_SCENES_V1_C7A2;
+    await denied(await scene('z1'),503);
+    app.env.NP_ATLAS_SCENES_V1_C7A2 = app.atlas.secret;
+    app.atlas.encrypted.z1 = app.atlas.encrypted.z2;
+    await denied(await scene('z1'),503);
+  } finally {
+    app.atlas.encrypted.z1 = saved;
+    app.env.NP_ATLAS_SCENES_V1_C7A2 = app.atlas.secret;
+  }
+  await checkScene('z1');
+});

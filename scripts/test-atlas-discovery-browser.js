@@ -1,0 +1,226 @@
+'use strict';
+const assert = require('node:assert/strict');
+const {engine, touchOptions} = require('./helpers/ux-browser');
+const {createLocalApp} = require('./helpers/local-app');
+
+const atlas = '#cartes.active [data-atlas]';
+const {nord, ...titles} = require('./helpers/atlas-sample').titles;
+const keys = Object.keys(titles);
+const requestAction = req => req.url().endsWith('/.netlify/functions/db') &&
+  req.method()==='POST' && req.postDataJSON().action;
+const reading = res => requestAction(res.request())==='atlas_discovery';
+
+async function checkZones(page,zones) {
+  const root=page.locator(atlas);
+  const loaded=(await root.getAttribute('data-zones')||'').split(/\s+/).filter(Boolean);
+  assert.deepEqual(loaded.sort(),zones,'Seules les scènes confirmées sont chargées');
+  assert.equal(await root.locator('[data-action="regions"]:visible').count(),zones.length?1:0);
+  const markup=(await root.innerHTML()).replaceAll("'",'’').toLowerCase();
+  for(const key of keys.filter(key=>!zones.includes(key))){
+    assert.ok(!markup.includes(titles[key].toLowerCase()),'Nom dévoilé trop tôt : '+key);
+    assert.equal(await root.locator('[data-visit="'+key+'"]').count(),0);
+  }
+}
+
+async function checkVisit(page,mobile,key,zones) {
+  const root=page.locator(atlas);
+  const press=b=>mobile?b.tap():b.click();
+  await checkZones(page,zones);
+  await press(root.locator('[data-action="regions"]'));
+  const destination=root.locator('[data-visit="'+key+'"]:visible');
+  await destination.waitFor();
+  const menuKeys=await root.locator('[data-visit^="z"]:visible').evaluateAll(nodes=>nodes.map(el=>el.dataset.visit));
+  assert.deepEqual(menuKeys.sort(),zones,'Le menu ne propose que les régions découvertes');
+  await press(destination);
+  await page.locator(atlas+'[data-active-region="'+key+'"]').waitFor();
+  assert.equal(await root.locator('h1').innerText(),titles[key]);
+  assert.equal(await root.getAttribute('data-engine'),'three');
+  await press(root.locator('[data-action="back"]'));
+  await page.locator(atlas+'[data-active-region=""]').waitFor();
+  await checkZones(page,zones);
+}
+
+async function checkNorth(page, mobile) {
+  const root=page.locator(atlas);
+  const action=name=>root.locator('[data-action="'+name+'"]');
+  const press=b=>mobile?b.tap():b.click();
+  await page.locator('#db-loader').waitFor({state:'detached'});
+  await page.locator(atlas+'[data-engine="three"] .np-at-three[data-time]').waitFor();
+  assert.equal(await root.locator('[data-action="terrain"], .np-at-base, .np-at-gl, .np-at-air').count(),0);
+  assert.equal(await action('north').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,'Libellé du nord dans le bouton');
+  const shot=async label=>root.locator('.np-at-scene').screenshot({
+    path:'test-results/nord/'+page.viewportSize().width+'-'+label+'.png',animations:'disabled'
+  });
+  await press(action('north'));
+  assert.equal(await root.getAttribute('data-active-region'),'north');
+  assert.equal(await root.locator('h1').innerText(),nord);
+  await root.locator('.np-at-pin').first().waitFor({state:'hidden'});
+  assert.equal(await root.locator('.np-at-pin:visible').count(),0);
+  await shot('jour');
+  await press(action('clock')); await press(action('night')); await press(action('clock'));
+  await page.locator(atlas+'[data-night="1.0000"]').waitFor();
+  await shot('nuit');
+  const before=Number(await root.getAttribute('data-zoom'));
+  await press(action('zoom-in'));
+  assert.ok(Number(await root.getAttribute('data-zoom'))>before);
+  assert.equal(await root.getAttribute('data-engine'),'three');
+  await press(action('back'));
+  assert.equal(await root.getAttribute('data-active-region'),'');
+  await root.locator('.np-at-pin').first().waitFor();
+  assert.equal(await root.locator('.np-at-pin:visible').count(),4);
+  await press(action('routes'));
+  assert.equal(await root.locator('[data-point="from"] option').count(),16);
+  await press(action('end'));
+}
+
+(async()=>{
+  const app = await createLocalApp({httpPreview:true});
+  const errors = [], writes = [], scenery = [];
+  const zones=[];
+  function checkScripts(){
+    for(const name of ['alice','mj']){
+      const fetched=scenery.filter(s=>s.name===name).map(s=>s.key);
+      assert.deepEqual([...new Set(fetched)].sort(),['nord',...zones],name+' · scènes demandées');
+    }
+  }
+  let browser;
+  async function visit(name,width=1180){
+    const ctx = await browser.newContext({viewport:{width,height:820}, ...touchOptions(width<600),
+      locale:'fr-FR', reducedMotion:'reduce', serviceWorkers:'block'});
+    await ctx.route('**/*',route=>{
+      const req=route.request(), url=new URL(req.url());
+      if(url.origin!==app.origin) return route.abort();
+      if(url.pathname==='/.netlify/functions/atlas-nord'){
+        const key=url.searchParams.get('zone')??'nord';
+        scenery.push({name,key});
+        if(req.resourceType()!=='script'||url.search!==(key==='nord'?'':'?zone='+key)||
+            (key!=='nord'&&!zones.includes(key))) errors.push('Ressource inattendue '+url.href);
+      }
+      if(requestAction(req)==='atlas_reveal') writes.push([name,req.postDataJSON()]);
+      return route.continue();
+    });
+    await ctx.addCookies([{name:'np_session',value:(await app.cookie(name)).split('=')[1],
+      url:app.origin,httpOnly:true,sameSite:'Strict'}]);
+    const page=await ctx.newPage();
+    page.setDefaultTimeout(25000);
+    page.on('pageerror',err=>errors.push(err.message));
+    page.on('console',message=>{if(/THREE.WebGLProgram: Shader Error/.test(message.text()))errors.push(message.text());});
+    const first=page.waitForResponse(reading);
+    await page.goto(app.origin+'/#cartes');
+    await (await first).finished();
+    await page.locator(atlas+'[data-engine="three"]').waitFor();
+    const control=page.locator(atlas+' .np-at-discovery');
+    if(['admin','mj'].includes(name)) await control.waitFor();
+    else assert.equal(await control.count(),0);
+    assert.equal(await page.locator(atlas+' [data-action="north"]:visible').count(),0);
+    assert.ok(!(await page.locator(atlas).innerHTML()).includes(nord));
+    assert.equal(await page.evaluate(()=>typeof window.NPAtlasNorth),'undefined');
+    assert.equal(await page.locator(atlas).getAttribute('data-north')==='open',false);
+    await checkZones(page,[]);
+    return {page,control};
+  }
+  try{
+    browser=await engine.launch();
+    for(const name of ['admin','designer']){
+      const {page,control}=await visit(name);
+      if(name==='admin'){
+        const summary=control.locator('summary');
+        await summary.click();
+        await control.getByRole('button',{name:'Confirmer la découverte RP'}).waitFor();
+        await summary.click();
+        await page.evaluate(()=>switchTab('accueil'));
+        assert.equal(await page.locator('.np-at-discovery').count(),0);
+      }
+      await page.context().close();
+    }
+    const player=(await visit('alice')).page;
+    const {page,control}=await visit('mj',320);
+    const button=control.getByRole('button',{name:'Confirmer la découverte RP'});
+    const summary=control.locator('summary');
+    const select=control.locator('select[data-reveal-zone]');
+    const choices=()=>select.evaluate(el=>Array.from(el.options)
+      .filter(o=>o.value&&!o.matches(':disabled')).map(o=>o.value).sort());
+    await summary.tap();
+    await button.waitFor();
+    assert.equal(await select.inputValue(),'nord');
+    assert.deepEqual(await choices(),['nord','z1','z2','z3','z4'],'La cinquième scène exige la découverte du nord');
+    assert.equal(await control.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+    assert.deepEqual(scenery,[]);
+    assert.deepEqual(writes,[]);
+
+    // Une réponse refusée ne doit jamais lever la brume, même avec un corps incohérent.
+    const deny=route=>requestAction(route.request())==='atlas_reveal'
+      ? route.fulfill({status:403,json:{ok:true,discovered:true,canManage:true,zones:keys}}) : route.fallback();
+    await page.route('**/.netlify/functions/db',deny);
+    await button.tap();
+    await page.locator('#notif').filter({hasText:'Confirmation indisponible'}).waitFor();
+    await page.unroute('**/.netlify/functions/db',deny);
+    await summary.waitFor();
+    assert.deepEqual(scenery,[]);
+    assert.deepEqual(writes,[]);
+    if(!await select.isVisible()) await summary.tap();
+    await button.tap();
+    const revealed=atlas+'[data-north="open"]';
+    await page.locator(revealed).waitFor();
+    await summary.waitFor();
+    // La carte déjà ouverte d’un joueur doit se mettre à jour sans interaction manuelle.
+    await player.locator(revealed).waitFor({timeout:35000});
+    assert.deepEqual(writes,[['mj',{action:'atlas_reveal'}]]);
+    checkScripts();
+    await checkZones(player,[]);
+    await checkZones(page,[]);
+    await checkNorth(player,false);
+    await checkNorth(page,true);
+    await player.reload();
+    await player.locator(revealed).waitFor();
+    assert.equal(await player.locator('.np-at-discovery').count(),0);
+    await checkZones(player,[]);
+
+    // Ordre volontairement non séquentiel : la troisième puis la cinquième scène, sans les trois autres.
+    const expectedWrites=[['mj',{action:'atlas_reveal'}]];
+    for(const key of ['z3','z5','z1','z4','z2']){
+      await summary.waitFor();
+      if(!await select.isVisible()) await summary.tap();
+      assert.equal(await select.inputValue(),'');
+      assert.deepEqual(await choices(),keys.filter(k=>!zones.includes(k)));
+      await select.selectOption(key);
+      checkScripts();
+      assert.deepEqual(writes,expectedWrites,'La sélection seule ne confirme rien');
+      const response=page.waitForResponse(res=>requestAction(res.request())==='atlas_reveal');
+      zones.push(key);
+      zones.sort();
+      await button.tap();
+      const result=await response;
+      assert.equal(result.status(),200);
+      assert.deepEqual(await result.json(),{ok:true,discovered:true,canManage:true,zones});
+      expectedWrites.push(['mj',{action:'atlas_reveal',zone:key}]);
+      const loaded=revealed+'[data-zones~="'+key+'"]';
+      await page.locator(loaded).waitFor();
+      // Le suivi automatique a déjà été testé au nord. Déclencher la relecture sans attendre le prochain cycle.
+      await player.evaluate(()=>window.dispatchEvent(new Event('online')));
+      await player.locator(loaded).waitFor({timeout:35000});
+      assert.equal(await player.locator('.np-at-discovery').count(),0);
+      await checkVisit(page,true,key,zones);
+      await checkVisit(player,false,key,zones);
+      checkScripts();
+      assert.deepEqual(writes,expectedWrites);
+    }
+    await control.waitFor({state:'detached'});
+    for(const session of [player,page]){
+      const [first]=await Promise.all([session.waitForResponse(reading),session.reload()]);
+      assert.deepEqual(await first.json(),{ok:true,discovered:true,canManage:session===page,zones});
+      const allLoaded=zones.map(k=>'[data-zones~="'+k+'"]').join('');
+      await session.locator(revealed+'[data-engine="three"]'+allLoaded).waitFor();
+      await checkZones(session,zones);
+      assert.equal(await session.locator('.np-at-discovery').count(),0);
+    }
+    checkScripts();
+    assert.deepEqual(writes,expectedWrites);
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(app.errors,[]);
+    console.log('Atlas · contrôle MJ, annulation, refus, nord et cinq scènes 3D, visites et persistance collective.');
+  }finally{
+    await browser?.close();
+    await app.close();
+  }
+})().catch(err=>{console.error(err);process.exitCode=1;});

@@ -2,40 +2,55 @@
  * arbres et les nuages au-dessus des cimes, même en faisant pivoter la vue. */
 (() => {
   'use strict';
-  // A small flock over the ruins alternates gliding and flapping. Vertices
-  // remain in world space so the flock can fly behind a peak or a cloud.
-  function makeFlock(T,scene) {
+  // Vol en chevron. Le relief et les nuages peuvent masquer les oiseaux.
+  function makeFlock(T,scene,night,camera) {
     const offsets=[[0,0,0],[-2.2,1.9,-.7],[-3.4,-2.5,.9],[-6.3,-4.2,-.4],[-5.7,3.8,.4]];
-    const count=offsets.length*8*3;
+    const count=offsets.length*14*3;
     const positions=new T.BufferAttribute(new Float32Array(count*3),3).setUsage(T.DynamicDrawUsage);
     const geometry=new T.BufferGeometry();
     geometry.setAttribute('position',positions);
-    const material=new T.MeshBasicMaterial({color:0x172b37,side:T.DoubleSide});
+    const material=new T.MeshBasicMaterial({color:0x132433,side:T.DoubleSide});
     const mesh=new T.Mesh(geometry,material);
+    mesh.name='Au-dessus des bois · vol en chevron';
     mesh.frustumCulled=false;
     scene.add(mesh);
     function fly(t) {
       const {sin,cos,hypot}=Math;
       let n=0;
       offsets.forEach(([lag,gap,height],i)=>{
-        const a=t*.166+.07+lag*.028;
-        const vx=35*cos(a),vz=-19*sin(a);
+        const a=t*.15-.42+lag*.03;
+        const vx=46*cos(a),vz=-23*sin(a);
         const length=hypot(vx,vz),dx=vx/length,dz=vz/length;
-        const x=-19+35*sin(a)-gap*dz,z=4+19*cos(a)+gap*dx;
-        const y=15.4+height+sin(t*.72+i)*.37+1.6*sin(a*2);
-        const beat=sin(t*12+i*2.7)*Math.max(0,cos(t*1.72+i*.5));
+        const spacing=gap*(1+.14*sin(.7*t+i*.38));
+        const x=-10+46*sin(a)-spacing*dz,z=3+23*cos(a)+spacing*dx;
+        const y=16.8+height+sin(t*.72+i)*.48+2.2*sin(a*2);
+        // Les ailes s'inclinent avec le virage puis se déplient en vol plané.
+        const bank=.09+.35*Math.pow(23/length,3);
+        const flap=Math.max(0,cos(t*1.12-.33*i));
+        const beat=sin(t*11.3+i*2.7)*flap;
+        const lens=camera.position;
+        const near=camera.isPerspectiveCamera?
+          Math.min(1,Math.max(0,(hypot(x-lens.x,y-lens.y,z-lens.z)-6)/19)):1;
+        const size=(1.22-.065*cos(7*i))*near*near*(3-2*near);
         function put(u,v,h) {
-          positions.setXYZ(n++,x+dx*u-dz*v,y+h-.21*v,z+dz*u+dx*v);
+          const lateral=v*cos(bank)+h*sin(bank);
+          positions.setXYZ(n++,x+size*(dx*u-dz*lateral),y+size*(h*cos(bank)-v*sin(bank)),
+            z+size*(dz*u+dx*lateral));
         }
         for(const s of [-1,1]) {
-          const shoulder=.15+.17*beat,tip=.06+.69*beat;
-          put(.32,0,0);put(-.51,0,0);put(-.22,.13*s,0);
-          put(.19,0,0);put(-.29,0,0);put(.05,.52*s,shoulder);
-          put(-.29,0,0);put(-.18,.54*s,shoulder);put(.05,.52*s,shoulder);
-          put(.05,.52*s,shoulder);put(-.18,.54*s,shoulder);put(-.28,1.12*s,tip);
+          const shoulder=.16+.21*beat,tip=.06+.63*beat-.15*flap*cos(t*11.3+i*2.7);
+          const span=(1.34-.18*beat*beat)*s;
+          put(.46,0,.03);put(-.38,0,0);put(-.13,.14*s,0);
+          put(.46,0,.03);put(-.38,0,0);put(-.13,0,-.12);
+          put(-.24,0,0);put(-.66,.19*s,.07);put(-.56,0,.04);
+          put(.22,0,0);put(-.33,0,0);put(.18,.58*s,shoulder);
+          put(-.33,0,0);put(-.18,.58*s,shoulder);put(.18,.58*s,shoulder);
+          put(.18,.58*s,shoulder);put(-.18,.58*s,shoulder);put(-.19,.86*span,tip*.77);
+          put(.18,.58*s,shoulder);put(-.19,.86*span,tip*.77);put(-.39,span,tip);
         }
       });
       positions.needsUpdate=true;
+      material.color.setRGB(.006-.004*night.value,.014-.01*night.value,.03-.02*night.value);
     }
     return fly;
   }
@@ -76,16 +91,17 @@
     texture.needsUpdate=true;
     return texture;
   }
-  window.NPAtmosphere=function(T,renderer,scene,camera,time,night,dusk) {
+  window.NPAtmosphere=function(T,renderer,scene,camera,time,night,dusk,opening={value:0},exits=Array.from({length:5},()=>new T.Vector4()),links=Array.from({length:5},()=>new T.Vector4()),retreat={value:0},noise,smooth) {
     const gl2=renderer.capabilities.isWebGL2;
     const useDepth=gl2 || renderer.extensions.has('WEBGL_depth_texture');
     const target=new T.WebGLRenderTarget(1,1,{
       depthBuffer:true,stencilBuffer:false,
       minFilter:gl2?T.LinearMipmapLinearFilter:T.LinearFilter,generateMipmaps:gl2
     });
-    if(useDepth)target.depthTexture=new T.DepthTexture(1,1);
+    if(useDepth)target.depthTexture=new T.DepthTexture(1,1,gl2?T.UnsignedIntType:T.UnsignedShortType);
     const fogNoise=noiseTexture(T);
-    const fly=makeFlock(T,scene);
+    const sky=window.NPAtlasAurores(T,renderer,camera,time,fogNoise);
+    const fly=makeFlock(T,scene,night,camera);
     const pass=new T.Scene(), flatCamera=new T.OrthographicCamera(-1,1,1,-1,0,2);
     const size=new T.Vector2();
     const inverse=new T.Matrix4(), eye=new T.Vector3();
@@ -93,10 +109,11 @@
       depthTest:false,depthWrite:false,transparent:false,
       uniforms:{
         terrain:{value:target.texture}, sceneDepth:{value:target.depthTexture},
-        vapour:{value:fogNoise}, clock:time, night, dusk, size:{value:size},
-        inverseView:{value:inverse}, eye:{value:eye}
+        vapour:{value:fogNoise}, clock:time, night, dusk, opening, exits:{value:exits}, links:{value:links}, size:{value:size},
+        inverseView:{value:inverse}, eye:{value:eye},retreat,skyline:{value:1.},
+        distantSky:{value:fogNoise},aurora:{value:sky.texture}
       },
-      defines:{HAS_DEPTH:+useDepth,MIP_BLUR:+gl2},
+      defines:{HAS_DEPTH:+useDepth,MIP_BLUR:+gl2,LENS_VIEW:+!!camera.isPerspectiveCamera},
       vertexShader:`
         varying vec2 coord;
         void main(){
@@ -105,11 +122,18 @@
         }`,
       fragmentShader:`
         varying vec2 coord;
-        uniform sampler2D terrain, sceneDepth, vapour;
+        uniform sampler2D terrain, sceneDepth, vapour, distantSky, aurora;
         uniform vec2 size;
         uniform mat4 inverseView;
         uniform vec3 eye;
-        uniform float clock, night, dusk;
+        uniform float clock, night, dusk, opening, retreat, skyline;
+        uniform vec4 exits[5], links[5];
+        // Un col ou une vallée fait le lien entre deux masses de brume.
+        float passage(vec2 p,vec4 ends) {
+          vec2 ab=ends.zw-ends.xy;
+          float u=clamp(dot(p-ends.xy,ab)/max(.01,dot(ab,ab)),0.,1.);
+          return length(p-ends.xy-u*ab);
+        }
         vec3 noiseAt(vec2 uv) { return texture2D(vapour,uv).rgb; }
         vec3 blurredGround(float falloff) {
           #if MIP_BLUR
@@ -122,33 +146,6 @@
               2.*texture2D(terrain,coord).rgb)/6.;
           #endif
         }
-        // Une lisière lumineuse, puis des filaments qui se perdent en altitude.
-        vec3 curtain(vec2 p,float k) {
-          float t=clock*.17+k*4.32;
-          float x=p.x+.055*(p.y-.8)*sin(3.2*p.x+t);
-          float u=x+.028*sin(14.*x+t)+.012*sin(22.*x-t*.76);
-          float low=.812+.064*k+.048*sin(8.*u+t*.6)+.025*sin(16.*u-t)+.014*cos(26.*u+t);
-          float h=p.y-low;
-          float arc=sin(7.*u-t*.67);
-          vec3 folds=noiseAt(vec2(1.7*u-.042*t,.094*t));
-          float ray=noiseAt(vec2(7.7*u+.085*t,.07*t)).g;
-          float fine=noiseAt(vec2(19.*u-.08*t,.052*t)).b;
-          float density=.36*folds.r+.40*ray+.24*fine;
-          float sheet=smoothstep(-.009,.013,h)*exp(-max(0.,h)*(8.+11.*folds.b));
-          float intensity=(.08+3.1*density*density*density)*sheet+.15*exp(-abs(h)*32.);
-          vec3 mint=mix(vec3(.015,.84,.42),vec3(.025,.43,.78),smoothstep(-.88,.75,arc));
-          vec3 tint=mix(mint,vec3(.43,.074,.72),smoothstep(.01,.18,h+.082*k+.027*arc));
-          return tint*intensity*(.28+folds.g)*(.82-.36*k);
-        }
-        float stars(vec2 p) {
-          vec2 cell=floor(p);
-          float id=fract(sin(dot(mod(cell,1000.),vec2(11.13,77.09)))*9711.53);
-          vec2 offset=vec2(fract(147.19*id),fract(621.21*id))*.78+.11;
-          vec2 delta=(fract(p)-offset);
-          float d2=dot(delta,delta);
-          return step(.84,id)*(.54+.31*sin(clock*1.6+id*563.))*
-            (exp(-d2*410.)+.12*exp(-d2*54.));
-        }
         void main(){
           float t=clock;
           #if HAS_DEPTH
@@ -156,31 +153,72 @@
           #else
             float depth=.42;
           #endif
-          vec3 pos=(inverseView*vec4(coord*2.-1.,depth*2.-1.,1.)).xyz;
-          // The view direction is constant across the orthographic frustum.
-          vec2 rise=eye.xz/max(.31,eye.y);
+          vec4 unprojected=inverseView*vec4(coord*2.-1.,depth*2.-1.,1.);
+          vec3 pos=unprojected.xyz/unprojected.w;
+          vec4 inc=inverseView[2];
+          vec3 sight=retreat>0.?normalize(unprojected.xyz*inc.w-inc.xyz*unprojected.w):eye;
+          vec2 rise=sight.xz/max(.06,sight.y);
           vec2 plane=pos.xz+(2.-pos.y)*rise;
           #if HAS_DEPTH == 0
             pos=vec3(plane.x,2.,plane.y);
           #endif
+          #if HAS_DEPTH == 1 && LENS_VIEW == 0
+            if(depth>.99999)pos=vec3(plane.x,2.,plane.y);
+          #endif
           vec2 wind=vec2(.93,.19)*t;
-          vec3 banks=noiseAt((pos.xz-wind*.34)/83.);
+          // Les volutes au loin suivent un courant de grande échelle. Cela
+          // évite de répéter le même motif sur toute la vue d’ensemble.
+          vec2 slow=noiseAt((plane-wind*.55)*.00184).rg-.5;
+          vec2 drift=slow*63.+vec2(sin(plane.y*.013),cos(plane.x*.018))*10.;
+          vec3 banks=noiseAt((plane+drift-wind*.34)/97.);
           vec2 d=abs(pos.xz/vec2(82.,58.));
           float edge=pow(pow(d.x,2.4)+pow(d.y,2.4),1./2.4);
-          edge+=.115*(banks.g-.5)+.055*(banks.r-.5);
+          if(opening>0.) {
+            float ridge=length((pos.xz-vec2(5.,-122.))/vec2(97.,78.));
+            ridge=min(ridge,passage(pos.xz,vec4(3.,-41.,5.,-73.))/29.);
+            edge=mix(edge,min(edge,ridge),smoothstep(.0,.32,opening));
+          }
+          // Les coordonnées d'une région ne sont connues qu'après la réponse du serveur.
+          // La brume se retire d'abord par le passage, puis s'ouvre en éventail.
+          float frontier=2.,distantEdge=2.;
+          for(int i=0;i<5;i++){
+            vec4 patchData=exits[i];
+            if(patchData.z<=0.) continue;
+            vec2 local=pos.xz-patchData.xy;
+            float radius=length(local/vec2(53.,43.));
+            float seam=passage(pos.xz,links[i])/patchData.w;
+            float cut=min(radius,seam);
+            float horizon=length((plane-patchData.xy)/vec2(53.,43.));
+            distantEdge=min(distantEdge,max(horizon,2.-1.4*patchData.z));
+            float progress=length((pos.xz-links[i].xy)/vec2(114.,99.));
+            cut=max(cut,1.3+progress*.84-2.8*patchData.z);
+            frontier=min(frontier,cut);
+          }
+          edge=min(edge,frontier);
+          edge+=.103*(banks.g-.5)+.052*(banks.r-.5);
           float haze=smoothstep(.78,1.18,edge);
           float blur=smoothstep(.79,1.14,edge);
+          float dissolve=smoothstep(.81,1.049,frontier+.092*(banks.r-.5))*smoothstep(.76,.97,edge);
+          haze=max(haze,dissolve);
+          blur=max(blur,dissolve);
+          // La gorge et les chutes se perdent dans l'écume avant la limite du relief.
+          float spray=smoothstep(.81,1.06,edge+.08*(banks.b-.5))*smoothstep(.65,1.08,frontier)*
+            (1.-smoothstep(-6.,1.,pos.y));
+          haze=max(haze,spray);
+          blur=max(blur,spray);
           vec3 ground=blurredGround(blur);
 
           // Shallow fog collects above the pools. Depth rejects tree crowns.
           vec2 bog=pos.xz+rise*clamp(3.2-pos.y,0.,3.);
           float marsh=1.-smoothstep(.48,1.08,length((bog-vec2(5.,-40.))/vec2(31.,14.)));
+          if(exits[2].z>0.) marsh=max(marsh,exits[2].z*(1.-smoothstep(.31,.91,length((bog-exits[2].xy)/vec2(48.,40.)))));
           vec3 wisps=noiseAt((bog-wind*.84)*vec2(.017,.046)+vec2(0.,-.003*t));
           float low=marsh*(1.-smoothstep(2.,6.,pos.y))*
             (.06+.50*smoothstep(.36,.86,wisps.r*.62+wisps.g*.38));
-          ground=mix(ground,mix(vec3(.56,.79,.78),vec3(.065,.24,.31),night),low);
+          vec3 marshMist=mix(vec3(.46,.79,.73),vec3(.84,.55,.42),dusk);
+          ground=mix(ground,mix(marshMist,vec3(.042,.25,.32),night),low);
           // Two moving cloud decks. Their shadow footprint follows the light.
-          vec2 upper=plane+rise*19.;
+          vec2 upper=plane+rise*19.+drift;
           vec2 uvA=(upper-wind*1.7)*vec2(.0085,.013)+vec2(.27,.47);
           vec2 uvB=(upper+rise*9.-wind*2.1)*vec2(.011,.019)+vec2(.72,.19);
           vec3 a=noiseAt(uvA);
@@ -190,10 +228,27 @@
           float cirrus=smoothstep(.64,.89,b.b);
           vec3 shadow=noiseAt((pos.xz-vec2(12.,5.)-wind*1.7)*vec2(.0085,.013)+vec2(.27,.47));
           ground*=1.-.28*smoothstep(.51,.91,shadow.r);
+          // Puits de lumière dans les trouées du couvert. Échantillonner le
+          // rayon entre le sol et les cimes puis remonter vers le soleil.
+          float wood=1.-smoothstep(.48,1.,length((pos.xz-vec2(6.,-3.))/vec2(41.,28.)));
+          float canopy=wood*(1.-smoothstep(3.,11.,pos.y));
+          if(canopy>.001){
+            vec2 sun=vec2(-.938,-.375);
+            vec2 openingAt=pos.xz+(11.-pos.y)*sun+(rise-sun)*max(0.,6.-pos.y);
+            vec3 gaps=noiseAt((openingAt-.29*wind)*vec2(.027,.043));
+            float shaft=smoothstep(.39,.86,.54*gaps.r+.46*gaps.g);
+            float foil=smoothstep(.28,.73,gaps.b);
+            float glimmer=(.009+.18*shaft*shaft)*(.42+.75*foil)*canopy;
+            vec3 gleam=mix(vec3(1.,.79,.32),vec3(1.,.42,.15),dusk);
+            ground+=mix(gleam,vec3(.05,.14,.23),night)*glimmer*(1.-.63*cloud);
+          }
+          // La couleur du voile reste continue entre les sommets et les dépressions.
+          edge=mix(edge,clamp(distantEdge,1.08,1.8),smoothstep(.86,1.07,edge)*(1.-smoothstep(1.68,2.,distantEdge)));
           // Diffuse tones of the adjacent terrain remain visible in the banks.
           vec3 farColour=mix(vec3(.012,.045,.099),vec3(.22,.40,.48),
             smoothstep(.18,.83,.50*banks.r+.23*a.b+.27*b.g));
-          farColour*=1.-.45*smoothstep(1.05,1.8,edge);
+          farColour*=1.-.52*smoothstep(1.05,2.52,edge);
+          farColour*=.96+.48*slow.y;
           farColour=mix(farColour,farColour*vec3(1.3,.57,.72)+vec3(.085,.01,.028),dusk);
           farColour=mix(farColour,vec3(.003,.008,.036)+farColour*vec3(.05,.115,.21),night);
           vec3 lit=mix(ground,farColour,haze);
@@ -205,7 +260,8 @@
           pearl=mix(pearl,mix(vec3(.19,.12,.27),vec3(1.,.51,.3),light),dusk);
           pearl=mix(pearl,mix(vec3(.028,.039,.12),vec3(.095,.23,.33),light),night);
           lit=mix(lit,pearl,softness*.67);
-          float blanket=cloud*.34+cirrus*.14;
+          float blanket=(cloud*.32+cirrus*.14)*(1.-.62*opening*smoothstep(46.,85.,-pos.z));
+          blanket*=1.-.52*smoothstep(1.25,2.8,edge);
           lit=mix(lit,pearl,blanket*(.72+.28*smoothstep(.49,.97,edge)));
           #if MIP_BLUR
             // Le halo suit les feuilles de l’arbre, y compris au zoom.
@@ -215,19 +271,54 @@
               lit+=vec3(.29,.145,.028)*amber*night*night;
             }
           #endif
-          if(coord.y>.62) {
-            float horizon=smoothstep(.64,.99,coord.y);
-            float peak=1.-.82*smoothstep(5.,15.,pos.y)*(1.-haze);
-            lit+=vec3(.47,.092,.032)*dusk*horizon*peak;
-            if(night>.001) {
-              float n=night*night;
-              vec2 uv=coord;
-              uv.x=(uv.x-.5)*clamp(size.x/(1.65*size.y),.65,1.45)+.5;
-              lit=mix(lit,vec3(.005,.011,.043),.91*n*horizon*peak);
-              vec3 lights=curtain(uv,0.)+curtain(uv,1.);
-              lights+=vec3(.64,.89,1.)*stars(coord*size/16.)*horizon;
-              lit+=lights*n*peak*smoothstep(.62,.75,coord.y)*(1.-.35*cloud);
-            }
+          // Le front opaque recule uniquement après la découverte RP.
+          // Les aurores passent au-dessus, même en mode portrait.
+          float veil=0.;
+          if(opening<1.){
+            float north=-pos.z;
+            float billow=.54*cover+.28*b.g+.18*banks.r;
+            float front=43.+181.*opening+13.*(.5-billow);
+            veil=smoothstep(front-4.,front+14.,north)*(1.-smoothstep(.86,1.,opening))*smoothstep(.72,1.17,frontier);
+            float depthFog=smoothstep(56.,153.,north);
+            vec3 cloudTop=pearl*mix(.52,1.12,smoothstep(.22,.74,billow));
+            cloudTop=mix(cloudTop,farColour,depthFog*.76);
+            lit=mix(lit,cloudTop,veil);
+          }
+          #if LENS_VIEW
+            // À ras du sol, les plans lointains se fondent dans le ciel.
+            // Le soleil couchant et les étoiles restent visibles au-dessus.
+            float distanceFog=smoothstep(.98,1.58,edge)*smoothstep(.42,.8,coord.y);
+            vec3 sky=mix(vec3(.64,.86,.92),vec3(.09,.39,.66),smoothstep(.57,1.1,coord.y));
+            sky=mix(sky,vec3(.79,.31,.25),dusk);
+            sky=mix(sky,vec3(.012,.036,.106),night);
+            lit=mix(lit,sky*(.81+.37*noiseAt(coord*vec2(.51,.91)-wind*.004).r),distanceFog);
+          #endif
+          float horizon=smoothstep(.64,.99,coord.y);
+          float zenith=max(max(haze,veil),smoothstep(.88,1.1,edge));
+          lit+=vec3(.47,.092,.032)*dusk*horizon*zenith;
+          lit=mix(lit,vec3(.005,.011,.043),.91*night*night*horizon*zenith);
+          if(retreat>0.){
+            // Le décor lointain remplace uniquement le voile opaque. Il ne
+            // reçoit ni les états des lieux cachés ni la couleur de leur sol.
+            vec3 valley=texture2D(distantSky,coord).rgb;
+            float fade=smoothstep(.02,.58,retreat);
+            float fog=max(haze,veil);
+            lit=mix(lit*(1.+.13*retreat*night),valley,fade*max(fog,smoothstep(.84,1.13,edge)));
+          }
+          if(night>.001){
+            float line=skyline-.105*(coord.x-.57)*(coord.x-.57);
+            float above=coord.y-line;
+            vec3 rays=texture2D(aurora,coord).rgb;
+            vec2 uv=vec2(coord.x,clamp(line+.118+.044*(cover-.5)*(1.-retreat),.64,.98));
+            vec3 light=texture2D(aurora,uv,4.).rgb*.5+
+              .25*(texture2D(aurora,uv+vec2(.041,.032),4.).rgb+texture2D(aurora,uv-vec2(.04,.021),4.).rgb);
+            // La silhouette des reliefs découpe les voiles. Leur lueur
+            // diffuse, elle, éclaire la brume devant les versants.
+            float visibility=1.-(1.-smoothstep(.01,.56,retreat))*
+              smoothstep(5.,17.,pos.y)*(1.-step(.99999,depth));
+            float windowSky=smoothstep(-.02,.067,above)*zenith*visibility;
+            float mistGlow=exp(-abs(above+.04)*5.5)*(.19+.76*cover)*(1.-smoothstep(.02,.58,retreat));
+            lit+=night*night*(rays*windowSky*(1.-.34*cloud*(1.-retreat))+light*mistGlow*(.036+.20*zenith));
           }
           gl_FragColor=vec4(lit,1.);
           #include <colorspace_fragment>
@@ -235,11 +326,20 @@
     });
     const screen=new T.Mesh(new T.PlaneGeometry(2,2),material);
     screen.frustumCulled=false; pass.add(screen);
+    let panorama;
     function render() {
       renderer.getDrawingBufferSize(size);
       target.setSize(size.x,size.y);
       inverse.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse);
       eye.setFromMatrixColumn(camera.matrixWorld,2);
+      const line=.765+.91*(eye.y-.326);
+      const close=.742+.12*(eye.y-.57);
+      material.uniforms.skyline.value=close+(line-close)*smooth(.62,1.,retreat.value);
+      if(night.value>.001)sky.render(size,eye,material.uniforms.skyline.value);
+      if(retreat.value>0){
+        panorama ||= window.NPAtlasHorizon(T,renderer,camera,flatCamera,noise,smooth,material.uniforms);
+        material.uniforms.distantSky.value=panorama.render(size);
+      }
       fly(time.value);
       renderer.setRenderTarget(target);
       renderer.render(scene,camera);
@@ -247,8 +347,9 @@
       renderer.render(pass,flatCamera);
     }
     function dispose(){
+      sky.dispose();panorama?.dispose();
       target.dispose(); fogNoise.dispose(); screen.geometry.dispose(); material.dispose();
     }
-    return {render,dispose};
+    return {render,dispose,aurora:material.uniforms.aurora};
   };
 })();

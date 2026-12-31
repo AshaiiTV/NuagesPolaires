@@ -88,7 +88,7 @@ async function checkWorld(page, atlas, resume, capture) {
     ' à ' + page.viewportSize().width + ' px');
 }
 
-async function exercise(browser, app, width, height, {flat = false, linked = true} = {}) {
+async function exercise(browser, app, width, height, {linked = true} = {}) {
   const mobile = width < 760;
   const ctx = await browser.newContext({
     viewport:{width, height}, ...touchOptions(mobile), reducedMotion:'reduce', locale:'fr-FR', serviceWorkers:'block'
@@ -112,12 +112,6 @@ async function exercise(browser, app, width, height, {flat = false, linked = tru
     const page = await ctx.newPage();
     page.setDefaultTimeout(20000);
     page.on('pageerror', e => errors.push(e.message));
-    if (flat) await page.addInitScript(() => {
-      const get = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function(type, ...args) {
-        return /webgl/i.test(type) ? null : get.call(this, type, ...args);
-      };
-    });
     const visibility = hidden => page.evaluate(value => {
       Object.defineProperty(document, 'hidden', {configurable:true, value});
       document.dispatchEvent(new Event('visibilitychange'));
@@ -135,7 +129,7 @@ async function exercise(browser, app, width, height, {flat = false, linked = tru
     const activate = name => mobile ? action(name).tap() : action(name).click();
     const capture = async name => {
       if (!process.env.NP_POSITION_PREVIEWS) return;
-      const file = width + (await atlas.getAttribute('data-engine') === 'three' ? '-3d-' : '-illustration-') + name + '.jpg';
+      const file = width + '-3d-' + name + '.jpg';
       await page.screenshot({path:path.join(process.env.NP_POSITION_PREVIEWS, file), quality:90, animations:'disabled'});
     };
     const locate = async name => {
@@ -148,8 +142,7 @@ async function exercise(browser, app, width, height, {flat = false, linked = tru
     };
     await page.goto(app.origin + '/#cartes', {waitUntil:'domcontentloaded'});
     await page.locator('#db-loader').waitFor({state:'detached'});
-    const mode = flat ? 'illustration' : 'three';
-    await page.locator(selector + '[data-engine="' + mode + '"]').waitFor({timeout:45000});
+    await page.locator(selector + '[data-engine="three"] .np-at-three[data-time]').waitFor({timeout:45000});
     const original = await atlas.elementHandle();
     if (!linked) {
       await visibility(true);
@@ -174,13 +167,6 @@ async function exercise(browser, app, width, height, {flat = false, linked = tru
       }
       await checkMarker(page, 'Arbre géant');
       await checkWorld(page, atlas, resume, capture);
-      if (!flat) {
-        await activate('terrain');
-        await page.locator(selector + '[data-engine="illustration"]').waitFor();
-        await checkWorld(page, atlas, resume, capture);
-        await activate('terrain');
-        await page.locator(selector + '[data-engine="three"]').waitFor();
-      }
       await resume(reply('arbre-geant'));
       await locate('Arbre géant');
       await capture('arbre');
@@ -197,11 +183,9 @@ async function exercise(browser, app, width, height, {flat = false, linked = tru
       const before = Number(await atlas.getAttribute('data-zoom'));
       await activate('zoom-in');
       assert.ok(Number(await atlas.getAttribute('data-zoom')) > before);
-      if (!flat) {
-        const angle = await atlas.getAttribute('data-angle');
-        await activate('rotate-right');
-        assert.notEqual(await atlas.getAttribute('data-angle'), angle);
-      }
+      const angle = await atlas.getAttribute('data-angle');
+      await activate('rotate-right');
+      assert.notEqual(await atlas.getAttribute('data-angle'), angle);
       await checkMarker(page, 'Arbre géant');
       await resume(reply('taverne'));
       await locate('Taverne');
@@ -222,14 +206,8 @@ async function exercise(browser, app, width, height, {flat = false, linked = tru
         'Le nom du lieu reste lisible entre les commandes et le repère à ' + width + ' px');
       await capture('taverne');
       await activate('dismiss');
-      if (!flat) {
-        await activate('terrain');
-        await page.locator(selector + '[data-engine="illustration"]').waitFor();
-        await checkMarker(page, 'Taverne');
-        await activate('terrain');
-        await page.locator(selector + '[data-engine="three"]').waitFor();
-        await checkMarker(page, 'Taverne');
-      }
+      await activate('tilt');
+      await checkMarker(page, 'Taverne', true);
       assert.ok(await original.evaluate(el => el.isConnected), 'Le changement de lieu conserve la carte');
       await resume(reply(null));
       await atlas.locator('[data-player-marker]').waitFor({state:'hidden'});
@@ -244,7 +222,7 @@ async function exercise(browser, app, width, height, {flat = false, linked = tru
       for (const {body} of reads) assert.deepEqual(body, {action:'player_position'});
     }
     assert.deepEqual(errors, []);
-    console.log('Position · ' + width + ' px · ' + mode + (linked ? ' · déplacement et recentrage' : ' · sans fiche'));
+    console.log('Position · ' + width + ' px · 3D' + (linked ? ' · déplacement et recentrage' : ' · sans fiche'));
   } finally {
     await ctx.close();
   }
@@ -260,8 +238,7 @@ async function exercise(browser, app, width, height, {flat = false, linked = tru
     await exercise(browser, app, 1440, 900);
     await exercise(browser, app, 390, 844);
     await exercise(browser, app, 320, 568);
-    await exercise(browser, app, 320, 568, {flat:true});
-    await exercise(browser, app, 1280, 720, {flat:true, linked:false});
+    await exercise(browser, app, 1280, 720, {linked:false});
     assert.deepEqual(await versions(), before, 'La consultation ne déplace ni le joueur ni les lieux');
     assert.deepEqual(app.errors, []);
   } finally {

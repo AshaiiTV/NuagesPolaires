@@ -5,7 +5,7 @@
     "./assets/js/theme-catalog.js",
     "./assets/js/polar-loader.js",
     "./assets/js/atlas-lieux.js",
-    "./assets/js/cartes-relief.js",
+    "./assets/js/atlas-itineraires.js",
     "./assets/js/cartes.js",
     "./assets/js/inventory-art.js",
     "./assets/js/inventory.js",

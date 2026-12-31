@@ -1,47 +1,26 @@
 /* Atlas de Nuages Polaires. La position personnelle reste en mémoire pendant la consultation. */
 (() => {
   'use strict';
-  const base = new URL('../images/cartes/', document.currentScript.src);
   const moduleURL = document.currentScript.src;
-  let loading;
+  const northURL='/.netlify/functions/atlas-nord';
   function loadModel() {
-    if (window.NPAtlas3D && window.THREE && window.NPCite && window.NPArbres && window.NPAtmosphere) return Promise.resolve();
-    // Keep the 3D engine off the critical path of other Compagnon screens.
-    if (!loading) loading=Promise.all(['../vendor/three/three-0.160.1.min.js','cartes-maquette.js',
-      'cartes-cite.js','cartes-arbres.js','cartes-atmosphere.js'].map(file=>new Promise((resolve,reject)=>{
+    // Au deuxième essai, ne redemander que les modules qui n'ont pas chargé.
+    const modules={THREE:'../vendor/three/three-0.160.1.min.js',NPAtlas3D:'cartes-maquette.js',
+      NPCite:'cartes-cite.js',NPArbres:'cartes-arbres.js',NPAtmosphere:'cartes-atmosphere.js',
+      NPAtlasLointains:'cartes-lointains.js',NPAtlasHorizon:'cartes-horizon.js',NPAtlasAurores:'cartes-aurores.js'};
+    return Promise.all(Object.keys(modules).filter(name=>!window[name]).map(name=>new Promise((resolve,reject)=>{
       const s=document.createElement('script');
-      s.src=new URL(file,moduleURL); s.onload=resolve; s.onerror=reject; document.head.append(s);
+      s.src=new URL(modules[name],moduleURL);
+      s.onload=()=>window[name]?resolve():reject();
+      s.onerror=()=>{s.remove();reject();};
+      document.head.append(s);
     })));
-    return loading;
   }
   const {regions, places}=window.NPAtlasLieux;
-  // Les points intermédiaires servent uniquement à suivre les sentiers peints.
-  const edges = [
-    [0,1,[[190,382],[160,368]]], [0,2,[[215,345]]], [0,3,[[288,426],[311,439]]],
-    [0,4,[[222,432]]], [4,5,[[185,492]]], [3,7,[[375,493],[400,484],[416,455]]],
-    [7,6,[[467,475],[495,487]],'Forêt semi-dense'],
-    [6,8,[[511,428],[525,379]],'Forêt qui se densifie'],
-    [7,8,[[446,386],[484,333]],'Forêt qui se densifie'],
-    [6,9,[[575,499]],'Forêt semi-dense'], [8,9,[[608,269],[683,304],[705,448],[683,481]],'Forêt dense'],
-    [6,10,[[584,531],[553,572]],'Forêt semi-dense'],
-    [9,10,[[670,537],[622,598]],'Forêt dense'], [8,11,[[502,255],[525,207]]],
-    [10,12,[[639,661],[669,695],[602,743]],'De la forêt au sol rocailleux'],
-    [12,13,[[503,777],[476,809]],'Terre rocailleuse au bord du canyon'],
-    [12,14,[[624,769],[670,782]],'Terre rocailleuse au bord du canyon']
-  ];
-  function pathBetween(start,end) {
-    const queue=[[start]], seen=new Set([start]);
-    for (const path of queue) {
-      const current=path[path.length-1];
-      if (current===end) return path;
-      for (const [a,b] of edges) {
-        const next=a===current ? b : b===current ? a : -1;
-        if (next>=0 && !seen.has(next)) { seen.add(next); queue.push([...path,next]); }
-      }
-    }
-    return [];
-  }
+  const {edges,plan}=window.NPAtlasRoutes;
   const glyphs = {
+    find:'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM16 16l6 6',
+    fly:'M3 11 22 2l-9 20-2-9Z M11 13 22 2',
     day:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4.2 4.2l1.5 1.5m12.6 12.6 1.5 1.5m0-15.6-1.5 1.5M5.7 18.3l-1.5 1.5',
     night:'M20.7 14.2A9 9 0 0 1 9.8 3.3a9 9 0 1 0 10.9 10.9ZM17 3v6m-3-3h6',
     pause:'M8 5v14m8-14v14',play:'M7 4v16l13-8Z',
@@ -54,7 +33,7 @@
     marais:'M3 18q3-2 6 0t6 0 6 0M3 21q3-2 6 0t6 0 6 0M12 17V5m-4 12Q8 10 4 8m11 10q0-5 4-9M11 3a1 1 0 0 1 2 0v4a1 1 0 0 1-2 0ZM6 16l-3-3m14 4 4-4',
     canyon:'M2 5h7l-2 7 3 2-2 3 3 4H2m20-16h-5l-2 5 2 2-3 5 2 4h6M3 9h4M2 13h5m10-3h4m-5 6h6',
     routes:'M5 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm14 14a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8 5h9a3.5 3.5 0 0 1 0 7H7a3.5 3.5 0 0 0 0 7h9',
-    terrain:'m2 19 8-15 5 9 2-4 5 10H2Zm5-9 3 2 3-2m2 3-3 6',
+    north:'m3 12 6-9 5 8 3-5 4 6M2 16q2.5-2 5 0t5 0 5 0 5 0M2 20q2.5-2 5 0t5 0 5 0 5 0',
     expand:'M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5',
     shrink:'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5',
     plus:'M5 12h14M12 5v14', minus:'M5 12h14', close:'M6 6 18 18M6 18 18 6',
@@ -75,21 +54,20 @@
       (pressed===undefined?'':' aria-pressed="'+pressed+'"')+'>'+icon(symbol)+(caption?'<span>'+caption+'</span>':'')+'</button>';
   }
   function field(key,label) {
-    return '<label>'+label+'<select data-point="'+key+'"><option value="">Choisir un lieu</option>'+
+    return '<label>'+label+'<select data-point="'+key+'"><option value="">'+(key==='via'?'Sans détour':'Choisir un lieu')+'</option>'+
       Object.entries(regions).map(([id,r])=>'<optgroup label="'+r.name+'">'+places.filter(p=>p.region===id)
         .map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('')+'</optgroup>').join('')+'</select></label>';
   }
   function markup() {
     return '<section data-atlas aria-label="Atlas de Nuages Polaires">'+
       '<div class="np-at-scene">'+
-        '<div class="np-at-view" aria-label="Carte interactive. Les flèches orientent la maquette ou déplacent la vue après un zoom. Utilisez plus et moins pour zoomer." tabindex="0" role="group">'+
-          '<img alt="" class="np-at-base" draggable="false" src="'+base+'monde.webp">'+
+        '<div class="np-at-status"><p role="status">Chargement de la carte 3D…</p>'+
+          '<button type="button" class="np-at-tool" data-action="retry" hidden>Réessayer la 3D</button></div>'+
+        '<div class="np-at-view" aria-label="Carte interactive. Les flèches orientent la maquette ou déplacent la vue après un zoom. Utilisez plus et moins pour zoomer jusqu’à l’horizon, et Début pour recentrer." tabindex="0" role="group">'+
           '<div class="np-at-sky" aria-hidden="true"></div>'+
-          '<canvas class="np-at-gl" aria-hidden="true" hidden></canvas>'+
-          '<canvas class="np-at-three" aria-hidden="true" hidden></canvas>'+
-          '<canvas class="np-at-air" aria-hidden="true"></canvas>'+
+          '<canvas class="np-at-three" aria-hidden="true"></canvas>'+
           '<svg class="np-at-lines" aria-hidden="true">'+edges.map(()=>'<path/>').join('')+'</svg>'+
-          '<div class="np-at-pins">'+Object.entries(regions).map(([key,r])=>
+          '<div class="np-at-pins"><svg class="np-at-leaders" aria-hidden="true"><path/></svg>'+Object.entries(regions).map(([key,r])=>
             '<button type="button" class="np-at-pin" data-region="'+key+'"><i>'+icon(r.symbol)+'</i><span>'+r.name+'</span></button>').join('')+
           places.map(p=>'<button type="button" data-place="'+p.id+'" title="'+p.name+'" aria-label="'+p.name+'"><span>'+p.name+'</span></button>').join('')+'</div>'+
           '<div data-player-marker hidden aria-hidden="true">'+
@@ -110,13 +88,20 @@
             '<button type="button" data-action="auto" aria-pressed="true" title="Un jour en deux minutes">Cycle</button>'+
             '<button type="button" data-action="night" aria-pressed="false">Nuit</button>'+
           '</div></div>'+
-        '<div class="np-at-tools">'+tool('routes','routes','Itinéraires','Itinéraires',false)+tool('terrain','terrain','Maquette en relief','Relief',true)+tool('labels','labels','Repères',null,true)+tool('expand','expand','Plein écran')+'</div>'+
-        '<div class="np-at-orbit" hidden>'+tool('rotate-left','left','Tourner à gauche')+tool('tilt','tilt','Changer l’inclinaison')+tool('rotate-right','right','Tourner à droite')+'</div>'+
-        '<div class="np-at-weather">'+tool('motion','pause','Animations du paysage',null,true)+'</div>'+
+        '<div class="np-at-tools">'+tool('find','find','Chercher un lieu')+tool('routes','routes','Itinéraires','Itinéraires',false)+tool('labels','labels','Repères',null,true)+tool('expand','expand','Plein écran')+'</div>'+
+        '<div class="np-at-search" hidden><div>'+icon('find')+
+          '<input type="search" role="combobox" aria-controls="np-at-matches" aria-expanded="true" aria-autocomplete="list" aria-label="Chercher un lieu" placeholder="Chercher un lieu…" autocomplete="off">'+
+          tool('cancel-find','close','Fermer la recherche')+'</div><ul id="np-at-matches" role="listbox" aria-label="Lieux"></ul></div>'+
+        '<div class="np-at-flight" hidden>'+tool('fly','fly','Survoler le trajet')+
+          '<label><span>Survoler le trajet</span><input type="range" min="0" max="1000" value="0" data-progress aria-label="Progression du survol"></label>'+
+          tool('fit','expand','Cadrer le trajet')+'</div>'+
+        '<div class="np-at-orbit">'+tool('rotate-left','left','Tourner à gauche')+tool('tilt','tilt','Changer l’inclinaison')+tool('rotate-right','right','Tourner à droite')+'</div>'+
+        '<div class="np-at-directory" hidden><div class="np-at-head"><strong>Régions découvertes</strong>'+tool('close-regions','close','Fermer les régions')+'</div><div class="np-at-list"></div></div>'+
+        '<div class="np-at-weather"><button class="np-at-tool" data-action="regions" type="button" aria-expanded="false" aria-label="Régions découvertes" title="Régions découvertes" hidden>'+icon('tilt')+'<span>Régions</span></button>'+tool('motion','pause','Animations du paysage',null,true)+'</div>'+
         compass()+'<div class="np-at-zoom">'+tool('zoom-in','plus','Zoom avant')+tool('zoom-out','minus','Zoom arrière')+tool('reset','reset','Recentrer la carte')+'</div>'+
         '<div class="np-at-info" hidden></div>'+
       '</div>'+
-      '<div class="np-at-journey" hidden><div class="np-at-fields">'+field('from','Départ')+tool('swap','swap','Inverser le trajet')+field('to','Arrivée')+
+      '<div class="np-at-journey" hidden><div class="np-at-fields">'+field('from','Départ')+tool('swap','swap','Inverser le trajet')+field('to','Arrivée')+field('via','Étape')+
        tool('end','close','Fermer les itinéraires')+'</div><div class="np-at-directions" aria-live="polite"></div></div>'+
       '</section>';
   }
@@ -132,16 +117,117 @@
     const get=s=>root.querySelector(s), all=s=>Array.from(root.querySelectorAll(s));
     const action=name=>get('[data-action="'+name+'"]');
     const view=get('.np-at-view'), info=get('.np-at-info'), heading=get('.np-at-heading');
-    const gl=get('.np-at-gl'), image=get('.np-at-base'), air=get('.np-at-air'), sky=air.getContext('2d');
-    const modelCanvas=get('.np-at-three'), orbit=get('.np-at-orbit'), compassRose=get('.np-compass');
-    let model=null, three=false;
-    const pins=all('.np-at-pin'), points=all('[data-place]'), lines=all('.np-at-lines path');
+    const instructions=view.getAttribute('aria-label');
+    const modelCanvas=get('.np-at-three'), compassRose=get('.np-compass');
+    const status=get('.np-at-status p'), retry=action('retry');
+    let model=null, starting=false;
+    let north=null, uncover=0, panorama=false;
+    const discovered=new Map(), pending=new Map(), fades=new Map(), worldPins=[];
+    const directory=get('.np-at-directory'), directoryList=get('.np-at-list');
+    const regionToggle=action('regions'),leaders=get('.np-at-leaders');
+    const identifiers=['z1','z2','z3','z4','z5'];
+    const symbol=key=>({z1:'marais',z2:'foret',z3:'marais',z4:'canyon',z5:'north'})[key]||key;
+    const known=key=>key==='north'?north:discovered.get(key);
+    const allKnown=()=>[...(north?['north']:[]),...identifiers.filter(key=>discovered.has(key))];
+    function openDirectory(show){
+      directory.hidden=!show;
+      regionToggle.setAttribute('aria-expanded',String(show));
+      if(show){
+        pauseFlight();openClock(false);openSearch(false);
+        directoryList.scrollTop=0;
+        const current=directoryList.querySelector('[aria-current]');
+        if(current)directoryList.scrollTop=Math.max(0,current.offsetTop+current.offsetHeight-directoryList.clientHeight);
+      }
+    }
+    function makeDirectory(){
+      regionToggle.hidden=!discovered.size;
+      for(const pin of worldPins) pin.remove();
+      worldPins.length=0;
+      directoryList.replaceChildren();
+      for(const key of ['world','home',...allKnown()]){
+        const region=known(key);
+        const title=region?.name || (key==='home'?'Terres centrales':'Voir le monde entier');
+        const b=document.createElement('button');
+        b.type='button'; b.dataset.visit=key;
+        b.innerHTML=icon(key==='world'?'expand':key==='home'?'cite':symbol(key))+'<span></span>'+icon('arrow');
+        b.querySelector('span').textContent=title;
+        directoryList.append(b);
+        if(key==='world')continue;
+        const pin=document.createElement('button');
+        pin.type='button'; pin.hidden=true; pin.className='np-at-worldpin';
+        pin.dataset.worldPlace=key; pin.textContent=title;
+        get('.np-at-pins').append(pin);
+        worldPins.push(pin);
+      }
+      markDirectory();
+    }
+    function markDirectory(){
+      for(const b of directoryList.children){
+        if(b.dataset.visit===(panorama?'world':known(active)?active:'home')) b.setAttribute('aria-current','location');
+        else b.removeAttribute('aria-current');
+      }
+    }
+    // Une scène par réponse. Aucun regroupement qui pourrait distribuer une zone voisine.
+    window.NPAtlasZones ||= Object.create(null);
+    function loadRegion(key) {
+      if(known(key))return Promise.resolve();
+      if(pending.has(key))return pending.get(key);
+      const isNorth=key==='north';
+      const source=()=>isNorth?window.NPAtlasNorth:window.NPAtlasZones[key];
+      const task=(async()=>{
+        if(!source())await new Promise((resolve,reject)=>{
+          const s=document.createElement('script');
+          s.src=northURL+(isNorth?'':'?zone='+key);
+          const timeout=setTimeout(()=>done(false),15000);
+          function done(ok){clearTimeout(timeout);s.remove();if(ok)resolve();else reject();}
+          s.onload=()=>done(true); s.onerror=()=>done(false);
+          document.head.append(s);
+        });
+        if(!root.isConnected||!source())return;
+        const region=source();
+        if(isNorth){
+          model?.extend(region);north=region;
+          const button=document.createElement('button');
+          button.type='button';button.className='np-at-tool';button.dataset.action='north';
+          button.setAttribute('aria-pressed','false');
+          button.setAttribute('aria-label',north.name);
+          button.title=north.name;
+          button.innerHTML=icon('north')+'<span></span>';
+          button.querySelector('span').textContent=north.name;
+          get('.np-at-weather').prepend(button);
+          root.dataset.north='open';
+        }else{
+          if(key==='z5'&&!north)return;
+          model?.attach(key,region);discovered.set(key,region);fades.set(key,0);
+          root.dataset.zones=identifiers.filter(id=>discovered.has(id)).join(' ');
+        }
+        makeDirectory();
+        if(!search.hidden) results();
+        refresh();
+      })().catch(()=>{
+        // Une scène interrompue sera redemandée lors de la prochaine synchronisation.
+      }).finally(()=>pending.delete(key));
+      pending.set(key,task);
+      return task;
+    }
+    root.addEventListener('np:discovery',async ({detail})=>{
+      if(!/^https?:$/.test(location.protocol)||typeof detail?.discovered!=='boolean')return;
+      const lake=detail.discovered?loadRegion('north'):null;
+      if(!Array.isArray(detail.zones))return;
+      for(const key of identifiers){
+        if(!detail.zones.includes(key))continue;
+        if(key==='z5') { await lake; if(!north)continue; }
+        loadRegion(key);
+      }
+    });
+    const pinsLayer=get('.np-at-pins'), pins=all('.np-at-pin'), points=all('[data-place]'), lines=all('.np-at-lines path');
     let titleOffsets=[];
     const marker=get('[data-player-marker]'), locator=get('.np-at-position'), locate=action('locate');
     const locationLabel=get('[data-position-label]'), locationCaption=locate.querySelector('small');
     let playerPlace=null, positionStamp='', tracking=false;
     function locatePlayer() {
       if (!playerPlace) return;
+      manual();
       const {x,y,region}=playerPlace;
       if (!routes) {
         active=region;
@@ -173,11 +259,16 @@
       if (changed) refresh();
     });
     const from=get('[data-point="from"]'), to=get('[data-point="to"]');
+    const via=get('[data-point="via"]');
+    const flight=get('.np-at-flight'), progress=get('[data-progress]'), caption=get('.np-at-flight span');
+    const search=get('.np-at-search'), query=search.querySelector('input'), list=search.querySelector('ul');
+    let matches=[], cursor=0;
     const journey=get('.np-at-journey'), directions=get('.np-at-directions');
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     const limit=(v,min,max)=>Math.max(min,Math.min(max,v));
-    let active='', chosen=null, routes=false, path=[], relief=!reduced.matches;
-    let elapsed=0, motion=!reduced.matches;
+    let active='', chosen=null, routes=false, path=[];
+    let route=null, track=[], distances=[], steps=[], fraction=0, playing=false, fitted=false;
+    let elapsed=0, presented=0, motion=!reduced.matches;
     const clock=action('clock'), dial=get('.np-at-clock time'), modes=get('.np-at-light');
     let cycle='auto',hour=16.5,night=0,dusk=0,transition=null;
     function openClock(open) {
@@ -210,7 +301,7 @@
       const n=limit((.19-sun)/.67,0,1);
       night=n*n*(3-2*n);
       dusk=Math.exp(-Math.pow((sun-.025)/.23,2));
-      if (three) model.setLight(night,dusk);
+      model?.setLight(night,dusk);
       const minutes=Math.floor(hour*60);
       const label=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
       if(dial.textContent!==label) dial.textContent=label;
@@ -223,13 +314,13 @@
       root.dataset.hour=hour.toFixed(5);
       root.dataset.night=night.toFixed(4);
     }
-    let surface=null, visible=false, w=0,h=0, bw=0,bh=0, frame=0, last=0, animated=0, dirty=true;
-    const camera={x:0,y:0,z:1,dx:0,dy:0,angle:-7,pitch:42};
+    let visible=false, w=0,h=0, frame=0, last=0, animated=0, dirty=true;
+    const camera={x:0,y:0,z:1,world:0,horizon:0,dx:0,dy:0,angle:-7,pitch:42};
     const target={...camera};
-    let projection, steady=false;
+    let steady=false;
     const move=(x,y)=>{ target.dx=x; target.dy=y; wake(); };
     function wake() {
-      if (visible && !frame && !document.hidden) frame=requestAnimationFrame(tick);
+      if (model && visible && !frame && !document.hidden) frame=requestAnimationFrame(tick);
     }
     function refresh() { dirty=true; wake(); }
     function setMotion(enabled) {
@@ -239,120 +330,163 @@
       b.innerHTML=icon(motion?'pause':'play');
       b.title=motion?'Suspendre les animations':'Animer le paysage';
       root.dataset.motion=String(motion);
-      if (!motion) move(0,0);
+      if (!motion) {
+        // Le temps peut avoir progressé entre deux dessins limités à 30 i/s.
+        // Figer la dernière image effectivement rendue dès la pression.
+        elapsed=presented;
+        move(0,0); pauseFlight();
+      }
       last=0; refresh();
     }
-    reduced.addEventListener('change',()=>{
-      relief=!reduced.matches;
-      setMotion(relief); setTerrain();
-    });
-    function setTerrain() {
-      if (!three && root.dataset.engine && relief && image.naturalWidth && !surface && window.NPRelief) {
-        try { surface=window.NPRelief.surface(gl,image); } catch { surface=null; }
-      }
-      modelCanvas.hidden=orbit.hidden=!three;
-      gl.hidden=three||!(surface && relief);
-      image.hidden=three||!gl.hidden;
-      air.hidden=false;
-      action('terrain').setAttribute('aria-pressed',String(three));
-      if (!relief) move(0,0);
-      refresh();
-    }
+    reduced.addEventListener('change',()=>setMotion(!reduced.matches));
     function orient(angle,pitch) {
       target.angle=angle; target.pitch=limit(pitch,23,80);
       root.dataset.angle=target.angle.toFixed(1);
       root.dataset.pitch=target.pitch.toFixed(1);
       refresh();
     }
-    function useModel(enabled) {
-      three=enabled&&!!model;
-      root.dataset.engine=three?'three':'illustration';
-      root.dataset.threeRevision=model?.revision||'';
-      action('terrain').hidden=!model;
-      orbit.hidden=!three;
-      setTerrain(); size();
-      if (w && h) { updateLight(0); paint(); atmosphere(elapsed); }
+    function unavailable(message) {
+      if(playing) pauseFlight();
+      cancelAnimationFrame(frame);
+      frame=last=0;
+      model?.dispose();
+      model=null;
+      root.dataset.engine='unavailable';
+      delete root.dataset.threeRevision;
+      status.textContent=message;
+      retry.hidden=false;
+    }
+    async function initModel(){
+      if(starting||model) return;
+      starting=true;
+      const focusAfterRetry=document.activeElement===retry;
+      retry.hidden=true;
+      delete root.dataset.engine;
+      status.textContent='Chargement de la carte 3D…';
+      try {
+        await loadModel();
+        if(!root.isConnected) return;
+        model=window.NPAtlas3D.create(modelCanvas,places,edges);
+        if(!model) {
+          unavailable('La carte 3D nécessite WebGL. Vérifie que l’accélération graphique est activée dans ton navigateur.');
+          return;
+        }
+        if(north) model.extend(north);
+        for(const [key,region] of discovered)model.attach(key,region);
+        root.dataset.engine='three';
+        root.dataset.threeRevision=model.revision;
+        size();
+        if(w && h) {updateLight(0);paint();}
+        if(routes) itinerary();
+        if(focusAfterRetry) view.focus({preventScroll:true});
+      } catch {
+        unavailable('Impossible de charger la carte 3D. Vérifie ta connexion et réessaie.');
+      } finally { starting=false; }
     }
     modelCanvas.addEventListener('webglcontextlost',event=>{
-      event.preventDefault(); model?.dispose(); model=null; useModel(false);
+      event.preventDefault();
+      unavailable('Le rendu 3D a été interrompu. La carte reprendra dès que WebGL sera disponible.');
     });
-    function initModel(){
-      loadModel().then(()=>{
-        if(!root.isConnected)return;
-        model=window.NPAtlas3D.create(modelCanvas,places,edges);
-        useModel(!!model);
-      }).catch(()=>{model=null;useModel(false);});
-    }
     modelCanvas.addEventListener('webglcontextrestored',initModel);
-    gl.addEventListener('webglcontextlost',e=>{
-      e.preventDefault(); surface=null; gl.hidden=true; image.hidden=false; refresh();
-    });
-    gl.addEventListener('webglcontextrestored',setTerrain);
-    image.addEventListener('load',setTerrain);
     function size() {
       w=view.clientWidth; h=view.clientHeight;
       if (!w || !h) return;
       titleOffsets=pins.map(pin=>10+(parseFloat(getComputedStyle(pin).marginTop)||0));
-      bw=Math.max(w,Math.min(h*1.777,w*1.41));
-      bh=Math.max(h,Math.min(w/1.777,h*1.14));
-      air.width=w; air.height=h;
-      if (!active && target.z===1) { target.x=three ? .5 : .4165; target.y=.5; }
+      if (!active && target.z===1) { target.x=.5; target.y=.5; }
       constrain(target); Object.assign(camera,target);
+      if(fitted&&model) {
+        model.draw(camera,w,h,elapsed*.001);
+        fitRoute();
+      }
       refresh();
     }
     function constrain(c) {
       if (!w || !h) return;
-      if (three) {
-        const margin=.5*Math.max(0,1.3-c.z)/.3;
-        c.x=limit(c.x,margin,1-margin); c.y=limit(c.y,margin,1-margin);
-        return;
+      const margin=.5*Math.max(0,1.3-c.z)/.3;
+      // Les bornes des terres non découvertes ne sont jamais ajoutées à la caméra.
+      let left=0,right=1,top=north?-1.11:0,bottom=1;
+      for(const {origin:[x,,z]} of discovered.values()){
+        left=Math.min(left,.5+(x-41)/160);
+        right=Math.max(right,.5+(x+41)/160);
+        top=Math.min(top,.5+(z-30)/112);
+        bottom=Math.max(bottom,.5+(z+30)/112);
       }
-      const ex=w/(2*bw*c.z), ey=h/(2*bh*c.z);
-      c.x=limit(c.x,ex,1-ex); c.y=limit(c.y,ey,1-ey);
+      const bound=v=>.5+(v-.5)*(1-2*margin);
+      c.x=limit(c.x,bound(left),bound(right));c.y=limit(c.y,bound(top),bound(bottom));
     }
-    function aim(x,y,z) {
+    function aim(x,y,z,horizon=0) {
       tracking=false;
       target.x=x; target.y=y; target.z=limit(z,1,4.5);
+      target.horizon=limit(Math.round(horizon*10000)/10000,0,1);
       constrain(target);
       root.dataset.zoom=target.z.toFixed(2);
-      action('zoom-out').disabled=target.z===1;
-      action('zoom-in').disabled=target.z===4.5;
+      root.dataset.horizon=String(target.horizon);
+      const out=action('zoom-out'), inside=action('zoom-in');
+      const far=target.horizon===1 || (routes&&target.z===1);
+      if((far && document.activeElement===out) || (target.z===4.5 && document.activeElement===inside))
+        view.focus({preventScroll:true});
+      out.disabled=far;
+      inside.disabled=target.z===4.5;
       refresh();
-    }
-    function project(x,y) {
-      if (three) return model.project(x,y);
-      const t=projection;
-      const altitude=t.dx||t.dy ? window.NPRelief.height(x/1000,y/1000) : 0;
-      return [t.left+x*t.width/1000+altitude*t.dx,t.top+y*t.height/1000+altitude*t.dy];
     }
     function position(el,x,y) {
       el.style.transform='translate3d('+x.toFixed(1)+'px,'+y.toFixed(1)+'px,0) translate(-50%,-50%)';
     }
-    function trace([a,b,via]) {
-      const coords=[project(places[a].x,places[a].y),...via.map(p=>project(...p)),project(places[b].x,places[b].y)];
-      let d='M'+coords[0].join(' ');
-      for(let i=1;i<coords.length-1;i++) {
-        const [x,y]=coords[i], [u,v]=coords[i+1];
-        d+='Q'+x+' '+y+' '+(x+u)/2+' '+(y+v)/2;
+    // En vue d'ensemble, déporter les noms de part et d'autre du relief,
+    // y compris lorsque la caméra tourne ou qu'un nouveau territoire arrive.
+    function showWorldNames(){
+      const show=panorama && camera.world>.88;
+      for(const pin of worldPins) pin.hidden=!show;
+      leaders.style.display=show?'block':'none';
+      if(!show)return;
+      const anchors=worldPins.map(pin=>{
+        const key=pin.dataset.worldPlace;
+        const [u,j,v]=known(key)?.origin || (key==='north'?[5,1.4,-121]:[0,3,0]);
+        const [x,y]=model.worldPoint(u,j+3,v);
+        return {pin,x,y};
+      }).sort((a,b)=>a.x-b.x);
+      const split=Math.ceil(anchors.length/2),compact=w<760;
+      const upper=compact?118:140, lower=h-(compact?128:91);
+      const marks=[];
+      for(const side of [-1,1]){
+        const rows=(side<0?anchors.slice(0,split):anchors.slice(split)).sort((a,b)=>a.y-b.y);
+        const size=Math.min(compact?54:69,(lower-upper)/Math.max(1,rows.length-1));
+        let prev=upper-size;
+        for(const [i,{pin,x,y}] of rows.entries()){
+          const py=limit(y,prev+size,lower-(rows.length-i-1)*size);
+          prev=py;
+          const half=pin.offsetWidth*.5;
+          const margin=compact?6:side===1?145:34;
+          const px=side===1 ? Math.min(w-margin-half,Math.max(w*.74,x+half+48)) :
+            Math.max(margin+half,Math.min(w*.26,x-half-48));
+          const end=px-side*(half-1);
+          pin.dataset.side=side<0?'left':'right';
+          position(pin,px,py);
+          if((end-x)*side<5)continue;
+          const middle=x+side*Math.min(Math.abs(end-x)*.78,Math.abs(y-py)+13);
+          marks.push('M'+x.toFixed(1)+' '+y.toFixed(1)+'L'+middle.toFixed(1)+' '+py.toFixed(1)+'H'+end.toFixed(1));
+          marks.push('M'+x.toFixed(1)+' '+(y-3).toFixed(1)+'l3 3-3 3-3-3Z');
+        }
       }
-      return d+'L'+coords.at(-1).join(' ');
+      leaders.firstElementChild.setAttribute('d',marks.join(' '));
     }
     function paint() {
-      const width=bw*camera.z, height=bh*camera.z;
-      const left=w/2-camera.x*width, top=h/2-camera.y*height;
-      const amplitude=gl.hidden ? 0 : Math.min(width*.019,42);
-      const dx=camera.dx*amplitude, dy=(camera.dy-.33)*amplitude*.76;
-      projection={w,h,width,height,left,top,dx,dy};
-      if(three) model.draw(camera,w,h,elapsed*.001);
-      else if (!gl.hidden) surface(projection);
-      else image.style.transform='translate3d('+left+'px,'+top+'px,0) scale('+(width/w)+','+(height/h)+')';
-      compassRose.style.transform=three?'rotate('+camera.angle+'deg)':'';
-      const overview=!active&&!routes;
-      const here=playerPlace && project(playerPlace.x,playerPlace.y);
+      model.draw(camera,w,h,elapsed*.001);
+      presented=elapsed;
+      compassRose.style.transform='rotate('+camera.angle+'deg)';
+      // À cette distance, les repères couvriraient le paysage. Leur choix
+      // reste intact et leur projection est recalculée au retour.
+      const distant=camera.horizon>.08;
+      root.toggleAttribute('data-distant',distant);
+      if(pinsLayer.inert!==distant) pinsLayer.inert=distant;
+      if(distant) return;
+      const overview=!active&&!routes&&!panorama;
+      showWorldNames();
+      const here=playerPlace && model.project(playerPlace.x,playerPlace.y);
       pins.forEach((pin,index)=>{
         pin.hidden=!overview;
         if (!overview) return;
-        const [x,y]=project(...regions[pin.dataset.region].label);
+        const [x,y]=model.project(...regions[pin.dataset.region].label);
         position(pin,x,y);
         pin.style.setProperty('--shift',limit(x,w<540?64:82,w-(w<540?64:82))-x+'px');
         // Réserver la place de la silhouette sans changer les coordonnées du lieu.
@@ -363,7 +497,7 @@
           const delta=here[1]-titleTop;
           if (delta>=-14 && delta<=(w<620?58:86)) {
             const below=here[1]+18;
-            lift=(below<h-(three&&w<620?141:80) ? below : here[1]-(w<620?61:85))-titleTop;
+            lift=(below<h-(w<620?141:80) ? below : here[1]-(w<620?61:85))-titleTop;
           }
         }
         pin.style.setProperty('--np-title-shift',lift+'px');
@@ -373,7 +507,7 @@
       // Près du panneau inférieur, le nom passe au-dessus de la silhouette.
       const labels=[];
       const labelHalf=p=>Math.min(75,p.name.length*3.1+9);
-      const above=here && here[1]>h-188 && here[1]>(three?192:96);
+      const above=here && here[1]>h-188 && here[1]>192;
       const nameVisible=here && playerPlace.region===active && here[0]>47 && here[0]<w-48 &&
         here[1]>94 && here[1]<h-(info.hidden?40:76);
       if (here) {
@@ -385,7 +519,7 @@
         }
       }
       points.forEach((point,i)=>{
-        const p=places[i], [x,y]=project(p.x,p.y);
+        const p=places[i], [x,y]=model.project(p.x,p.y);
         position(point,x,y);
         if (p===playerPlace) {
           marker.hidden=!Number.isFinite(x+y)||x<0||x>w||y<0||y>h;
@@ -393,13 +527,13 @@
         }
         const outside=x<8||x>w-8||y<10||y>h-8;
         const important=path.includes(i)||chosen===i;
-        const eligible=!overview&&!outside&&(routes||p.region===active);
+        const eligible=!panorama&&!overview&&!outside&&(routes||p.region===active);
         point.inert=!eligible;
         point.dataset.live=eligible?'yes':'no';
         point.dataset.spot=important?'yes':'no';
         const enoughRoom=y>94 && y<h-(info.hidden?40:76) && x>47 && x<w-48;
         let show=p!==playerPlace&&eligible&&enoughRoom&&(p.region===active||important||camera.z>1.8);
-        if(three && routes && w<620 && camera.z<1.6) show=false;
+        if(routes && w<620 && camera.z<1.6) show=false;
         const half=labelHalf(p);
         if (show && labels.some(l=>Math.abs(x-l.x)<l.half+half && Math.abs(y-l.y)<33)) show=false;
         if (show) labels.push({x,y,half});
@@ -409,89 +543,30 @@
         point.style.setProperty('--shift',limit(x,half+6,w-half-6)-x+'px');
       });
       lines.forEach((line,i)=>{
-        const [a,b]=edges[i], ia=path.indexOf(a), ib=path.indexOf(b);
-        const lit=ia>=0 && ib>=0 && Math.abs(ia-ib)===1;
-        if(three) {
-          const segments=model.paths[i];
-          const coords=segments.filter((p,k)=>!(k%3)||k===segments.length-1)
-            .map(p=>model.project(...p,.58).map(f=>f.toFixed(1)).join(' '));
-          line.setAttribute('d','M'+coords.join('L'));
-        } else line.setAttribute('d',trace(edges[i]));
+        const [a,b]=edges[i];
+        const lit=route?.legs.some(l=>l.from===a&&l.to===b || l.from===b&&l.to===a)??false;
+        const segments=model.paths[i];
+        const coords=segments.filter((p,k)=>!(k%3)||k===segments.length-1)
+          .map(p=>model.project(...p,.58).map(f=>f.toFixed(1)).join(' '));
+        line.setAttribute('d','M'+coords.join('L'));
         line.classList.toggle('np-at-lit',lit);
       });
     }
-    // La peinture reste utilisable même sans WebGL.
-    function atmosphere(time) {
-      if (!projection || !sky) return;
-      sky.clearRect(0,0,w,h);
-      if(three) return;
-      const t=time*.001, unit=projection.width/1200;
-      if(dusk>.001) {
-        sky.fillStyle='rgba(236,91,36,'+(.29*dusk)+')'; sky.fillRect(0,0,w,h);
-      }
-      if(night>0) {
-        sky.fillStyle='rgba(4,17,56,'+(.72*night)+')'; sky.fillRect(0,0,w,h);
-        sky.save(); sky.globalCompositeOperation='lighter';
-        for(let band=0;band<2;band++) {
-          const tint=band?'139,110,255':'43,244,185';
-          const ribbon=sky.createLinearGradient(0,-h*.19,0,h*.03);
-          ribbon.addColorStop(0,'rgba('+tint+',0)');
-          ribbon.addColorStop(.64,'rgba('+tint+','+(.18*night*night)+')');
-          ribbon.addColorStop(.85,'rgba('+tint+','+(.51*night*night)+')');
-          ribbon.addColorStop(1,'rgba('+tint+',0)');
-          sky.fillStyle=ribbon;
-          for(let x=0;x<w;x+=2) {
-            const u=9*x/w+t*.1+2*band;
-            sky.globalAlpha=.73+.15*Math.sin(9*u+t)+.11*Math.cos(23*u);
-            sky.setTransform(1,0,0,1,x,h*(.18+.045*Math.sin(u)+.026*Math.cos(u*2.7-t*.26)));
-            sky.fillRect(0,-h*.19,2,h*.22);
-          }
-        }
-        sky.resetTransform();
-        sky.globalAlpha=night;
-        const [cx,cy]=project(600,365);
-        sky.translate(cx,cy);
-        sky.scale(projection.width*.105,projection.height*.128);
-        // Dégager le feuillage de la pénombre et garder les feuilles visibles.
-        sky.globalCompositeOperation='destination-out';
-        const gap=sky.createRadialGradient(0,0,0,0,0,1);
-        gap.addColorStop(0,'#000'); gap.addColorStop(.49,'#000d'); gap.addColorStop(1,'#0000');
-        sky.fillStyle=gap; sky.fillRect(-1,-1,2,2);
-        sky.globalCompositeOperation='lighter';
-        const glow=sky.createRadialGradient(0,0,0,0,0,1);
-        glow.addColorStop(0,'rgba(255,215,95,.34)');
-        glow.addColorStop(.45,'rgba(255,153,51,.21)');
-        glow.addColorStop(1,'rgba(255,177,71,0)');
-        sky.fillStyle=glow; sky.fillRect(-1,-1,2,2); sky.restore();
-      }
-      for(let i=0;i<8;i++) {
-        const [x,y]=project(401+i*41+26*Math.sin(t*.1+i*3),130+61*Math.sin(i*81)+5*Math.cos(t*.32+i));
-        const radius=132*unit;
-        sky.save(); sky.translate(x,y); sky.scale(1,.17);
-        const mist=sky.createRadialGradient(0,0,0,0,0,radius);
-        mist.addColorStop(0,'rgba(249,250,231,.24)'); mist.addColorStop(1,'rgba(214,236,237,0)');
-        sky.fillStyle=mist; sky.fillRect(-radius,-radius,2*radius,2*radius); sky.restore();
-      }
-      sky.globalAlpha=night;
-      for(let i=0;night>0&&i<62;i++) {
-        const wave=.5+.5*Math.sin(i*31.09+t*(.85+i%4*.1));
-        const [x,y]=project(584+Math.sin(i*9.3)*119+Math.sin(t*.37+i)*12,475+Math.cos(i*13.8)*132+9*Math.sin(i+t*.57));
-        const r=(.44+wave)*Math.min(unit,1.55);
-        sky.beginPath(); sky.fillStyle='rgba(255,244,164,'+(wave*.92)+')'; sky.arc(x,y,r,0,Math.PI*2); sky.fill();
-        sky.beginPath(); sky.fillStyle='rgba(255,200,68,'+(wave*.19)+')'; sky.arc(x,y,r*2.7,0,Math.PI*2); sky.fill();
-      }
-      sky.globalAlpha=1;
-      for(let i=0;i<16;i++) {
-        const [x,y]=project(567+Math.cos(i*667)*49,151+Math.sin(i*41)*44);
-        sky.fillStyle='rgba(255,255,225,'+(.34+.29*Math.sin(t*2+i*77))+')';
-        sky.fillRect(x,y,(2+Math.cos(t+i))*unit*2,.86);
-      }
-    }
     function tick(now) {
       frame=0;
-      if (!visible || !w || !h || document.hidden) return;
+      if (!model || !visible || !w || !h || document.hidden) return;
       const dt=last?Math.min(200,now-last):16; last=now;
       if(motion) elapsed+=dt;
+      if(playing) seek(fraction+dt/limit(route.length*108,5000,35000));
+      if(north) {
+        uncover=motion&&!reduced.matches?Math.min(1,uncover+dt/3400):1;
+        model.opening.value=uncover*uncover*(3-2*uncover);
+      }
+      for(const [key,level] of fades){
+        const next=motion&&!reduced.matches?Math.min(1,level+dt/3300):1;
+        model.reveal(key,next*next*(3-2*next));
+        if(next!==level){fades.set(key,next);dirty=true;}
+      }
       updateLight(dt);
       let changed=dirty;
       for (const key of Object.keys(camera)) {
@@ -499,71 +574,206 @@
         if (!delta) continue;
         changed=true;
         camera[key]=Math.abs(delta)<.00015 || reduced.matches || steady ? target[key] :
-          camera[key]+delta*(1-Math.exp(-dt/(key.length===2?130:97)));
+          camera[key]+delta*(1-Math.exp(-dt/(key==='horizon'?162:key.length===2?130:97)));
       }
       if (changed) { constrain(camera); paint(); dirty=false; }
       const advance=motion&&now-animated>=33;
-      if (advance && three && !changed) model.animate(elapsed*.001);
-      if (changed || advance) { atmosphere(elapsed); animated=now; }
-      if (changed||motion) wake();
+      if (advance && !changed) { model.animate(elapsed*.001); presented=elapsed; }
+      if (changed || advance) animated=now;
+      if (changed||motion||playing) wake();
     }
 
     function updateView() {
+      if(!routes) clearRoute();
       root.dataset.activeRegion=active;
+      panorama=active==='world';
+      target.world=panorama?1:0;
+      openDirectory(false); markDirectory();
+      const scope=known(active);
+      view.setAttribute('aria-label',scope?scope.description+' '+instructions:instructions);
+      action('north')?.setAttribute('aria-pressed',String(active==='north'));
       root.dataset.routes=String(routes);
       action('routes').setAttribute('aria-pressed',String(routes));
       journey.hidden=!routes;
       heading.innerHTML=(active||routes?tool('back','back','Vue d’ensemble'):'')+
-        '<h1>'+(active?regions[active].name:routes?'Itinéraires':'Atlas du monde')+'</h1>';
+        '<h1>'+(panorama?'Monde exploré':scope?scope.name:active?regions[active].name:routes?'Itinéraires':'Atlas du monde')+'</h1>';
       info.hidden=true;
       refresh();
     }
     function overview() {
-      active=''; routes=false; chosen=null; from.value=to.value=''; path=[];
+      openSearch(false);
+      active=''; routes=false; chosen=null; from.value=to.value=via.value='';
       orient(-7,view.clientWidth<620 ? 54 : 42);
-      labels(true);
-      updateView(); aim(.4165,.5,1);
+      if(!target.horizon) labels(true);
+      updateView(); aim(.5,.5,1);
     }
     function enterRegion(key) {
       const r=regions[key];
       active=key; chosen=null; routes=false; path=[];
       updateView();
       labels(true);
-      const scale=three?(w<560?2.54:r.scale*1.1):w<560?Math.min(r.scale,1.76):r.scale;
+      const scale=w<560?2.54:r.scale*1.1;
       aim(r.center[0]/1000,r.center[1]/1000,scale);
     }
+    function visit(key){
+      if(key==='home')return overview();
+      if(key==='north'){if(active!=='north')visitNorth();return;}
+      if(key!=='world'&&!known(key))return;
+      active=key; chosen=null; routes=false;
+      if(key!=='world') labels(true);
+      updateView();move(0,0);
+      if(panorama){orient(0,54);aim(.5,.5,1);return;}
+      const [x,,z]=known(key).origin;
+      orient(-7,w<620?49:41);aim(.5+x/160,.5+z/112,1.43);
+    }
+    function visitNorth() {
+      if(!north) return;
+      if(active==='north') return overview();
+      active='north'; chosen=null; routes=false; path=[];
+      updateView(); orient(6,37); aim(.54,-.635,1.42);
+    }
+    // Le survol suit la longueur des sentiers. Il ne modifie jamais la position RP.
+    function flightState(state) {
+      playing=state==='playing';
+      root.dataset.flight=state;
+      const title=playing?'Suspendre le survol':state==='paused'&&fraction<1?'Reprendre le survol':'Survoler le trajet';
+      const b=action('fly');
+      b.innerHTML=icon(playing?'pause':state==='paused'?'play':'fly');
+      b.title=title; b.setAttribute('aria-label',title);
+      if (state==='idle') {
+        caption.textContent=title;
+        progress.removeAttribute('aria-valuetext');
+        progress.value=fraction=0;
+        for (const step of steps) step.button.removeAttribute('aria-current');
+      }
+    }
+    function pauseFlight() {
+      if(playing) flightState('paused');
+    }
+    function manual() {
+      pauseFlight(); fitted=false;
+    }
+    function clearRoute() {
+      flightState('idle');
+      path=[]; route=null; track=[]; steps=[]; distances=[]; fitted=false;
+      flight.hidden=true;
+      model?.trail([]);
+    }
+    function fitRoute() {
+      if(!model || !track.length) return;
+      flightState('idle');
+      if(root.dataset.labels==='true') model.trail(track);
+      const top=w<620?(locator.hidden?98:128):158;
+      const c=model.fit(track,{top,bottom:w<620?128:91});
+      move(0,0);
+      orient(c.angle,c.pitch);
+      aim(c.x,c.y,c.z);
+      fitted=true;
+    }
+    function seek(value) {
+      if (!track.length || !model) return;
+      fitted=false;
+      fraction=limit(value,0,1);
+      const d=route.length*fraction;
+      let i=1;
+      while(i<distances.length-1 && distances[i]<d) i++;
+      const part=limit((d-distances[i-1])/(distances[i]-distances[i-1]||1),0,1);
+      const [x,y]=track[i-1], [u,v]=track[i];
+      aim((x+(u-x)*part)/1000,(y+(v-y)*part)/1000,w<620?2.45:3.34);
+      if(root.dataset.labels==='true') model.trail(track,fraction);
+      progress.value=Math.round(fraction*1000);
+      const current=steps.findLastIndex(s=>s.at<=d+.0001);
+      const title=places[path[current]].name+(current<path.length-1?' → '+places[path[current+1]].name:'');
+      if(caption.textContent!==title) {
+        caption.textContent=title;
+        progress.setAttribute('aria-valuetext',title);
+        steps.forEach(({button},j)=>{
+          if(current===j) button.setAttribute('aria-current','step');
+          else button.removeAttribute('aria-current');
+        });
+      }
+      if(fraction===1) pauseFlight();
+    }
+    function fly() {
+      if(playing) return pauseFlight();
+      if(!track.length) return;
+      flightState('playing');
+      move(0,0); orient(-7,w<620?48:32);
+      seek(fraction>=1?0:fraction);
+      if (root.getBoundingClientRect().top<-10) root.scrollIntoView({block:'start',behavior:'instant'});
+      last=0; wake();
+    }
+    progress.addEventListener('input',()=>{
+      flightState('paused');
+      seek(+progress.value/1000);
+    });
     function itinerary() {
+      clearRoute();
       const a=from.value,b=to.value;
-      path=a!==''&&b!=='' ? pathBetween(+a,+b) : [a,b].filter(Boolean).map(Number);
-      if (a===b && a!=='') directions.textContent='Ces deux repères désignent le même lieu.';
-      else if (path.length>1) {
+      if(a!=='' && b!=='') {
+        route=plan(+a,+b,{via:via.value===''?null:+via.value,paths:model?.paths});
+        path=route.ids;
+      } else path=[a,b].filter(Boolean).map(Number);
+      if (path.length>1) {
+        let total=0;
         directions.innerHTML='<ol>'+path.map((id,i)=>{
-          const leg=edges.find(([u,v])=>(u===id&&v===path[i-1])||(v===id&&u===path[i-1]));
-          return '<li>'+(i?icon('arrow'):'')+'<button type="button" data-step="'+id+'">'+places[id].name+'</button>'+
-            (leg?.[3]?'<small>'+leg[3]+'</small>':'')+'</li>';
+          const leg=route.legs[i-1];
+          if(leg) total+=leg.length;
+          steps.push({at:total});
+          return '<li>'+(i?icon('arrow'):'')+'<button type="button" data-step="'+id+'" data-index="'+i+'">'+places[id].name+'</button>'+
+            (leg?.description?'<small>'+leg.description+'</small>':'')+'</li>';
         }).join('')+'</ol>';
-      } else directions.textContent=a===''?'Choisissez un départ sur la carte ou dans la liste.':'Choisissez une arrivée pour tracer le chemin.';
+        all('[data-step]').forEach((button,i)=>{ steps[i].button=button; });
+        track=route.legs.flatMap(({points},i)=>i?points.slice(1):points);
+        distances=[0];
+        for(let i=1;i<track.length;i++){
+          const [u,v]=track[i], [x,y]=track[i-1];
+          distances.push(distances[i-1]+Math.hypot((u-x)*.16,(v-y)*.112));
+        }
+        flight.hidden=false;
+        fitRoute();
+      } else if(a===b && a!=='') directions.textContent='Ces deux repères désignent le même lieu.';
+      else directions.textContent=a===''?'Choisissez un départ sur la carte ou dans la liste.':'Choisissez une arrivée pour tracer le chemin.';
       refresh();
     }
-    function openRoutes(origin) {
+    function openRoutes(origin=playerPlace?.id) {
       active=''; routes=true; chosen=null;
       labels(true);
-      from.value=origin??''; to.value='';
-      updateView(); itinerary(); aim(.4165,.5,1);
+      from.value=origin??''; to.value=via.value='';
+      updateView(); itinerary(); aim(.5,.5,1);
     }
     function zoom(factor,px=w/2,py=h/2) {
-      const old=target.z, z=limit(old*factor,1,4.5);
-      if (z===1 && active) { overview(); return; }
-      if(three) {
-        const [u,v]=model.pan(px-w/2,py-h/2);
-        aim(target.x+u*(1-old/z),target.y+v*(1-old/z),z);
+      if(factor===1) return;
+      manual();
+      // Cinq crans supplémentaires après le cadrage des terres connues.
+      // Les rapports successifs d'un pincement s'additionnent en échelle logarithmique.
+      if(target.horizon || (factor<1 && target.z===1 && !routes)){
+        if(!target.horizon && !panorama && (north||discovered.size)) return visit('world');
+        return aim(.5,.5,1,target.horizon-Math.log(factor)/(5*Math.log(1.38)));
+      }
+      if(panorama){
+        if(factor>1){
+          let nearest='home', distance=Infinity;
+          for(const pin of worldPins){
+            const key=pin.dataset.worldPlace;
+            const [u,j,v]=known(key)?.origin || (key==='north'?[5,1.4,-121]:[0,3,0]);
+            const [x,y]=model.worldPoint(u,j+3,v);
+            const d=Math.hypot(x-px,y-py);
+            if(d<distance){nearest=key;distance=d;}
+          }
+          visit(nearest);
+        }
         return;
       }
-      aim(target.x+(px-w/2)/bw*(1/old-1/z),target.y+(py-h/2)/bh*(1/old-1/z),z);
+      const old=target.z, z=limit(old*factor,1,4.5);
+      if (z===1 && active) { overview(); return; }
+      const hit=model.pick(px,py);
+      const [u,v]=hit ? [hit[0]/1000-camera.x,hit[1]/1000-camera.y] : model.pan(px-w/2,py-h/2);
+      aim(target.x+u*(1-old/z),target.y+v*(1-old/z),z);
     }
     function showPlace(id) {
       if (routes) {
-        if (!from.value||to.value) { from.value=id; to.value=''; }
+        if (!from.value||to.value) { from.value=id; to.value=via.value=''; aim(.5,.5,1); }
         else to.value=id;
         itinerary();
         return;
@@ -572,6 +782,95 @@
       info.innerHTML='<div><strong>'+p.name+'</strong>'+(p.note?'<span>'+p.note+'</span>':'')+'</div>'+
         tool('start','routes','Partir de ce lieu','Partir d’ici')+tool('dismiss','close','Fermer le lieu');
       info.hidden=false; refresh();
+    }
+    // La recherche ne connaît que les lieux distribués à cette session.
+    const normalize=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'')
+      .replace(/[^a-z0-9]+/g,' ').trim();
+    function highlight(index) {
+      cursor=index;
+      const item=list.children[cursor];
+      if(!matches.length || !item) return query.removeAttribute('aria-activedescendant');
+      Array.from(list.children).forEach((el,i)=>el.setAttribute('aria-selected',String(index===i)));
+      query.setAttribute('aria-activedescendant',item.id);
+      if (item.offsetTop<list.scrollTop) list.scrollTop=item.offsetTop;
+      else if (item.offsetTop+item.offsetHeight>list.scrollTop+list.clientHeight)
+        list.scrollTop=item.offsetTop+item.offsetHeight-list.clientHeight;
+    }
+    function results() {
+      const term=normalize(query.value), words=term.split(' ');
+      const candidates=routes?[]:Object.entries(regions).map(([key,r])=>({name:r.name,key}));
+      if(!routes)for(const key of allKnown())candidates.push({name:known(key).name,key});
+      for(const {id,name,region} of places) {
+        if(!routes && regions[region].name===name) continue;
+        candidates.push({id,name,key:region});
+      }
+      matches=candidates.filter(p=>words.every(word=>normalize(p.name).split(' ').some(w=>w.startsWith(word))));
+      if(term) matches.sort((a,b)=>Number(normalize(b.name).startsWith(term))-Number(normalize(a.name).startsWith(term)));
+      list.innerHTML=matches.map(({name,key,id},i)=>
+        '<li id="np-lieu-'+i+'" role="option" data-match="'+i+'">'+icon(symbol(key))+'<span>'+name+'</span>'+
+        '<small>'+(id==null?'Région':regions[key].name)+'</small></li>').join('') || '<li role="presentation">Aucun lieu connu</li>';
+      list.scrollTop=0; highlight(0);
+    }
+    function openSearch(open) {
+      search.hidden=!open;
+      action('find').setAttribute('aria-expanded',String(open));
+      if(open) {
+        pauseFlight(); openClock(false); openDirectory(false);
+        query.value=''; results();
+        query.focus({preventScroll:true});
+      } else if(search.contains(document.activeElement)) action('find').focus({preventScroll:true});
+    }
+    function selectMatch(i) {
+      const p=matches[i];
+      if(!p) return;
+      openSearch(false);
+      if(known(p.key)) visit(p.key);
+      else if(p.id==null) enterRegion(p.key);
+      else {
+        const {x,y}=places[p.id];
+        if(!routes) enterRegion(p.key);
+        showPlace(p.id);
+        if(!routes || !route) aim(x/1000,y/1000,2.7);
+      }
+      view.focus({preventScroll:true});
+    }
+    query.addEventListener('input',results);
+    list.addEventListener('click',e=>{
+      const item=e.target.closest('[data-match]');
+      if(item) selectMatch(+item.dataset.match);
+    });
+    query.addEventListener('keydown',e=>{
+      if(e.isComposing || !matches.length) return;
+      if(e.key==='Enter') selectMatch(cursor);
+      else if(['ArrowUp','ArrowDown'].includes(e.key)) highlight((cursor+matches.length+(e.key==='ArrowDown'?1:-1))%matches.length);
+      else return;
+      e.stopPropagation(); e.preventDefault();
+    });
+    root.addEventListener('focusout',e=>{
+      if(!search.hidden && e.relatedTarget && !root.contains(e.relatedTarget)) openSearch(false);
+    });
+    function selectTerrain(x,y) {
+      if(!model || target.horizon || camera.horizon>.08 || root.dataset.labels==='false') return;
+      if(!routes) {
+        for(const key of allKnown()){
+          const [u,j,v]=known(key).origin||[5,1.37,-121];
+          const [px,py]=model.worldPoint(u,j+3,v);
+          if(Math.hypot(x-px,y-py)<48)return visit(key);
+        }
+      }
+      if(panorama)return;
+      const hit=model.pick(x,y);
+      if(!hit) return;
+      const nearest=places.map(p=>({p,d:Math.hypot((p.x-hit[0])*.16,(p.y-hit[1])*.112)}))
+        .sort((a,b)=>a.d-b.d)[0];
+      if(nearVisible(nearest.p,x,y) && nearest.d<9 && (active||routes)) {
+        if(!routes && active!==nearest.p.region) enterRegion(nearest.p.region);
+        showPlace(nearest.p.id);
+      } else if(!routes && !active && nearest.d<24) enterRegion(nearest.p.region);
+    }
+    function nearVisible(p,x,y) {
+      const [u,v]=model.project(p.x,p.y);
+      return Math.hypot(x-u,y-v)<48;
     }
     function expand() {
       if (document.fullscreenElement===root) { document.exitFullscreen(); return; }
@@ -589,17 +888,24 @@
       size();
     }
     root.addEventListener('fullscreenchange',syncExpand);
-    from.addEventListener('change',itinerary); to.addEventListener('change',itinerary);
+    for(const select of [from,via,to]) select.addEventListener('change',itinerary);
     function labels(show) {
       root.dataset.labels=String(show);
       action('labels').setAttribute('aria-pressed',String(show));
       if(!show) info.hidden=true;
+      model?.trail(show?track:[],root.dataset.flight==='idle'?null:fraction);
+      refresh();
     }
     const commands={
+      'find':()=>openSearch(search.hidden),'cancel-find':()=>openSearch(false),
+      'fly':fly,'fit':fitRoute,
+      'north':visitNorth,
+      'regions':()=>openDirectory(directory.hidden),
+      'close-regions':()=>{openDirectory(false);regionToggle.focus({preventScroll:true});},
       'locate':locatePlayer,
       'reset':overview,'back':overview,'zoom-in':()=>zoom(1.38),'zoom-out':()=>zoom(1/1.38),
       'routes':()=>routes ? overview() : openRoutes(), 'end':overview,
-      'terrain':()=>useModel(!three),
+      'retry':initModel,
       'motion':()=>setMotion(!motion),
       'clock':()=>openClock(modes.hidden),
       'day':()=>chooseLight('day'),'night':()=>chooseLight('night'),'auto':()=>chooseLight('auto'),
@@ -614,39 +920,68 @@
     root.addEventListener('click',event=>{
       if(!modes.hidden&&!event.target.closest('.np-at-clock')) openClock(false);
       const b=event.target.closest('button');
-      if (!b) return;
+      if(!directory.hidden && b!==regionToggle && !directory.contains(event.target)){openDirectory(false);if(!b)return;}
+      if(!search.hidden && !search.contains(event.target) && b!==action('find')) { openSearch(false); if(!b) return; }
+      if (!b) {
+        if(!moved && view.contains(event.target) && event.detail===1) {
+          const rect=view.getBoundingClientRect();
+          selectTerrain(event.clientX-rect.left,event.clientY-rect.top);
+        }
+        return;
+      }
       if (moved && view.contains(b) && event.detail) return;
-      if (b.dataset.region) {
+      if(['tilt','rotate-left','rotate-right'].includes(b.dataset.action)) manual();
+      if (b.dataset.visit || b.dataset.worldPlace){
+        openDirectory(false);
+        visit(b.dataset.visit||b.dataset.worldPlace);
+        view.focus({preventScroll:true});
+      } else if (b.dataset.region) {
         enterRegion(b.dataset.region);
         if (b.classList.contains('np-at-pin')) view.focus({preventScroll:true});
         if (root.getBoundingClientRect().top<-10) root.scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'});
       } else if (b.hasAttribute('data-place')) showPlace(+b.dataset.place);
       else if (b.hasAttribute('data-step')) {
-        const p=places[+b.dataset.step];
-        aim(p.x/1000,p.y/1000,2.4);
+        flightState('paused');
+        seek(steps[+b.dataset.index].at/route.length);
       } else commands[b.dataset.action]?.();
     });
     root.addEventListener('keydown',e=>{
+      if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.target!==query&&model) {
+        e.preventDefault(); e.stopPropagation(); openSearch(true); return;
+      }
+      if(e.key==='Escape'&&!directory.hidden){
+        e.stopPropagation();e.preventDefault();commands['close-regions']();return;
+      }
+      if(e.key==='Escape'&&(!search.hidden||playing)) {
+        e.stopPropagation(); e.preventDefault();
+        if(!search.hidden) openSearch(false); else pauseFlight();
+        return;
+      }
       if (e.key==='Escape'&&!modes.hidden) {
         e.stopPropagation(); openClock(false); clock.focus({preventScroll:true}); return;
       }
       if (e.key==='Escape' && root.dataset.wide==='true') {
         e.stopPropagation(); if (!document.fullscreenElement) expand(); return;
       }
-      if (e.key==='Escape' && (!info.hidden||active||routes)) {
+      if (e.key==='Escape' && (!info.hidden||active||routes||target.horizon)) {
         e.stopPropagation(); info.hidden?overview():commands.dismiss(); view.focus({preventScroll:true}); return;
       }
-      if (e.target!==view) return;
-      if (three && (target.z===1||e.shiftKey) && e.key.startsWith('Arrow')) {
+      if (!model || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target!==view && !(e.target.closest('.np-at-scene button') && ['+','=','-','Home'].includes(e.key))) return;
+      if (e.key.startsWith('Arrow')) manual();
+      if ((target.z===1||e.shiftKey) && e.key.startsWith('Arrow')) {
         orient(target.angle+(e.key==='ArrowRight'?15:e.key==='ArrowLeft'?-15:0),
           target.pitch+(e.key==='ArrowUp'?8:e.key==='ArrowDown'?-8:0));
         e.preventDefault(); e.stopPropagation(); return;
       }
       const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
-      if (delta) aim(target.x+delta[0]*80/(bw*target.z),target.y+delta[1]*80/(bh*target.z),target.z);
+      if (delta) {
+        const [u,v]=model.pan(delta[0]*80,delta[1]*80);
+        aim(target.x+u,target.y+v,target.z);
+      }
       else if (['+','='].includes(e.key)) zoom(1.38);
       else if (e.key==='-') zoom(1/1.38);
-      else if (e.key==='Home') overview();
+      else if(e.key==='Home') overview();
       else return;
       e.preventDefault(); e.stopPropagation();
     });
@@ -659,27 +994,29 @@
       return { x,y,dist:b?Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)):0 };
     }
     view.addEventListener('pointerdown',e=>{
-      if (e.button!==0) return;
+      if (!model || e.button!==0) return;
       if (!fingers.size) moved=false;
       fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
       drag=anchor();
       e.target.setPointerCapture(e.pointerId);
     });
     view.addEventListener('pointermove',e=>{
+      if(!model) return;
       const rect=view.getBoundingClientRect();
       if (fingers.has(e.pointerId) && drag) {
         fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
         const cur=anchor(), dx=cur.x-drag.x, dy=cur.y-drag.y;
         if (!moved && !cur.dist && Math.hypot(dx,dy)<5) return;
+        manual();
         moved=true; steady=true; view.classList.add('np-at-grab');
         if (cur.dist&&drag.dist) zoom(cur.dist/drag.dist,cur.x-rect.left,cur.y-rect.top);
-        if (three && !cur.dist && (target.z===1||e.shiftKey)) {
+        if (!cur.dist && (target.z===1||e.shiftKey)) {
           orient(target.angle+dx*.32,target.pitch+dy*.22);
-        } else if(three) {
+        } else if (target.z>1) {
           const [u,v]=model.pan(dx,dy); aim(target.x-u,target.y-v,target.z);
-        } else aim(target.x-dx/(bw*target.z),target.y-dy/(bh*target.z),target.z);
+        }
         drag=cur;
-      } else if (motion&&e.pointerType==='mouse') {
+      } else if (motion&&!playing&&!fitted&&e.pointerType==='mouse') {
         move((e.clientX-rect.left)/w*2-1,(e.clientY-rect.top)/h*2-1);
       }
     });
@@ -691,16 +1028,23 @@
     view.addEventListener('pointercancel',release);
     view.addEventListener('pointerleave',()=>move(0,0));
     view.addEventListener('dblclick',e=>{
-      if (e.target.closest('button')) return;
+      if (!model || e.target.closest('button')) return;
       const rect=view.getBoundingClientRect();
       zoom(1.6,e.clientX-rect.left,e.clientY-rect.top);
     });
     view.addEventListener('wheel',e=>{
-      if (!three && !e.ctrlKey && !e.shiftKey && root.dataset.wide!=='true') return;
-      if (three && !e.ctrlKey && !e.shiftKey && e.deltaY>0 && target.z===1 && root.dataset.wide!=='true') return;
+      if (!model || !e.deltaY) return;
+      if (!e.ctrlKey && !e.shiftKey && root.dataset.wide!=='true') {
+        // Sans prise de focus, la page reste défilable. À chaque butée, lui
+        // rendre la molette même lorsque la carte a encore le focus.
+        if (action(e.deltaY>0?'zoom-out':'zoom-in').disabled) return;
+        if (e.deltaY>0 && target.z===1 && !target.horizon && !root.matches(':focus-within') &&
+          document.documentElement.scrollHeight>innerHeight+1) return;
+      }
       e.preventDefault();
       const rect=view.getBoundingClientRect();
-      zoom(Math.exp(-limit(e.deltaY,-150,150)*.002),e.clientX-rect.left,e.clientY-rect.top);
+      const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?h:1);
+      zoom(Math.exp(-limit(delta,-150,150)*.002),e.clientX-rect.left,e.clientY-rect.top);
     },{passive:false});
     const observer=new ResizeObserver(size);
     observer.observe(view);
@@ -714,8 +1058,8 @@
     // The Compagnon keeps tabs in the DOM while switching between them.
     const resume=()=>{ if (root.isConnected) refresh(); else document.removeEventListener('visibilitychange',resume); };
     document.addEventListener('visibilitychange',resume);
-    action('terrain').hidden=true;
-    updateLight(0); setMotion(motion); overview(); size(); setTerrain(); initModel();
+    openSearch(false);
+    updateLight(0); setMotion(motion); overview(); size(); initModel();
   }
   window.NPCartes={render};
 })();

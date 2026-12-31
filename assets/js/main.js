@@ -4147,6 +4147,7 @@ function _restoreRememberedAppTab(saved){
 function launchApp(){
   _playerStatusSync.stop();
   _atlasPosition.stop();
+  _atlasDiscovery.stop();
   if(window.npJournal) npJournal.startSession();
   document.body.setAttribute('data-np-authenticated', 'true');
   _themeSelection = null;
@@ -4962,6 +4963,7 @@ async function logout(checkDrafts,otherTab){
   _dbSessionGeneration++;
   _playerStatusSync.stop();
   _atlasPosition.stop();
+  _atlasDiscovery.stop();
   _themeSelection = null;
   document.body.removeAttribute('data-np-authenticated');
   applyTheme('dark', false);
@@ -5283,8 +5285,10 @@ function switchTab(id, btn, _isBack, managedPid){
   if(id==="cartes") {
     window.NPCartes.render(document.getElementById('p-cartes-c'));
     _atlasPosition.open();
+    _atlasDiscovery.open();
   } else if(prevActiveId==='cartes') {
     _atlasPosition.stop();
+    _atlasDiscovery.stop();
   }
   if(id==="synopsis"){
     var c=ge("p-synopsis-c");
@@ -11647,6 +11651,133 @@ async function combatDeleteArchive(id){
     return false;
   }
 }
+
+// La brume est commune à la campagne, indépendamment de la fiche et de la position RP.
+// Aucune action sur la carte ne suffit à confirmer une découverte.
+var _atlasDiscovery=(function(){
+  var atlas, session, generation, control, timer, request;
+  var labels={
+    nord:'Nord · première étape',
+    z1:'Ouest · au-delà de la Cité',
+    z2:'Est · au-delà de la Forêt',
+    z3:'Nord-est · au-delà du Marais',
+    z4:'Sud · au-delà du Canyon',
+    z5:'Nord · seconde étape'
+  };
+  var zones=Object.keys(labels).filter(key=>key!=='nord');
+  function current(){
+    return atlas?.isConnected && CU && session===CU && generation===_dbSessionGeneration &&
+      !window.__logoutBusy && ge('s-app')?.classList.contains('active') && ge('cartes')?.classList.contains('active');
+  }
+  function manager(){
+    return _dbToken && ['admin','mj'].includes(roleKey(CU));
+  }
+  function loaded(){
+    var ready=(atlas.dataset.zones||'').split(' ');
+    return atlas.dataset.north==='open' && zones.every(key=>ready.includes(key));
+  }
+  function hideControl(){
+    control?.remove();
+    control=null;
+  }
+  function pause(){
+    clearTimeout(timer);
+    // Une lecture interrompue en quittant l’atlas n’est pas une panne de connexion.
+    request?.abort(_dbSessionChangedError());
+    request=null;
+    hideControl();
+  }
+  function stop(){
+    pause();
+    atlas=session=null;
+  }
+  function offer(discovered,opened){
+    var choices=Object.keys(labels).filter(key=>key==='nord' ? !discovered :
+      !opened.includes(key) && (key!=='z5' || discovered));
+    if(!choices.length) return hideControl();
+    // Une lecture de routine ne doit pas interrompre un choix en cours.
+    var previous=control?.querySelector('select');
+    if(previous && previous.length===choices.length+1 && choices.every((key,i)=>previous.options[i+1].value===key)) return;
+    var selected=previous?.value ?? 'nord';
+    var expanded=control?.open;
+    hideControl();
+    control=document.createElement('details');
+    control.className='np-at-discovery';
+    control.open=!!expanded;
+    control.innerHTML='<summary>Découvertes de la campagne</summary>'+
+      '<div><select data-reveal-zone aria-label="Zone découverte en RP" aria-describedby="np-discovery-warning">'+
+      '<option value="">Choisir une zone…</option></select>'+
+      '<span id="np-discovery-warning">Confirmez uniquement si le groupe a atteint cette zone en RP. La brume y sera levée définitivement pour toute la campagne.</span>'+
+      '<button class="np-at-tool" type="button" aria-describedby="np-discovery-warning"><span>Confirmer la découverte RP</span></button></div>';
+    var select=control.querySelector('select'), button=control.querySelector('button');
+    choices.forEach(key=>select.add(new Option(labels[key],key)));
+    // Après une découverte, exiger un nouveau choix explicite, même pour la dernière zone.
+    select.value=!previous?.disabled && choices.includes(selected) ? selected : '';
+    button.disabled=!select.value;
+    select.addEventListener('change',function(){
+      button.disabled=select.disabled || !choices.includes(select.value);
+    });
+    button.addEventListener('click',function(){
+      if(!current() || !manager() || !control?.open || !control.contains(button) || button.disabled ||
+         select.disabled || !choices.includes(select.value)) return;
+      select.disabled=button.disabled=true;
+      button.querySelector('span').textContent='Confirmation en cours…';
+      sync(select.value);
+    });
+    atlas.append(control);
+  }
+  async function sync(reveal){
+    if(!atlas) return;
+    if(!current()) return stop();
+    if(document.hidden || navigator.onLine===false || loaded()) return pause();
+    if(request && !reveal) return;
+    clearTimeout(timer);
+    request?.abort(_dbSessionChangedError());
+    var controller=request=new AbortController();
+    var deadline=setTimeout(function(){controller.abort();},10000);
+    try {
+      var payload={action:reveal?'atlas_reveal':'atlas_discovery'};
+      if(reveal && reveal!=='nord') payload.zone=reveal;
+      var result=await _dbCall(payload,{silent:true,signal:controller.signal});
+      if(request!==controller || !current()) return;
+      var opened=result.zones;
+      if(result.status!==200 || result.ok!==true || typeof result.discovered!=='boolean' ||
+         typeof result.canManage!=='boolean' || !Array.isArray(opened) ||
+         !opened.every((key,i)=>zones.includes(key) && (!i || opened[i-1]<key)) ||
+         (!result.discovered && opened.includes('z5')) ||
+         (reveal && !(reveal==='nord' ? result.discovered : opened.includes(reveal)))) throw new Error('Découverte non confirmée');
+      if(result.canManage && manager()) offer(result.discovered,opened);
+      else hideControl();
+      atlas.dispatchEvent(new CustomEvent('np:discovery',{detail:{discovered:result.discovered,zones:opened}}));
+      if(reveal) notif('Découverte confirmée pour toute la campagne.','ok');
+    }catch(error){
+      if(request!==controller || !current()) return;
+      hideControl();
+      if(reveal) notif('Confirmation indisponible. La carte va vérifier la découverte auprès du serveur.','err');
+    }finally{
+      clearTimeout(deadline);
+      if(request===controller){
+        request=null;
+        if(!current()) stop();
+        else if(!document.hidden && !loaded()) timer=setTimeout(refresh,reveal?1500:20000);
+      }
+    }
+  }
+  // Les événements du navigateur et les nouvelles tentatives ne font que lire l’état.
+  function refresh(){ sync(); }
+  function open(){
+    stop();
+    atlas=ge('p-cartes-c')?.querySelector('[data-atlas]');
+    session=CU; generation=_dbSessionGeneration;
+    refresh();
+  }
+  document.addEventListener('visibilitychange',refresh);
+  window.addEventListener('online',refresh);
+  window.addEventListener('offline',refresh);
+  window.addEventListener('pagehide',pause);
+  window.addEventListener('pageshow',refresh);
+  return {open:open,stop:stop};
+})();
 
 // La position n'est jamais stockée dans les fiches ou le cache hors connexion.
 // La lecture est limitée au temps passé sur la carte, pour la session courante.
