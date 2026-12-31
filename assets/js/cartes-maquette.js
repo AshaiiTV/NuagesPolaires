@@ -693,6 +693,35 @@
     const heightOfView={value:0};
     const weather=window.NPAtmosphere(T,renderer,scene,camera,time,night,dusk,opening,exits,links,heightOfView,noise,smooth);
     streamShader.uniforms.aurora=weather.aurora;
+    const climate=window.NPAtlasMeteo.create({T,scene,camera,renderer});
+    const districts=new Map();
+    function district(key,[x,y,z],rx,rz){
+      districts.set(key,{key,x,y,z,rx,rz,amount:1,state:null});
+    }
+    district('cite',[-45,0,-12],39,33);
+    district('foret',[13,0,0],39,28);
+    district('marais',[8,0,-39],39,17);
+    district('canyon',[4,-4,36],64,23);
+    let season,skyMode,still,pausedAt,nextWeather=0;
+    function setClimate(period,mode,reducedMotion,freezeTime){
+      season=period; skyMode=mode; still=reducedMotion; pausedAt=freezeTime; nextWeather=0;
+    }
+    const visibleZones=[];
+    function climateFrame(seconds){
+      const now=pausedAt||Date.now();
+      const update=!nextWeather||now>=nextWeather||now<nextWeather-4000;
+      if(update)nextWeather=now+3000;
+      visibleZones.length=0;
+      for(const zone of districts.values()){
+        if(zone.key==='north')zone.amount=opening.value;
+        else if(chapters.has(zone.key))zone.amount=exits[chapters.get(zone.key).index].z;
+        if(!zone.amount)continue;
+        if(update||!zone.state)zone.state=window.NPAtlasMeteo.sample(zone.key,now,season,skyMode);
+        visibleZones.push(zone);
+      }
+      weather.climate(visibleZones,seconds,still);
+      climate.update({time:seconds,night:night.value,retreat:heightOfView.value,zones:visibleZones,reducedMotion:still});
+    }
     const altitude=window.NPAtlasLointains.terrain(noise,smooth);
     const center=new T.Vector3(), temp=new T.Vector3();
     const fringeMesh=fringe.geometry.attributes.position;
@@ -748,6 +777,7 @@
     function extend(region) {
       if(north) return;
       const terrain=new T.Group();
+      district('north',[5,2,-122],88,71);
       north=region.create({T,group:terrain,scene,renderer,camera,center,time,night,dusk,sky,sun,fill,aurora:weather.aurora,
         batch:()=>batch(terrain),blend,color,noise,smooth,mix});
       group.add(terrain);
@@ -771,6 +801,7 @@
       exits[index].set(x,z,0,r);
       links[index].set(ax,az,bx,bz);
       if(key==='z5') terrain.traverse(o=>o.layers.enable(1));
+      district(key,region.origin,49,39);
       chapters.set(key,{index,origin:region.origin,carve:extras?.carve,animate:typeof extras==='function'?extras:extras?.animate});
       group.add(terrain);
       if(key==='z5') north.join?.();
@@ -879,6 +910,7 @@
       time.value=seconds;
       for(const entry of chapters.values())entry.animate?.(seconds);
       north?.animate(seconds);
+      climateFrame(seconds);
       weather.render();
       canvas.dataset.time=seconds.toFixed(3);
     }
@@ -955,11 +987,12 @@
     }
     function dispose() {
       north?.dispose();
+      climate.dispose();
       weather.dispose();
       scene.traverse(o=>{if(o.geometry&&o.material){o.geometry.dispose();o.material.dispose();}});
       sun.shadow.dispose(); renderer.dispose();
     }
-    return {draw,animate,setLight,project,pan,pick,fit,trail:showTrail,dispose,paths,extend,attach,reveal,worldPoint,opening,revision:T.REVISION};
+    return {setClimate,scout:weather.scout,draw,animate,setLight,project,pan,pick,fit,trail:showTrail,dispose,paths,extend,attach,reveal,worldPoint,opening,revision:T.REVISION};
   }
   window.NPAtlas3D={create,makePaths,noise,smooth};
 })();

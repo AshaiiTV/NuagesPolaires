@@ -7,7 +7,7 @@
     // Au deuxième essai, ne redemander que les modules qui n'ont pas chargé.
     const modules={THREE:'../vendor/three/three-0.160.1.min.js',NPAtlas3D:'cartes-maquette.js',
       NPCite:'cartes-cite.js',NPArbres:'cartes-arbres.js',NPAtmosphere:'cartes-atmosphere.js',
-      NPAtlasLointains:'cartes-lointains.js',NPAtlasHorizon:'cartes-horizon.js',NPAtlasAurores:'cartes-aurores.js'};
+      NPAtlasMeteo:'cartes-meteo.js',NPAtlasLointains:'cartes-lointains.js',NPAtlasHorizon:'cartes-horizon.js',NPAtlasAurores:'cartes-aurores.js'};
     return Promise.all(Object.keys(modules).filter(name=>!window[name]).map(name=>new Promise((resolve,reject)=>{
       const s=document.createElement('script');
       s.src=new URL(modules[name],moduleURL);
@@ -23,6 +23,11 @@
     fly:'M3 11 22 2l-9 20-2-9Z M11 13 22 2',
     day:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4.2 4.2l1.5 1.5m12.6 12.6 1.5 1.5m0-15.6-1.5 1.5M5.7 18.3l-1.5 1.5',
     night:'M20.7 14.2A9 9 0 0 1 9.8 3.3a9 9 0 1 0 10.9 10.9ZM17 3v6m-3-3h6',
+    sky:'M5 18a4 4 0 0 1 0-8 6.5 6.5 0 0 1 13-.5A4.3 4.3 0 0 1 18 18H5Z',
+    rain:'M5 14a3 3 0 0 1 1-6 6 6 0 0 1 12 0 3 3 0 0 1 1 6M8 13l-2 5m7-3-2 6m7-8-2 5',
+    storm:'M5 14a3 3 0 0 1 1-6 6 6 0 0 1 12 0 3 3 0 0 1 1 6m-7-4-4 6h7l-4 6',
+    snow:'M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l3-1-1-4m12 14-1-4 3-1M4 14l3 1-1 4M18 5l-1 4 3 1',
+    mist:'M3 7h12m4 0h2M6 12h15M3 17h4m4 0h8',
     pause:'M8 5v14m8-14v14',play:'M7 4v16l13-8Z',
     left:'M8 7H3V2m0 5 4-3a9 9 0 1 1-3 13',
     right:'M16 7h5V2m0 5-4-3a9 9 0 1 0 3 13',
@@ -42,6 +47,15 @@
   };
   function icon(key) {
     return '<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="'+glyphs[key]+'"/></svg>';
+  }
+  const climates={auto:['Auto','sky'],clear:['Clair','day'],rain:['Pluie','rain'],storm:['Orage','storm'],snow:['Neige','snow'],mist:['Brume','mist']};
+  function climateControls(){
+    return '<label>Saison<select data-season-choice aria-label="Saison">'+
+      '<option value="auto">Calendrier</option><option value="spring">Printemps</option><option value="summer">Été</option>'+
+      '<option value="autumn">Automne</option><option value="winter">Hiver</option></select></label>'+
+      '<div class="np-at-skies" role="group" aria-label="Météo">'+Object.entries(climates).map(([v,[label,glyph]])=>
+        '<button type="button" data-weather-choice="'+v+'" aria-pressed="'+(v==='auto')+'">'+icon(glyph)+label+'</button>').join('')+'</div>'+
+      '<div class="np-at-forecast"></div><button type="button" data-action="live-weather" hidden>Revenir à la météo du monde</button>';
   }
   function compass() {
     return '<svg class="np-compass" viewBox="-70 -70 140 140" aria-hidden="true">'+
@@ -81,13 +95,13 @@
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">'+
           '<circle cx="12" cy="12" r="7.5"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>'+
           '<span><small>Ma position</small><span data-position-label></span></span></button></div>'+
-        '<div class="np-at-clock"><button type="button" class="np-at-tool" data-action="clock" aria-expanded="false" aria-label="Cycle jour et nuit" title="Cycle jour et nuit">'+
-          icon('day')+'<time>16:30</time></button>'+
-          '<div class="np-at-light" role="group" aria-label="Éclairage de la carte" hidden>'+
+        '<div class="np-at-clock"><button type="button" class="np-at-tool" data-action="clock" aria-expanded="false" aria-label="Heure, météo et saisons" title="Heure, météo et saisons">'+
+          icon('day')+'<time>16:30</time>'+icon('sky')+'</button>'+
+          '<div class="np-at-sky-panel" hidden><div class="np-at-light" role="group" aria-label="Éclairage de la carte">'+
             '<button type="button" data-action="day" aria-pressed="false">Jour</button>'+
             '<button type="button" data-action="auto" aria-pressed="true" title="Un jour en deux minutes">Cycle</button>'+
             '<button type="button" data-action="night" aria-pressed="false">Nuit</button>'+
-          '</div></div>'+
+          '</div>'+climateControls()+'</div></div>'+
         '<div class="np-at-tools">'+tool('find','find','Chercher un lieu')+tool('routes','routes','Itinéraires','Itinéraires',false)+tool('labels','labels','Repères',null,true)+tool('expand','expand','Plein écran')+'</div>'+
         '<div class="np-at-search" hidden><div>'+icon('find')+
           '<input type="search" role="combobox" aria-controls="np-at-matches" aria-expanded="true" aria-autocomplete="list" aria-label="Chercher un lieu" placeholder="Chercher un lieu…" autocomplete="off">'+
@@ -100,6 +114,8 @@
         '<div class="np-at-weather"><button class="np-at-tool" data-action="regions" type="button" aria-expanded="false" aria-label="Régions découvertes" title="Régions découvertes" hidden>'+icon('tilt')+'<span>Régions</span></button>'+tool('motion','pause','Animations du paysage',null,true)+'</div>'+
         compass()+'<div class="np-at-zoom">'+tool('zoom-in','plus','Zoom avant')+tool('zoom-out','minus','Zoom arrière')+tool('reset','reset','Recentrer la carte')+'</div>'+
         '<div class="np-at-info" hidden></div>'+
+        '<div class="np-at-reel" hidden><div role="status"><small>Région découverte</small><strong></strong></div>'+
+          '<button type="button" class="np-at-tool" data-action="skip">'+icon('play')+'Passer</button></div>'+
       '</div>'+
       '<div class="np-at-journey" hidden><div class="np-at-fields">'+field('from','Départ')+tool('swap','swap','Inverser le trajet')+field('to','Arrivée')+field('via','Étape')+
        tool('end','close','Fermer les itinéraires')+'</div><div class="np-at-directions" aria-live="polite"></div></div>'+
@@ -121,10 +137,30 @@
     const modelCanvas=get('.np-at-three'), compassRose=get('.np-compass');
     const status=get('.np-at-status p'), retry=action('retry');
     let model=null, starting=false;
-    let north=null, uncover=0, panorama=false;
-    const discovered=new Map(), pending=new Map(), fades=new Map(), worldPins=[];
+    let north=null, panorama=false, synchronized=false, film=null;
+    const discovered=new Map(), pending=new Map(), worldPins=[];
     const directory=get('.np-at-directory'), directoryList=get('.np-at-list');
     const regionToggle=action('regions'),leaders=get('.np-at-leaders');
+    const reel=get('.np-at-reel'), skip=action('skip');
+    // La marche s’arrête dans la couronne publique. Sa géométrie est indépendante
+    // de celle de la région secrète que le serveur délivrera à la dernière étape.
+    const trails={
+      nord:[3,-37,5,-69], z1:[-53,21,-88,18], z2:[48,7,85,13],
+      z3:[21,-45,63,-52], z4:[0,34,2,70], z5:[15,-159,15,-199]
+    };
+    const marches=Object.keys(trails).map(key=>({key,points:trails[key],level:0,value:0}));
+    const nameOf=zone=>zone==='nord'?'north':zone;
+    const bearing=([x,z,u,v])=>Math.atan2(x-u,z-v)*180/Math.PI;
+    const ease=t=>t*t*(3-2*t);
+    const blend=(a,b,t)=>a+(b-a)*t;
+    function trace(dt){
+      marches.forEach((m,index)=>{
+        const goal=m.level*.5;
+        if(!dt||!motion||reduceMotion||Math.abs(m.value-goal)<.001)m.value=goal;
+        else m.value+=Math.sign(goal-m.value)*Math.min(Math.abs(goal-m.value),dt/2800);
+        model.scout(index,m.points,m.value);
+      });
+    }
     const identifiers=['z1','z2','z3','z4','z5'];
     const symbol=key=>({z1:'marais',z2:'foret',z3:'marais',z4:'canyon',z5:'north'})[key]||key;
     const known=key=>key==='north'?north:discovered.get(key);
@@ -140,7 +176,7 @@
       }
     }
     function makeDirectory(){
-      regionToggle.hidden=!discovered.size;
+      regionToggle.hidden=!north&&!discovered.size;
       for(const pin of worldPins) pin.remove();
       worldPins.length=0;
       directoryList.replaceChildren();
@@ -152,6 +188,14 @@
         b.innerHTML=icon(key==='world'?'expand':key==='home'?'cite':symbol(key))+'<span></span>'+icon('arrow');
         b.querySelector('span').textContent=title;
         directoryList.append(b);
+        if(region){
+          const replay=document.createElement('button');
+          replay.type='button';replay.dataset.replay=key;
+          replay.title='Revoir la découverte de '+title;
+          replay.setAttribute('aria-label',replay.title);
+          replay.innerHTML=icon('play');
+          directoryList.append(replay);
+        }
         if(key==='world')continue;
         const pin=document.createElement('button');
         pin.type='button'; pin.hidden=true; pin.className='np-at-worldpin';
@@ -169,7 +213,7 @@
     }
     // Une scène par réponse. Aucun regroupement qui pourrait distribuer une zone voisine.
     window.NPAtlasZones ||= Object.create(null);
-    function loadRegion(key) {
+    function loadRegion(key,firstVisit) {
       if(known(key))return Promise.resolve();
       if(pending.has(key))return pending.get(key);
       const isNorth=key==='north';
@@ -198,11 +242,15 @@
           root.dataset.north='open';
         }else{
           if(key==='z5'&&!north)return;
-          model?.attach(key,region);discovered.set(key,region);fades.set(key,0);
+          model?.attach(key,region);discovered.set(key,region);
           root.dataset.zones=identifiers.filter(id=>discovered.has(id)).join(' ');
         }
         makeDirectory();
+        bulletin();
         if(!search.hidden) results();
+        if(firstVisit&&visible&&!document.hidden&&search.hidden&&modes.hidden&&directory.hidden&&
+          !routes&&!film&&!chosen&&model&&motion&&!reduceMotion) playDiscovery(key);
+        else if(model) reveal(key,1);
         refresh();
       })().catch(()=>{
         // Une scène interrompue sera redemandée lors de la prochaine synchronisation.
@@ -212,13 +260,33 @@
     }
     root.addEventListener('np:discovery',async ({detail})=>{
       if(!/^https?:$/.test(location.protocol)||typeof detail?.discovered!=='boolean')return;
-      const lake=detail.discovered?loadRegion('north'):null;
+      const live=synchronized;
+      synchronized=true;
+      for(const m of marches){
+        const level=detail.progress?.[m.key];
+        m.level=(level===1||level===2)&&!known(nameOf(m.key))&&
+          (m.key!=='z5'||detail.discovered)?level:0;
+        if(!live||!m.level)m.value=m.level*.5;
+      }
+      if(model&&!motion)trace(0);
+      refresh();
+      const lake=detail.discovered?loadRegion('north',live):null;
       if(!Array.isArray(detail.zones))return;
       for(const key of identifiers){
         if(!detail.zones.includes(key))continue;
         if(key==='z5') { await lake; if(!north)continue; }
-        loadRegion(key);
+        loadRegion(key,live);
       }
+    });
+    root.addEventListener('np:scout',({detail})=>{
+      const m=marches.find(m=>m.key===detail?.zone);
+      if(!m||known(nameOf(m.key))||!model||film)return;
+      const [x,z,u,v]=m.points;
+      const fraction=m.level*.27;
+      openSearch(false);openClock(false);overview();move(0,0);
+      orient(bearing(m.points),38);
+      aim(.5+blend(x,u,fraction)/160,.5+blend(z,v,fraction)/112,w<620?2.45:2.1);
+      view.focus({preventScroll:true});
     });
     const pinsLayer=get('.np-at-pins'), pins=all('.np-at-pin'), points=all('[data-place]'), lines=all('.np-at-lines path');
     let titleOffsets=[];
@@ -265,14 +333,46 @@
     let matches=[], cursor=0;
     const journey=get('.np-at-journey'), directions=get('.np-at-directions');
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    let reduceMotion=reduced.matches;
     const limit=(v,min,max)=>Math.max(min,Math.min(max,v));
     let active='', chosen=null, routes=false, path=[];
     let route=null, track=[], distances=[], steps=[], fraction=0, playing=false, fitted=false;
-    let elapsed=0, presented=0, motion=!reduced.matches;
-    const clock=action('clock'), dial=get('.np-at-clock time'), modes=get('.np-at-light');
+    let elapsed=0, presented=0, motion=!reduceMotion;
+    const clock=action('clock'), dial=get('.np-at-clock time'), modes=get('.np-at-sky-panel');
+    const seasonChoice=get('[data-season-choice]'), forecast=get('.np-at-forecast');
+    let skies='auto',nextBulletin=0,pausedAt=0;
+    function bulletin(){
+      if(modes.hidden||!window.NPAtlasMeteo)return;
+      const now=Date.now(),season=seasonChoice.value;
+      nextBulletin=now+10000;
+      const keys=[...Object.keys(regions),...allKnown()];
+      const current=keys.map(key=>window.NPAtlasMeteo.sample(key,pausedAt||now,season,skies));
+      const local=season!=='auto'||skies!=='auto';
+      const title=document.createElement('strong');
+      title.textContent=current[0].seasonLabel+' · '+(local?'Aperçu local':'Météo du monde');
+      const rows=keys.map((key,i)=>{
+        const row=document.createElement('div'), label=document.createElement('span');
+        label.textContent=current[i].label;
+        row.append((regions[key]||known(key)).name,label);
+        return row;
+      });
+      forecast.replaceChildren(title,...rows);
+      action('live-weather').hidden=!local;
+    }
+    function applyClimate(){
+      for(const b of all('[data-weather-choice]')) b.setAttribute('aria-pressed',String(b.dataset.weatherChoice===skies));
+      model?.setClimate(seasonChoice.value,skies,!motion||reduceMotion,pausedAt);
+      bulletin(); refresh();
+    }
+    seasonChoice.addEventListener('change',applyClimate);
+    modes.addEventListener('click',event=>{
+      const choice=event.target.closest('[data-weather-choice]');
+      if(choice){skies=choice.dataset.weatherChoice;applyClimate();}
+    });
     let cycle='auto',hour=16.5,night=0,dusk=0,transition=null;
     function openClock(open) {
       modes.hidden=!open;
+      if(open) bulletin();
       clock.setAttribute('aria-expanded',String(open));
     }
     function chooseLight(mode) {
@@ -280,12 +380,12 @@
       const goal=mode==='night'?0:12;
       transition=null;
       if (mode!=='auto') {
-        if (motion&&!reduced.matches) {
+        if (motion&&!reduceMotion) {
           const delta=(goal-hour+36)%24-12;
           transition={start:hour,delta,goal,age:0};
         } else hour=goal;
       }
-      for(const b of modes.children) b.setAttribute('aria-pressed',String(b.dataset.action===mode));
+      for(const b of get('.np-at-light').children) b.setAttribute('aria-pressed',String(b.dataset.action===mode));
       updateLight(0);
       refresh();
     }
@@ -324,7 +424,10 @@
     }
     function refresh() { dirty=true; wake(); }
     function setMotion(enabled) {
+      if(!enabled)endDiscovery();
       motion=enabled;
+      pausedAt=motion?0:Date.now();
+      applyClimate();
       const b=action('motion');
       b.setAttribute('aria-pressed',String(motion));
       b.innerHTML=icon(motion?'pause':'play');
@@ -338,7 +441,12 @@
       }
       last=0; refresh();
     }
-    reduced.addEventListener('change',()=>setMotion(!reduced.matches));
+    function syncMotion(){
+      if(reduceMotion===reduced.matches)return;
+      reduceMotion=reduced.matches;
+      setMotion(!reduceMotion);
+    }
+    reduced.addEventListener('change',syncMotion);
     function orient(angle,pitch) {
       target.angle=angle; target.pitch=limit(pitch,23,80);
       root.dataset.angle=target.angle.toFixed(1);
@@ -346,6 +454,7 @@
       refresh();
     }
     function unavailable(message) {
+      endDiscovery();
       if(playing) pauseFlight();
       cancelAnimationFrame(frame);
       frame=last=0;
@@ -371,9 +480,11 @@
           unavailable('La carte 3D nécessite WebGL. Vérifie que l’accélération graphique est activée dans ton navigateur.');
           return;
         }
-        if(north) model.extend(north);
-        for(const [key,region] of discovered)model.attach(key,region);
+        if(north){model.extend(north);reveal('north',1);}
+        for(const [key,region] of discovered){model.attach(key,region);reveal(key,1);}
+        trace(0);
         root.dataset.engine='three';
+        applyClimate();
         root.dataset.threeRevision=model.revision;
         size();
         if(w && h) {updateLight(0);paint();}
@@ -390,6 +501,7 @@
     modelCanvas.addEventListener('webglcontextrestored',initModel);
     function size() {
       w=view.clientWidth; h=view.clientHeight;
+      if(h) root.style.setProperty('--scene-height',h+'px');
       if (!w || !h) return;
       titleOffsets=pins.map(pin=>10+(parseFloat(getComputedStyle(pin).marginTop)||0));
       if (!active && target.z===1) { target.x=.5; target.y=.5; }
@@ -552,28 +664,81 @@
         line.classList.toggle('np-at-lit',lit);
       });
     }
+    function reveal(key,amount){
+      if(key==='north')model.opening.value=amount;
+      else model.reveal(key,amount);
+    }
+    function playDiscovery(key){
+      if(!known(key)||film||!model)return;
+      openClock(false);openSearch(false);openDirectory(false);
+      if(key==='north'&&active===key)active='';
+      visit(key); move(0,0);
+      if(!motion||reduceMotion){
+        reveal(key,1);Object.assign(camera,target);refresh();
+        view.focus({preventScroll:true});return;
+      }
+      const path=trails[key==='north'?'nord':key];
+      const heading=bearing(path);
+      // Le passage dans la brume se fait dans la scène 3D de la campagne.
+      // Rejouer ne modifie que la visibilité du relief sur ce navigateur.
+      film={key,age:0,path,heading,pose:{...target}};
+      reveal(key,0);
+      root.dataset.cinematic=key;
+      reel.querySelector('strong').textContent=known(key).name;
+      reel.hidden=false;
+      reel.style.setProperty('--fade',0);
+      if(document.activeElement===document.body||root.contains(document.activeElement))skip.focus({preventScroll:true});
+      refresh();
+    }
+    function endDiscovery(){
+      if(!film)return;
+      if(model)reveal(film.key,1);
+      Object.assign(camera,film.pose); Object.assign(target,film.pose);
+      film=null;
+      delete root.dataset.cinematic;
+      const focus=document.activeElement===skip;
+      reel.hidden=true;
+      if(focus)view.focus({preventScroll:true});
+      refresh();
+    }
+    function flyIn(dt){
+      const {key,path,pose,heading}=film;
+      const u=Math.min(1,(film.age+=dt)/7200);
+      const ramp=(a,b)=>ease(limit((u-a)/(b-a),0,1));
+      const travel=ramp(.05,.88),turn=ramp(.12,.99);
+      const arc=Math.sin(Math.PI*travel);
+      const yaw=heading+.42*(pose.angle-heading);
+      Object.assign(camera,pose,{
+        x:blend(.5+path[0]/160,pose.x,travel)+.035*arc,
+        y:blend(.5+path[1]/112,pose.y,travel),
+        z:blend(2.28,pose.z,travel)+.19*arc,
+        angle:blend(yaw,pose.angle,turn)-10*arc,
+        pitch:blend(34,pose.pitch,turn)-7*arc
+      });
+      reveal(key,ramp(.09,.85));
+      reel.style.setProperty('--fade',ramp(.5,.71)*(1-ramp(.89,1)));
+      if(u===1)endDiscovery();
+    }
     function tick(now) {
       frame=0;
       if (!model || !visible || !w || !h || document.hidden) return;
+      syncMotion();
       const dt=last?Math.min(200,now-last):16; last=now;
       if(motion) elapsed+=dt;
+      if(!modes.hidden&&Date.now()>=nextBulletin)bulletin();
       if(playing) seek(fraction+dt/limit(route.length*108,5000,35000));
-      if(north) {
-        uncover=motion&&!reduced.matches?Math.min(1,uncover+dt/3400):1;
-        model.opening.value=uncover*uncover*(3-2*uncover);
-      }
-      for(const [key,level] of fades){
-        const next=motion&&!reduced.matches?Math.min(1,level+dt/3300):1;
-        model.reveal(key,next*next*(3-2*next));
-        if(next!==level){fades.set(key,next);dirty=true;}
-      }
+      trace(dt);
       updateLight(dt);
+      if(film){
+        flyIn(dt);
+        paint();animated=now;wake();return;
+      }
       let changed=dirty;
       for (const key of Object.keys(camera)) {
         const delta=target[key]-camera[key];
         if (!delta) continue;
         changed=true;
-        camera[key]=Math.abs(delta)<.00015 || reduced.matches || steady ? target[key] :
+        camera[key]=Math.abs(delta)<.00015 || reduceMotion || steady ? target[key] :
           camera[key]+delta*(1-Math.exp(-dt/(key==='horizon'?162:key.length===2?130:97)));
       }
       if (changed) { constrain(camera); paint(); dirty=false; }
@@ -908,6 +1073,7 @@
       'retry':initModel,
       'motion':()=>setMotion(!motion),
       'clock':()=>openClock(modes.hidden),
+      'live-weather':()=>{skies='auto';seasonChoice.value='auto';applyClimate();seasonChoice.focus({preventScroll:true});},
       'day':()=>chooseLight('day'),'night':()=>chooseLight('night'),'auto':()=>chooseLight('auto'),
       'labels':()=>labels(root.dataset.labels!=='true'),
       'rotate-left':()=>orient(target.angle-30,target.pitch),
@@ -918,6 +1084,7 @@
       'dismiss':()=>{ chosen=null; info.hidden=true; refresh(); }
     };
     root.addEventListener('click',event=>{
+      if(film){if(event.target.closest('[data-action="skip"]'))endDiscovery();return;}
       if(!modes.hidden&&!event.target.closest('.np-at-clock')) openClock(false);
       const b=event.target.closest('button');
       if(!directory.hidden && b!==regionToggle && !directory.contains(event.target)){openDirectory(false);if(!b)return;}
@@ -931,6 +1098,7 @@
       }
       if (moved && view.contains(b) && event.detail) return;
       if(['tilt','rotate-left','rotate-right'].includes(b.dataset.action)) manual();
+      if(b.dataset.replay){playDiscovery(b.dataset.replay);return;}
       if (b.dataset.visit || b.dataset.worldPlace){
         openDirectory(false);
         visit(b.dataset.visit||b.dataset.worldPlace);
@@ -938,7 +1106,7 @@
       } else if (b.dataset.region) {
         enterRegion(b.dataset.region);
         if (b.classList.contains('np-at-pin')) view.focus({preventScroll:true});
-        if (root.getBoundingClientRect().top<-10) root.scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'});
+        if (root.getBoundingClientRect().top<-10) root.scrollIntoView({block:'start',behavior:reduceMotion?'instant':'smooth'});
       } else if (b.hasAttribute('data-place')) showPlace(+b.dataset.place);
       else if (b.hasAttribute('data-step')) {
         flightState('paused');
@@ -946,6 +1114,10 @@
       } else commands[b.dataset.action]?.();
     });
     root.addEventListener('keydown',e=>{
+      if(film){
+        if(e.key==='Escape'){e.preventDefault();e.stopPropagation();endDiscovery();}
+        return;
+      }
       if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.target!==query&&model) {
         e.preventDefault(); e.stopPropagation(); openSearch(true); return;
       }
@@ -1050,11 +1222,12 @@
     observer.observe(view);
     const visibility=new IntersectionObserver(entries=>{
       visible=entries[0].isIntersecting;
+      if(!visible)endDiscovery();
       last=0;
       if (visible) { size(); wake(); }
     });
     visibility.observe(root);
-    root.addEventListener('np:show',()=>{overview(); size();});
+    root.addEventListener('np:show',()=>{endDiscovery();overview(); size();});
     // The Compagnon keeps tabs in the DOM while switching between them.
     const resume=()=>{ if (root.isConnected) refresh(); else document.removeEventListener('visibilitychange',resume); };
     document.addEventListener('visibilitychange',resume);

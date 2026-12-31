@@ -8,7 +8,7 @@ const embed=f=>'data:font/woff2;base64,'+fs.readFileSync(path.join(root,f)).toSt
 const css=read('css/cartes.css');
 const fonts=(read('css/polar-identity.css').match(/@font-face\s*{[^}]*}/g)||[]).join('\n')
   .replace(/\.\.\/fonts\/([\w-]+.woff2)/g,(_,n)=>embed('fonts/'+n));
-const parts=['vendor/three/three-0.160.1.min.js','js/atlas-lieux.js','js/atlas-itineraires.js','js/cartes-maquette.js',
+const parts=['vendor/three/three-0.160.1.min.js','js/atlas-lieux.js','js/atlas-itineraires.js','js/cartes-meteo.js','js/cartes-maquette.js',
   'js/cartes-cite.js','js/cartes-arbres.js','js/cartes-lointains.js','js/cartes-horizon.js','js/cartes-aurores.js',
   'js/cartes-atmosphere.js','js/cartes.js'].map(read);
 parts.push('NPCartes.render(document.querySelector("main"));');

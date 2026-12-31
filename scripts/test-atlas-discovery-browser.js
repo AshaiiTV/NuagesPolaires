@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const {engine, touchOptions} = require('./helpers/ux-browser');
-const {createLocalApp} = require('./helpers/local-app');
+const {createMapFixture} = require('./helpers/map-fixture');
 
 const atlas = '#cartes.active [data-atlas]';
 const {nord, ...titles} = require('./helpers/atlas-sample').titles;
@@ -14,7 +14,10 @@ async function checkZones(page,zones) {
   const root=page.locator(atlas);
   const loaded=(await root.getAttribute('data-zones')||'').split(/\s+/).filter(Boolean);
   assert.deepEqual(loaded.sort(),zones,'Seules les scènes confirmées sont chargées');
-  assert.equal(await root.locator('[data-action="regions"]:visible').count(),zones.length?1:0);
+  const north=await root.getAttribute('data-north')==='open';
+  assert.equal(await root.locator('[data-action="regions"]:visible').count(),north||zones.length?1:0);
+  const replays=await root.locator('[data-replay]').evaluateAll(nodes=>nodes.map(el=>el.dataset.replay));
+  assert.deepEqual(replays.sort(),north?['north',...zones]:zones,'La relecture est réservée aux zones ouvertes');
   const markup=(await root.innerHTML()).replaceAll("'",'’').toLowerCase();
   for(const key of keys.filter(key=>!zones.includes(key))){
     assert.ok(!markup.includes(titles[key].toLowerCase()),'Nom dévoilé trop tôt : '+key);
@@ -74,8 +77,8 @@ async function checkNorth(page, mobile) {
 }
 
 (async()=>{
-  const app = await createLocalApp({httpPreview:true});
-  const errors = [], writes = [], scenery = [];
+  const {local:app,sync,queue,tree}=await createMapFixture();
+  const errors = [], writes = [], expeditions = [], scenery = [];
   const zones=[];
   function checkScripts(){
     for(const name of ['alice','mj']){
@@ -97,6 +100,7 @@ async function checkNorth(page, mobile) {
             (key!=='nord'&&!zones.includes(key))) errors.push('Ressource inattendue '+url.href);
       }
       if(requestAction(req)==='atlas_reveal') writes.push([name,req.postDataJSON()]);
+      if(['atlas_explore','atlas_progress'].includes(requestAction(req))) expeditions.push([name,req.postDataJSON()]);
       return route.continue();
     });
     await ctx.addCookies([{name:'np_session',value:(await app.cookie(name)).split('=')[1],
@@ -120,14 +124,23 @@ async function checkNorth(page, mobile) {
     return {page,control};
   }
   try{
+    await app.sql`UPDATE np_mj_channels SET next_poll = now()`;
+    await sync.dispatch();
+    await sync.handle(new Request('https://test.invalid/',{method:'POST',body:JSON.stringify(queue.shift())}),async()=>{});
+    await app.sql`UPDATE np_mj_channels SET place_key = 'marais-crasseux' WHERE channel_id = ${tree}`;
     browser=await engine.launch();
     for(const name of ['admin','designer']){
       const {page,control}=await visit(name);
       if(name==='admin'){
         const summary=control.locator('summary');
+        const expand=page.locator(atlas+' [data-action="expand"]');
+        await expand.click();
+        await page.locator(atlas+'[data-wide="true"]').waitFor();
         await summary.click();
         await control.getByRole('button',{name:'Confirmer la découverte RP'}).waitFor();
         await summary.click();
+        await expand.click();
+        await page.locator(atlas+'[data-wide="false"]').waitFor();
         await page.evaluate(()=>switchTab('accueil'));
         assert.equal(await page.locator('.np-at-discovery').count(),0);
       }
@@ -137,6 +150,8 @@ async function checkNorth(page, mobile) {
     const {page,control}=await visit('mj',320);
     const button=control.getByRole('button',{name:'Confirmer la découverte RP'});
     const summary=control.locator('summary');
+    const act=(target,action)=>target.locator('[data-expedition="'+action+'"]');
+    const confirm=()=>act(control,'confirm').tap();
     const select=control.locator('select[data-reveal-zone]');
     const choices=()=>select.evaluate(el=>Array.from(el.options)
       .filter(o=>o.value&&!o.matches(':disabled')).map(o=>o.value).sort());
@@ -147,19 +162,71 @@ async function checkNorth(page, mobile) {
     assert.equal(await control.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
     assert.deepEqual(scenery,[]);
     assert.deepEqual(writes,[]);
+    await button.tap();
+    await act(control,'cancel').tap();
+    assert.deepEqual(writes,[],'Annuler ne confirme rien');
 
     // Une réponse refusée ne doit jamais lever la brume, même avec un corps incohérent.
     const deny=route=>requestAction(route.request())==='atlas_reveal'
       ? route.fulfill({status:403,json:{ok:true,discovered:true,canManage:true,zones:keys}}) : route.fallback();
     await page.route('**/.netlify/functions/db',deny);
     await button.tap();
+    await confirm();
     await page.locator('#notif').filter({hasText:'Confirmation indisponible'}).waitFor();
     await page.unroute('**/.netlify/functions/db',deny);
     await summary.waitFor();
     assert.deepEqual(scenery,[]);
     assert.deepEqual(writes,[]);
     if(!await select.isVisible()) await summary.tap();
+
+    // Deux départs possibles dans le marais. Une visite de carte seule n'envoie rien.
+    const panel=player.locator(atlas+' .np-at-expeditions');
+    await panel.locator('summary').click();
+    assert.deepEqual(await panel.locator('option').evaluateAll(nodes=>nodes.map(el=>el.value)),['nord','z3']);
+    assert.equal(await act(panel,'reveal').count(),0);
+    assert.deepEqual(expeditions,[]);
+    await act(panel,'report').click();
+    await panel.locator('summary small').filter({hasText:'1 en attente'}).waitFor();
+    assert.equal(await act(panel,'report').isVisible(),false);
+    await panel.locator('select').selectOption('z3');
+    assert.equal(await act(panel,'report').isVisible(),false,'La même activité ne signale pas une seconde piste');
+    await panel.locator('select').selectOption('nord');
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await act(control,'dismiss').waitFor();
+    await act(control,'dismiss').tap();
+    await confirm();
+    await act(control,'dismiss').waitFor({state:'hidden'});
+    for(let i=1;i<=2;i++){
+      await act(control,'advance').tap();
+      await confirm();
+      await control.locator('.np-exp-steps b').filter({hasText:i+'/3'}).waitFor();
+    }
+    assert.equal(await act(control,'advance').isVisible(),false);
+    await player.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await panel.locator('.np-exp-steps b').filter({hasText:'2/3'}).waitFor();
+    assert.equal(await act(panel,'report').isVisible(),false,'Une nouvelle activité RP est requise');
+    assert.deepEqual(expeditions,[
+      ['alice',{action:'atlas_explore',zone:'nord',stage:0}],
+      ['mj',{action:'atlas_progress',zone:'nord',stage:0,decision:'dismiss'}],
+      ['mj',{action:'atlas_progress',zone:'nord',stage:0,decision:'advance'}],
+      ['mj',{action:'atlas_progress',zone:'nord',stage:1,decision:'advance'}]
+    ]);
+    // Depuis la Cité, Bob suit la piste commune sans personnage dans le Marais.
+    const remote=(await visit('bob')).page;
+    const remotePanel=remote.locator(atlas+' .np-at-expeditions');
+    await remotePanel.locator('summary').click();
+    await remotePanel.locator('select').selectOption('nord');
+    assert.equal(await act(remotePanel,'report').isVisible(),false);
+    await remote.locator(atlas).evaluate(el=>el.addEventListener('np:scout',event=>el.dataset.follow=event.detail.zone));
+    await act(remotePanel,'scout').click();
+    assert.equal(await remote.locator(atlas).getAttribute('data-follow'),'nord');
+    assert.equal(await remotePanel.locator('select').isVisible(),false);
+    await remote.context().close();
+    assert.deepEqual(scenery,[],'Même à la deuxième étape, aucune scène cachée ne doit être chargée');
+    assert.deepEqual(writes,[]);
+    await panel.locator('summary').click();
     await button.tap();
+    await confirm();
     const revealed=atlas+'[data-north="open"]';
     await page.locator(revealed).waitFor();
     await summary.waitFor();
@@ -190,9 +257,10 @@ async function checkNorth(page, mobile) {
       zones.push(key);
       zones.sort();
       await button.tap();
+      await confirm();
       const result=await response;
       assert.equal(result.status(),200);
-      assert.deepEqual(await result.json(),{ok:true,discovered:true,canManage:true,zones});
+      assert.deepEqual(await result.json(),{ok:true,discovered:true,canManage:true,zones,progress:{},pending:[]});
       expectedWrites.push(['mj',{action:'atlas_reveal',zone:key}]);
       const loaded=revealed+'[data-zones~="'+key+'"]';
       await page.locator(loaded).waitFor();
@@ -208,7 +276,7 @@ async function checkNorth(page, mobile) {
     await control.waitFor({state:'detached'});
     for(const session of [player,page]){
       const [first]=await Promise.all([session.waitForResponse(reading),session.reload()]);
-      assert.deepEqual(await first.json(),{ok:true,discovered:true,canManage:session===page,zones});
+      assert.deepEqual(await first.json(),{ok:true,discovered:true,canManage:session===page,zones,progress:{},pending:[]});
       const allLoaded=zones.map(k=>'[data-zones~="'+k+'"]').join('');
       await session.locator(revealed+'[data-engine="three"]'+allLoaded).waitFor();
       await checkZones(session,zones);
@@ -218,7 +286,7 @@ async function checkNorth(page, mobile) {
     assert.deepEqual(writes,expectedWrites);
     assert.deepEqual(errors,[]);
     assert.deepEqual(app.errors,[]);
-    console.log('Atlas · contrôle MJ, annulation, refus, nord et cinq scènes 3D, visites et persistance collective.');
+    console.log('Atlas · pistes RP, suivi à distance, contrôle MJ, annulation, refus, nord et cinq scènes 3D, visites et persistance collective.');
   }finally{
     await browser?.close();
     await app.close();

@@ -446,7 +446,7 @@
   [data-atlas][data-motion=true] [data-player-marker]::before {animation:np-at-signal 2.8s ease-out infinite}
 }
 [data-atlas] .np-at-position {
-  position:absolute; top:74px; left:calc(clamp(20px,2.4cqw,42px) + 116px);
+  position:absolute; top:74px; left:calc(clamp(20px,2.4cqw,42px) + 139px);
   z-index:3; max-width:calc(100% - 190px);
 }
 [data-atlas] [data-action=locate],
@@ -468,6 +468,7 @@
   background:#135160!important; border-color:#c5fff3!important;
 }
 @container atlas (max-width:620px) {
+  [data-atlas]:has(.np-at-position:not([hidden])) [data-action=clock] svg:last-of-type {display:none}
   [data-atlas] .np-at-position {left:125px; top:55px; max-width:calc(100% - 136px)}
   #s-app #app-root #cartes [data-atlas] [data-action=locate] {
     font-size:12px; padding:5px 10px!important; gap:6px; border-radius:17px!important;
@@ -626,3 +627,59 @@
   [data-atlas] .np-at-tools {left:4px;gap:0}
   [data-atlas] .np-at-zoom {right:4px}
 }
+
+/* Temps du monde et essais locaux dans le même volet que le cycle solaire. */
+[data-atlas] .np-at-clock:has(.np-at-sky-panel:not([hidden])) {z-index:10}
+[data-atlas] .np-at-sky-panel {
+  background:linear-gradient(148deg,#173b49f7,#071725f7 70%);backdrop-filter:blur(18px);
+  border:1px solid var(--line);border-radius:19px;padding:13px;width:min(304px,calc(100cqw - 31px));
+  max-height:calc(var(--scene-height, 454px) - 139px);overflow:auto;
+  scrollbar-width:thin;overscroll-behavior:contain;color:var(--ivory);box-shadow:0 12px 35px #06141b65;
+}
+[data-atlas] .np-at-sky-panel .np-at-light {box-shadow:none;background:#0719298c}
+[data-atlas] .np-at-sky-panel .np-at-light button {flex:1;text-align:center}
+[data-atlas] .np-at-sky-panel label {display:flex;align-items:center;justify-content:space-between;margin:9px 0;color:var(--ivory);font:500 13px var(--sans)}
+[data-atlas] .np-at-sky-panel select {
+  appearance:auto!important;
+  border-radius:11px;width:62%;min-height:33px;padding:3px 9px;
+  color:var(--ivory);background:#102e3b;border:1px solid var(--line);font:600 13px var(--sans);
+}
+[data-atlas] .np-at-skies {display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
+[data-atlas] .np-at-skies button, #s-app #app-root #cartes [data-atlas] .np-at-skies button {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  font:500 10px var(--sans);min-height:48px!important;padding:3px 0!important;min-width:0!important;
+  color:var(--ivory)!important;border-radius:11px!important;
+}
+[data-atlas] .np-at-skies button:is([aria-pressed=true],:hover),
+#s-app #app-root #cartes [data-atlas] .np-at-skies button:is([aria-pressed=true],:hover) {
+  background:#325562!important;box-shadow:inset 0 0 0 1px #98dbeb8c;
+}
+[data-atlas] .np-at-skies button svg {width:20px;height:20px}
+[data-atlas] .np-at-forecast {margin:11px 3px 0;border-top:1px solid #fff3;font:500 12px/1.62 var(--sans)}
+[data-atlas] .np-at-forecast strong {display:block;color:var(--gold);margin:8px 0 3px;font:600 19px/1.2 var(--serif)}
+[data-atlas] .np-at-forecast div {display:flex;gap:6px;justify-content:space-between}
+[data-atlas] .np-at-forecast span {color:#b4dce4;text-align:right}
+[data-atlas] .np-at-sky-panel [data-action=live-weather] {width:100%;padding-top:8px;font:600 12px/1.5 var(--sans);text-align:center;text-decoration:underline;color:var(--gold)}
+
+[data-atlas] .np-at-list {display:grid;grid-template-columns:1fr 44px;align-items:center}
+[data-atlas] .np-at-list [data-visit=world],[data-atlas] .np-at-list [data-visit=home] {grid-column:1/-1}
+[data-atlas] .np-at-list [data-replay],#s-app #app-root #cartes [data-atlas] .np-at-list [data-replay] {
+  display:grid;place-items:center;min-height:44px!important;padding:0!important;border-radius:50%!important;
+}
+[data-atlas] .np-at-list [data-replay] svg:last-child {margin:0;opacity:1}
+[data-atlas] .np-at-list [data-replay]:hover {background:#fff2}
+[data-atlas][data-cinematic] .np-at-scene > :not(.np-at-view,.np-at-reel),
+[data-atlas][data-cinematic] :is(.np-at-pins,[data-player-marker],.np-at-expeditions) {visibility:hidden}
+[data-atlas][data-cinematic] .np-at-view {pointer-events:none}
+[data-atlas] .np-at-reel {
+  position:absolute;inset:0;z-index:11;background:linear-gradient(#04121e82,transparent 23% 60%,#04121eba);
+  display:flex;justify-content:center;align-items:flex-end;text-align:center;padding:0 12px 9%;
+  box-shadow:inset 0 0 9cqw #07132377;
+}
+[data-atlas] .np-at-reel [role=status] {
+  opacity:var(--fade);transform:translateY(calc(14px * (1 - var(--fade))));
+  text-shadow:0 2px 6px #041422,0 1px 24px #051423;
+}
+[data-atlas] .np-at-reel small {font:600 clamp(10px,1cqw,14px)/1.4 var(--sans);text-transform:uppercase;letter-spacing:.25em;color:var(--gold)}
+[data-atlas] .np-at-reel strong {display:block;font:600 clamp(38px,5.1cqw,82px)/1.1 var(--serif);margin-top:5px}
+[data-atlas] .np-at-reel [data-action=skip] {position:absolute;right:16px;top:15px;display:flex;gap:6px;padding:0 13px!important}

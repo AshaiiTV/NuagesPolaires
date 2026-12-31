@@ -10,7 +10,7 @@ const zones = ['z1', 'z2', 'z3', 'z4', 'z5'];
 const scenes = [undefined, ...zones];
 const key = zone => 'np_atlas_' + (zone ?? 'nord');
 const source = zone => 'netlify/functions/_shared/atlas-' + (zone ?? 'nord-scene') + '.js';
-const hidden = { ok:true, discovered:false, canManage:false, zones:[] };
+const hidden = { ok:true, discovered:false, canManage:false, zones:[], progress:{}, pending:[] };
 let app, url, admin, mj, player, designer, originalPlayers;
 
 before(async () => {

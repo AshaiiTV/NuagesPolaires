@@ -11655,22 +11655,24 @@ async function combatDeleteArchive(id){
 // La brume est commune à la campagne, indépendamment de la fiche et de la position RP.
 // Aucune action sur la carte ne suffit à confirmer une découverte.
 var _atlasDiscovery=(function(){
-  var atlas, session, generation, control, timer, request;
+  var atlas, session, generation, control, timer, request, state, region, activity, reported, decision, writing;
   var labels={
-    nord:'Nord · première étape',
+    nord:'Nord · depuis le Marais',
     z1:'Ouest · au-delà de la Cité',
     z2:'Est · au-delà de la Forêt',
     z3:'Nord-est · au-delà du Marais',
     z4:'Sud · au-delà du Canyon',
     z5:'Nord · seconde étape'
   };
-  var zones=Object.keys(labels).filter(key=>key!=='nord');
+  var origins={nord:'marais',z1:'cite',z2:'foret',z3:'marais',z4:'canyon'};
+  var keys=Object.keys(labels);
+  var zones=keys.filter(key=>key!=='nord');
   function current(){
     return atlas?.isConnected && CU && session===CU && generation===_dbSessionGeneration &&
       !window.__logoutBusy && ge('s-app')?.classList.contains('active') && ge('cartes')?.classList.contains('active');
   }
   function manager(){
-    return _dbToken && ['admin','mj'].includes(roleKey(CU));
+    return state?.canManage && _dbToken && ['admin','mj'].includes(roleKey(CU));
   }
   function loaded(){
     var ready=(atlas.dataset.zones||'').split(' ');
@@ -11678,88 +11680,228 @@ var _atlasDiscovery=(function(){
   }
   function hideControl(){
     control?.remove();
-    control=null;
+    control=decision=null;
   }
   function pause(){
     clearTimeout(timer);
     // Une lecture interrompue en quittant l’atlas n’est pas une panne de connexion.
     request?.abort(_dbSessionChangedError());
-    request=null;
+    request=state=region=activity=null;
+    writing=false;
     hideControl();
   }
   function stop(){
     pause();
-    atlas=session=null;
+    atlas?.removeEventListener('np:position',position);
+    atlas=session=reported=null;
   }
-  function offer(discovered,opened){
-    var choices=Object.keys(labels).filter(key=>key==='nord' ? !discovered :
-      !opened.includes(key) && (key!=='z5' || discovered));
-    if(!choices.length) return hideControl();
-    // Une lecture de routine ne doit pas interrompre un choix en cours.
-    var previous=control?.querySelector('select');
-    if(previous && previous.length===choices.length+1 && choices.every((key,i)=>previous.options[i+1].value===key)) return;
-    var selected=previous?.value ?? 'nord';
-    var expanded=control?.open;
-    hideControl();
+  function position(event){
+    // Seule la position RP lue par le Compagnon propose un départ. Le serveur la revérifie.
+    var fix=event.detail;
+    var next=fix?.state==='known' && window.NPAtlasLieux?.places.find(p=>p.key===fix.position?.key);
+    var at=next && fix.position.at;
+    if(region===next?.region && activity===at) return;
+    region=next?.region;
+    activity=at;
+    if(current() && state && !manager()) offer();
+  }
+  function available(data,key){
+    return key==='nord' ? !data.discovered : !data.zones.includes(key) && (key!=='z5' || data.discovered);
+  }
+  function started(key){
+    return state.progress[key] || state.pending.includes(key);
+  }
+  function local(key){
+    return _dbToken && roleKey(CU)==='joueur' && CU.pid && region && origins[key]===region;
+  }
+  function canReport(key){
+    return local(key) && activity && activity!==reported && !state.pending.includes(key);
+  }
+  function field(selector){ return control.querySelector(selector); }
+  function createControl(manage){
     control=document.createElement('details');
-    control.className='np-at-discovery';
-    control.open=!!expanded;
-    control.innerHTML='<summary>Découvertes de la campagne</summary>'+
-      '<div><select data-reveal-zone aria-label="Zone découverte en RP" aria-describedby="np-discovery-warning">'+
-      '<option value="">Choisir une zone…</option></select>'+
-      '<span id="np-discovery-warning">Confirmez uniquement si le groupe a atteint cette zone en RP. La brume y sera levée définitivement pour toute la campagne.</span>'+
-      '<button class="np-at-tool" type="button" aria-describedby="np-discovery-warning"><span>Confirmer la découverte RP</span></button></div>';
-    var select=control.querySelector('select'), button=control.querySelector('button');
-    choices.forEach(key=>select.add(new Option(labels[key],key)));
-    // Après une découverte, exiger un nouveau choix explicite, même pour la dernière zone.
-    select.value=!previous?.disabled && choices.includes(selected) ? selected : '';
-    button.disabled=!select.value;
-    select.addEventListener('change',function(){
-      button.disabled=select.disabled || !choices.includes(select.value);
+    control.className='np-at-expeditions'+(manage?' np-at-discovery':'');
+    control.innerHTML=
+      '<summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">'+
+      '<path d="M2 19 9 6l4 7 3-5 6 11H2Zm4-7 3 1 2-2m2 2 2 3"/></svg>'+
+      '<strong>Exploration RP</strong><small></small><i aria-hidden="true"></i></summary>'+
+      '<section><select data-expedition-zone '+(manage?'data-reveal-zone ':'')+'aria-label="Piste à suivre"></select>'+
+      '<span class="np-exp-steps" aria-live="polite"><b></b><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></span>'+
+      '<span class="np-exp-info" role="status"></span>'+
+      '<span class="np-exp-actions"><button type="button" data-expedition="scout">Voir sur la carte</button>'+
+      (manage ?
+        '<button type="button" data-expedition="advance">Valider l’étape</button>'+
+        '<button type="button" data-expedition="dismiss">Écarter la demande</button>'+
+        '<button type="button" data-expedition="reveal">Confirmer la découverte RP</button>'+
+        '<button type="button" data-expedition="cancel">Annuler</button>'+
+        '<button type="button" data-expedition="confirm" aria-describedby="np-exp-warning">Confirmer</button>'
+        : '<button type="button" data-expedition="report">Signaler une avancée au MJ</button>')+
+      '</span></section>';
+    field('.np-exp-info').id='np-exp-warning';
+    field('select').addEventListener('change',function(){decision=null; render();});
+    control.addEventListener('click',act);
+    control.addEventListener('toggle',function(){
+      if(control!==this) return;
+      if(this.open) this.scrollIntoView({block:'nearest'});
+      else if(decision){decision=null; render();}
     });
-    button.addEventListener('click',function(){
-      if(!current() || !manager() || !control?.open || !control.contains(button) || button.disabled ||
-         select.disabled || !choices.includes(select.value)) return;
-      select.disabled=button.disabled=true;
-      button.querySelector('span').textContent='Confirmation en cours…';
-      sync(select.value);
+    control.addEventListener('keydown',function(event){
+      if(event.key!=='Escape' || !this.open) return;
+      event.stopPropagation();
+      if(decision) cancel();
+      else {this.open=false; field('summary').focus();}
     });
     atlas.append(control);
   }
-  async function sync(reveal){
+  function offer(){
+    var manage=!!manager();
+    var choices=keys.filter(key=>available(state,key) && (manage || started(key) || local(key)));
+    if(!choices.length) return hideControl();
+    if(control && control.classList.contains('np-at-discovery')!==manage) hideControl();
+    var initial=!control;
+    if(initial) createControl(manage);
+    var select=field('select');
+    var selected=initial ? choices.find(key=>state.pending.includes(key)) || choices[0] : select.value;
+    // Une lecture de routine ne doit pas refermer un sélecteur natif ni déplacer la sélection.
+    var options=choices.map(key=>new Option(labels[key]+(state.pending.includes(key)?' · en attente':
+      state.progress[key]?' · '+state.progress[key]+'/3':''),key));
+    if(manage) options.unshift(new Option('Choisir une piste…',''));
+    if(select.length!==options.length || options.some((opt,i)=>select.options[i].text!==opt.text))
+      select.replaceChildren(...options);
+    // Après une découverte, le MJ doit choisir la prochaine piste explicitement.
+    select.value=choices.includes(selected)?selected:manage?'':choices[0];
+    var pending=state.pending.length, count=choices.filter(started).length;
+    field('summary small').textContent=pending ? pending+' en attente' :
+      count ? count+(count===1?' piste':' pistes') : manage?'MJ':'';
+    render();
+  }
+  function render(){
+    var select=field('select'), key=select.value;
+    var level=state.progress[key]||0, pending=state.pending.includes(key);
+    var prompt=decision && {
+      advance:'Valider l’étape '+(level+1)+' pour toute la campagne ? La zone restera sous la brume.',
+      dismiss:'Écarter cette demande ? Les étapes déjà validées seront conservées.',
+      reveal:'Le groupe a-t-il atteint cette zone en RP ? La brume sera levée définitivement pour toute la campagne.'
+    }[decision];
+    select.disabled=!!decision || writing;
+    control.setAttribute('aria-busy',String(writing));
+    field('.np-exp-steps').hidden=!key;
+    field('.np-exp-steps b').textContent=['Départ','Premiers indices','Passage repéré'][level]+' · '+level+'/3';
+    field('.np-exp-steps').querySelectorAll('i').forEach((el,i)=>el.classList.toggle('verified',i<level));
+    var info=writing ? 'Envoi en cours…' : prompt ||
+      (!key ? 'Choisis une piste pour gérer son exploration.' :
+      pending ? 'Une avancée attend la validation du MJ.' :
+      manager() ? (level===2?'Dernière étape · confirme la découverte si le groupe est arrivé.':'Aucune demande en attente.') :
+      canReport(key) ? 'Ton groupe a avancé en RP ? Un seul signalement suffit pour cette étape.' :
+      local(key) ? 'Cette activité a déjà été signalée. Poursuis le RP pour signaler une nouvelle avancée.' :
+      'Tu peux suivre cette piste sans déplacer ton personnage.');
+    if(field('.np-exp-info').textContent!==info) field('.np-exp-info').textContent=info;
+    var show={scout:started(key),report:canReport(key),advance:level<2,dismiss:pending,reveal:true};
+    control.querySelectorAll('button').forEach(function(button){
+      var action=button.dataset.expedition;
+      button.hidden=decision ? !['confirm','cancel'].includes(action) : !key || !show[action];
+      button.disabled=writing || button.hidden;
+    });
+  }
+  function cancel(){
+    var action=decision;
+    decision=null;
+    render();
+    field('[data-expedition="'+action+'"]').focus();
+  }
+  function act(event){
+    var button=event.target.closest('button[data-expedition]');
+    if(!button || button.hidden || button.disabled || writing || !control?.open || !current() ||
+       document.hidden || navigator.onLine===false) return;
+    var key=field('select').value, action=button.dataset.expedition;
+    if(!keys.includes(key) || !available(state,key)) return;
+    var stage=state.progress[key]||0;
+    if(action==='scout' && started(key)){
+      control.open=false;
+      atlas.dispatchEvent(new CustomEvent('np:scout',{detail:{zone:key}}));
+      atlas.querySelector('.np-at-scene')?.scrollIntoView({block:'nearest'});
+      return;
+    }
+    if(action==='report' && canReport(key)) return sync({action:'atlas_explore',zone:key,stage});
+    if(!manager()) return;
+    if(action==='cancel') return cancel();
+    if(action!=='confirm'){
+      decision=action;
+      render();
+      field('[data-expedition="cancel"]').focus();
+    }else if(decision==='reveal'){
+      sync(key==='nord'?{action:'atlas_reveal'}:{action:'atlas_reveal',zone:key});
+    }else if(decision==='advance' || decision==='dismiss'){
+      sync({action:'atlas_progress',zone:key,stage,decision});
+    }
+  }
+  function valid(result){
+    if(result.status!==200 || result.ok!==true || typeof result.discovered!=='boolean' ||
+       typeof result.canManage!=='boolean' || !Array.isArray(result.zones) ||
+       !result.zones.every((key,i)=>zones.includes(key) && (!i || result.zones[i-1]<key)) ||
+       (!result.discovered && result.zones.includes('z5'))) return false;
+    var allowed=key=>keys.includes(key) && available(result,key);
+    return result.progress && typeof result.progress==='object' && !Array.isArray(result.progress) &&
+      Object.entries(result.progress).every(([key,level])=>allowed(key) && [1,2].includes(level)) &&
+      Array.isArray(result.pending) && result.pending.every(allowed) && new Set(result.pending).size===result.pending.length;
+  }
+  async function sync(payload){
     if(!atlas) return;
     if(!current()) return stop();
     if(document.hidden || navigator.onLine===false || loaded()) return pause();
-    if(request && !reveal) return;
+    if(request && !payload) return;
     clearTimeout(timer);
     request?.abort(_dbSessionChangedError());
     var controller=request=new AbortController();
     var deadline=setTimeout(function(){controller.abort();},10000);
+    var reveal=payload?.action==='atlas_reveal';
+    var report=payload?.action==='atlas_explore' && activity;
+    writing=!!payload;
+    if(writing) render();
     try {
-      var payload={action:reveal?'atlas_reveal':'atlas_discovery'};
-      if(reveal && reveal!=='nord') payload.zone=reveal;
-      var result=await _dbCall(payload,{silent:true,signal:controller.signal});
+      var result=await _dbCall(payload || {action:'atlas_discovery'},{silent:true,signal:controller.signal});
       if(request!==controller || !current()) return;
-      var opened=result.zones;
-      if(result.status!==200 || result.ok!==true || typeof result.discovered!=='boolean' ||
-         typeof result.canManage!=='boolean' || !Array.isArray(opened) ||
-         !opened.every((key,i)=>zones.includes(key) && (!i || opened[i-1]<key)) ||
-         (!result.discovered && opened.includes('z5')) ||
-         (reveal && !(reveal==='nord' ? result.discovered : opened.includes(reveal)))) throw new Error('Découverte non confirmée');
-      if(result.canManage && manager()) offer(result.discovered,opened);
-      else hideControl();
-      atlas.dispatchEvent(new CustomEvent('np:discovery',{detail:{discovered:result.discovered,zones:opened}}));
-      if(reveal) notif('Découverte confirmée pour toute la campagne.','ok');
+      if(report && result.status===409 && result.code==='ATLAS_ACTIVITY_USED'){
+        reported=report;
+        writing=false;
+        return offer();
+      }
+      if(!valid(result) || (reveal && available(result,payload.zone || 'nord'))) throw new Error('Découverte non confirmée');
+      if(report) reported=report;
+      var selected=control?.querySelector('select').value;
+      if(payload || (decision && (state.progress[selected]!==result.progress[selected] ||
+          state.pending.includes(selected)!==result.pending.includes(selected) || !available(result,selected)))) decision=null;
+      writing=false;
+      state=result;
+      if(reveal){
+        control.open=false;
+        atlas.querySelector('.np-at-scene')?.scrollIntoView({block:'nearest'});
+      }
+      offer();
+      atlas.dispatchEvent(new CustomEvent('np:discovery',{detail:{discovered:result.discovered,zones:[...result.zones],
+        progress:{...result.progress},pending:[...result.pending]}}));
+      if(payload) notif(reveal?'Découverte confirmée pour toute la campagne.' :
+        payload.action==='atlas_explore'?'Avancée signalée au MJ.' :
+        payload.decision==='advance'?'Étape validée pour la campagne.':'Demande écartée.','ok');
     }catch(error){
       if(request!==controller || !current()) return;
+      state=null;
       hideControl();
-      if(reveal) notif('Confirmation indisponible. La carte va vérifier la découverte auprès du serveur.','err');
+      if(payload){
+        var errors={
+          ATLAS_PENDING:'Une demande est déjà en attente pour cette piste.',
+          ATLAS_CONFLICT:'Cette piste vient de changer. La carte va se mettre à jour.',
+          ATLAS_POSITION:'Ta position RP ne permet pas de signaler cette avancée.'
+        };
+        notif(errors[result?.code] || 'Confirmation indisponible. La carte va vérifier la découverte auprès du serveur.','err');
+      }
     }finally{
       clearTimeout(deadline);
       if(request===controller){
+        writing=false;
         request=null;
         if(!current()) stop();
-        else if(!document.hidden && !loaded()) timer=setTimeout(refresh,reveal?1500:20000);
+        else if(!document.hidden && !loaded()) timer=setTimeout(refresh,payload?1500:20000);
       }
     }
   }
@@ -11768,6 +11910,7 @@ var _atlasDiscovery=(function(){
   function open(){
     stop();
     atlas=ge('p-cartes-c')?.querySelector('[data-atlas]');
+    atlas?.addEventListener('np:position',position);
     session=CU; generation=_dbSessionGeneration;
     refresh();
   }

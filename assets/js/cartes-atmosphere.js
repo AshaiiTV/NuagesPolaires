@@ -108,6 +108,11 @@
     const material=new T.ShaderMaterial({
       depthTest:false,depthWrite:false,transparent:false,
       uniforms:{
+        districts:{value:Array.from({length:10},()=>new T.Vector4())},
+        fronts:{value:Array.from({length:10},()=>new T.Vector4())},
+        pulses:{value:new Float32Array(10)},season:{value:new T.Vector4()},
+        approaches:{value:Array.from({length:6},()=>new T.Vector4())},
+        steps:{value:new Float32Array(6)},
         terrain:{value:target.texture}, sceneDepth:{value:target.depthTexture},
         vapour:{value:fogNoise}, clock:time, night, dusk, opening, exits:{value:exits}, links:{value:links}, size:{value:size},
         inverseView:{value:inverse}, eye:{value:eye},retreat,skyline:{value:1.},
@@ -128,6 +133,8 @@
         uniform vec3 eye;
         uniform float clock, night, dusk, opening, retreat, skyline;
         uniform vec4 exits[5], links[5];
+        uniform vec4 districts[10], fronts[10], season, approaches[6];
+        uniform float pulses[10], steps[6];
         // Un col ou une vallée fait le lien entre deux masses de brume.
         float passage(vec2 p,vec4 ends) {
           vec2 ab=ends.zw-ends.xy;
@@ -195,6 +202,27 @@
             frontier=min(frontier,cut);
           }
           edge=min(edge,frontier);
+          // Les marches ne changent que la lisière déjà publique. Aucune
+          // texture ni géométrie de la destination n'est nécessaire ici.
+          float track=0.,gap=0.;
+          for(int i=0;i<6;i++){
+            if(steps[i]<=0.)continue;
+            vec4 path=approaches[i];
+            vec2 dir=normalize(path.zw-path.xy);
+            vec2 local=pos.xz-path.xy;
+            float along=dot(local,dir);
+            float across=dot(local,vec2(-dir.y,dir.x))-1.55*sin(.245*along);
+            float endAt=length(path.zw-path.xy)*steps[i];
+            float strip=length(vec2(across,along-clamp(along,0.,endAt)));
+            float cut=(1.-smoothstep(3.,12.+steps[i]*5.,strip))*(1.-smoothstep(endAt,endAt+10.,along));
+            if(i==0)gap=cut*endAt;
+            edge=mix(edge,min(edge,.79+.18*strip/12.),cut*.83);
+            float bead=length(vec2(across,mod(along+1.6,3.2)-1.6));
+            float glow=.68+.32*cos(.33*along-t*1.25);
+            float dotLight=.62*exp(-bead*bead*5.)+.13*exp(-abs(across)*.88);
+            float tip=length(vec2(across,along-endAt));
+            track=max(track,glow*(dotLight*smoothstep(-1.,1.,along)*(1.-smoothstep(endAt-1.,endAt+1.,along))+.88*exp(-tip)));
+          }
           edge+=.103*(banks.g-.5)+.052*(banks.r-.5);
           float haze=smoothstep(.78,1.18,edge);
           float blur=smoothstep(.79,1.14,edge);
@@ -207,6 +235,42 @@
           haze=max(haze,spray);
           blur=max(blur,spray);
           vec3 ground=blurredGround(blur);
+          // Fronts en coordonnées du relief. Les ellipses se recouvrent, les
+          // teintes de deux biomes contigus se fondent jusque dans leurs vallées.
+          vec4 skyState=vec4(0.);
+          float sum=0.,pulse=0.;
+          for(int i=0;i<10;i++){
+            vec4 area=districts[i];
+            if(area.z==0.)break;
+            vec2 delta=(pos.xz-area.xy+3.8*(banks.rg-.5))*area.zw;
+            float weight=1.-smoothstep(.15,1.58,dot(delta,delta));
+            sum+=weight;
+            skyState+=fronts[i]*weight;
+            pulse+=pulses[i]*weight;
+          }
+          skyState/=max(.48,sum);
+          pulse/=max(.66,sum);
+          float overcast=skyState.x,wet=skyState.y,snow=skyState.z;
+          float sunlit=1.-night;
+          float foliage=smoothstep(.006,.078,ground.g-max(.74*ground.r,1.04*ground.b));
+          float moss=noiseAt(pos.xz*.052).g;
+          float water=smoothstep(.005,.042,ground.b-.76*ground.g)*smoothstep(.0,.055,ground.b-ground.r);
+          vec3 amber=vec3(1.63,.66,.17)*ground.g;
+          ground=mix(ground,amber,foliage*season.z*(.5+.45*moss)*sunlit);
+          ground+=foliage*season.x*vec3(.052,.073,.008)*sunlit;
+          ground*=1.+sunlit*season.y*vec3(.105,.026,-.048);
+          float rime=season.w*(.14+.52*smoothstep(4.,20.,pos.y))+snow*.86;
+          float coat=smoothstep(.34,.95,moss*.37+rime+.1*banks.r);
+          float luma=dot(ground,vec3(.27,.58,.15));
+          vec3 frost=mix(vec3(.59,.77,.94),vec3(.05,.13,.22),night);
+          frost*=mix(vec3(1.),vec3(1.23,.84,.71),dusk)*(.24+1.5*luma);
+          ground=mix(ground,frost,.65*coat*(1.-water)*smoothstep(.009,.065,luma));
+          ground*=1.-overcast*vec3(.33,.255,.145)-wet*vec3(.17,.145,.076);
+          vec3 groundMist=noiseAt((pos.xz-wind*.72)*.021);
+          float roll=smoothstep(.18,.84,.72*groundMist.g+.28*banks.g);
+          float vapourLevel=skyState.w*(.18+.67*roll)*(1.-smoothstep(1.,13.,pos.y));
+          ground=mix(ground,mix(vec3(.56,.71,.76),vec3(.026,.085,.15),night),vapourLevel);
+          ground+=vec3(.22,.31,.52)*pulse*(.37+luma);
 
           // Shallow fog collects above the pools. Depth rejects tree crowns.
           vec2 bog=pos.xz+rise*clamp(3.2-pos.y,0.,3.);
@@ -224,7 +288,7 @@
           vec3 a=noiseAt(uvA);
           vec3 b=noiseAt(uvB);
           float cover=.78*a.r+.22*noiseAt(uvA*2.1+vec2(-.008*t,0.)).g;
-          float cloud=smoothstep(.58,.87,cover)*(1.-smoothstep(16.,24.,pos.y));
+          float cloud=smoothstep(.62-.19*overcast,.88-.12*overcast,cover)*(1.-smoothstep(16.,24.,pos.y));
           float cirrus=smoothstep(.64,.89,b.b);
           vec3 shadow=noiseAt((pos.xz-vec2(12.,5.)-wind*1.7)*vec2(.0085,.013)+vec2(.27,.47));
           ground*=1.-.28*smoothstep(.51,.91,shadow.r);
@@ -277,7 +341,7 @@
           if(opening<1.){
             float north=-pos.z;
             float billow=.54*cover+.28*b.g+.18*banks.r;
-            float front=43.+181.*opening+13.*(.5-billow);
+            float front=43.+gap+181.*opening+13.*(.5-billow);
             veil=smoothstep(front-4.,front+14.,north)*(1.-smoothstep(.86,1.,opening))*smoothstep(.72,1.17,frontier);
             float depthFog=smoothstep(56.,153.,north);
             vec3 cloudTop=pearl*mix(.52,1.12,smoothstep(.22,.74,billow));
@@ -320,6 +384,7 @@
             float mistGlow=exp(-abs(above+.04)*5.5)*(.19+.76*cover)*(1.-smoothstep(.02,.58,retreat));
             lit+=night*night*(rays*windowSky*(1.-.34*cloud*(1.-retreat))+light*mistGlow*(.036+.20*zenith));
           }
+          lit+=vec3(1.,.73,.27)*track*(1.-smoothstep(.15,.55,retreat));
           gl_FragColor=vec4(lit,1.);
           #include <colorspace_fragment>
         }`
@@ -350,6 +415,22 @@
       sky.dispose();panorama?.dispose();
       target.dispose(); fogNoise.dispose(); screen.geometry.dispose(); material.dispose();
     }
-    return {render,dispose,aurora:material.uniforms.aurora};
+    const {districts,fronts,pulses,season,approaches,steps}=material.uniforms;
+    function scout(index,points,value){
+      approaches.value[index].fromArray(points);
+      steps.value[index]=value;
+    }
+    function climate(zones,seconds,still){
+      const s=zones[0].state.season;
+      season.value.set(+(s==='spring'),+(s==='summer'),+(s==='autumn'),+(s==='winter'));
+      for(let i=0;i<zones.length;i++){
+        const {key,x,z,rx,rz,amount,state}=zones[i];
+        districts.value[i].set(x,z,1/rx,1/rz);
+        fronts.value[i].set(state.cloud,state.rain,state.snow,state.mist).multiplyScalar(amount);
+        pulses.value[i]=still?0:window.NPAtlasMeteo.lightning(key,seconds)*state.storm*amount;
+      }
+      districts.value[zones.length]?.set(0,0,0,0);
+    }
+    return {render,dispose,scout,climate,aurora:material.uniforms.aurora};
   };
 })();

@@ -68,6 +68,7 @@
     "./assets/css/theme-surfaces.css",
     "./assets/css/home-depth.css",
     "./assets/css/cartes.css",
+    "./assets/css/atlas-expeditions.css",
     "./assets/css/polar-library.css",
     "./assets/css/polar-reading.css",
     "./assets/css/polar-navigation.css",

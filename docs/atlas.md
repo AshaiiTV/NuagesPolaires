@@ -4,7 +4,19 @@ La vue d’ensemble et les futurs terrains rapprochés partagent les altitudes d
 
 ## Découvertes
 
+Dans **Exploration RP**, un joueur peut signaler une avancée depuis sa dernière position RP confirmée. Le serveur vérifie la région de départ. Une même activité ne peut servir qu’une fois, même si deux pistes partent de cette région ou si une demande est écartée. Une seule demande peut être en attente par piste.
+
+Le MJ peut valider deux étapes, **Premiers indices** puis **Passage repéré**. Une piste lumineuse s’allonge dans la brume sur la lisière publique. Les commandes **Voir sur la carte** et **Régions** déplacent seulement la caméra. Le MJ peut aussi confirmer directement une arrivée jouée en RP. La seconde piste au nord dépend de la première découverte et reste pilotée par le MJ.
+
 Une confirmation MJ ou administrateur ouvre une scène pour la campagne. La fonction `atlas-nord` vérifie la découverte côté serveur avant de déchiffrer le seul script demandé. Les lectures ne modifient aucune découverte. Ne jamais valider une découverte sur le site en ligne pour tester une livraison.
+
+Les cartes ouvertes vérifient les changements toutes les 20 secondes. Une découverte en direct déclenche un survol de 7,2 secondes lorsque la vue est libre. **Passer** ou Échap termine la séquence. Le bouton de lecture dans **Régions** permet de la revoir sans modifier la campagne. Avec les animations en pause ou une préférence de mouvement réduit, une relecture cadre directement le lieu.
+
+## Météo et saisons
+
+Ouvrir l’horloge pour consulter le bulletin des régions connues. En mode automatique, le moteur calcule les mêmes fronts à partir de l’heure UTC de chaque appareil et les module selon le biome. Les saisons météorologiques changent le 1er mars, juin, septembre et décembre. Le cycle jour et nuit reste indépendant.
+
+Une saison ou une météo choisie à la main ne modifie que la vue locale. **Revenir à la météo du monde** rétablit les deux réglages automatiques. La météo fonctionne aussi hors ligne. Elle ne modifie jamais la brume d’exploration.
 
 ## Fabrication
 
@@ -14,4 +26,4 @@ Pour remplacer un paquet, utiliser `node scripts/pack-atlas.js <dossier-prive>` 
 
 ## Vérification
 
-Les tests publics emploient des scènes fictives et une clé éphémère. Le paramètre d’environnement local `NP_ATLAS_FIXTURE_DIR` permet d’exécuter les mêmes tests sur les sources privées. Exécuter `npm run build`, puis `node scripts/test-atlas-discovery-browser.js` et `node scripts/test-atlas-horizon-browser.js` avec Chromium. Les tests utilisent une base en mémoire.
+Les tests publics emploient des scènes fictives et une clé éphémère. Le paramètre d’environnement local `NP_ATLAS_FIXTURE_DIR` permet d’exécuter les mêmes tests sur les sources privées. Exécuter `npm run build`, puis `node scripts/test-atlas-discovery-browser.js`, `node scripts/test-atlas-expeditions-browser.js` et `node scripts/test-atlas-horizon-browser.js` avec Chromium. Les tests utilisent une base en mémoire.
