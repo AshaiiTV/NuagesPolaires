@@ -40,7 +40,7 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
     if(cache.has(filename))return cache.get(filename);
     const module={exports:{}};
     const ctx={module,exports:module.exports,Buffer,URL,setTimeout,clearTimeout,process:{env},console:{...console,error:(...args)=>errors.push(args.map(x=>x&&x.stack||String(x)).join(' '))}};
-    if (fetchImpl) Object.assign(ctx, { fetch: fetchImpl, AbortSignal });
+    if (fetchImpl) Object.assign(ctx, { fetch: fetchImpl, AbortSignal, Blob, FormData });
     ctx.require = name => {
       if(name==='@neondatabase/serverless')return {neon:()=>sql};
       if(name.startsWith('.')){let resolved=path.resolve(path.dirname(filename),name);if(!path.extname(resolved))resolved+='.js';return load(resolved).module.exports;}
@@ -49,12 +49,16 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
     vm.createContext(ctx);cache.set(filename,ctx);vm.runInContext(fs.readFileSync(filename,'utf8'),ctx,{filename});return ctx;
   }
   let auth, db, panel;
+  function handlerFor(name) {
+    if (name === 'horibot') return load(path.join(ROOT,'netlify/functions/horibot.js'));
+    return {auth,db,'mj-panel':panel}[name];
+  }
   const requests=[];
   const server=http.createServer((req,res)=>{
     const url=new URL(req.url,'http://127.0.0.1');
     if(url.pathname.startsWith('/.netlify/functions/')) {
       let body='';req.on('data',d=>body+=d);req.on('end',async()=>{
-        try { const name=url.pathname.split('/').pop();const handler={auth,db,'mj-panel':panel}[name];
+        try { const name=url.pathname.split('/').pop();const handler=handlerFor(name);
           if (!handler) { res.writeHead(404); res.end(); return; }const response=await handler.module.exports.handler({httpMethod:req.method,headers:req.headers,body});
           let parsed={};try{parsed=JSON.parse(body);}catch{}
           requests.push({name,action:parsed.action,key:parsed.key,status:response.statusCode});
@@ -70,7 +74,7 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
     const relative=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname).slice(1);
     const file=path.resolve(ROOT,relative);
     if(!(relative==='index.html'||relative.startsWith('assets/'))||!file.startsWith(ROOT+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}
-    const type=file.endsWith('.js')?'application/javascript':file.endsWith('.svg')?'image/svg+xml':file.endsWith('.css')?'text/css':file.endsWith('.jpg')?'image/jpeg':file.endsWith('.webp')?'image/webp':file.endsWith('.woff2')?'font/woff2':'text/html';
+    const type=file.endsWith('.js')?'application/javascript':file.endsWith('.svg')?'image/svg+xml':file.endsWith('.css')?'text/css':file.endsWith('.jpg')?'image/jpeg':file.endsWith('.png')?'image/png':file.endsWith('.webp')?'image/webp':file.endsWith('.woff2')?'font/woff2':'text/html';
     const headers={'Content-Type':type};
     if(file.endsWith('.html')){
       const match=fs.readFileSync(path.join(ROOT,'netlify.toml'),'utf8').match(/Content-Security-Policy = "([^"]+)"/);
@@ -88,7 +92,7 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
     return 'np_session='+auth.signToken(auth.makeSessionPayload(account));
   }
   async function call(name,body,session) {
-    const response=await ({auth,db,'mj-panel':panel}[name]).module.exports.handler({httpMethod:'POST',headers:{'content-type':'application/json',origin,'x-forwarded-for':'192.0.2.5',...(session?{cookie:session}:{})},body:JSON.stringify(body)});
+    const response=await handlerFor(name).module.exports.handler({httpMethod:'POST',headers:{'content-type':'application/json',origin,'x-forwarded-for':'192.0.2.5',...(session?{cookie:session}:{})},body:JSON.stringify(body)});
     return {status:response.statusCode,data:JSON.parse(response.body||'{}'),headers:response.headers};
   }
   return {ROOT,database,origin,auth,db,panel,sql,env,seed,read,cookie,call,errors,requests,accounts:clone(accounts),players:clone(players),close:async()=>{await new Promise(resolve=>server.close(resolve));await database.close();}};

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Nuages Polaires">
+<title>Nuages Polaires</title>
+<g transform="translate(128 128)">
+  <g transform="rotate(0)">
+    <path fill="#7EB8D4" d="M19.65 -92.43 A94.5 94.5 0 0 1 92.43 -19.65 L85.59 -18.19 A87.5 87.5 0 0 0 18.19 -85.59Z"/>
+    <path fill="#E7F7FF" transform="rotate(45)" d="M0-112 8-97 0-86-8-97Z"/>
+  </g>
+  <g transform="rotate(90)">
+    <path fill="#7EB8D4" d="M19.65 -92.43 A94.5 94.5 0 0 1 92.43 -19.65 L85.59 -18.19 A87.5 87.5 0 0 0 18.19 -85.59Z"/>
+    <path fill="#E7F7FF" transform="rotate(45)" d="M0-112 8-97 0-86-8-97Z"/>
+  </g>
+  <g transform="rotate(180)">
+    <path fill="#7EB8D4" d="M19.65 -92.43 A94.5 94.5 0 0 1 92.43 -19.65 L85.59 -18.19 A87.5 87.5 0 0 0 18.19 -85.59Z"/>
+    <path fill="#E7F7FF" transform="rotate(45)" d="M0-112 8-97 0-86-8-97Z"/>
+  </g>
+  <g transform="rotate(270)">
+    <path fill="#7EB8D4" d="M19.65 -92.43 A94.5 94.5 0 0 1 92.43 -19.65 L85.59 -18.19 A87.5 87.5 0 0 0 18.19 -85.59Z"/>
+    <path fill="#E7F7FF" transform="rotate(45)" d="M0-112 8-97 0-86-8-97Z"/>
+  </g>
+  <g transform="rotate(0)">
+    <path fill="#7EB8D4" d="M0-124 19-45 0-28-19-45Z M54-54 44-26 17-17 26-44Z"/>
+    <path fill="#E7F7FF" d="M0-124V-28L-19-45Z M54-54 17-17 26-44Z"/>
+  </g>
+  <g transform="rotate(90)">
+    <path fill="#7EB8D4" d="M0-124 19-45 0-28-19-45Z M54-54 44-26 17-17 26-44Z"/>
+    <path fill="#E7F7FF" d="M0-124V-28L-19-45Z M54-54 17-17 26-44Z"/>
+  </g>
+  <g transform="rotate(180)">
+    <path fill="#7EB8D4" d="M0-124 19-45 0-28-19-45Z M54-54 44-26 17-17 26-44Z"/>
+    <path fill="#E7F7FF" d="M0-124V-28L-19-45Z M54-54 17-17 26-44Z"/>
+  </g>
+  <g transform="rotate(270)">
+    <path fill="#7EB8D4" d="M0-124 19-45 0-28-19-45Z M54-54 44-26 17-17 26-44Z"/>
+    <path fill="#E7F7FF" d="M0-124V-28L-19-45Z M54-54 17-17 26-44Z"/>
+  </g>
+  <path fill="#E7F7FF" d="M0-18 18 0 0 18-18 0Z"/>
+</g>
+</svg>

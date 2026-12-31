@@ -1106,6 +1106,12 @@
     p.refresh = button('Actualiser', () => refresh(p));
     p.dossiers = button('Dossiers des personnages', () => openDossier(p), 'mj-button mj-primary mj-open-dossiers');
     heading.append(create('h1', 'Panel MJ'), p.refresh, button('Mémoire des personnages', () => memoryDialog(p), 'mj-button mj-open-memory'), p.dossiers);
+    if (roleKey(CU) === 'admin') {
+      const studio = link('HoriBot · Annonces', './assets/horibot/index.html');
+      studio.title = 'Ouvrir le studio d’annonces Discord dans un nouvel onglet';
+      studio.className = 'mj-button mj-horibot';
+      heading.append(studio);
+    }
     p.config = create('div', null, 'mj-config');
     p.trial = create('div', null, 'mj-trial');
     p.trial.append(create('strong', 'Scène d’essai'), create('span', 'Simulation locale, sans publication sur Discord.'), button('Quitter l’essai', () => endSample(p), 'mj-link'));

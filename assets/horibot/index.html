@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#0b1626">
+  <title>HoriBot · Nuages Polaires</title>
+  <link rel="icon" href="rose.svg">
+  <link rel="stylesheet" href="studio.css">
+  <script defer src="modeles.js"></script>
+  <script defer src="format.js"></script>
+  <script defer src="pictos.js"></script>
+  <script defer src="envoi.js"></script>
+  <script defer src="studio.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="brand"><img src="rose.svg" alt="" width="42" height="42">HoriBot<span>Nuages Polaires</span></div>
+      <div class="tools" id="tools" hidden>
+        <span class="save" id="saveState"></span>
+        <button id="drafts"><i data-icon="folder"></i>Brouillons</button>
+        <button id="connect" class="discord"><i data-icon="discord"></i><span id="connectText">Discord</span></button>
+      </div>
+    </div>
+  </header>
+  <section class="wrap loading" id="gate" role="status">Ouverture du studio…</section>
+  <main hidden>
+    <div class="sky"><div class="wrap hero">
+      <h1>Studio d’annonces</h1>
+      <p>Compose et prévisualise tes messages pour Discord.</p>
+    </div></div>
+    <div class="tabline">
+      <nav class="wrap templates" aria-label="Modèles d’annonce" id="templates"></nav>
+    </div>
+    <div class="wrap split">
+      <section class="editor" aria-labelledby="editorHeading">
+        <div class="head"><h2 id="editorHeading"><i data-icon="pen"></i>Rédaction</h2>
+          <span class="tag" id="kind"></span>
+          <button id="jump" class="plain"><i data-icon="eye"></i>Aperçu</button>
+          <button class="plain" id="reset" aria-label="Réinitialiser" title="Rétablir le modèle"><i data-icon="reset"></i><span>Réinitialiser</span></button>
+        </div>
+        <div class="group">
+          <label for="title">Titre <span id="ntitle" class="counter"></span></label>
+          <input type="text" id="title" maxlength="256" placeholder="Donne un titre à ton annonce">
+        </div>
+        <div class="group">
+          <label for="description">Description <span id="ndescription" class="counter"></span></label>
+          <div class="box">
+            <div class="format" aria-label="Mise en forme" role="group">
+              <button title="Gras (Ctrl + B)" aria-label="Gras" data-format="**"><i data-icon="bold"></i></button>
+              <button title="Italique (Ctrl + I)" aria-label="Italique" data-format="*"><i data-icon="italic"></i></button>
+              <button title="Souligné (Ctrl + U)" aria-label="Souligné" data-format="__"><i data-icon="underline"></i></button>
+              <button title="Barré" aria-label="Barré" data-format="~~"><i data-icon="strike"></i></button>
+              <span class="divider"></span>
+              <button title="Citation" aria-label="Citation" data-format="quote"><i data-icon="quote"></i></button>
+              <button title="Insérer un lien" aria-label="Insérer un lien" data-format="link"><i data-icon="link"></i></button>
+              <button title="Code" aria-label="Code" data-format="code"><i data-icon="code"></i></button>
+            </div>
+            <textarea id="description" rows="6" maxlength="4096" placeholder="Écris ton message…"></textarea>
+          </div>
+        </div>
+        <div class="group colors"><span class="label" id="colorLabel">Couleur</span>
+          <div class="swatches" id="swatches" role="group" aria-labelledby="colorLabel"></div>
+          <label class="picker" title="Couleur personnalisée"><i data-icon="palette"></i><input id="color" type="color" aria-label="Couleur personnalisée"><span id="colorText"></span></label>
+        </div>
+        <div class="group">
+          <div class="label">Illustration <button class="plain" id="urlButton"><i data-icon="link"></i>Lien d’image</button></div>
+          <div class="arts" id="arts">
+            <button id="upload" title="Importer une image"><i data-icon="plus"></i><span>Importer</span></button>
+            <button id="none" data-art="none" title="Sans image"><i data-icon="none"></i><span>Aucune</span></button>
+          </div>
+          <input hidden type="file" id="file" accept="image/jpeg,image/png,image/webp">
+          <div id="imageInfo" class="hint" hidden></div>
+        </div>
+        <div class="group">
+          <label for="footer">Pied de page <span id="nfooter" class="counter"></span></label>
+          <input type="text" id="footer" maxlength="2048" placeholder="Signature facultative">
+        </div>
+      </section>
+
+      <aside class="preview" aria-labelledby="previewHeading">
+        <div class="head"><h2 id="previewHeading"><i data-icon="eye"></i>Aperçu Discord</h2>
+          <div class="modes">
+            <button title="Ordinateur" aria-label="Aperçu ordinateur" id="desktop" aria-pressed="true"><i data-icon="monitor"></i></button>
+            <button title="Mobile" aria-label="Aperçu mobile" id="mobile" aria-pressed="false"><i data-icon="phone"></i></button>
+          </div>
+        </div>
+        <div id="stage">
+          <div class="screen">
+            <div class="channel"><i data-icon="hash"></i><span id="channelName">annonces</span><small id="status">Simulation</small></div>
+            <div class="message">
+              <img src="np.png" alt="" width="38" height="38" class="avatar">
+              <div class="post">
+                <div class="sender"><b id="botName">NP</b> <span>APP</span> <time id="time"></time></div>
+                <div id="mentionView" hidden></div>
+                <article>
+                  <h3 id="viewTitle"></h3>
+                  <div id="viewDescription"></div>
+                  <img id="viewImage" alt="Illustration de l’annonce" hidden>
+                  <div id="remote" hidden></div>
+                  <div id="viewFooter"></div>
+                </article>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p id="validation" role="status" hidden></p>
+        <div class="actions">
+          <button id="copy"><i data-icon="copy"></i>Copier le texte</button>
+          <button id="export" title="Exporter le brouillon" aria-label="Exporter le brouillon"><i data-icon="download"></i></button>
+          <button class="primary" id="review"><i data-icon="send"></i><span>Préparer l’envoi</span></button>
+        </div>
+        <p class="hint" id="privacy"><i data-icon="bell"></i><span>Aucune mention par défaut. Tu valides avant l’envoi.</span></p>
+        <a id="sent" hidden target="_blank" rel="noopener noreferrer">Voir le message publié sur Discord ↗</a>
+      </aside>
+    </div>
+    <div class="wrap bottom"><span id="mode"></span><button id="back" class="plain"><i data-icon="pen"></i>Rédiger</button></div>
+  </main>
+
+  <dialog id="dialog" aria-labelledby="dialogTitle">
+    <div class="head"><h2 id="dialogTitle"></h2><button class="plain" aria-label="Fermer" id="close"><i data-icon="close"></i></button></div>
+    <div id="content"></div>
+    <p id="problem" role="alert" hidden></p>
+    <div id="buttons"></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <input hidden type="file" id="loadFile" accept="application/json,.json">
+</body>
+</html>

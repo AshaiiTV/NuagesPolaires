@@ -1,0 +1,30 @@
+'use strict';
+
+const { companion } = require('./db');
+const { run, StudioError, MAX_REQUEST } = require('./_shared/horibot');
+
+exports.handler = async event => {
+  const headers = { ...companion.getCorsHeaders(event), 'Cache-Control': 'no-store' };
+  const reply = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
+  const deny = (status, error) => reply(status, { ok: false, error });
+  if (event.httpMethod !== 'POST') return deny(405, 'Méthode non autorisée.');
+  if (!URL.canParse(process.env.NP_SITE_URL || '') || !companion.isTrustedOrigin(event)) {
+    return deny(403, 'Origine non autorisée.');
+  }
+  const type = event.headers?.['content-type'] || event.headers?.['Content-Type'] || '';
+  if (type.split(';')[0].trim().toLowerCase() !== 'application/json') return deny(415, 'Format JSON requis.');
+  if (typeof event.body !== 'string' || event.isBase64Encoded) return deny(400, 'Requête invalide.');
+  if (Buffer.byteLength(event.body) > MAX_REQUEST) return deny(413, 'Annonce trop volumineuse.');
+  try {
+    const caller = await companion.resolveCaller(event);
+    if (!caller) return deny(401, 'Connecte-toi au Compagnon.');
+    if (caller.role !== 'admin') return deny(403, 'Publication réservée aux administrateurs du Compagnon.');
+    let body;
+    try { body = JSON.parse(event.body); } catch { return deny(400, 'Requête invalide.'); }
+    if (body?.action === 'access') return reply(200, { ok: true });
+    return reply(200, await run(body));
+  } catch (error) {
+    if (error instanceof StudioError) return deny(error.status, error.message);
+    return deny(503, 'Studio temporairement indisponible.');
+  }
+};
