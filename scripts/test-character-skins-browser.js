@@ -43,6 +43,8 @@ async function inspect(app, engine, width, height) {
     const activate = el => mobile ? el.tap() : el.click();
     const card = find('#np-sheet-equipment');
     const figure = card.locator('img.np-inv-figure');
+    const doll = card.locator('.np-inv-doll');
+    const outfit = card.locator('svg.np-inv-outfit');
     const detail = find('#np-inv-detail');
     const portraits = new Map();
 
@@ -105,6 +107,34 @@ async function inspect(app, engine, width, height) {
       if (!waitForTimer) await page.evaluate(() => window.dispatchEvent(new Event('online')));
     }
 
+    // Attendre la projection de la fiche en cours sans simuler le moteur de rendu.
+    async function worn(expected, capture) {
+      await outfit.waitFor({state:'attached'});
+      await page.waitForFunction(target => {
+        const layers = document.querySelectorAll('#np-sheet-equipment svg.np-inv-outfit g[data-worn]');
+        return layers.length === Object.keys(target).length && [...layers].every(({dataset:d}) =>
+          d.tone && target[d.worn]?.[0] === d.kind && (!target[d.worn][1] || d.tone === target[d.worn][1]));
+      }, expected, { timeout:20000 }).catch(async error => {
+        const layers = await outfit.locator('g[data-worn]').evaluateAll(nodes =>
+          nodes.map(n => [n.dataset.worn,n.dataset.kind,n.dataset.tone]));
+        throw new Error(device+' • tenue attendue '+JSON.stringify(expected)+' • obtenue '+JSON.stringify(layers), {cause:error});
+      });
+      assert.deepEqual(await outfit.locator('g[data-worn]').evaluateAll(nodes =>
+        nodes.map(n => n.dataset.worn).sort()), Object.keys(expected).sort(), 'Un calque par pièce active');
+      if (!capture) return;
+      await card.evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}));
+      await page.screenshot({path:path.join(output,device+'-'+capture+'.png'),animations:'disabled'});
+    }
+
+    // Le retrait du seul calque doit changer le rendu, même si les repères et textes restent présents.
+    async function painted(slot) {
+      const pixels = await doll.screenshot({animations:'disabled'});
+      const hidden = await doll.screenshot({
+        animations:'disabled', style:'g[data-worn="'+slot+'"] { display:none !important }'
+      });
+      assert.ok(!pixels.equals(hidden), device+' • pièce invisible sur le mannequin • '+slot);
+    }
+
     await page.context().addCookies([{
       name:'np_session', value:(await app.cookie('alice')).slice('np_session='.length), url:app.origin, httpOnly:true
     }]);
@@ -112,10 +142,17 @@ async function inspect(app, engine, width, height) {
     await find('#db-loader').waitFor({state:'detached'});
     await inventory();
     await check('lame-f');
+    const initial = {helmet:['plate','frost'], legs:['leather','leather'], weapon:['sword','steel']};
+    const full = {...initial, chest:['plate','steel']};
+    await worn(initial);
     assert.match(await find('#np-inv-armor').innerText(),/10\s*%/);
     await update({equipment:armor}, !mobile);
-    await check('bastion-f');
+    await worn(full,'armure-complete');
+    await check('lame-f',false);
     assert.match(await find('#np-inv-armor').innerText(),/20\s*%/);
+    await painted('chest');
+    await painted('weapon');
+    await painted('legs');
     for (const slot of ['helmet','chest','weapon','legs']) {
       const pin = card.locator('[data-inv-point="'+slot+'"]');
       const name = await card.locator('[data-inv-slot="'+slot+'"] .np-inv-value').innerText();
@@ -127,12 +164,62 @@ async function inspect(app, engine, width, height) {
       await activate(detail.locator('[data-inv-close]'));
       await detail.waitFor({state:'hidden'});
     }
-    await update({equipment:{...armor,chest:null}});
+    // Même Serment, une seule pièce modifiée à chaque étape.
+    let equipment = {...armor};
+    async function equip(slot, value) {
+      equipment = {...equipment, [slot]:value};
+      await update({equipment});
+    }
+    // Changer seulement la couleur doit invalider le dessin, y compris si le libellé est inchangé.
+    const frost = await doll.screenshot({animations:'disabled'});
+    const helmetIcon=card.locator('[data-inv-slot="helmet"] .np-inv-art');
+    const beforeIcon=await helmetIcon.screenshot({animations:'disabled'});
+    await equip('helmet',{name:armor.helmet,color:'gold'});
+    await worn({...full,helmet:['plate','gold']},'heaume-or');
+    assert.ok(!frost.equals(await doll.screenshot({animations:'disabled'})), 'La teinte doit changer le rendu');
+    assert.ok(!beforeIcon.equals(await helmetIcon.screenshot({animations:'disabled'})), 'La teinte de l’icône doit suivre celle du mannequin');
+    await equip('helmet','Capuche de soie rouge');
+    const hood = {...full,helmet:['cloth','crimson']};
+    await worn(hood,'capuche-rouge');
+    await painted('helmet');
+    await update({arme:'Arc du serment'});
+    const bow = {...hood,weapon:['bow','leather']};
+    await worn(bow,'arc');
+    assert.match(await card.locator('[data-inv-slot="weapon"]').innerText(), /Arc du serment/);
+    await equip('weapon',{name:'Hache de givre',durability:2});
+    await worn({...hood,weapon:['axe']},'hache');
+    assert.match(await card.locator('[data-inv-slot="weapon"]').innerText(), /Hache de givre/);
+    await activate(card.locator('[data-inv-slot="weapon"]'));
+    await detail.waitFor();
+    assert.equal(await find('#np-inv-name').innerText(),'Hache de givre');
+    await equip('weapon',null);
+    await worn({helmet:hood.helmet,chest:hood.chest,legs:hood.legs});
+    assert.equal(await find('#np-inv-name').innerText(),'Sans arme','La fiche de détail est actualisée pendant sa lecture');
+    await activate(detail.locator('[data-inv-close]'));
+    await detail.waitFor({state:'hidden'});
+    await equip('legs',{name:armor.legs,durability:0});
+    await worn({helmet:hood.helmet,chest:hood.chest},'bottes-brisees');
+    assert.match(await find('#np-inv-armor').innerText(),/15\s*%/);
+    assert.match(await card.locator('[data-inv-slot="legs"]').innerText(),/Hors d’usage/);
+    await equip('chest',null);
+    await worn({helmet:hood.helmet});
+    await equip('helmet',null);
+    await worn({},'sans-equipement');
+    assert.match(await find('#np-inv-armor').innerText(),/aucune protection/i);
+    await update({inventory:[{id:'arc',name:'Arc du serment',qty:1,category:'Équipement'}]});
+    await find('#p-inv-c').getByText('Arc du serment',{exact:true}).waitFor();
+    await worn({});
     await check('lame-f',false);
+    // L’absence de clé weapon autorise le repli sur la fiche puis sur l’arme du Serment.
+    await update({equipment:{...armor,chest:null}});
+    await worn({...initial,weapon:bow.weapon});
+    await update({arme:''});
+    await worn(initial);
     await update({sexe:'masculin'});
     await check('lame-m');
     await update({classe:'Arcaniste'});
     await check('astre-m');
+    await worn({...initial,weapon:['orb']});
     if (!mobile) {
       for (const [family,[classe]] of Object.entries(families)) {
         for (const [variant,sexe] of Object.entries(variants)) {
@@ -154,13 +241,14 @@ async function inspect(app, engine, width, height) {
     await page.evaluate(() => switchTab('fiche',null));
     await inventory();
     await check('piste-n');
+    await worn({weapon:['bow']});
     assert.doesNotMatch(await find('#np-sheet-inventory').innerText(), /Solstice|Heaume de givre|Plastron du guet|Bottes des crêtes/);
     assert.deepEqual(await page.evaluate(() => gp().map(p=>p.id)), ['p_bob']);
     assert.deepEqual(await app.read('players'), saved);
     assert.deepEqual(errors, []);
     await page.goto('about:blank');
     await page.context().close();
-    console.log(device + ' OK • silhouettes, fiche sans sexe, changements de session, repères et actualisation');
+    console.log(device + ' OK • silhouettes, armures et armes dynamiques, teintes, casse, retrait, sac, sessions et repères');
   } finally { await browser.close(); }
 }
 

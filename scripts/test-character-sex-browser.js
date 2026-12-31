@@ -71,7 +71,7 @@ async function run(engine, width, height, mobile) {
     if(!sex) assert.ok(!Object.hasOwn(player,'sexe'));
     return player;
   }
-  async function edit(page,player,expected,next){
+  async function edit(page,player,expected,next,weapon){
     const card=page.locator('#pr-'+player.id);
     const manage=card.locator('.player-manage');
     if(await manage.getAttribute('aria-expanded')!=='true') await click(manage);
@@ -80,6 +80,7 @@ async function run(engine, width, height, mobile) {
     const field=modal.locator('#es-sexe');
     assert.equal(await field.inputValue(),expected,'Fiche de '+player.name);
     if(next!==undefined) await field.selectOption(next);
+    if(weapon!==undefined) await modal.locator('#es-weapon').fill(weapon);
     if(next==='masculin') await checkField(page,'#es-sexe','edition');
     await click(modal.locator('[onclick="saveStats()"]'));
     await modal.waitFor({state:'hidden'});
@@ -103,6 +104,12 @@ async function run(engine, width, height, mobile) {
     await admin.locator('#joueurs.active').waitFor();
     assert.equal((await edit(admin,newPlayer,'masculin','neutre')).sexe,'neutre');
     assert.ok(!Object.hasOwn(await edit(admin,newPlayer,'neutre',''),'sexe'));
+    assert.equal((await edit(admin,newPlayer,'',undefined,'Hache de givre')).equipment.weapon,'Hache de givre');
+    await admin.reload();
+    await admin.locator('#joueurs.active').waitFor();
+    assert.equal((await edit(admin,newPlayer,'')).equipment.weapon,'Hache de givre');
+    assert.equal((await edit(admin,newPlayer,'',undefined,'Sans arme')).equipment.weapon,null);
+    assert.ok(!Object.hasOwn((await edit(admin,newPlayer,'',undefined,'')).equipment,'weapon'));
     const preserved=await edit(admin,alice,'');
     assert.equal(preserved.sexe,'Mode ancien');
     assert.deepEqual(preserved.equipment.helmet,legacyArmor);
@@ -120,7 +127,7 @@ async function run(engine, width, height, mobile) {
     await admin.context().close();
 
     const user=await visit('alice','fiche');
-    assert.equal(await user.locator('#np-sexe,#es-sexe').count(),0);
+    assert.equal(await user.locator('#np-sexe,#es-sexe,#es-weapon').count(),0);
     assert.equal(await user.evaluate(()=>gpid('p_alice').sexe),'masculin');
     await user.context().close();
     const snapshot=await app.read('players');
@@ -130,6 +137,10 @@ async function run(engine, width, height, mobile) {
       data.data.value.find(p=>p.id==='p_alice').sexe='feminin';
       const response=await app.call('db',{action:'set',key:'players',value:data.data.value,expectedVersion:data.data.version},cookie);
       assert.equal(response.status,403);
+      const fresh=await app.call('db',{action:'get',key:'players'},cookie);
+      fresh.data.value.find(p=>p.id==='p_alice').equipment.weapon='Arc de feu';
+      const weaponChange=await app.call('db',{action:'set',key:'players',value:fresh.data.value,expectedVersion:fresh.data.version},cookie);
+      assert.equal(weaponChange.status,403);
     }
     assert.deepEqual(await app.read('players'),snapshot);
     assert.deepEqual(errors,[]);

@@ -42,6 +42,13 @@
     }
     return { level: level, fraction: xp / threshold };
   }
+  // Une arme absente suit le Serment. Une clé présente avec null signifie désarmé.
+  function normalizeEquipment(value) {
+    const eq = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+    const slots = {helmet:eq.helmet || null, chest:eq.chest || null, legs:eq.legs || null};
+    if (Object.prototype.hasOwnProperty.call(eq, "weapon")) slots.weapon = eq.weapon || null;
+    return slots;
+  }
   function normalizePlayer(player, definition) {
     var out = Object.assign({}, player && typeof player === "object" && !Array.isArray(player) ? player : {});
     var oldLevel = levelNumber(out.level);
@@ -78,5 +85,5 @@
     delete out.sXpMax;
     return out;
   }
-  return { VERSION: VERSION, xpRequired: xpRequired, effectiveDefinition: effectiveDefinition, normalizePlayer: normalizePlayer };
+  return { VERSION: VERSION, normalizeEquipment: normalizeEquipment, xpRequired: xpRequired, effectiveDefinition: effectiveDefinition, normalizePlayer: normalizePlayer };
 });

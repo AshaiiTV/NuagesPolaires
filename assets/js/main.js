@@ -294,10 +294,9 @@ function _normalizePlayerRecord(player, idx){
   out.emMax = Math.max(0, Math.floor(_safeFiniteNumber(out.emMax, _safeFiniteNumber(out.emCur, 20))));
   out.emCur = Math.max(0, Math.floor(_safeFiniteNumber(out.emCur, out.emMax)));
   out.avatar = _normalizeImageDataUrl(out.avatar);
-  out.arme = String(out.arme || '').trim();
+  if(!out.arme || typeof out.arme!=="object" || Array.isArray(out.arme)) out.arme = String(out.arme || '').trim();
   out.branch = String(out.branch || 'Aucune').trim();
-  var eq = _ensurePlainObject(out.equipment);
-  out.equipment = { helmet:eq.helmet || null, chest:eq.chest || null, legs:eq.legs || null };
+  out.equipment = NPProgression.normalizeEquipment(out.equipment);
   out.inventory = _ensureArray(out.inventory).slice(0, 500);
   out.history = _ensureArray(out.history).slice(-200);
   out.statuts = _ensureArray(out.statuts).slice(0, 64);
@@ -3130,10 +3129,12 @@ function _buildStaffModals(){
     +'<div class="frow"><label class="flbl">Niveau</label><input type="number" id="es-niv" min="1"></div>'
     +'<div class="frow"><label class="flbl">XP</label><input type="number" id="es-xp" min="0"></div>'
   +'</div>'
-  +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px;">'
+  +'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px;">'
     +'<div class="frow"><label class="flbl">Casque</label><input type="text" id="es-hel" placeholder="—"></div>'
     +'<div class="frow"><label class="flbl">Torse</label><input type="text" id="es-che" placeholder="—"></div>'
     +'<div class="frow"><label class="flbl">Jambes</label><input type="text" id="es-leg" placeholder="—"></div>'
+    +'<div class="frow"><label class="flbl" for="es-weapon">Arme portée</label><input type="text" id="es-weapon" maxlength="160" placeholder="Par défaut" aria-describedby="es-weapon-help"></div>'
+    +'<small id="es-weapon-help" style="grid-column:1/-1">Laissez le champ vide pour reprendre l’arme de la fiche. Écrivez « Sans arme » pour désarmer le personnage.</small>'
   +'</div>'
   +'<div class="frow"><label class="flbl">Branche</label><div id="es-bropts" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;"></div></div>'
   +'<div class="factions">'
@@ -6503,12 +6504,13 @@ function branchMatchesLabel(branch,label){
   return !!(nr&&nb&&(nr===nb||nr.indexOf(nb)>-1||nb.indexOf(nr)>-1));
 }
 function getPlayerSermentBundle(p){
+  const legacyWeapon=typeof p?.arme==="string"?p.arme:p?.arme?.name||p?.arme?.nom||p?.arme?.id||"";
   var fallback={
     nom:(p&&p.classe)||"",
     def:null,
     branches:[],
     branch:null,
-    weapon:(p&&p.arme)||"",
+    weapon:legacyWeapon,
     icon:(p&&WEAPON_ICONS[p.classe])||"✦",
     cat:(p&&SERM_CATS[p.classe])||"melee"
   };
@@ -6531,7 +6533,7 @@ function getPlayerSermentBundle(p){
     def:s,
     branches:branches,
     branch:chosen,
-    weapon:s.arme||p.arme||"",
+    weapon:s.arme||legacyWeapon,
     icon:(s&&s.icon)||WEAPON_ICONS[p.classe]||"✦",
     cat:(s&&s.cat)||SERM_CATS[p.classe]||"melee",
     sermLevel:getSermLevelLabel(p.classe,s)
@@ -8969,6 +8971,10 @@ function oES(pid){
     field.value=typeof piece==="string"?piece:piece?.name||piece?.nom||piece?.id||"";
     field.dataset.initial=field.value;
   }
+  const weaponField=ge("es-weapon");
+  weaponField.value=!Object.hasOwn(eq,"weapon")?"":typeof eq.weapon==="string"?eq.weapon:eq.weapon?.name||eq.weapon?.nom||eq.weapon?.id||"Sans arme";
+  weaponField.dataset.initial=weaponField.value;
+  weaponField.placeholder=NPCombatEffects.activeName(p.arme || s?.arme)||"Par défaut";
   var sd=SD[p.classe];var opts=ge("es-bropts");
   if(sd&&sd.bA&&sd.bB){
     var ch=[{v:"Aucune",l:"Aucune"},{v:sd.bA.nom,l:"A — "+sd.bA.style},{v:sd.bB.nom,l:"B — "+sd.bB.style}];
@@ -9017,6 +9023,12 @@ async function saveStats(){
   for(const [slot,id] of [["helmet","es-hel"],["chest","es-che"],["legs","es-leg"]]){
     const field=ge(id);
     if(field.value!==field.dataset?.initial) p.equipment[slot]=field.value.trim()||null;
+  }
+  const weaponField=ge("es-weapon");
+  if(weaponField?.dataset && weaponField.value!==weaponField.dataset.initial){
+    const value=weaponField.value.trim();
+    if(!value) delete p.equipment.weapon;
+    else p.equipment.weapon=/^sans arme$/i.test(value)?null:value;
   }
   p.history=p.history||[];p.history.push({ts:Date.now(),type:"stat",text:"Stats mises à jour — Niveau "+p.level+" (PV:"+p.pvMax+" EP:"+p.epMax+" EM:"+p.emMax+")",by:CU.name});
   if(!await saveProgressionPlayer(p)) return false;

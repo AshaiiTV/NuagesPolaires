@@ -12,6 +12,8 @@
     "./assets/js/combat-range.js",
     "./assets/js/combat-effects.js",
     "./assets/js/character-skins.js",
+    "./assets/js/mannequin-weapons.js",
+    "./assets/js/mannequin.js",
     "./assets/js/combat-status.js",
     "./assets/js/combat-turn.js",
     "./assets/js/main.js",

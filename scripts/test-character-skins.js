@@ -60,17 +60,81 @@ test('Les libellés historiques gardent leur famille malgré accents, casse et a
   assert.equal(skins.pick({classe:'Sauvageonne'}).family,'bastion');
 });
 
-test('La protection complète portée change la famille sans changer la variante et le retrait est réversible', () => {
+test('Chaque pièce est indépendante. L’armure complète conserve le Serment et la variante', () => {
   const player = {classe:'Arcaniste',sexe:'feminin',equipment:{...armor},inventory:Object.values(armor)};
-  assert.equal(skins.pick(player).key,'bastion-f');
+  const full = skins.outfit(player);
+  assert.equal(full.skin.key,'astre-f');
+  assert.deepEqual(full.helmet,{name:'Heaume de givre',kind:'plate',tone:'frost'});
+  assert.deepEqual(full.chest,{name:'Plastron',kind:'plate',tone:'steel'});
+  assert.deepEqual(full.legs,{name:'Bottes',kind:'leather',tone:'leather'});
+  assert.equal(full.weapon,null);
   player.equipment.legs=null;
-  assert.equal(skins.pick(player).key,'astre-f');
+  assert.deepEqual(skins.outfit(player),{...full,legs:null});
   player.equipment.legs={name:'Bottes',durability:0};
-  assert.equal(skins.pick(player).key,'astre-f');
+  assert.deepEqual(skins.outfit(player),{...full,legs:null});
   player.equipment.legs=armor.helmet;
-  assert.equal(skins.pick(player).key,'astre-f');
+  assert.deepEqual(skins.outfit(player),{...full,legs:null});
   player.equipment.legs={nom:'Bottes',durability:1};
-  assert.equal(skins.pick(player).key,'bastion-f');
+  assert.deepEqual(skins.outfit(player),full);
+  player.equipment.helmet='Capuche de soie rouge';
+  assert.deepEqual(skins.outfit(player),{...full,helmet:{name:player.equipment.helmet,kind:'cloth',tone:'crimson'}});
+});
+
+test('Les métadonnées et noms importés donnent des formes et teintes prédéfinies', () => {
+  const {helmet,chest,legs,weapon} = skins.outfit({equipment:{
+    helmet:{nom:'Heaume d’or',matière:'cuir',couleur:'verte'},
+    chest:{id:'plastron-01',material:'lin',color:'noir'},
+    legs:{name:'Bottes',kind:'plate',tone:'ivory'},
+    weapon:{name:'Charme',kind:'staff',tone:'arcane'}
+  }});
+  assert.deepEqual(helmet,{name:'Heaume d’or',kind:'leather',tone:'pine'});
+  assert.deepEqual(chest,{name:'plastron-01',kind:'cloth',tone:'shadow'});
+  assert.deepEqual(legs,{name:'Bottes',kind:'plate',tone:'ivory'});
+  assert.deepEqual(weapon,{name:'Charme',kind:'staff',tone:'arcane'});
+  for (const [name,kind,tone] of [
+    ['Heaume d’or','plate','gold'], ['Cuirasse en cuir vert','leather','pine'],
+    ['Jambières de bronze','plate','bronze'], ['Robe des arcanes','cloth','arcane'],
+    ['Bottes de fer','plate','steel'], ['Tunique des neiges','cloth','ivory']
+  ]) {
+    assert.deepEqual(skins.outfit({equipment:{chest:name}}).chest,{name,kind,tone});
+  }
+  const odd = {name:'Inconnu',kind:'</svg>',tone:'url(#abc)'};
+  const fallback = skins.outfit({equipment:{helmet:odd,weapon:odd}});
+  assert.deepEqual(fallback.helmet,{name:'Inconnu',kind:'plate',tone:'steel'});
+  assert.deepEqual(fallback.weapon,{name:'Inconnu',kind:'focus',tone:'arcane'});
+});
+
+test('Les treize armes de Serment ont une forme distincte, y compris en repli', () => {
+  const kinds = {
+    'Duelliste':'sword','Bretteur':'rapier',"Lame d'Honneur":'lightblade','Claymore':'claymore',
+    'Sauvageon':'axe','Croisé':'shield','Rôdeur':'dagger','Traqueur':'spear','Flécheur':'bow',
+    'Elementaliste':'gauntlet','Evocateur':'staff','Conjurateur':'chain','Arcaniste':'orb'
+  };
+  for (const [classe,def] of Object.entries(native)) {
+    const result = skins.outfit({classe},def.arme);
+    assert.equal(result.weapon.kind,kinds[classe],classe);
+    assert.equal(result.weapon.name,def.arme);
+    assert.deepEqual(skins.outfit({classe,arme:def.arme}),result);
+  }
+  assert.equal(skins.outfit({arme:'Marteau du nord'}).weapon.kind,'hammer');
+  assert.equal(skins.outfit({arme:'Arbalète du nord'}).weapon.kind,'crossbow');
+});
+
+test('La vraie arme portée prime et une arme explicitement retirée ou cassée reste invisible', () => {
+  const p = {arme:'Arc',equipment:{weapon:{nom:'Orbe de feu'}}};
+  assert.deepEqual(skins.outfit(p,'Épée').weapon,{name:'Orbe de feu',kind:'orb',tone:'crimson'});
+  assert.equal(skins.pick(p,'Épée').family,'astre');
+  delete p.equipment.weapon;
+  assert.equal(skins.outfit(p,'Épée').weapon.kind,'bow');
+  p.arme='  ';
+  assert.equal(skins.outfit(p,'Épée').weapon.kind,'sword');
+  for (const item of [null,'','Aucune','Sans arme','—',{name:'Arc',broken:true},{name:'Arc',active:false},
+    {name:'Arc',enabled:false},{name:'Arc',disabled:true},{name:'Arc',equipped:false},{name:'Arc',durability:'0'}]) {
+    const result = skins.outfit({arme:'Arc',equipment:{weapon:item,chest:item}},'Épée');
+    assert.equal(result.weapon,null);
+    assert.equal(result.chest,null);
+    if (item) assert.equal(skins.outfit({arme:item},'Épée').weapon,null);
+  }
 });
 
 test('Une classe personnalisée utilise l’arme liée, puis les pièces actives, sans examiner le sac', () => {
@@ -102,9 +166,11 @@ test('Le navigateur et Node donnent le même résultat sans mémoriser le person
     vm.runInNewContext(fs.readFileSync(require.resolve('../assets/js/'+name),'utf8'),browser);
   }
   const player=Object.freeze({classe:'Duelliste',sexe:'m',equipment:Object.freeze({...armor})});
-  const result=browser.NPCharacterSkins.pick(player);
-  assert.deepEqual({...result},skins.pick(player));
-  result.family='astre';
+  const result=browser.NPCharacterSkins.outfit(player,'Épée');
+  assert.deepEqual(structuredClone(result),skins.outfit(player,'Épée'));
+  result.skin.family='astre';
+  result.helmet.tone='gold';
   assert.equal(browser.NPCharacterSkins.pick({}).key,'lame-n');
-  assert.equal(browser.NPCharacterSkins.pick(player).family,'bastion');
+  assert.equal(browser.NPCharacterSkins.pick(player).family,'lame');
+  assert.equal(browser.NPCharacterSkins.outfit(player).helmet.tone,'frost');
 });

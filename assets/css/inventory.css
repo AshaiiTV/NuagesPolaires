@@ -118,6 +118,14 @@
   max-width:none;max-height:none;object-fit:contain;user-select:none;pointer-events:none;
   filter:drop-shadow(0 3px 8px #01061388);
 }
+#np-sheet-inventory .np-inv-outfit {
+  position:absolute;display:block;inset:0;width:100%;height:100%;
+  overflow:visible;pointer-events:none;user-select:none;
+  filter:drop-shadow(0 1px 1.5px #030921b3);
+}
+#np-sheet-inventory .np-inv-outfit .is-lit {
+  filter:brightness(1.16) drop-shadow(0 0 7px var(--np-gem));
+}
 #np-inv-points,#np-inv-points>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #np-inv-points>svg{pointer-events:none}
 #np-inv-points path{

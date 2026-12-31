@@ -259,7 +259,7 @@ function normalizePlayerRecord(record, idx = 0) {
   out.inventory = Array.isArray(out.inventory) ? out.inventory.slice(0, 500) : [];
   out.history = Array.isArray(out.history) ? out.history.slice(-200) : [];
   out.statuts = Array.isArray(out.statuts) ? out.statuts.slice(0, 64) : [];
-  out.equipment = out.equipment && typeof out.equipment === "object" && !Array.isArray(out.equipment) ? { helmet: out.equipment.helmet || null, chest: out.equipment.chest || null, legs: out.equipment.legs || null } : { helmet: null, chest: null, legs: null };
+  out.equipment = progression.normalizeEquipment(out.equipment);
   return out;
 }
 function normalizeAccounts(list) { return dedupeById(list, "a_", normalizeAccountRecord); }

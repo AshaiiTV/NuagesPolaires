@@ -24,12 +24,17 @@
     return text(piece.name) || text(piece.nom) || text(piece.id);
   }
 
+  function activeName(item) {
+    const name = pieceName(item);
+    return empty.test(keyOf(name)) ? '' : name;
+  }
+
   function armor(equipment) {
     const byName = new Map();
     for (const part of slots) {
-      const name = pieceName(equipment?.[part.slot]);
+      const name = activeName(equipment?.[part.slot]);
+      if (!name) continue;
       const key = keyOf(name);
-      if (!key || empty.test(key)) continue;
       // Une pièce répétée sur une ancienne fiche ne protège qu'une seule fois.
       if ((byName.get(key)?.pct || 0) < part.pct) byName.set(key, {...part, name});
     }
@@ -71,5 +76,5 @@
     return {base, attack, defense, pct, damage:base > 0 ? Math.max(1, Math.round(base * (100 + pct) / 100)) : 0};
   }
 
-  return Object.freeze({armor, profile, hit});
+  return Object.freeze({activeName, armor, profile, hit});
 });
