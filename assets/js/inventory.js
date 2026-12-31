@@ -2,8 +2,8 @@
 window.NPInventory = (() => {
   'use strict';
   const slots = [
-    {key:'helmet', label:'Casque', x:52, y:11},
-    {key:'chest', label:'Plastron', x:52, y:28},
+    {key:'helmet', label:'Casque', x:60, y:11},
+    {key:'chest', label:'Plastron', x:60, y:31},
     {key:'weapon', label:'Arme', x:79, y:50},
     {key:'legs', label:'Jambières', x:63, y:79}
   ];
@@ -54,6 +54,22 @@ window.NPInventory = (() => {
     };
   }
 
+  // Le libellé et les repères restent accessibles si une image est indisponible.
+  function showSkin(root,player,weapon) {
+    const skin=NPCharacterSkins.pick({...player,arme:weapon || player.arme});
+    const old=root.querySelector('.np-inv-figure');
+    if(old.dataset.skin===skin.key) return;
+    const figure=old.cloneNode(false);
+    figure.dataset.skin=skin.key;
+    figure.addEventListener('error',()=>{
+      if (figure.isConnected) figure.src='./assets/images/silhouette-polaire.webp';
+    },{once:true});
+    figure.src='./assets/images/silhouettes/'+skin.key+'.webp';
+    old.replaceWith(figure);
+    byId('np-sheet-equipment').dataset.family=skin.family;
+    byId('np-inv-archetype').textContent=skin.label;
+  }
+
   function equipment(model) {
     const nodes = [], paths = [], labels = [];
     // Les zones se rejoignent à mi-distance entre les repères, sans se chevaucher.
@@ -64,7 +80,7 @@ window.NPInventory = (() => {
       const caption = name || (key==='weapon' ? 'Non renseignée' : 'Aucun équipement');
       const empty = name ? '' : ' is-empty';
       const aria = ' aria-label="Voir les détails · '+label+' · '+escAttr(caption)+'"';
-      paths.push('<path data-line="'+key+'" class="'+empty+'" d="M'+x+' '+y+' H'+(x+6)+' L91 '+end+' H101"/>');
+      paths.push('<path data-line="'+key+'" class="'+empty+'" d="M'+x+' '+y+' H'+(x+6)+' L91 '+end+' H170"/>');
       const bottom = index+1<model.length ? (y+model[index+1].y)/2 : 100;
       const offset = (y-top)*100/(bottom-top);
       nodes.push('<button '+reading+' data-inv-point="'+key+'" tabindex="-1"'+aria+
@@ -228,7 +244,11 @@ window.NPInventory = (() => {
     const state=current();
     if (!state) return;
     close(state,false);
-    for (const key of ['p-equip','np-inv-points','np-inv-armor','np-inv-filters','np-inv-total','p-inv-c','p-gems']) byId(key)?.replaceChildren();
+    const figure=byId('np-sheet-inventory').querySelector('.np-inv-figure');
+    figure.removeAttribute('src');
+    delete figure.dataset.skin;
+    delete byId('np-sheet-equipment').dataset.family;
+    for (const key of ['p-equip','np-inv-points','np-inv-archetype','np-inv-armor','np-inv-filters','np-inv-total','p-inv-c','p-gems']) byId(key)?.replaceChildren();
     Object.assign(state,{pid:null,category:null,items:[],history:[],rows:[],equipment:[],categories:[]});
   }
 
@@ -266,6 +286,7 @@ window.NPInventory = (() => {
     const root=byId('np-sheet-inventory');
     const state=current() || bind(root);
     if (state.pid!==player.id || state.session!==_dbSessionGeneration) reset();
+    showSkin(root,player,weapon);
     const counts=new Map();
     const items=(player.inventory||[]).filter(i=>i && Number.isFinite(+i.qty) && +i.qty>0).map(i=>{
       const name=text(i.name)||'Objet sans nom', category=text(i.category)||'Divers';

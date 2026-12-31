@@ -3101,6 +3101,13 @@ function spawnToggleStars(chk){
 // ── MODALES STAFF — injectées au login ───────────────────
 // Ces modales nécessitent des IDs DOM qui n'existent pas en HTML statique.
 // Elles sont construites une seule fois après auth staff confirmée.
+function characterSexField(id){
+  return '<div class="frow"><label class="flbl" for="'+id+'">Sexe du personnage (facultatif)</label>'+
+    '<select id="'+id+'" aria-describedby="'+id+'-hint">'+
+    '<option value="">Non précisé</option><option value="feminin">Féminin</option>'+
+    '<option value="masculin">Masculin</option><option value="neutre">Neutre</option></select>'+
+    '<small id="'+id+'-hint">La silhouette de l’inventaire s’adapte automatiquement.</small></div>';
+}
 function _buildStaffModals(){
   var root = ge("staff-modal-root");
   if(!root || ge("m-edits")) return; // déjà construit
@@ -3112,6 +3119,7 @@ function _buildStaffModals(){
   +'<div class="modal" style="max-width:520px;">'
   +'<button class="mclose" onclick="closeModal(\'m-edits\')">✕</button>'
   +'<div class="mtit" id="m-edits-n">Modifier les statistiques</div>'
+  +characterSexField('es-sexe')
   +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">'
     +'<div class="frow"><label class="flbl">PV actuels</label><input type="number" id="es-pvc" min="0"></div>'
     +'<div class="frow"><label class="flbl">PV max</label><input type="number" id="es-pvm" min="0"></div>'
@@ -3250,6 +3258,7 @@ function _buildStaffModals(){
   +'<button class="mclose" onclick="closeModal(\'m-addp\')">✕</button>'
   +'<div class="mtit">Nouveau joueur</div>'
   +'<div class="frow"><label class="flbl" for="np-n">Nom du personnage</label><input type="text" id="np-n" placeholder="Nom IRP" oninput="previewMJProfile()"></div>'
+  +characterSexField('np-sexe')
   +'<div class="frow"><label class="flbl" for="np-c">Serment</label><select id="np-c" onchange="previewMJProfile()"></select></div>'
   +'<section id="np-mj-profile" class="mj-character-profile" hidden></section>'
   +'<div class="frow"><label class="flbl">Avatar (URL ou import)</label><input type="text" id="np-av" placeholder="https://i.imgur.com/..." oninput="renderNewPlayerAvatarDraft()"></div>'
@@ -8855,6 +8864,8 @@ async function addPlayer(){
   if(!n||!c){ge("np-err").textContent="Nom et Serment obligatoires.";return;}
   var s=getAllSD()[c]||SD[c];
   var p={id:"p"+Date.now(),name:n,classe:c,level:1,xp:0,xpMax:30,pvCur:30,pvMax:30,epCur:50,epMax:50,emCur:20,emMax:20,avatar:av||"",arme:s?s.arme:"",progressionVersion:1,branch:"Aucune",equipment:{helmet:null,chest:null,legs:null},inventory:[],history:[]};
+  var sexe=ge("np-sexe").value;
+  if(["feminin","masculin","neutre"].includes(sexe)) p.sexe=sexe;
   var prev=gp().slice();
   var next=prev.concat([p]);
   try{
@@ -8867,7 +8878,7 @@ async function addPlayer(){
   }
   sysLog("personnage_cree","Personnage '"+n+"' ("+c+") créé",CU?CU.name:"Staff");
   closeModal("m-addp");ge("np-n").value="";ge("np-av").value="";ge("np-err").textContent="";renderNewPlayerAvatarDraft();
-  ge("np-c").value="";previewMJProfile();
+  ge("np-c").value="";ge("np-sexe").value="";previewMJProfile();
   renderSPList();notif(n+" ajouté.","ok");
 }
 
@@ -8939,6 +8950,11 @@ function oES(pid){
   ePid=pid;var p=gpid(pid);if(!p)return;
   var s=getAllSD()[p.classe]||SD[p.classe];
   ge("m-edits-n").textContent=p.name+" — "+p.classe;
+  var sexField=ge("es-sexe");
+  var variant=window.NPCharacterSkins?.variant(p);
+  sexField.value=["feminin","masculin","neutre"].includes(p.sexe)?p.sexe:
+    variant==="f"?"feminin":variant==="m"?"masculin":"";
+  sexField.dataset.initial=sexField.value;
   ge("es-pvc").value=p.pvCur;
   ge("es-epc").value=p.epCur;
   ge("es-emc").value=p.emCur;
@@ -8948,7 +8964,11 @@ function oES(pid){
   ge("es-emm").value=p.emMax;ge("es-emm").readOnly=true;ge("es-emm").style.opacity=".6";ge("es-emm").title="Calculé automatiquement selon le niveau";
   ge("es-niv").value=p.level;ge("es-xp").value=p.xp;
   var eq=p.equipment||{helmet:null,chest:null,legs:null};
-  ge("es-hel").value=eq.helmet||"";ge("es-che").value=eq.chest||"";ge("es-leg").value=eq.legs||"";
+  for(const [slot,id] of [["helmet","es-hel"],["chest","es-che"],["legs","es-leg"]]){
+    const field=ge(id), piece=eq[slot];
+    field.value=typeof piece==="string"?piece:piece?.name||piece?.nom||piece?.id||"";
+    field.dataset.initial=field.value;
+  }
   var sd=SD[p.classe];var opts=ge("es-bropts");
   if(sd&&sd.bA&&sd.bB){
     var ch=[{v:"Aucune",l:"Aucune"},{v:sd.bA.nom,l:"A — "+sd.bA.style},{v:sd.bB.nom,l:"B — "+sd.bB.style}];
@@ -8960,6 +8980,16 @@ function selBr(btn){document.querySelectorAll(".bropt").forEach(function(b){b.cl
 async function saveStats(){
   if(!can("manage_stats")){notif("Réservé à l'Admin.","err");return;}
   var p=_npClone(gpid(ePid));if(!p)return;
+  // Conserver les anciens formats tant que ce champ n’a pas changé.
+  var sexField=ge("es-sexe");
+  if(sexField?.dataset && sexField.value!==sexField.dataset.initial){
+    if(["feminin","masculin","neutre"].includes(sexField.value)) p.sexe=sexField.value;
+    else if(!sexField.value){
+      delete p.sexe;
+      // Sur les fiches importées, « Non précisé » doit primer sur les anciens champs.
+      if(["f","m"].includes(window.NPCharacterSkins?.variant(p))) p.sexe="non_precise";
+    }
+  }
   var newLevel=Math.max(1,parseInt(ge("es-niv").value)||1);
   var s=getAllSD()[p.classe]||SD[p.classe];
 
@@ -8982,7 +9012,12 @@ async function saveStats(){
   p.level=newLevel;p.xp=Math.max(0,parseInt(ge("es-xp").value)||0);p.xpMax=xpReq(p.level);
   doLvlUp(p);
   var sb2=document.querySelector(".bropt.sel");p.branch=sb2?sb2.getAttribute("data-val"):(p.branch||"Aucune");
-  p.equipment={helmet:ge("es-hel").value.trim()||null,chest:ge("es-che").value.trim()||null,legs:ge("es-leg").value.trim()||null};
+  // Une modification d’identité seule conserve les objets équipés, y compris leur état.
+  p.equipment=p.equipment||{};
+  for(const [slot,id] of [["helmet","es-hel"],["chest","es-che"],["legs","es-leg"]]){
+    const field=ge(id);
+    if(field.value!==field.dataset?.initial) p.equipment[slot]=field.value.trim()||null;
+  }
   p.history=p.history||[];p.history.push({ts:Date.now(),type:"stat",text:"Stats mises à jour — Niveau "+p.level+" (PV:"+p.pvMax+" EP:"+p.epMax+" EM:"+p.emMax+")",by:CU.name});
   if(!await saveProgressionPlayer(p)) return false;
   sysLog("stats_modif","Stats de '"+esc(p.name)+"' modifiées — Niv."+p.level+" PV:"+p.pvCur+"/"+p.pvMax+" EP:"+p.epCur+"/"+p.epMax+" EM:"+p.emCur+"/"+p.emMax,CU.name);
@@ -12049,7 +12084,7 @@ var _playerStatusSync = (function(){
        base!==current.version || data.version!==version || !Array.isArray(data.value) ||
        data.value.length!==1 || data.value[0]?.id!==player.id) return;
     const latest=_normalizePlayerRecord(data.value[0],0);
-    const fields=['inventory','equipment','arme','history'];
+    const fields=['inventory','equipment','arme','history','classe','sexe','sex','genre','gender'];
     if(fields.some(key=>JSON.stringify(player[key])!==JSON.stringify(latest[key]))){
       fields.forEach(key=>{player[key]=latest[key];});
       renderInv(player,getPlayerSermentBundle(latest).weapon);

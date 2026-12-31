@@ -80,14 +80,25 @@
   display:grid;grid-template-columns:45% minmax(0,1fr);align-items:stretch;
   min-height:clamp(310px,25vw,365px);
 }
-#np-sheet-inventory .np-inv-stage{position:relative;isolation:isolate;min-width:0}
+#np-sheet-equipment { --skin-accent:#a7dbff; }
+#np-sheet-equipment[data-family="lame"] { --skin-accent:#ffbcab; }
+#np-sheet-equipment[data-family="piste"] { --skin-accent:#9bf0d1; }
+#np-sheet-equipment[data-family="astre"] { --skin-accent:#d9bdff; }
+#np-sheet-equipment #np-inv-archetype {
+  color:var(--skin-accent);margin:5px 0 0;
+  font:600 14px/1.35 var(--au-sans);letter-spacing:.01em;
+}
+#np-sheet-inventory .np-inv-stage{
+  position:relative;isolation:isolate;min-width:0;container-type:size;
+  clip-path:inset(-3% 0 -3% -12%);
+}
 #np-sheet-inventory .np-inv-stage::before {
   content:"";position:absolute;inset:0 -6% 0 -12%;pointer-events:none;
-  background:radial-gradient(ellipse at 53% 97%,#62fbe85c,transparent 31%) bottom center/100% 7% no-repeat,
-             radial-gradient(ellipse at 49% 53%,#378fd04a,transparent 73%);
+  background:radial-gradient(ellipse at 49% 53%,#378fd04a,transparent 73%);
 }
-#np-sheet-inventory .np-inv-stage::after {
-  content:"";position:absolute;bottom:0;left:8%;width:81%;height:7%;z-index:-1;
+#np-sheet-inventory .np-inv-doll::before {
+  content:"";position:absolute;bottom:-2%;left:5%;width:90%;height:7%;z-index:-1;
+  background:radial-gradient(ellipse at 50% 50%,#62fbe84a,transparent 68%);
   border:1px solid #6be4fa6b;border-radius:100%;
   box-shadow:0 0 18px #76edf335,inset 0 0 16px #68e4ff2e;
 }
@@ -97,11 +108,15 @@
   box-shadow:0 0 0 8px #95d7ee07,0 0 0 9px #a4e7fc1a;
 }
 #np-sheet-inventory .np-inv-rose svg{display:block;width:100%;height:auto;opacity:.18;}
+/* Même cadre pour le personnage et les cibles de lecture, quelle que soit la largeur. */
+#np-sheet-inventory .np-inv-doll {
+  position:absolute;left:48%;top:48.5%;transform:translate(-50%,-50%);
+  height:96%;height:min(96cqh,208cqw);aspect-ratio:490/900;
+}
 #np-sheet-inventory .np-inv-figure {
-  position:absolute;display:block;left:49%;top:0;width:auto;height:97%;
-  max-width:none;max-height:none;transform:translateX(-50%);object-fit:contain;
-  mask-image:linear-gradient(90deg,transparent 0%,black 9%,black 88%,transparent 100%);
-  user-select:none;pointer-events:none;
+  position:absolute;display:block;width:100%;height:100%;inset:0;
+  max-width:none;max-height:none;object-fit:contain;user-select:none;pointer-events:none;
+  filter:drop-shadow(0 3px 8px #01061388);
 }
 #np-inv-points,#np-inv-points>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #np-inv-points>svg{pointer-events:none}
@@ -288,8 +303,7 @@ html:has(#np-inv-detail[open]) {overflow:hidden}
   #np-sheet-inventory .np-inv-slot .np-inv-more{display:none}
   #np-sheet-inventory .np-inv-slot .np-inv-label{font-size:12px}
   #np-sheet-inventory .np-inv-slot .np-inv-value{font-size:14px;line-height:1.2}
-  #np-sheet-inventory .np-inv-figure {left:45%;height:95%;top:1%}
-  #np-sheet-inventory .np-inv-stage::after {left:4%}
+  #np-sheet-inventory .np-inv-doll {left:47%}
   #np-inv-points .np-inv-pin span{width:14px;height:14px}
   #np-inv-filters {gap:5px;padding-bottom:12px}
   #s-app #app-root #fiche #np-sheet-inventory #np-inv-filters button {padding:6px 8px!important;min-height:44px}
