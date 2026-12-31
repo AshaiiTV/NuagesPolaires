@@ -29,42 +29,25 @@ async function checkWidth(page) {
   assert.deepEqual(overlaps, [], 'Commandes superposées à ' + page.viewportSize().width + ' px');
 }
 
-// Tester la capacité du navigateur indépendamment du chargement différé de Three.js.
-async function hasWebGL(page) {
-  return page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
-    return !!gl;
-  });
-}
-
-async function checkEngine(page, expected) {
-  const atlas = page.locator(atlasSelector + '[data-engine="' + expected + '"]');
+async function checkEngine(page) {
+  const atlas = page.locator(atlasSelector + '[data-engine="three"]');
   await atlas.waitFor({timeout:45000});
-  const three = expected === 'three';
-  const toggle = atlas.locator('[data-action="terrain"]');
-  if (three || await toggle.isVisible()) {
-    assert.equal(await toggle.getAttribute('aria-pressed'), String(three));
-  }
-  const canvas = atlas.locator('canvas.np-at-three');
-  await canvas.waitFor({state:three ? 'visible' : 'hidden'});
-  if (three) {
-    assert.equal(await atlas.getAttribute('data-three-revision'), '160');
-    const ready = await canvas.evaluate(el => {
-      const gl = el.getContext('webgl2') || el.getContext('webgl');
-      return !!gl && !gl.isContextLost() && gl.drawingBufferWidth > 0 && gl.drawingBufferHeight > 0;
-    });
-    assert.ok(ready, 'Le canevas de la maquette doit être rendu par WebGL');
-  } else {
-    await atlas.locator('.np-at-base:visible, .np-at-gl:visible').first().waitFor();
-  }
+  assert.equal(await atlas.locator('[data-action="terrain"], .np-at-base, .np-at-gl, .np-at-air').count(), 0);
+  assert.equal(await atlas.locator('[data-action="retry"]:visible').count(), 0);
+  assert.equal(await atlas.locator('canvas').count(), 1);
+  const canvas = atlas.locator('canvas.np-at-three[data-time]');
+  await canvas.waitFor();
+  assert.equal(await atlas.getAttribute('data-three-revision'), '160');
+  const ready = await canvas.evaluate(el => {
+    const gl = el.getContext('webgl2') || el.getContext('webgl');
+    return !!gl && !gl.isContextLost() && gl.drawingBufferWidth > 0 && gl.drawingBufferHeight > 0;
+  });
+  assert.ok(ready, 'Le canevas de la maquette doit être rendu par WebGL');
 }
 
-async function checkMotion({page, atlas, action, activate, reduced, webgl, shot}) {
+async function checkMotion({page, atlas, action, activate, reduced, shot}) {
   const button = atlas.locator('button[data-action="motion"]');
   await button.waitFor();
-  if (webgl) await atlas.locator('canvas.np-at-three[data-time]').waitFor();
   const lighting = async () => {
     const state = await atlas.evaluate(el => ({
       cycle:el.dataset.cycle, hour:Number(el.dataset.hour), night:Number(el.dataset.night)
@@ -77,14 +60,14 @@ async function checkMotion({page, atlas, action, activate, reduced, webgl, shot}
     assert.equal(await button.getAttribute('aria-pressed'), String(running));
     const {cycle, hour} = await lighting();
     assert.equal(cycle, 'auto');
-    const time = webgl ? await atlas.locator('.np-at-three').getAttribute('data-time') : null;
-    if (webgl) assert.ok(time && Number.isFinite(+time) && +time >= 0, 'Horloge de la maquette invalide');
+    const time = await atlas.locator('.np-at-three').getAttribute('data-time');
+    assert.ok(time && Number.isFinite(+time) && +time >= 0, 'Horloge de la maquette invalide');
     if (running) {
       await page.waitForFunction(({selector, hour, time}) => {
         const el = document.querySelector(selector);
         const now = Number(el.dataset.hour);
         return now >= 0 && now <= 24 && now !== hour &&
-          (time === null || Number(el.querySelector('.np-at-three').dataset.time) > +time);
+          Number(el.querySelector('.np-at-three').dataset.time) > +time;
       }, {selector:atlasSelector, hour, time});
     } else {
       // Observer plusieurs rafraîchissements, même sur une machine à faible cadence.
@@ -94,7 +77,7 @@ async function checkMotion({page, atlas, action, activate, reduced, webgl, shot}
         do {
           await new Promise(resolve => requestAnimationFrame(resolve));
           if (Number(el.dataset.hour) !== hour) return false;
-          if (time !== null && Number(el.querySelector('.np-at-three').dataset.time) !== +time) return false;
+          if (Number(el.querySelector('.np-at-three').dataset.time) !== +time) return false;
           frames++;
         } while (frames < 3 || performance.now() - start < 400);
         return true;
@@ -126,22 +109,16 @@ async function checkMotion({page, atlas, action, activate, reduced, webgl, shot}
   if (reduced) await toggleMotion(true);
   await toggleMotion(false);
   // En pause, isoler les changements de lumière du passage automatique du temps.
-  for (const engine of webgl ? ['three', 'illustration'] : ['illustration']) {
-    await activate(action('clock'));
-    const night = await choose('night');
-    await closeMenu();
-    await shot(engine === 'three' ? 'nuit' : 'peinture-nuit');
-    await activate(action('reset'));
-    assert.deepEqual(await lighting(), night, 'Le recentrage conserve la nuit');
-    await activate(action('clock'));
-    const day = await choose('day');
-    await closeMenu();
-    if (webgl) {
-      await activate(action('terrain'));
-      await checkEngine(page, engine === 'three' ? 'illustration' : 'three');
-      assert.deepEqual(await lighting(), day, 'Le changement de vue conserve l’heure');
-    }
-  }
+  await activate(action('clock'));
+  const night = await choose('night');
+  await closeMenu();
+  await shot('nuit');
+  await activate(action('reset'));
+  assert.deepEqual(await lighting(), night, 'Le recentrage conserve la nuit');
+  await activate(action('clock'));
+  await choose('day');
+  await closeMenu();
+  await shot('jour');
   await activate(action('clock'));
   await choose('auto');
   await closeMenu();
@@ -165,29 +142,6 @@ async function checkCamera(page, atlas, action, activate, shot) {
   await shot('inclinaison');
   await change('rotate-right', 'angle');
   await activate(action('reset'));
-}
-
-// Une texture manquante ou un maillage plat ne doit pas passer le test du relief.
-async function checkRelief(page) {
-  const result = await page.evaluate(async () => {
-    const image = document.querySelector('#p-cartes-c .np-at-base');
-    await image.decode();
-    const canvas = document.createElement('canvas');
-    const render = window.NPRelief.surface(canvas, image);
-    if (!render) return null;
-    const gl = canvas.getContext('webgl');
-    function sample(dx, dy) {
-      render({w:320, h:180, left:0, top:0, width:320, height:180, dx, dy});
-      const pixels = new Uint8Array(canvas.width * canvas.height * 4);
-      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-      return new Uint32Array(pixels.buffer);
-    }
-    const flat = sample(0, 0), tilted = sample(8, -6);
-    return {error:gl.getError(), colors:new Set(flat).size, changed:tilted.some((pixel, i) => pixel !== flat[i])};
-  });
-  if (!result) return console.log('WebGL indisponible, contrôle de la vue de secours uniquement.');
-  assert.equal(result.error, 0, 'Erreur de rendu WebGL');
-  assert.ok(result.colors > 100 && result.changed, 'Le relief doit modifier la projection de la texture');
 }
 
 async function checkRoutes(page, atlas, action, activate, shot) {
@@ -226,7 +180,7 @@ async function checkRoutes(page, atlas, action, activate, shot) {
   assert.equal(await from.isVisible(), false);
 }
 
-async function exercise(browser, app, mobile, withoutWebGL = false) {
+async function exercise(browser, app, mobile, temporaryFailure = false) {
   const viewport = mobile ? { width:390, height:844 } : { width:1440, height:900 };
   const reducedMotion = mobile ? 'reduce' : 'no-preference';
   const context = await browser.newContext({
@@ -241,19 +195,15 @@ async function exercise(browser, app, mobile, withoutWebGL = false) {
       url:app.origin, httpOnly:true, sameSite:'Strict'
     }]);
     const page = await context.newPage();
-    if (withoutWebGL) {
-      // Simuler le refus du pilote uniquement dans cette page, en préservant les canevas 2D.
-      await page.addInitScript(() => {
-        const getContext = HTMLCanvasElement.prototype.getContext;
-        HTMLCanvasElement.prototype.getContext = function(type, ...args) {
-          return /webgl/i.test(type) ? null : getContext.call(this, type, ...args);
-        };
-      });
-    }
     const errors = [];
     page.setDefaultTimeout(20000);
     page.setDefaultNavigationTimeout(60000);
     page.on('pageerror', e => errors.push(e.message));
+    page.on('request', req => {
+      const {pathname} = new URL(req.url());
+      if (pathname.endsWith('/cartes-relief.js') || pathname.endsWith('/cartes/monde.webp'))
+        errors.push('Chargement de la carte 2D : ' + pathname);
+    });
     page.on('response', r => {
       if (r.status() >= 400 && r.url().startsWith(app.origin + '/assets/')) errors.push(r.status() + ' ' + r.url());
     });
@@ -267,8 +217,7 @@ async function exercise(browser, app, mobile, withoutWebGL = false) {
       await checkWidth(page);
     };
     const shot = async name => {
-      await atlas.locator('.np-at-base').evaluate(img => img.decode());
-      const file = viewport.width + (withoutWebGL ? '-sans-webgl-' : '-') + name + '.png';
+      const file = viewport.width + '-' + name + '.png';
       await page.screenshot({path:path.join(output, file), animations:'disabled'});
     };
 
@@ -276,30 +225,44 @@ async function exercise(browser, app, mobile, withoutWebGL = false) {
     await page.locator('#db-loader').waitFor({state:'detached'});
     const home = page.locator('#accueil.active .au-intro');
     await home.waitFor();
-    const webgl = await hasWebGL(page);
-    if (withoutWebGL) assert.equal(webgl, false);
-    const defaultEngine = webgl ? 'three' : 'illustration';
+    // Couper WebGL avant l'ouverture de l'onglet, puis le rétablir sans recharger.
+    if (temporaryFailure) await page.evaluate(() => {
+      const canvas = HTMLCanvasElement.prototype;
+      const getContext = canvas.getContext;
+      canvas.getContext = function(type, ...args) {
+        return /webgl/i.test(type) ? null : getContext.call(this, type, ...args);
+      };
+      window.restoreWebGL = () => { canvas.getContext = getContext; };
+    });
     const mapLink = page.locator('#main-tabs [data-app-tab=cartes]');
     assert.equal(await mapLink.innerText(), 'Carte');
     await activate(mapLink);
     assert.equal(await mapLink.getAttribute('aria-current'),'page');
-    await checkEngine(page, defaultEngine);
+    if (temporaryFailure) {
+      await page.locator(atlasSelector + '[data-engine="unavailable"]').waitFor({timeout:45000});
+      await action('retry').waitFor();
+      assert.equal(await atlas.locator('[data-action="terrain"], .np-at-base, .np-at-gl, .np-at-air').count(), 0);
+      assert.equal(await atlas.locator('canvas:visible, .np-at-pin:visible, [data-action="zoom-in"]:visible').count(), 0);
+      await shot('sans-webgl');
+      await page.evaluate(() => window.restoreWebGL());
+      await activate(action('retry'));
+      await checkEngine(page);
+      await checkCamera(page, atlas, action, activate, shot);
+      assert.deepEqual(errors, []);
+      console.log('Cartes · refus WebGL, message et reprise en 3D');
+      return;
+    }
+    await checkEngine(page);
     await overview();
     assert.equal(await atlas.locator('.np-at-gallery').count(), 0, 'Les anciennes bannières doivent être retirées');
     assert.equal(new URL(page.url()).hash, '#cartes');
     const versions = async () => Promise.all(['lieux','players'].map(async key => (await app.read(key)).version));
     const before = await versions();
     await shot('ensemble');
-    await checkMotion({page, atlas, action, activate, reduced:reducedMotion === 'reduce', webgl, shot});
-    if (webgl) {
-      await checkCamera(page, atlas, action, activate, shot);
-      await activate(action('terrain'));
-      await checkEngine(page, 'illustration');
-      if (!mobile) await checkRelief(page);
-      await shot('peinture');
-    }
+    await checkMotion({page, atlas, action, activate, reduced:reducedMotion === 'reduce', shot});
+    await checkCamera(page, atlas, action, activate, shot);
 
-    // Partir d'une épingle sur la carte peinte, y compris sans accélération.
+    // Partir d'une épingle après avoir déplacé et recentré la caméra.
     await activate(atlas.locator('.np-at-pin[data-region="cite"]'));
     await activate(atlas.locator('[data-place="0"][data-live="yes"]'));
     await activate(action('start'));
@@ -307,11 +270,6 @@ async function exercise(browser, app, mobile, withoutWebGL = false) {
     await atlas.locator('[data-point="to"]').selectOption('11');
     await atlas.locator('[data-step="11"]').waitFor();
     await activate(action('end'));
-    if (webgl) {
-      await activate(action('terrain'));
-      await checkEngine(page, 'three');
-    }
-    // Le même trajet et les quatre cadrages fonctionnent avec ou sans maquette.
     await checkRoutes(page, atlas, action, activate, shot);
     await overview();
     await activate(action('zoom-in'));
@@ -337,15 +295,14 @@ async function exercise(browser, app, mobile, withoutWebGL = false) {
     await page.goBack();
     await home.waitFor();
     await page.goForward();
-    await checkEngine(page, defaultEngine);
+    await checkEngine(page);
     await overview();
     await page.reload({waitUntil:'domcontentloaded'});
     await page.locator('#db-loader').waitFor({state:'detached'});
-    await checkEngine(page, defaultEngine);
+    await checkEngine(page);
     await overview();
     assert.deepEqual(errors, []);
-    console.log('Cartes · ' + viewport.width + ' px · ' + defaultEngine +
-      ' · jour et nuit, navigation, quatre régions, zoom, itinéraires et historique');
+    console.log('Cartes · ' + viewport.width + ' px · 3D, jour et nuit, navigation, quatre régions, zoom, itinéraires et historique');
   } finally {
     await context.close();
   }

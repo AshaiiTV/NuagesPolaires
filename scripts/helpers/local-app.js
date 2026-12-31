@@ -34,6 +34,8 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
     const query = strings.reduce((text,part,i)=>text+(i?'$'+i:'')+part,'');
     return (await database.query(query,values)).rows;
   };
+  const atlas = require('./atlas-sample').sample();
+  env.NP_ATLAS_SCENES_V1_C7A2 = atlas.secret;
   const cache = new Map();
   function load(file) {
     const filename=path.resolve(file);
@@ -42,6 +44,7 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
     const ctx={module,exports:module.exports,Buffer,URL,URLSearchParams,setTimeout,clearTimeout,process:{env},console:{...console,error:(...args)=>errors.push(args.map(x=>x&&x.stack||String(x)).join(' '))}};
     if (fetchImpl) Object.assign(ctx, { fetch: fetchImpl, AbortSignal, Blob, FormData });
     ctx.require = name => {
+      if(name==='./_shared/atlas-scenes.json')return atlas.encrypted;
       if(name==='@neondatabase/serverless')return {neon:()=>sql};
       if(name.startsWith('.')){let resolved=path.resolve(path.dirname(filename),name);if(!path.extname(resolved))resolved+='.js';return load(resolved).module.exports;}
       return require(name);
@@ -50,6 +53,7 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
   }
   let auth, db, panel;
   function handlerFor(name) {
+    if (name === 'atlas-nord') return load(path.join(ROOT,'netlify/functions/atlas-nord.js'));
     if (name === 'horibot') return load(path.join(ROOT,'netlify/functions/_shared/horibot-handler.js'));
     return {auth,db,'mj-panel':panel}[name];
   }
@@ -59,7 +63,10 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
     if(url.pathname.startsWith('/.netlify/functions/')) {
       let body='';req.on('data',d=>body+=d);req.on('end',async()=>{
         try { const name=url.pathname.split('/').pop();const handler=handlerFor(name);
-          if (!handler) { res.writeHead(404); res.end(); return; }const response=await handler.module.exports.handler({httpMethod:req.method,headers:req.headers,body});
+          if (!handler) { res.writeHead(404); res.end(); return; }
+          const queryStringParameters=Object.fromEntries(url.searchParams);
+          const multiValueQueryStringParameters=Object.fromEntries(Object.keys(queryStringParameters).map(key=>[key,url.searchParams.getAll(key)]));
+          const response=await handler.module.exports.handler({httpMethod:req.method,headers:req.headers,body,queryStringParameters,multiValueQueryStringParameters});
           let parsed={};try{parsed=JSON.parse(body);}catch{}
           requests.push({name,action:parsed.action,key:parsed.key,status:response.statusCode});
           const localHeaders = { ...response.headers };
@@ -67,7 +74,7 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
             // Only the throwaway demo on 127.0.0.1 uses HTTP. Keep the cookie HttpOnly and SameSite.
             localHeaders['Set-Cookie'] = localHeaders['Set-Cookie'].replace('; Secure;', ';');
           }
-          res.writeHead(response.statusCode,localHeaders);res.end(response.body);
+          res.writeHead(response.statusCode,localHeaders);res.end(response.isBase64Encoded ? Buffer.from(response.body, 'base64') : response.body);
         }catch(e){errors.push(e.stack);res.writeHead(500,{'Content-Type':'application/json'});res.end('{"ok":false,"error":"local fixture error"}');}
       });return;
     }
@@ -77,7 +84,8 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
     }
     const relative=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname).slice(1);
     const file=path.resolve(ROOT,relative);
-    if(!(relative==='index.html'||relative.startsWith('assets/'))||!file.startsWith(ROOT+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}
+    const publicFile=relative==='index.html'||(relative.startsWith('assets/')&&file.startsWith(path.join(ROOT,'assets')+path.sep));
+    if(!publicFile||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}
     const type=file.endsWith('.js')?'application/javascript':file.endsWith('.svg')?'image/svg+xml':file.endsWith('.css')?'text/css':file.endsWith('.jpg')?'image/jpeg':file.endsWith('.png')?'image/png':file.endsWith('.webp')?'image/webp':file.endsWith('.woff2')?'font/woff2':'text/html';
     const headers={'Content-Type':type};
     if(file.endsWith('.html')){
@@ -99,6 +107,6 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
     const response=await handlerFor(name).module.exports.handler({httpMethod:'POST',headers:{'content-type':'application/json',origin,'x-forwarded-for':'192.0.2.5',...(session?{cookie:session}:{})},body:JSON.stringify(body)});
     return {status:response.statusCode,data:JSON.parse(response.body||'{}'),headers:response.headers};
   }
-  return {ROOT,database,origin,auth,db,panel,sql,env,seed,read,cookie,call,errors,requests,accounts:clone(accounts),players:clone(players),close:async()=>{await new Promise(resolve=>server.close(resolve));await database.close();}};
+  return {ROOT,atlas,database,origin,auth,db,panel,sql,env,seed,read,cookie,call,errors,requests,accounts:clone(accounts),players:clone(players),close:async()=>{await new Promise(resolve=>server.close(resolve));await database.close();}};
 }
 module.exports={createLocalApp,hashPassword};

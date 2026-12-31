@@ -1,4 +1,4 @@
-/* L'illustration porte sa propre palette, comme les photographies d'Aurore. */
+/* Atlas en trois dimensions. */
 [data-atlas] {
   --night:#081a23; --ivory:#fff9e9; --gold:#ffe2a6; --line:#ffeec153;
   --glass:rgba(7,22,29,.83); --serif:'Cormorant Garamond',Georgia,serif;
@@ -31,7 +31,7 @@
   overflow:hidden; cursor:grab; outline-offset:-4px!important;
 }
 [data-atlas] .np-at-view.np-at-grab {cursor:grabbing}
-[data-atlas] .np-at-view :is(.np-at-base,canvas,.np-at-lines,.np-at-pins) {
+[data-atlas] .np-at-view :is(canvas,.np-at-lines,.np-at-pins) {
   position:absolute; inset:0; width:100%; height:100%; max-width:none;
   pointer-events:none; display:block; transform-origin:0 0;
 }
@@ -226,7 +226,7 @@
   [data-atlas] *,[data-atlas] *::before,[data-atlas] *::after {transition:none!important}
 }
 /* L'interface générale impose une surface opaque à tous les boutons, y compris
-   aux repères de carte. Limiter l'exception à la vue illustrée. */
+   aux repères de carte. Limiter l'exception à la carte. */
 #s-app #app-root #cartes [data-atlas] button {
   min-width:0!important; min-height:0!important; box-shadow:none!important;
   background:none!important; border:0!important; color:var(--ivory)!important;
@@ -244,8 +244,17 @@
   background:#fff1cf!important; border-color:#fff8e6!important; color:#192932!important;
 }
 
-/* La maquette et la projection peinte partagent les mêmes repères. */
-[data-atlas] .np-at-sky {display:none}
+/* Garder la taille de la scène pendant le chargement du moteur. */
+[data-atlas]:not([data-engine=three]) .np-at-scene > :not(.np-at-status) {visibility:hidden}
+[data-atlas]:not([data-engine=three]) .np-at-journey,
+[data-atlas][data-engine=three] .np-at-status {display:none}
+[data-atlas] .np-at-status {
+  position:absolute; inset:0; display:grid; justify-items:center; align-content:center; gap:18px;
+  padding:26px; background:radial-gradient(ellipse at 50% 25%,#204756,#081926);
+  text-align:center;
+}
+[data-atlas] .np-at-status p {max-width:38ch; margin:0; color:var(--ivory); text-wrap:balance}
+[data-atlas] .np-at-status button {padding:0 20px}
 [data-atlas][data-engine=three] .np-at-sky {
   display:block;position:absolute;inset:0;pointer-events:none;
   background:
@@ -362,6 +371,19 @@
   [data-atlas] .np-at-clock {left:12px;top:58px}
 }
 [data-atlas] .np-at-weather {position:absolute;z-index:3;right:23px;bottom:170px}
+[data-atlas][data-active-region=north] .np-compass {display:none}
+[data-atlas] .np-at-weather [data-action=north],
+#s-app #app-root #cartes [data-atlas] .np-at-weather [data-action=north] {
+  position:absolute; right:0; bottom:calc(100% + 10px); width:max-content!important;
+  white-space:nowrap!important; padding:0 14px!important; max-width:none!important;
+}
+[data-atlas] .np-at-weather [data-action=north] span {flex:none}
+[data-atlas] .np-at-weather [data-action=north] svg {flex:none; color:#9fe9ee}
+@container atlas (max-width:620px) {
+  [data-atlas] .np-at-weather [data-action=north] span {display:none}
+  [data-atlas] .np-at-weather [data-action=north],
+  #s-app #app-root #cartes [data-atlas] .np-at-weather [data-action=north] {padding:0!important}
+}
 [data-atlas] .np-at-weather .np-at-tool[aria-pressed],
 #s-app #app-root #cartes [data-atlas] .np-at-weather .np-at-tool[aria-pressed] {
   color:#ffefd6!important; background:#0b2333ad!important; border:1px solid var(--line)!important;
@@ -380,7 +402,6 @@
   [data-atlas][data-engine=three] .np-at-pin[data-region=marais] {margin-top:-17px}
   [data-atlas] .np-compass {width:43px}
   [data-atlas] .np-at-scene:has(.np-at-info:not([hidden])) .np-at-weather {display:none}
-  [data-atlas]:not([data-engine=three]) .np-at-pin[data-region=canyon] {margin-top:-28px}
 }
 
 /* La pointe du repère est ancrée sur la même projection que le lieu.
@@ -401,6 +422,22 @@
   border-radius:50%; box-shadow:0 0 5px #06141c;
 }
 [data-atlas] .np-at-pin span {translate:0 var(--np-title-shift,0px)}
+/* Contrôle de campagne réservé aux MJ, en dehors du cadre de navigation. */
+[data-atlas][data-wide=true] .np-at-discovery {display:none}
+[data-atlas] .np-at-discovery {
+  width:fit-content; max-width:100%; margin:12px 0 0 auto; border:1px solid var(--line);
+  border-radius:22px; background:var(--glass); color:var(--ivory); font-size:13px;
+}
+[data-atlas] .np-at-discovery summary {
+  min-height:44px; padding:12px 18px; cursor:pointer; font-weight:650; color:var(--gold);
+  border-radius:inherit; -webkit-tap-highlight-color:transparent;
+}
+[data-atlas] .np-at-discovery summary:focus-visible {outline:3px solid var(--gold)}
+[data-atlas] .np-at-discovery div {
+  display:flex; flex-wrap:wrap; align-items:center; gap:12px 18px; padding:6px 18px 14px;
+}
+[data-atlas] .np-at-discovery div>span {flex:1 1 36ch; max-width:56ch}
+[data-atlas] .np-at-discovery button {max-width:100%; text-align:center; white-space:normal}
 @keyframes np-at-signal {
   from {opacity:.95;transform:scale(.7)}
   to {opacity:0;transform:scale(1.7)}
@@ -437,13 +474,155 @@
     white-space:normal;
   }
   [data-atlas] [data-action=locate] svg {width:17px}
-  [data-atlas][data-engine=illustration] .np-at-scene:has(.np-at-position:not([hidden])) {
-    background:linear-gradient(125deg,#0d3040,#102439 70%,#102839);
-  }
-  [data-atlas][data-engine=illustration] .np-at-scene:has(.np-at-position:not([hidden])) .np-at-view {
-    top:106px; mask-image:linear-gradient(transparent,#000 12px);
-  }
-  [data-atlas][data-engine=illustration] .np-at-weather {right:auto;left:12px}
   [data-atlas]:has(.np-at-position:not([hidden])) .np-compass {top:28%}
   [data-atlas] [data-player-marker] svg {width:28px;height:34px}
+}
+
+/* Les destinations ne sont créées qu'à réception des scènes découvertes. */
+[data-atlas] .np-at-weather {display:flex;align-items:flex-end;flex-direction:column;gap:8px}
+[data-atlas] .np-at-weather [data-action=north],
+#s-app #app-root #cartes [data-atlas] .np-at-weather [data-action=north] {position:static}
+[data-atlas] .np-at-weather [data-action=regions] svg {color:var(--gold)}
+[data-atlas] .np-at-directory {
+  position:absolute; z-index:8; top:50%; transform:translateY(-50%); right:92px;
+  max-height:calc(100% - 28px); width:min(340px,calc(100% - 110px)); display:flex; flex-direction:column;
+  border-radius:21px; background:linear-gradient(145deg,#173744f5,#061524f5);
+  backdrop-filter:blur(19px); box-shadow:0 12px 35px #06141b65; border:1px solid var(--line); padding:9px;
+}
+[data-atlas] .np-at-head {display:flex;gap:7px;align-items:center;justify-content:space-between;padding:1px 1px 8px 11px}
+[data-atlas] .np-at-head strong {font:600 25px/1.1 var(--serif); color:var(--gold)}
+[data-atlas] .np-at-list {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+[data-atlas] .np-at-list [data-visit],#s-app #app-root #cartes [data-atlas] .np-at-list [data-visit] {
+  display:flex;align-items:center;gap:14px;padding:12px!important;
+  width:100%;text-align:left;border-radius:12px!important;font:600 14px/1.3 var(--sans);min-height:44px!important;
+}
+[data-atlas] .np-at-list svg {width:18px;color:var(--gold)}
+[data-atlas] .np-at-list svg:last-child {width:15px;margin-left:auto;opacity:.72}
+[data-atlas] .np-at-list [data-visit]:is([aria-current],:hover,:focus-visible),
+#s-app #app-root #cartes [data-atlas] .np-at-list [data-visit]:is([aria-current],:hover,:focus-visible) {
+  background:#ffdf9321!important; color:var(--gold)!important;
+}
+[data-atlas] .np-at-worldpin,#s-app #app-root #cartes [data-atlas] .np-at-worldpin {
+  position:absolute;top:0;left:0;pointer-events:auto;
+  padding:9px 10px!important;white-space:nowrap;letter-spacing:0;
+  background:radial-gradient(ellipse,#061827a6,transparent 71%)!important;
+  color:#fff9de!important; text-shadow:0 1px 3px #041424,0 1px 8px #001729,0 0 15px #041424;
+  font:650 clamp(17px,1.71cqw,26px)/1.07 var(--serif);
+}
+[data-atlas] .np-at-worldpin:hover,#s-app #app-root #cartes [data-atlas] .np-at-worldpin:hover {
+  color:var(--gold)!important; text-decoration:underline; text-underline-offset:4px;
+}
+[data-atlas] .np-at-leaders {
+  position:absolute;display:none;inset:0;width:100%;height:100%;
+  fill:none;stroke:#ffe7b5; stroke-width:1.15;filter:drop-shadow(0 1px 2px #021423);
+}
+[data-atlas][data-active-region=world] :is(.np-at-lines,.np-compass),
+[data-atlas][data-active-region^=z] :is(.np-at-lines,.np-compass) {display:none}
+[data-atlas][data-distant] :is(.np-at-lines,.np-at-pins,[data-player-marker],.np-compass) {
+  visibility:hidden;
+}
+@media (prefers-reduced-motion:no-preference) {
+  [data-atlas][data-motion=true] :is(.np-at-lines,.np-at-pins,[data-player-marker],.np-compass) {
+    transition:opacity .15s,visibility .15s;
+  }
+  [data-atlas][data-motion=true][data-distant] :is(.np-at-lines,.np-at-pins,[data-player-marker],.np-compass) {
+    opacity:0;
+  }
+}
+[data-atlas] .np-at-discovery select,
+#s-app #app-root #cartes [data-atlas] .np-at-discovery select {
+  max-width:100%; width:auto; min-width:0; margin:0; min-height:44px; padding:7px 28px 7px 10px;
+  border:1px solid var(--line)!important; border-radius:12px!important;
+  background-color:#102c3b!important; color:var(--ivory)!important;
+  font:600 14px/1.35 var(--sans);
+}
+@container atlas (max-width:760px) {
+  [data-atlas] .np-at-directory {right:10px;width:calc(100% - 20px)}
+  [data-atlas] .np-at-list [data-visit] {gap:9px}
+  [data-atlas] .np-at-weather [data-action=regions] span {display:none}
+  [data-atlas] .np-at-weather [data-action=regions],
+  #s-app #app-root #cartes [data-atlas] .np-at-weather [data-action=regions] {padding:0!important}
+  [data-atlas] .np-at-weather {gap:5px}
+  [data-atlas] .np-at-worldpin,#s-app #app-root #cartes [data-atlas] .np-at-worldpin {
+    white-space:normal; text-align:center; font-size:clamp(14px,3.8cqw,17px);
+    max-width:26cqw; padding:7px 3px!important; text-wrap:balance;
+  }
+  [data-atlas] .np-at-discovery {width:100%;margin-inline:auto}
+  [data-atlas][data-active-region=world] .np-at-weather [data-action=north] {display:none}
+  [data-atlas][data-active-region=world] .np-at-weather {
+    left:10px;right:10px;bottom:66px;flex-direction:row;justify-content:space-between;pointer-events:none;
+  }
+  [data-atlas][data-active-region=world] .np-at-weather button {pointer-events:auto}
+  [data-atlas] .np-at-discovery select,#s-app #app-root #cartes [data-atlas] .np-at-discovery select {width:100%}
+}
+
+
+/* Recherche et survol des chemins */
+[data-atlas] .np-at-search,[data-atlas] .np-at-flight {
+  position:absolute; z-index:6; color:var(--ivory); border:1px solid var(--line);
+  background:linear-gradient(115deg,#112f3df2,#081c2aec); backdrop-filter:blur(16px);
+  box-shadow:0 12px 36px #00101761; border-radius:20px;
+}
+[data-atlas] .np-at-search {
+  right:20px; top:72px; width:min(392px,calc(100% - 32px)); padding:6px; overflow:hidden;
+}
+[data-atlas] .np-at-search>div,[data-atlas] .np-at-search li,[data-atlas] .np-at-flight {
+  display:flex; align-items:center; gap:12px;
+}
+[data-atlas] .np-at-search>div {padding:2px 2px 8px 12px;border-bottom:1px solid #fff2}
+[data-atlas] .np-at-search svg {color:var(--gold);width:18px}
+[data-atlas] .np-at-search input,#s-app #app-root #cartes [data-atlas] .np-at-search input {
+  border:0!important; background:none!important; box-shadow:none!important; outline:0!important; padding:0!important;
+  color:#fff9eb!important; font:550 16px/1.3 var(--sans); min-width:0; flex:1; margin:0;
+}
+[data-atlas] .np-at-search input::placeholder {color:#b4cbd2}
+[data-atlas] .np-at-search ul {
+  position:relative; margin:5px 0 0; padding:0; max-height:min(42svh,302px);
+  overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
+}
+[data-atlas] .np-at-search li {
+  border-radius:14px; cursor:pointer; padding:10px 12px; min-height:46px; font-size:14px;
+}
+[data-atlas] .np-at-search li small {margin-left:auto; color:#b6d2d7;text-align:right;font-size:11px}
+[data-atlas] .np-at-search li[aria-selected=true] {background:#ffe5a924;color:var(--gold)}
+[data-atlas] .np-at-search li[role=option]:hover {background:#9df2eb24}
+[data-atlas] .np-at-flight {
+  left:50%; bottom:17px; transform:translateX(-50%); padding:6px;
+  max-width:min(440px,calc(100% - 214px)); width:100%; border-radius:34px; gap:10px;
+}
+[data-atlas] .np-at-flight label {
+  flex:1; min-width:0; display:grid; gap:1px; color:#ffeabc;
+  font:650 13px/1.4 var(--sans); text-align:center;
+}
+[data-atlas] .np-at-flight label span {white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+[data-atlas] .np-at-flight [data-progress],#s-app #app-root #cartes [data-atlas] [data-progress] {
+  margin:0!important; width:100%!important; height:18px!important; min-width:0; min-height:0;
+  accent-color:var(--gold);cursor:ew-resize; padding:0!important; border:0!important;
+}
+[data-atlas] .np-at-scene:has(.np-at-flight:not([hidden])) .np-at-orbit {display:none}
+[data-atlas] .np-at-directions button[aria-current] {color:var(--gold);text-decoration:underline;text-underline-offset:4px}
+[data-atlas] .np-at-lines path.np-at-lit {stroke-width:1.75; stroke-dasharray:2 8}
+[data-atlas][data-flight=playing] .np-at-lines path:not(.np-at-lit),
+[data-atlas][data-flight=playing] [data-place][data-spot=no] {opacity:.15}
+[data-atlas][data-flight=playing] [data-place] span {display:none}
+[data-atlas][data-routes=true]:not([data-wide=true]) .np-at-scene {height:clamp(400px,calc(100svh - 341px),940px)!important}
+@container atlas (max-width:760px) {
+  [data-atlas] .np-at-fields {display:grid; grid-template-columns:minmax(0,1fr) 44px; gap:6px}
+  [data-atlas] .np-at-fields label {grid-template-columns:49px minmax(0,1fr); align-items:center}
+  [data-atlas] .np-at-fields button[data-action=end] {grid-row:2;grid-column:2}
+}
+@container atlas (max-width:620px) {
+  [data-atlas] .np-at-search {top:9px;right:9px;width:calc(100% - 18px)}
+  [data-atlas] .np-at-search li {font-size:13px;gap:8px}
+  [data-atlas] .np-at-search ul {max-height:min(38svh,254px)}
+  [data-atlas] .np-at-flight {bottom:60px; max-width:calc(100% - 25px); gap:5px; padding:4px}
+  [data-atlas] .np-at-flight label {font-size:12px}
+  [data-atlas] .np-at-scene:has(.np-at-flight:not([hidden])) .np-at-weather {bottom:139px}
+  [data-atlas] .np-at-tools {gap:2px}
+  [data-atlas] .np-at-directions ol {flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:7px}
+  [data-atlas] .np-at-directions li {flex:none;max-width:148px}
+}
+@container atlas (max-width:330px) {
+  [data-atlas] .np-at-tools {left:4px;gap:0}
+  [data-atlas] .np-at-zoom {right:4px}
 }

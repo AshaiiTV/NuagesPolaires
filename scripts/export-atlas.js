@@ -4,16 +4,16 @@ const fs=require('node:fs');
 const path=require('node:path');
 const root=path.resolve(__dirname,'..','assets');
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
-const embed=(f,type='image/webp')=>'data:'+type+';base64,'+fs.readFileSync(path.join(root,f)).toString('base64');
+const embed=f=>'data:font/woff2;base64,'+fs.readFileSync(path.join(root,f)).toString('base64');
 const css=read('css/cartes.css');
 const fonts=(read('css/polar-identity.css').match(/@font-face\s*{[^}]*}/g)||[]).join('\n')
-  .replace(/\.\.\/fonts\/([\w-]+.woff2)/g,(_,n)=>embed('fonts/'+n,'font/woff2'));
-const js=read('js/cartes.js').replace(/const base = [^;]*;/,'').replace("'+base+'monde.webp",embed('images/cartes/monde.webp'));
-const parts=['vendor/three/three-0.160.1.min.js','js/atlas-lieux.js','js/cartes-relief.js','js/cartes-maquette.js',
-  'js/cartes-cite.js','js/cartes-arbres.js','js/cartes-atmosphere.js'].map(read);
-parts.push(js,'NPCartes.render(document.querySelector("main"));');
+  .replace(/\.\.\/fonts\/([\w-]+.woff2)/g,(_,n)=>embed('fonts/'+n));
+const parts=['vendor/three/three-0.160.1.min.js','js/atlas-lieux.js','js/atlas-itineraires.js','js/cartes-maquette.js',
+  'js/cartes-cite.js','js/cartes-arbres.js','js/cartes-lointains.js','js/cartes-horizon.js','js/cartes-aurores.js',
+  'js/cartes-atmosphere.js','js/cartes.js'].map(read);
+parts.push('NPCartes.render(document.querySelector("main"));');
 const html='<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
-  '<title>Nuages Polaires · Atlas en relief</title><style>'+fonts+
+  '<title>Nuages Polaires · Atlas 3D</title><style>'+fonts+
   'html{background:#07141f;color:#f9f8f2}body{margin:0 auto;width:min(96%,1770px);padding:clamp(8px,2.1vw,38px) 0 16px}'+css+
   'main [data-atlas]:not([data-wide=true]) .np-at-scene{height:clamp(436px,calc(100svh - 4.2vw - 4px),min(158cqw,1280px))}'+
   '</style><main></main><!-- '+read('vendor/three/LICENSE.txt')+' -->'+

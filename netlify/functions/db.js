@@ -79,6 +79,11 @@ const PUBLIC_KEYS = new Set([
 ]);
 const CRITICAL_COLLECTION_KEYS = new Set(["accounts", "players", ...PUBLIC_KEYS, "spawn_lab_staff", "np_syslog", "np_syslog_archive"]);
 const AUDIT_KEY = "np_audit_log";
+// État commun de la campagne, inaccessible aux lectures et écritures génériques.
+const ATLAS_NORTH_KEY = "np_atlas_nord";
+const ATLAS_ZONES = ["z1", "z2", "z3", "z4", "z5"];
+const atlasKey = zone => zone === undefined ? ATLAS_NORTH_KEY : "np_atlas_" + zone;
+const ATLAS_KEYS = [ATLAS_NORTH_KEY, ...ATLAS_ZONES.map(atlasKey)];
 const MAX_REQUEST_BODY = 1024 * 1024;
 const MAX_VALUE_SIZE = 4 * 1024 * 1024;
 const MAX_ARRAY_ITEMS = 5000;
@@ -513,6 +518,28 @@ async function readStore(key, fallback) {
   const serments = key === "players" && rows.length ? await readStore("serments_custom", {}) : {};
   return rows.length ? normalizeStoreValue(key, rows[0].value, serments) : fallback;
 }
+// Une clé par découverte, sans migration ni réécriture du booléen historique.
+// Un seul instantané pour le lac et les cinq zones, y compris après un import.
+async function readAtlasDiscovery() {
+  const rows = await sql`
+    SELECT key FROM np_store WHERE key = ANY(${ATLAS_KEYS}::text[]) AND value = 'true'::jsonb
+  `;
+  const open = new Set(rows.map(row => row.key));
+  const discovered = open.has(ATLAS_NORTH_KEY);
+  const zones = ATLAS_ZONES.filter(zone => open.has(atlasKey(zone)) && (zone !== "z5" || discovered));
+  return { discovered, zones };
+}
+async function atlasDiscovered(zone) {
+  if (zone !== undefined && !ATLAS_ZONES.includes(zone)) return false;
+  const { discovered, zones } = await readAtlasDiscovery();
+  return zone === undefined ? discovered : zones.includes(zone);
+}
+function canRevealAtlas(caller) {
+  return caller?.role === "admin" || caller?.role === "mj";
+}
+function atlasResponse(headers, caller, state) {
+  return { statusCode: 200, headers, body: JSON.stringify({ ok: true, ...state, canManage: canRevealAtlas(caller) }) };
+}
 async function readVersionedStore(key, fallback) {
   const rows = await sql`SELECT value, md5(value::text) AS version FROM np_store WHERE key = ${key}`;
   const serments = key === "players" && rows.length ? await readStore("serments_custom", {}) : {};
@@ -644,7 +671,6 @@ exports.handler = async (event) => {
   if (!isTrustedOrigin(event)) return { statusCode: 403, headers, body: JSON.stringify({ error: "Origine non autorisée" }) };
 
   try {
-    await ensureTable();
     if (event.httpMethod !== "POST") return { statusCode: 405, headers, body: JSON.stringify({ error: "Méthode non autorisée" }) };
     const contentType = String((event.headers && (event.headers["content-type"] || event.headers["Content-Type"])) || "");
     if (!contentType.includes("application/json")) return { statusCode: 415, headers, body: JSON.stringify({ error: "Content-Type invalide" }) };
@@ -656,10 +682,16 @@ exports.handler = async (event) => {
     if (!isPlainObject(body)) return { statusCode: 400, headers, body: JSON.stringify({ ok: false, error: "Objet JSON attendu" }) };
     const action = typeof body.action === "string" ? body.action.trim() : "";
     const key = normalizeKey(body.key);
+    if (action !== "atlas_discovery") await ensureTable();
     const caller = await resolveCaller(event);
 
     if (action === "ping") {
       return { statusCode: 200, headers, body: JSON.stringify({ ok: true, source: "db", now: Date.now() }) };
+    }
+
+    if (action === "atlas_discovery") {
+      if (Object.keys(body).length !== 1) return playerActionError(headers, 400, "Paramètres inattendus.");
+      return atlasResponse(headers, caller, await readAtlasDiscovery());
     }
 
     if (action === "get") {
@@ -818,6 +850,33 @@ exports.handler = async (event) => {
         await auditDb(event, caller, "db_" + action + "_denied", { key });
       }
       return playerActionError(headers, 403, "Le jeu est en lecture seule pour les joueurs.", "PLAYER_READ_ONLY");
+    }
+
+    if (action === "atlas_reveal") {
+      if (!canRevealAtlas(caller)) return playerActionError(headers, 403, "Découverte réservée aux MJ et administrateurs.");
+      const zone = body.zone;
+      if (Object.keys(body).some(field => field !== "action" && field !== "zone") ||
+          (zone !== undefined && !ATLAS_ZONES.includes(zone))) {
+        return playerActionError(headers, 400, "Paramètres inattendus.");
+      }
+      // Vérifier le prérequis dans l'écriture. Deux confirmations concurrentes
+      // d'une même découverte ne produisent qu'une seule entrée d'audit.
+      const changed = await sql`
+        INSERT INTO np_store (key, value)
+        SELECT ${atlasKey(zone)}, 'true'::jsonb
+        WHERE ${zone !== "z5"}::boolean OR EXISTS (
+          SELECT 1 FROM np_store WHERE key = ${ATLAS_NORTH_KEY} AND value = 'true'::jsonb
+        )
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+        WHERE np_store.value IS DISTINCT FROM EXCLUDED.value
+        RETURNING key
+      `;
+      if (changed.length) await auditDb(event, caller, "atlas_reveal", zone ? { zone } : {});
+      const state = await readAtlasDiscovery();
+      if (zone === "z5" && !state.zones.includes(zone)) {
+        return playerActionError(headers, 409, "La découverte du nord doit d'abord être confirmée.");
+      }
+      return atlasResponse(headers, caller, state);
     }
 
     if (["consume_own_item", "dismiss_notifications", "set_event_participation"].includes(action)) {
@@ -1020,4 +1079,4 @@ exports.handler = async (event) => {
 
 // The private MJ panel uses the same live account, session revocation and origin
 // checks as the companion. These helpers are only imported by server functions.
-exports.companion = { sql, readStore, resolveCaller, getCorsHeaders, isTrustedOrigin };
+exports.companion = { sql, readStore, resolveCaller, getCorsHeaders, isTrustedOrigin, atlasDiscovered };

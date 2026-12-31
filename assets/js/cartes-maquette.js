@@ -18,11 +18,47 @@
   }
   const ell=(x,y,u,v,a,b)=>Math.hypot((x-u)/a,(y-v)/b);
   const city=(u,v)=>ell(u,v,228,392,137,156);
-  const river=v=>mix(524+sin(v*.025)*17+cos(v*.043)*9+smooth(525,715,v)*(48+26*sin((v-732)*.045)),
-    500,smooth(900,990,v));
+  // Le chenal relie l'émissaire du nord aux rapides puis au déversoir sud.
+  // La même cote sert au maillage, aux passerelles et aux embruns.
+  function river(v) {
+    // Les lacets de la forêt laissent le sentier et son carrefour sur la rive est.
+    const forest=26*smooth(322,381,v)*smooth(535,464,v)+31*smooth(460,576,v)*smooth(696,619,v);
+    const gorge=smooth(525,715,v)*(48+26*sin((v-732)*.045));
+    const axis=524+sin(v*.025)*17+cos(v*.043)*9+gorge-forest;
+    return mix(500,axis,smooth(30,80,v)*(1-smooth(900,990,v)));
+  }
+  const riverLevel=v=>1.36-.24*smooth(150,575,v)-3.32*smooth(590,675,v)
+    -.56*smooth(675,906,v)-1.99*smooth(880,990,v);
+  const marsh=(u,v)=>smooth(306,175,v+noise(u,v,49)*64)*smooth(318,420,u)*smooth(767,660,u);
+  const canyon=(u,v)=>smooth(576,735,v+noise(u,v,58)*76+noise(u,v,17)*21)
+    *smooth(202,356,u)*smooth(916,745,u);
+  // Une résurgence au pied du massif ouest contourne les remparts. Le torrent
+  // se partage en trois bras, tous calés sur le même profil hydrologique.
+  const westLevel=v=>9.74-3.34*smooth(237,315,v)-.52*smooth(312,486,v)
+    -3.62*smooth(478,576,v)-2.15*smooth(583,704,v)-.48*smooth(696,823,v);
+  function westAxis(v,arm) {
+    const trunk=137-68*smooth(230,337,v)+18*smooth(372,467,v)+3.6*sin(v*.067);
+    if(arm===0) return mix(trunk,68+sin(v*.07)*5,smooth(471,558,v));
+    const branch=mix(trunk,106+cos(v*.062)*4,smooth(471,548,v));
+    return arm===1 ? branch : mix(branch,151+sin(v*.057)*4,smooth(490,611,v));
+  }
+  function westGap(u,v) {
+    if(u>208 || v<211 || v>840) return 100;
+    const split=smooth(472,550,v);
+    const bed=abs(u-westAxis(v,0))-mix(7.5,9.3,split)+.8*sin(v*.115);
+    const head=(ell(u,v,westAxis(242,0),242,14.4,17.8)-1)*13;
+    let gap=min(head,max(bed,240-v));
+    if(v>471) gap=min(gap,abs(u-westAxis(v,1))-6.9,
+      abs(u-westAxis(v,2))-5.5-2.7*smooth(488,528,v)*smooth(599,558,v));
+    return gap+noise(u,v,16)*2.1+noise(u,v,6)*.8;
+  }
+  const westWet=(u,v)=>westGap(u,v)<2.5;
   const edge=v=>{
     const f=clamp(1-pow(abs((v-505)/488),2.35)), r=459*pow(f,.435);
-    return [500-r*(1+.052*sin(v*.023)+.06*noise(0,v,32)+.039*noise(0,v,9)),
+    const left=500-r*(1+.029*sin(v*.023)+.035*noise(0,v,58)+.014*noise(0,v,24));
+    // Une seule intersection de chaque bras avec la lèvre de la falaise.
+    const ledge=45+(v-650)*.728+1.5*sin(v*.137)+3*noise(0,v,32);
+    return [mix(left,ledge,smooth(623,655,v)*smooth(853,814,v)),
             500+r*(1+.042*sin(v*.033)+.105*noise(900,v,29)+.046*noise(900,v,11))];
   };
   const peaks=[
@@ -37,8 +73,8 @@
     const a=noise(u,v,74), b=noise(u,v,28), c=noise(u,v,11), fine=noise(u,v,5);
     const fold=a*1.72+b*.85+c*.42+fine*.15;
     let y=2.3+fold*1.45+1.6*noise(u+70,v-111,146);
-    const marsh=(1-smooth(190,304,v))*smooth(333,397,u)*smooth(770,682,u);
-    y=mix(y,1.48+a*2.8+b*1.75+c*.92,marsh);
+    const marshWeight=marsh(u,v);
+    y=mix(y,1.48+a*2.8+b*1.75+c*.92,marshWeight);
     let summit=0;
     for (const [px,pz,h,rx,rz] of peaks) {
       if(abs(u-px)>rx*1.3 || abs(v-pz)>rz*1.3) continue;
@@ -47,44 +83,54 @@
     }
     y+=summit+smooth(0,6,summit)*(b*3.2+c*2.5+fine*1.8);
     const gap=abs(u-river(v));
-    const canyon=smooth(604,710,v+fold*26)*smooth(225,336,u)*smooth(893,785,u);
-    if (canyon) {
+    const arid=canyon(u,v);
+    if (arid) {
       const wall=4+3.1*noise(u,v,104)+1.4*fold+max(0,abs(u-560)/67-1);
       const spurs=5.5*smooth(.06,.43,noise(u-27,v,42))+4.5*smooth(.08,.47,noise(u+230,v,80));
       const steps=wall+spurs;
       const rock=mix(steps,Math.round(steps/1.35)*1.35,.72)+c*.4;
-      y=mix(y,rock,canyon);
+      y=mix(y,rock,arid);
+      // Les sentiers convergent sur un replat de grès de part et d'autre du lit.
+      const ledge=smooth(194,64,abs(u-582))*smooth(82,24,abs(v-778));
+      y=mix(y,5.1+.32*b,.87*ledge);
+      const apron=smooth(92,53,abs(u-604))*smooth(65,32,abs(v-755));
+      y=mix(y,5.08+.07*c,apron);
     }
     // A gorge incised into the mesas. Its bed is below the water plane.
-    const delta=gap-(9+smooth(593,712,v)*19+4*sin(v*.074)+b*9+c*4);
-    const bed=mix(.37,-6.8,smooth(596,673,v));
+    const delta=gap-(13+smooth(593,712,v)*18+3*sin(v*.074)+b*6+c*3);
+    const level=riverLevel(v);
+    // Hors des terres humides, seules les berges entaillées passent sous l'eau.
+    // Les dépressions isolées de la forêt restent sèches.
+    if(gap<108 || marshWeight>0) y=mix(y,max(y,level+.48+fold*.22),
+      max(1-smooth(70,108,gap),smooth(0,.08,marshWeight))*(1-smooth(.2,.8,marshWeight)));
+    const bed=level-mix(1.05,3.8,smooth(596,673,v));
     y=mix(bed,y,smooth(-5,13+4*c,delta));
     if (d<1.23) y=mix(6.6,y,smooth(1.005,1.21,d+.04*b));
-    if(u<202 && v>454) {
-      const fall=6.66-4.1*smooth(472,578,v)-2.5*smooth(596,726,v);
-      y=mix(y,fall+fold*.29,smooth(201,165,u)*smooth(454,498,v));
+    if(u<208 && v>211 && v<840) {
+      const bank=westGap(u,v), flow=westLevel(v);
+      const terrace=flow+.63+fold*.37;
+      y=mix(y,terrace,smooth(208,165,u)*smooth(458,520,v)*smooth(837,813,v));
+      const shoulder=max(y,flow+.46+b*.24+c*.13);
+      y=mix(y,mix(flow-.56,shoulder,smooth(-4,3.4,bank)),1-smooth(16,26,bank));
     }
     const clearing=ell(u,v,616,475,77,107);
     return mix(3.12,y,smooth(.52,1.1,clearing));
   }
   function water(u,v) {
-    if (v>594 && abs(u-river(v))>56) return -8;
-    return mix(1.36,-4.75,smooth(596,673,v));
+    if (u<208) return westGap(u,v)<12 ? westLevel(v) : -20;
+    return abs(u-river(v))<61 || marsh(u,v)>.09 ? riverLevel(v) : -20;
   }
   const ground=(u,v)=>max(land(u,v),water(u,v));
   const biome=(u,v)=>{
     const [l,r]=edge(v);
     if (u<l+4 || u>r-4 || v<20 || v>990) return 'vide';
-    for (const [source,start,end] of [[121,452,702],[152,498,762],[181,530,806]]) {
-      const progress=(v-start)/(end-start);
-      if (progress>=0 && progress<=1 && abs(u-(source-39*progress+6*sin(3*PI*progress)))<12) return 'eau';
-    }
+    if (westWet(u,v)) return 'eau';
     if (city(u,v)<1.02) return 'ville';
     const y=land(u,v);
     if (y<water(u,v)+.14) return 'eau';
-    if (v>646 && u>250 && u<855) return 'canyon';
+    if (canyon(u,v)>.48) return 'canyon';
     if (y>7.5) return 'montagne';
-    if(v<237 && u>348 && u<730) return 'marais';
+    if(marsh(u,v)>.48) return 'marais';
     return 'foret';
   };
   function makePaths(places,edges) {
@@ -139,7 +185,7 @@
     scene.add(sky,sun,fill,hearth);
     const {paths,trail}=makePaths(places,edges);
     const time={value:0}, night={value:0}, dusk={value:0};
-    const attrs={T,group,ground,biome,trail,time,night};
+    const attrs={T,group,ground,biome,trail,time,night,river,marsh,canyon,westWet,water};
     const palette=new Map();
     function color(hex) {
       if(!palette.has(hex))palette.set(hex,new T.Color(hex));
@@ -159,7 +205,7 @@
       hearth.intensity=255*n*n;
     }
     // Indexed facets, shared by the terraces, cut rock and waterways.
-    function batch() {
+    function batch(parent=group) {
       const pos=[],col=[],indices=[];
       function point(x,y,z,c) {
         pos.push(x,y,z); col.push(c.r,c.g,c.b); return pos.length/3-1;
@@ -172,23 +218,26 @@
         geo.setIndex(indices); geo.computeVertexNormals();
         const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true,...settings});
         const mesh=new T.Mesh(geo,material);
-        mesh.castShadow=shadow;mesh.receiveShadow=true;group.add(mesh);
+        mesh.castShadow=shadow;mesh.receiveShadow=true;parent.add(mesh);
         return mesh;
       }
-      return {point,quad,finish};
+      return {point,quad,finish,get indexCount(){return indices.length;}};
     }
     function pigment(u,v,y) {
       const b=noise(u,v,31), c=noise(u,v,11), q=b+c*.42, s=hash(floor(u*3),floor(v*3));
-      const arid=smooth(599,715,v+40*q)*smooth(240,328,u)*smooth(880,768,u);
+      const arid=canyon(u,v);
       const marble=city(u,v);
       let tint=blend(0x255747,0x88aa55,q+.44);
-      if(v<294&&u>342&&u<742) tint=blend(0x667036,0xcbc87c,.4+q);
-      if (marble<1.05) tint=blend(0x777951,0xc0ad76,.58+q);
-      else if (marble<1.18) tint=blend(0x5b6255,0xa88367,.48+c);
-      else if(y>4.5) {
+      tint.lerp(blend(0x607142,0xbcc87c,.4+q),marsh(u,v));
+      if(y>4.5) {
         const stone=blend(0x324760,0x7d8d90,.46+q);
         stone.lerp(color(0xe4f7fc),smooth(10,15,y-4*b+1.3*c));
         tint.lerp(stone,smooth(4.5,8,y));
+      }
+      if(marble<1.3) {
+        const rim=blend(0x5b6255,0xa88367,.48+c);
+        rim.lerp(blend(0x777951,0xc0ad76,.58+q),smooth(1.13,.97,marble));
+        tint.lerp(rim,smooth(1.3,1.09,marble+.04*q));
       }
       if(arid) {
         const grit=sin(y*3.1+u*.026+v*.035+q*.5)*.19+.44+q*.38;
@@ -197,13 +246,13 @@
         sediment.lerp(color(0x571f27),.57*smooth(4,-3,y));
         tint.lerp(sediment,arid);
       }
-      tint.lerp(color(arid>.3?0xffbe70:0xc2b86e),.7*smooth(1.13,.14,y-water(u,v)));
+      tint.lerp(blend(0xc2b86e,0xffbe70,arid),.65*smooth(1.13,.14,y-water(u,v)));
       if (v<625) tint.lerp(color(0xb7c861),.5*(1-smooth(0,78,Math.hypot(u-616,v-475))));
       return tint.multiplyScalar(.82+s*.19);
     }
 
     const earth=batch(), lakes=batch(), rock=batch(), sand=batch(), foam=batch(), gold=batch();
-    const nx=266, nz=194, rim=[], left=[], right=[], south=[];
+    const nx=266, nz=224, rim=[], left=[], right=[], south=[];
     let previous=[];
     for (let j=0;j<=nz;j++) {
       const t=2*j/nz-1;
@@ -212,10 +261,14 @@
         const u=mix(l,r,i/nx), x=X(u), z=Z(v);
         const y=land(u,v), level=water(u,v);
         const landId=earth.point(x,y,z,pigment(u,v,y));
-        const waterHue=blend(v<230?0x174947:0x164976,v<230?0x8dd3ad:0x46d5d0,
-          .83+noise(u,v,32)*.28+(y-level)*.28+.07*sin(v*.65+sin(u*.22)));
+        const depth=.83+noise(u,v,32)*.28+(y-level)*.28+.07*sin(v*.65+sin(u*.22));
+        const waterHue=blend(0x164976,0x46d5d0,depth);
+        if(v<355)waterHue.lerp(blend(0x174947,0x8dd3ad,depth),marsh(u,v));
+        if(u<208)waterHue.lerp(blend(0x106281,0x83dbea,depth*1.48-.57),.95);
         const riverEnd=mix(x,max(-3.43,min(3.43,x)),smooth(972,987,v));
-        const lakeId=lakes.point(riverEnd,level,z,waterHue);
+        // Les coins secs d'un triangle de berge gardent la cote des coins
+        // humides. Aucune pointe d'eau ne plonge sous le terrain.
+        const lakeId=lakes.point(riverEnd,u<208?westLevel(v):riverLevel(v),z,waterHue);
         row.push({landId,lakeId,y,level});
         if(i && j) {
           const a=previous[i-1], b=previous[i], c=row[i-1];
@@ -230,7 +283,10 @@
       }
       previous=row;
     }
-    earth.finish();
+    // Le clic vise les surfaces praticables, jamais les cimes, la brume ou
+    // l'anneau de décor qui prolonge la carte au-delà des régions connues.
+    const surfaces=[earth.finish()];
+    attrs.groundMesh=surfaces[0];
     // Marais, cours d'eau et embruns partagent une horloge. Les coordonnées
     // suivent le lit ou la longueur de la chute, même sur une paroi verticale.
     const streamShader=new T.ShaderMaterial({
@@ -240,6 +296,7 @@
         attribute vec4 flow;
         varying vec4 vFlow;
         varying vec3 vPaint;
+        varying vec4 projection;
         void main(){
           vec3 p=position;
           vPaint=color;
@@ -252,9 +309,12 @@
             vPaint*=0.76+0.22*sin(t*3.14159);
           }
           gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
+          projection=gl_Position;
         }`,
       fragmentShader:`
         uniform float seconds, night, dusk;
+        uniform sampler2D aurora;
+        varying vec4 projection;
         varying vec4 vFlow;
         varying vec3 vPaint;
         float rand2(vec2 p){
@@ -269,7 +329,7 @@
                      mix(rand2(cell+vec2(0.,1.)),rand2(cell+1.),f.x),f.y);
         }
         void main(){
-          float rapid=clamp(vFlow.z,0.,1.);
+          float rapid=vFlow.z>1.5 ? 0.22 : clamp(vFlow.z,0.,1.);
           vec2 p=vFlow.xy;
           // Une dérive lente sur les lacs, plus rapide et étirée dans les chutes.
           float drift=smoothstep(-32.,-21.,p.y);
@@ -282,8 +342,18 @@
           vec3 surface=vPaint*(0.58+0.54*curl)+vec3(0.0,0.02,0.03);
           surface+=vec3(0.12,0.58,0.67)*smoothstep(0.46,0.93,crest)*(0.08+0.18*drift);
           surface=mix(surface,vec3(0.91,1.0,1.0),foam*(0.22+drift*0.38+rapid*0.38));
+          // Dans les vasques, l'écume se dissipe à mesure que l'onde s'étale.
+          if(vFlow.z>1.5) {
+            float rings=.5+.5*cos(vFlow.z*9.-seconds*4.+curl*2.);
+            surface+=vec3(.39,.55,.56)*exp(-1.37*(vFlow.z-2.))*(.63+.52*rings+.4*fleck);
+          }
           vec3 water=vFlow.z<0.?vPaint:surface;
           water*=mix(mix(vec3(1.),vec3(1.32,.68,.72),dusk),vec3(.09,.29,.49),night);
+          if(night>.001&&vFlow.z>=0.){
+            vec2 mirror=projection.xy/projection.w*.5+.5;
+            vec2 rippled=vec2(mirror.x+.032*(curl-.5),.94-.24*mirror.y+.092*(fleck-.5));
+            water+=texture2D(aurora,rippled).rgb*night*(.17+.28*crest)*(1.-foam*.77);
+          }
           gl_FragColor=vec4(water,1.0);
           #include <colorspace_fragment>
         }`
@@ -297,46 +367,118 @@
         const p=geo.attributes.position;
         for (let i=0;i<p.count;i++) {
           const x=p.getX(i),z=p.getZ(i),v=z/.112+500;
-          const rapid=smooth(578,635,v)*(1-smooth(655,696,v));
-          const along=z-.67*max(0,min(8,z-Z(595)));
-          coords.push(x-X(river(v))*smooth(215,330,v),along,rapid*.94,.70);
-          // Remonter le miroir dans la gorge pour le rendre visible en vue oblique.
-          if (v>596&&v<975&&p.getY(i)>-7) {
-            const lift=2.65*smooth(596,684,v)*(1-smooth(902,975,v));
-            p.setY(i,p.getY(i)+lift);
+          if (x<X(208)) {
+            let cross=x-X(westAxis(v,0));
+            for(let k=1;k<3;k++){
+              const off=x-X(westAxis(v,k));
+              if(abs(off)<abs(cross))cross=off;
+            }
+            const rapid=smooth(242,286,v)*smooth(325,292,v)+smooth(457,529,v)*smooth(580,546,v);
+            coords.push(cross,z,.2+.73*rapid,1.42);
+          } else {
+            const rapid=smooth(578,635,v)*(1-smooth(655,696,v));
+            const along=z-.67*max(0,min(8,z-Z(595)));
+            coords.push(x-X(river(v))*smooth(215,330,v),along,rapid*.94,.70);
+          }
+          if (v>596&&v<975&&x>X(208)) {
             const shade=.97-.67*(1-smooth(4,26,abs(v-767)));
-            geo.attributes.color.setXYZ(i,.015,(.25+.06*sin(v*.05))*shade,.355*shade);
+            const k=smooth(596,683,v);
+            const rgb=geo.attributes.color;
+            rgb.setXYZ(i,mix(rgb.getX(i),.015,k),mix(rgb.getY(i),(.25+.06*sin(v*.05))*shade,k),
+              mix(rgb.getZ(i),.355*shade,k));
           }
         }
       }
       geo.setAttribute('flow',new T.Float32BufferAttribute(coords,4));
+      return mesh;
     }
-    runningWater(lakes,'Eaux · marais et gorge');
-    // Continue the landscape past the explored zone. The ring contains no new
-    // destinations. The cliff faces at the mouths of the rivers stay visible.
+    surfaces.push(runningWater(lakes,'Eaux · sources, marais et gorge'));
+    // Chacune des nappes de chute plonge dans un bassin creusé dans la roche.
+    // Le déversoir de la vasque détermine la cote du cours d'eau en aval.
+    const westPool={x:-66.6,z:28,y:-7.65,rx:5.5,rz:10.4,rake:1.03};
+    const southPool={x:0,z:58.5,y:-14.4,rx:6.2,rz:3.85,rake:0};
+    const pools=[westPool,southPool], rimBlend=[];
+    function poolRadius(p,x,z) {
+      return Math.hypot((x-p.x-p.rake*(z-p.z))/p.rx,(z-p.z)/p.rz);
+    }
     rim.push(...right,...south.reverse(),...left.reverse(),rim[0]);
     let prev=null;
     for(const [u,v,y] of rim) {
-      const drop=(u<191&&v>475&&v<825)||(v>965&&abs(u-500)<55);
       const row=[];
-      for(const [idx,d] of [0,.018,.036,.066,.094,.14,.19,.25,.32,.4,.51,.65,.82,1.1,1.6,2.4,4,8].entries()) {
+      for(const [idx,d] of [0,.018,.036,.05,.066,.081,.094,.112,.14,.19,.25,.32,.4,.51,.65,.82,1.1,1.6,2.4,4,8].entries()) {
         const k=1+d, a=(u-500)*k+500, b=(v-500)*k+500;
         const fold=noise(a,b,146)*12+noise(a,b,47)*5+noise(a,b,18)*1.5;
-        const altitude=mix(y,1+fold,smooth(0,.27,d))-(drop?14*smooth(0,.02,d)*(1-smooth(.03,.46,d)):0);
+        const x=X(u)*k,z=Z(v)*k;
+        const pool=x<-40 ? westPool : southPool;
+        const distance=poolRadius(pool,x,z)+.075*noise(x,z,2.5);
+        const drop=smooth(1.42,.78,distance)*smooth(0,.018,d);
+        let altitude=mix(y,1+fold,smooth(0,.27,d));
+        altitude=mix(altitude,pool.y-2.36+fold*.21,drop);
         const c=pigment(a,b,altitude);
         c.lerp(color(0x24485b),smooth(.01,.43,d)*.78);
-        if(drop) c.lerp(color(0x244b59),smooth(0,.04,d));
-        row.push(rock.point(X(u)*k,altitude,Z(v)*k,c));
+        c.lerp(color(pool===southPool?0x543039:0x244b59),drop*.76);
+        row.push(rock.point(x,altitude,z,c));
+        rimBlend.push(smooth(0,.05,d));
         if (idx && prev) rock.quad(prev[idx-1],prev[idx],row[idx-1],row[idx]);
       }
       prev=row;
     }
-    rock.finish({},false);
+    const fringe=rock.finish({},false);
+    // Un rebord calcaire retient la vasque de l'ouest. Une brèche sur le
+    // flanc aval conduit le trop-plein vers le rivage, même à marée basse.
+    const cliffs=batch();
+    let lastRing;
+    for(let i=0;i<=108;i++){
+      const a=i/108*PI*2, j=i%108;
+      const noiseA=noise(cos(a)*14,sin(a)*14,2.4);
+      const r=1+noiseA*.19;
+      const z=westPool.z+westPool.rz*sin(a)*r;
+      const x=westPool.x+westPool.rx*cos(a)*r+westPool.rake*(z-westPool.z);
+      const outlet=cos(a)<0?smooth(1.38,2.72,abs(z-27)):1;
+      const top=mix(-9.57,-6.84+noiseA*1.9+.68*hash(j,8),outlet);
+      const ring=[];
+      for(const [k,h,tint] of [[.72,-9.6,0x53716b],[.88,top-.24,0xc0ad8e],
+        [1.01,top,0xe1ce98],[1.22,top-.46,0xb6a687],[1.41,-9.8,0x6a908d],[1.48,-12,0x436d70]]) {
+        const c=color(tint).clone().multiplyScalar(.7+hash(j,5)*.51);
+        const point=cliffs.point(mix(westPool.x,x,k),h,mix(westPool.z,z,k),c);
+        const k1=ring.push(point)-1;
+        if(i&&k1)cliffs.quad(lastRing[k1-1],lastRing[k1],ring[k1-1],point);
+      }
+      lastRing=ring;
+    }
+    // Éperons irréguliers en pied de chute, sans masquer le courant.
+    function spur(x,z,base,top,r,sandstone) {
+      let prev;
+      for(const [k,t] of [[1.21,0],[1,.31],[1.12,.42],[.83,.48],[.89,.81],[.72,.96],[0,1]]) {
+        const row=[];
+        for(let i=0;i<=8;i++){
+          const a=i*PI/4, width=k*r*(.74+.48*hash(i%8,x*71));
+          const y=mix(base,top,t)+width*.16*sin(3*a);
+          const c=sandstone?blend(0x752f26,0xf29455,.11+.56*t+.21*sin(y*2.7)):
+            blend(0x4c6267,0xddcfad,.22+.48*t+.16*cos(y*3.1));
+          row.push(cliffs.point(x+width*cos(a),y,z+width*sin(a),c));
+          if(prev&&i)cliffs.quad(prev[i-1],prev[i],row[i-1],row[i]);
+        }
+        prev=row;
+      }
+    }
+    for(let i=0;i<42;i++){
+      const z=16+i*.51, v=z/.112+500, x=X(edge(v)[0]);
+      const atLip=min(abs(z-20.2),abs(z-26.3),abs(z-33.7));
+      if(atLip<1.78) continue;
+      spur(x-.46-hash(i,4),z,-10,mix(-6.3,westLevel(v)-.6,hash(3,i)),.48+hash(88,i)*.84,false);
+    }
+    for(const side of [-1,1]) for(let i=0;i<18;i++) {
+      const x=side*(4.4+i*.52), z=54.6-abs(i*.12)+hash(i,8)*2.1;
+      spur(x,z,-16.7,-9.3+hash(i,side)*8.8,.56+hash(side,i)*1.03,true);
+    }
+    cliffs.finish({},false);
     // Raised paths have the same topology as the route planner.
-    const bridgeU=river(765), bridgeX=X(bridgeU), planks=batch();
+    const planks=batch();
+    const span=(u,v)=>abs(v-755)<33 && abs(u-river(v))<54;
+    const deckHeight=(u,v)=>5.1+.71*smooth(48,3,abs(u-river(v)));
     function deck(u,v) {
-      const entry=abs(v-765)<30&&abs(u-bridgeU)<57;
-      return max(ground(u,v),entry?5.8-abs(u-bridgeU)*.012:-50);
+      return max(ground(u,v),span(u,v)?deckHeight(u,v):-50);
     }
     function strip(bucket,coords,shade) {
       let last;
@@ -368,27 +510,39 @@
       });
       strip(sand,ribbon,k>13?0xffc377:0xe6ca8b);
     }
-    sand.finish({},false); planks.finish();
-    // Masonry arch across the gorge and the brass coping along its parapets.
-    const bridge=batch(), width=1.09;
-    for(const side of [-1,1]) {
-      const rail=[],stones=[], underside=[];
-      for(let i=0;i<=36;i++){
-        const s=i/18-1, x=bridgeX+s*8.6, y=5.86-abs(s)*.66, z=Z(765);
-        const arch=4.78-8.5*pow(abs(s),3.7);
-        const tint=blend(0xab754e,0xefcb97,hash(i,8));
-        stones.push([bridge.point(x,y,z+side*width,tint),bridge.point(x,arch,z+side*width,tint)]);
-        underside.push([bridge.point(x,side===1?arch:y,z+width,tint),bridge.point(x,side===1?arch:y,z-width,tint)]);
-        if(i)for(const r of [stones,underside]) bridge.quad(...r[i-1],...r[i]);
-        rail.push([x,y+.16,z+side*width,0,.14]);
+    surfaces.push(sand.finish({},false),planks.finish());
+    // Deux arches rejoignent la même culée ouest. On suit le tracé exact de
+    // chaque traversée sans poser de maçonnerie sur le sentier de la rive.
+    const bridge=batch();
+    for (const path of paths) {
+      const p=path.filter(([u,v])=>span(u,v));
+      if(p.length<2)continue;
+      if(p[0][0]>p.at(-1)[0])p.reverse();
+      if(p[0][0]>=river(p[0][1]) || p.at(-1)[0]<=river(p.at(-1)[1]))continue;
+      const width=p.at(-1)[1]<750 ? .67 : 1.04;
+      const rails=[[],[]];
+      let prev;
+      for (const [i,[u,v]] of p.entries()) {
+        const [l,b]=p[max(0,i-1)], [r,f]=p[min(p.length-1,i+1)];
+        const up=Z(f)-Z(b),run=X(r)-X(l), scale=width/max(.001,Math.hypot(run,up));
+        const dx=-up*scale,dz=run*scale, y=deckHeight(u,v)+.035;
+        const arch=y-.93-9.2*pow(abs(u-river(v))/47,3.7);
+        const tint=blend(0xab754e,0xefcb97,hash(i,8)), row=[];
+        for(const [k,s] of [-1,1].entries()) {
+          const x=X(u)+dx*s,z=Z(v)+dz*s;
+          row.push(bridge.point(x,y,z,tint),bridge.point(x,arch,z,tint));
+          if(i>2)rails[k].push([x,y+.16,z,dx*.12,dz*.12]);
+        }
+        if(prev)for(const [a,b] of [[0,1],[1,3],[3,2],[2,0]])bridge.quad(prev[a],prev[b],row[a],row[b]);
+        prev=row;
       }
-      strip(gold,rail,0xffdb8a);
+      for(const rail of rails)strip(gold,rail,0xffdb8a);
     }
-    bridge.finish(); gold.finish({emissive:0x623720},false);
-    // Narrow streams on the western cliffs, ending beyond the cut of the island.
+    surfaces.push(bridge.finish()); gold.finish({emissive:0x623720},false);
+    // Les nappes et leurs embruns partagent une seule géométrie animée.
     const flow=[];
     function wet(x,y,z,cross,along,speed,c) {
-      flow.push(cross,along,speed,4.85);
+      flow.push(cross,along,speed,speed>=2 ? .65 : 4.85);
       return foam.point(x,y,z,c);
     }
     // Petits éclats en trajectoire balistique. Le shader pilote les positions,
@@ -402,58 +556,261 @@
         foam.quad(drop(-r,0,0),drop(0,r,-r),drop(0,-r,r),drop(r,0,0));
       }
     }
-    function fall(x,y,z,radius,lean) {
+    function fall(x,y,z,radius,lean,deport,pool) {
       let prev;
       for (let j=0;j<=15;j++) {
         const t=j/15,row=[];
         for(let i=0;i<=16;i++) {
           const across=i/8-1;
-          const a=across*radius*(1-.2*t)+lean*t;
-          const drop=t*t*(8.9+hash(i,77)*1.68);
+          const a=across*radius*(1-.18*t);
+          const drop=t*t*(y-pool.y+.38+hash(i,77)*.42);
+          const crest=.16*smooth(.28,.03,t);
           const tint=blend(0x1d7f9d,0xcdf9ff,.16+.51*hash(i,13)+.29*(1-t));
-          row.push(wet(x+a,y-drop,z+t*1.72-.11*across*across,
-            across*radius,drop+t*1.72,1,tint));
+          row.push(wet(x+a+lean*t,y+crest-drop,z+deport*t+(lean?a*.86:0),
+            across*radius,drop+t*deport,1,tint));
           if (prev&&i) foam.quad(prev[i-1],row[i-1],prev[i],row[i]);
         }
         prev=row;
       }
       spray(x,y,z,radius,42);
+      spray(x+lean,pool.y+.1,z+deport,radius,70);
+      return [x+lean,z+deport,radius];
     }
-    for (const [u0,v0,v1,span,phase] of [[121,452,702,1.47,0],[152,498,762,1.06,2],[181,530,806,.73,3.8]]) {
-      let prev, last, distance=0;
-      for (let j=0;j<=105;j++) {
-        const t=j/105, v=mix(v0,v1,t), u=u0-39*t+sin(t*PI*3+phase*.18)*6+noise(u0,v,28)*4;
-        const x=X(u), z=Z(v), [l]=edge(v), y=ground(u,v)+.18;
-        const r=span*(.92+.19*sin(j*.19+phase)+.29*noise(u,v,8)+.39*pow(sin(j*.056+phase),10))*smooth(-1,7,j);
-        if (last&&(u<l+3 || j===105)) {
-          fall(...last,r,-1.62); break;
+    // Calculer le point d'impact depuis l'intersection du lit avec la falaise.
+    westPool.hits=[1.11,.86,.92].map((radius,arm)=>{
+      let a=645,b=818;
+      for(let j=0;j<14;j++){
+        const v=(a+b)*.5;
+        if(westAxis(v,arm)>edge(v)[0])a=v;
+        else b=v;
+      }
+      const v=a;
+      return fall(X(westAxis(v,arm))+.19,westLevel(v)+.02,Z(v)-.18,radius,-2.36,2.18,westPool);
+    });
+    for (const v of [268,284,527,551]) spray(X(westAxis(v,0)),westLevel(v)+.05,Z(v),.8,14);
+    for (const v of [603,619,638,657]) {
+      spray(X(river(v)),riverLevel(v)+.03,Z(v),1.27,20);
+    }
+    southPool.hits=[fall(X(500),riverLevel(991)+.02,Z(991),3.43,0,2.53,southPool)];
+    for (const basin of pools) {
+      const cut=basin===westPool ? .905 : 1;
+      let previous;
+      for(let j=0;j<=52;j++){
+        const v=(j/26-1)*1.15,row=[];
+        for(let i=0;i<=42;i++){
+          const u=(i/21-1)*sqrt(max(0,1.15*1.15-v*v));
+          const x=basin.x+cut*(basin.rx*u+basin.rake*basin.rz*v), z=basin.z+cut*basin.rz*v;
+          let d=99;
+          for(const [px,pz,r] of basin.hits)d=min(d,Math.hypot((x-px)/max(1,r),z-pz));
+          const tint=blend(0x095079,0x37bcc2,.92*poolRadius(basin,x,z)+noise(x,z,3)*.52);
+          row.push(wet(x,basin.y,z,x*.76,z,2+d,tint));
+          if(previous&&i)foam.quad(previous[i-1],row[i-1],previous[i],row[i]);
         }
-        if (last) distance+=Math.hypot(x-last[0],y-last[1],z-last[2]);
-        if (j===23||j===52||j===77) spray(x,y,z,r*.88,19);
-        const row=[];
-        for(let i=-3;i<=3;i++) {
-          const k=i/3, a=k*r, u1=u+a/.16;
-          // La lèvre projette la nappe au-delà des faces triangulées de la falaise.
-          const h=max(ground(u1,v),ground(u1,v-6)-.09,ground(u1+3,v-4)-.09)+.15+.055*(1-abs(k));
-          const tint=blend(0x0b8297,0x9feef6,.34+.21*abs(k)+.28*noise(u,v,7));
-          row.push(wet(x+a,h,z,a,distance,.88,tint));
-          if(prev&&i>-3) foam.quad(prev[i+2],row[i+2],prev[i+3],row[i+3]);
-        }
-        prev=row; last=[x,y,z];
+        previous=row;
       }
     }
-    // Les rapides en amont du pont et le déversoir sud.
-    for (const v of [603,619,638,657]) {
-      spray(X(river(v)),water(river(v),v)+2.65*smooth(596,684,v)+.03,Z(v),1.27,20);
-    }
-    fall(X(500),-4.68,Z(991.25),3.49,0);
     runningWater(foam,'Cascades · eaux vives et embruns',flow);
     window.NPCite(attrs);
     window.NPArbres(attrs);
 
-    const weather=window.NPAtmosphere(T,renderer,scene,camera,time,night,dusk);
+    // Un ruban lumineux épouse les sentiers et le tablier du pont. La distance
+    // cumulée est la même que celle du calculateur, même en sens inverse.
+    const progress={value:-1};
+    let ribbon=null, route=null, length=0;
+    function showTrail(points,proportion=null) {
+      if (!points || points.length<2) {
+        if (ribbon) ribbon.visible=false;
+        return;
+      }
+      if (points!==route) {
+        const xyz=[], uv=[], indices=[];
+        const path=points.filter(([u,v],i)=>!i||u!==points[i-1][0]||v!==points[i-1][1]);
+        length=0;
+        for(let i=0;i<path.length;i++) {
+          const [u,v]=path[i], [a,b]=path[max(0,i-1)], [c,d]=path[min(path.length-1,i+1)];
+          length+=Math.hypot(X(u)-X(a),Z(v)-Z(b));
+          // Au demi-tour, garder la normale du dernier segment praticable.
+          const turn=c===a&&d===b;
+          const dx=X(turn?u:c)-X(a),dz=Z(turn?v:d)-Z(b);
+          const width=1.05/max(.0001,Math.hypot(dx,dz)), y=deck(u,v)+.42;
+          for(const s of [-1,1]) {
+            xyz.push(X(u)-s*dz*width,y,Z(v)+s*dx*width);
+            uv.push(length,s);
+          }
+          const k=2*i;
+          if (i) indices.push(k-2,k-1,k,k,k-1,k+1);
+        }
+        const geometry=new T.BufferGeometry();
+        geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+        geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+        geometry.setIndex(indices);
+        if (!ribbon) {
+          const material=new T.ShaderMaterial({
+            uniforms:{progress,night},transparent:true,side:T.DoubleSide,depthWrite:false,
+            blending:T.AdditiveBlending,
+            vertexShader:`
+              varying vec2 along;
+              void main(){
+                along=uv;
+                gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+              }`,
+            fragmentShader:`
+              uniform float progress,night;
+              varying vec2 along;
+              void main(){
+                float d=progress-along.x;
+                float side=along.y*along.y;
+                float activePath=step(0.,progress);
+                float spark=activePath*exp(-2.2*d*d);
+                float wake=activePath*exp(-.22*abs(d))*smoothstep(-.5,.4,d);
+                float lit=mix(1.,.12+.82*smoothstep(-.6,.6,d),activePath);
+                float halo=exp(-4.2*side)*(.26+.78*wake+.91*spark);
+                float line=exp(-66.*side)*(.88+.6*wake+.5*spark);
+                vec3 gold=mix(vec3(1.,.34,.04),vec3(1.,.47,.07),night);
+                vec3 ink=gold*halo+vec3(1.,.8,.38)*line+vec3(1.,.96,.81)*spark*exp(-9.*side);
+                gl_FragColor=vec4(ink,lit*(1.-.25*night));
+                #include <colorspace_fragment>
+              }`
+          });
+          material.forceSinglePass=true;
+          ribbon=new T.Mesh(geometry,material);
+          ribbon.name='Itinéraire';
+          group.add(ribbon);
+        } else {
+          ribbon.geometry.dispose();
+          ribbon.geometry=geometry;
+        }
+        route=points;
+      }
+      ribbon.visible=true;
+      progress.value=Number.isFinite(proportion)?clamp(proportion)*length:-1;
+    }
+
+    // La brume ne dépend ni de l'heure ni du temps passé à explorer la carte.
+    const opening={value:0}, chapters=new Map();
+    const vectors=()=>Array.from({length:5},()=>new T.Vector4());
+    const exits=vectors(), links=vectors();
+    const heightOfView={value:0};
+    const weather=window.NPAtmosphere(T,renderer,scene,camera,time,night,dusk,opening,exits,links,heightOfView,noise,smooth);
+    streamShader.uniforms.aurora=weather.aurora;
+    const altitude=window.NPAtlasLointains.terrain(noise,smooth);
     const center=new T.Vector3(), temp=new T.Vector3();
+    const fringeMesh=fringe.geometry.attributes.position;
+    const originalRim=fringeMesh.array.slice();
+    let north=null;
+    // Toujours repartir de la couronne initiale. Deux découvertes dans un ordre
+    // différent doivent donner un relief identique, y compris au rechargement.
+    function blendRim(){
+      const p=fringeMesh;
+      for(let i=0;i<p.count;i++){
+        const x=p.getX(i),z=p.getZ(i);
+        let y=originalRim[3*i+1];
+        if(north){
+          const c=smooth(46,57,-z)*(1-smooth(68,96,abs(x-5)));
+          y=mix(y,-6,c);
+        }
+        let bed=y;
+        for(const {origin:[cx,cy,cz],carve} of chapters.values()){
+          const q=Math.hypot((x-cx)/57,(z-cz)/47);
+          if(q<1.38){
+            const outer=smooth(1.07,1.52,Math.hypot(x/80,z/56));
+            bed=min(bed,mix(y,cy-3.5,smooth(1.16+.22*outer,.83+.27*outer,q)));
+          }
+          if(carve)bed=carve(x,z,bed);
+        }
+        p.setY(i,mix(originalRim[3*i+1],bed,rimBlend[i]));
+      }
+      p.needsUpdate=true;
+      fringe.geometry.computeVertexNormals();
+      fringe.geometry.computeBoundingSphere();
+      // Refaire les berges en partant du relief intact, que la découverte
+      // arrive avant ou après le premier chargement du lac.
+      if(north?.banks){
+        const geo=north.banks.geometry, v=geo.attributes.position;
+        north.original ||= v.array.slice();
+        const bankHeight=(x,z,y)=>{
+          for(const {carve} of chapters.values()) if(carve)y=carve(x,z,y);
+          return y;
+        };
+        for(let i=0;i<v.count;i++)
+          v.setY(i,bankHeight(v.getX(i),v.getZ(i),north.original[i*3+1]));
+        north.trimBanks?.(bankHeight);
+        v.needsUpdate=true;
+        geo.computeVertexNormals();
+      }
+      const bounds=chapters.size?
+        {left:-222,right:314,top:282,bottom:-218,near:-78,far:482}:
+        {left:-120,right:210,top:224,bottom:-125,near:2,far:390};
+      Object.assign(sun.shadow.camera,bounds);
+      sun.shadow.camera.updateProjectionMatrix();
+      renderer.shadowMap.needsUpdate=true;
+    }
+    function extend(region) {
+      if(north) return;
+      const terrain=new T.Group();
+      north=region.create({T,group:terrain,scene,renderer,camera,center,time,night,dusk,sky,sun,fill,aurora:weather.aurora,
+        batch:()=>batch(terrain),blend,color,noise,smooth,mix});
+      group.add(terrain);
+      blendRim();
+    }
+    function attach(key,region) {
+      if(chapters.has(key) || !/^z[1-5]$/.test(key) || (key==='z5'&&!north))return;
+      const index=Number(key[1])-1, [x,y,z]=region.origin;
+      const terrain=new T.Group();
+      terrain.name=region.name;
+      terrain.position.set(x,y,z);
+      // Une région ouverte sur ces versants reçoit le sol qui portait ses
+      // cimes dans le panorama. La scène locale ne fournit que ses détails.
+      if(Math.hypot(x,z+55)>=255){
+        const slope=altitude.tile(T,{x:x-64,z:z-64,size:128,segments:144});
+        slope.position.set(-x,-y,-z);
+        terrain.add(slope);
+      }
+      const extras=region.create({T,group:terrain,batch:()=>batch(terrain),blend,color,noise,smooth,mix,time,night,dusk,hash,altitude});
+      const [ax,az,bx,bz,r]=region.link || [x*.48,z*.48,x,z,19];
+      exits[index].set(x,z,0,r);
+      links[index].set(ax,az,bx,bz);
+      if(key==='z5') terrain.traverse(o=>o.layers.enable(1));
+      chapters.set(key,{index,origin:region.origin,carve:extras?.carve,animate:typeof extras==='function'?extras:extras?.animate});
+      group.add(terrain);
+      if(key==='z5') north.join?.();
+      blendRim();
+    }
+    function reveal(key,amount){
+      const entry=chapters.get(key);
+      if(entry)exits[entry.index].z=clamp(amount);
+    }
+    function worldPoint(x,y,z){
+      temp.set(x,y,z).project(camera);
+      return [(temp.x+1)*w*.5,(1-temp.y)*h*.5];
+    }
+    // Cadrer ensemble les régions atteintes sans changer l'échelle de chaque itinéraire.
+    function frameWorld(angle,pitch){
+      const extents=[[0,0,0,77,55,18]];
+      if(north)extents.push([5,2,-121,92,73,29]);
+      for(const {origin} of chapters.values()) extents.push([...origin,51,43,21]);
+      const ca=cos(angle),sa=sin(angle),sp=sin(pitch),cp=cos(pitch);
+      let lo=Infinity,hi=-Infinity,top=Infinity,bottom=-Infinity;
+      for(const [x,y,z,rx,rz,rise] of extents){
+        const u=x*ca-z*sa,v=(x*sa+z*ca)*sp-y*cp;
+        const a=Math.hypot(rx*ca,rz*sa),b=Math.hypot(rx*sa,rz*ca)*sp;
+        lo=min(lo,u-a);hi=max(hi,u+a);top=min(top,v-b-rise*cp);bottom=max(bottom,v+b);
+      }
+      const portrait=w<620, t=portrait?106:99,b=portrait?115:72;
+      const scale=min((w-(portrait?14:94))/(hi-lo),max(h*.45,h-t-b)/(bottom-top));
+      const u=(lo+hi)/2, v=((top+bottom)/2+(b-t)/2/scale)/sp;
+      return {x:u*ca+v*sa,z:v*ca-u*sa,scale};
+    }
     let w=0,h=0, unit=1, azimuth=0, elevation=0;
+    function baseScale(angle,pitch,zoom) {
+      const yaw=abs(sin(angle));
+      const span=mix(131,105,yaw*yaw);
+      const depth=mix(92,132,yaw*yaw)*sin(pitch)+18*cos(pitch);
+      // Garder les symboles de la Caserne et du canyon dans le cadre, y
+      // compris au format portrait. La réserve disparaît en vue rapprochée.
+      const gutter=w/h<1.17 ? 28*clamp(2-zoom) : 0;
+      return min(max(1,w-gutter)/span,h/(depth+6));
+    }
     function draw(cam,width,height,seconds=0) {
       if(w!==width||h!==height) {
         w=width;h=height;
@@ -462,26 +819,66 @@
       }
       azimuth=(cam.angle+cam.dx*2.6)*PI/180;
       elevation=(cam.pitch-cam.dy*2.3)*PI/180;
-      const yaw=abs(sin(azimuth));
-      const span=mix(131,105,yaw*yaw);
-      const depth=mix(92,132,yaw*yaw)*sin(elevation)+18*cos(elevation);
       const portrait=w/h<1.17;
-      // Garder les symboles de la Caserne et du canyon dans le cadre, y
-      // compris au format portrait. La réserve disparaît en vue rapprochée.
-      const gutter=portrait ? 28*clamp(2-cam.z) : 0;
-      unit=min(max(1,w-gutter)/span,h/(depth+6))*cam.z;
-      const distance=270;
+      const cx=X(cam.x*1000),cz=Z(cam.y*1000);
+      const polar=north?smooth(0,-.48,cam.y)*(1-smooth(52,101,abs(cx-5))):0;
+      const scale=baseScale(azimuth,elevation,cam.z);
+      unit=mix(scale,min(w/(portrait?139:222),h/151),polar)*cam.z;
+      const retreat=clamp(cam.horizon||0);
+      heightOfView.value=retreat;
+      canvas.dataset.horizon=retreat.toFixed(4);
+      let distance=270;
       const zoomed=clamp(cam.z-1);
-      center.set(X(cam.x*1000),mix(1.7,ground(cam.x*1000,cam.y*1000)+2,zoomed),Z(cam.y*1000));
+      let focus=cam.y<0?mix(3.2,6.6,polar):ground(cam.x*1000,cam.y*1000)+2;
+      for(const {origin:[x,y,z]} of chapters.values()){
+        const a=smooth(1.36,.63,Math.hypot((cx-x)/57,(cz-z)/47));
+        if(!a)continue;
+        focus=mix(focus,y+5.7,a);
+        unit=mix(unit,min(w/(portrait?97:145),h/106)*cam.z,a);
+      }
+      center.set(cx,mix(1.7,focus,zoomed),cz);
+      const framing=max(cam.world||0,(north||chapters.size)?smooth(0,.62,retreat):0);
+      if(framing>0){
+        const all=frameWorld(azimuth,elevation);
+        center.lerp(temp.set(all.x,0,all.z),framing);
+        unit=mix(unit,all.scale,framing);
+      }
+      // Recul du film. Au loin, conserver les commandes d'inclinaison et de
+      // rotation, et recentrer la trouée sur les seules terres déjà atteintes.
+      const perspective=smooth(0,.93,retreat);
+      if(retreat){
+        const basePitch=cam.world>0?54:(w<620?54:42);
+        const tilt=clamp((cam.pitch-cam.dy*2.3-basePitch)/60+.5);
+        elevation=mix(elevation,(19+20*(tilt-.5))*PI/180,perspective);
+        const farScale=min(h/(portrait?890:1030),w/565);
+        unit*=pow(farScale/unit,retreat);
+        distance=max(270,h/(2*unit*Math.tan(PI/8)));
+        center.y=mix(center.y,3,perspective);
+      }
       camera.position.set(sin(azimuth)*cos(elevation),sin(elevation),cos(azimuth)*cos(elevation)).multiplyScalar(distance).add(center);
       camera.lookAt(center);
       camera.left=-w/(2*unit);camera.right=-camera.left;
       camera.top=h/(2*unit);camera.bottom=-camera.top;
+      camera.near=1+distance*.09*perspective;
+      camera.far=680+5100*smooth(0,.6,retreat);
       camera.updateProjectionMatrix();camera.updateMatrixWorld();
+      if(retreat){
+        // À la distance visée, w vaut toujours 1. Modifier seulement les
+        // termes de profondeur fait évoluer la perspective sans saut d'échelle.
+        const e=camera.projectionMatrix.elements,near=camera.near,far=camera.far;
+        const k=perspective/distance,atNear=1-perspective+k*near,atFar=1-perspective+k*far;
+        e[10]=-(atNear+atFar)/(far-near);
+        e[14]=-atNear+near*e[10];
+        e[11]=-k;
+        e[15]=1-perspective;
+        camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      }
       animate(seconds);
     }
     function animate(seconds) {
       time.value=seconds;
+      for(const entry of chapters.values())entry.animate?.(seconds);
+      north?.animate(seconds);
       weather.render();
       canvas.dataset.time=seconds.toFixed(3);
     }
@@ -493,12 +890,76 @@
       const down=dy/sin(elevation);
       return [(dx*cos(azimuth)+down*sin(azimuth))/(160*unit),(-dx*sin(azimuth)+down*cos(azimuth))/(112*unit)];
     }
+    const ray=new T.Raycaster(), cursor=new T.Vector2();
+    function pick(x,y) {
+      if (!(x>=0&&x<w&&y>=0&&y<h)) return null;
+      cursor.set(2*x/w-1,1-2*y/h);
+      if(heightOfView.value){
+        const line=ray.ray;
+        line.origin.set(cursor.x,cursor.y,-1).unproject(camera);
+        line.direction.set(cursor.x,cursor.y,0).unproject(camera).sub(line.origin).normalize();
+      }else ray.setFromCamera(cursor,camera);
+      const hit=ray.intersectObjects(surfaces,false)[0];
+      return hit ? [500+hit.point.x/.16,500+hit.point.z/.112] : null;
+    }
+
+    // Cadrer tous les détours de la route, y compris la montée vers le pont.
+    // Essayer plusieurs orientations en privilégiant le nord en haut à zoom égal.
+    function fit(points,pad={}) {
+      const pitch=w<h?54:46;
+      let best={x:.5,y:.5,z:1,angle:-7,pitch}, score=-Infinity;
+      if (!w || !h || !points?.length) return best;
+      const margin=(key,defaultPx,size)=>max(0,min(size*.36,Number.isFinite(pad)?pad:pad[key]??defaultPx));
+      const t=margin('top',98,h), b=margin('bottom',w<620?112:76,h);
+      const l=margin('left',w<620?33:72,w), r=margin('right',w<620?33:88,w);
+      const world=points.map(([u,v])=>[X(u),deck(u,v)+.48,Z(v)]);
+      const pitchRad=pitch*PI/180, se=sin(pitchRad),ce=cos(pitchRad);
+      for (const angle of [-7,16,-30,42,-55,67,-75]) {
+        const a=angle*PI/180,sa=sin(a),ca=cos(a);
+        let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+        for(const [x,y,z] of world) {
+          const right=x*ca-z*sa, down=(x*sa+z*ca)*se-y*ce;
+          x0=min(x0,right);x1=max(x1,right);y0=min(y0,down);y1=max(y1,down);
+        }
+        const scale=min((w-l-r-4)/max(.01,x1-x0),(h-t-b-4)/max(.01,y1-y0));
+        let low=1,high=3.8;
+        for(let i=0;i<11;i++) {
+          const mid=(low+high)*.5;
+          if(mid*baseScale(a,pitchRad,mid)<=scale) low=mid;
+          else high=mid;
+        }
+        const z=low, px=z*baseScale(a,pitchRad,z);
+        const right=(x0+x1+(r-l)/px)*.5, down=(y0+y1+(b-t)/px)*.5;
+        // À fort zoom le centre suit l'altitude. Résoudre sa profondeur dans
+        // le plan de la caméra avant de revenir aux coordonnées de l'atlas.
+        const bound=.5*clamp((1.3-z)/.3);
+        const limit=v=>max(bound,min(1-bound,v));
+        let near=(down-10*ce)/se,far=(down+35*ce)/se;
+        let x,y,error=Infinity;
+        for(let j=0;j<13;j++) {
+          const d=(near+far)*.5;
+          const cx=limit(.5+(right*ca+d*sa)/160),cy=limit(.5+(d*ca-right*sa)/112);
+          const height=mix(1.7,ground(cx*1000,cy*1000)+2,clamp(z-1));
+          const delta=(d*se-height*ce)-down;
+          if (abs(delta)<error) {x=cx;y=cy;error=abs(delta);}
+          if (delta<0) near=d; else far=d;
+        }
+        const cx=X(x*1000),cz=Z(y*1000);
+        const cy=mix(1.7,ground(x*1000,y*1000)+2,clamp(z-1));
+        const sx=w*.5-(cx*ca-cz*sa)*px,sy=h*.5-((cx*sa+cz*ca)*se-cy*ce)*px;
+        const crop=max(0,l-sx-x0*px,sx+x1*px-w+r,t-sy-y0*px,sy+y1*px-h+b);
+        const quality=z*(1-.28*abs(sin(a+.12)))-crop;
+        if (quality>score) {best={x,y,z,angle,pitch};score=quality;}
+      }
+      return best;
+    }
     function dispose() {
+      north?.dispose();
       weather.dispose();
       scene.traverse(o=>{if(o.geometry&&o.material){o.geometry.dispose();o.material.dispose();}});
       sun.shadow.dispose(); renderer.dispose();
     }
-    return {draw,animate,setLight,project,pan,dispose,paths,revision:T.REVISION};
+    return {draw,animate,setLight,project,pan,pick,fit,trail:showTrail,dispose,paths,extend,attach,reveal,worldPoint,opening,revision:T.REVISION};
   }
-  window.NPAtlas3D={create};
+  window.NPAtlas3D={create,makePaths,noise,smooth};
 })();
