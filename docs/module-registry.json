@@ -7,6 +7,8 @@
     "./assets/js/atlas-lieux.js",
     "./assets/js/cartes-relief.js",
     "./assets/js/cartes.js",
+    "./assets/js/inventory-art.js",
+    "./assets/js/inventory.js",
     "./assets/js/main.js",
     "./assets/js/first-steps.js",
     "./assets/js/adventure-archives.js",
@@ -69,6 +71,7 @@
     "./assets/css/polar-library.css",
     "./assets/css/polar-reading.css",
     "./assets/css/polar-navigation.css",
-    "./assets/css/polar-icons.css"
+    "./assets/css/polar-icons.css",
+    "./assets/css/inventory.css"
   ]
 }

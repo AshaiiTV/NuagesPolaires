@@ -1507,6 +1507,7 @@ function _restoreAllPrivateShells(){
 }
 function _clearPrivateShell(el){
   if(!el) return;
+  if(el.id==='fiche') window.NPInventory?.reset();
   if(el.id){
     var html = el.innerHTML || "";
     if(!_privateShellTemplates[el.id] && html.trim()) _privateShellTemplates[el.id] = html;
@@ -2924,12 +2925,8 @@ async function openOwnChapter(id,item){
     if(_navCurrent!=='fiche' || _viewPid || session!==_dbSessionGeneration || CU?.pid!==owner) return;
     scrollFicheSection(id);
     if(!item || owner!==_sheetRead.pid) return;
-    var row=Array.from(ge('p-inv-c').querySelectorAll('.iitm')).find(function(node){
-      return node.querySelector('.iiname')?.textContent===item.name &&
-        node.querySelector('.iitype')?.textContent===String(item.category);
-    });
+    var row=NPInventory.findItem(item);
     if(!row) return;
-    row.tabIndex=-1;
     row.focus({preventScroll:true});
     row.scrollIntoView({block:'center',behavior:'instant'});
   },60);
@@ -5240,6 +5237,7 @@ function switchTab(id, btn, _isBack, managedPid){
   if(id !== 'profil' && _themeSelection && _themeSelection.previewId) cancelThemePreview(true);
   if(id !== 'profil') window.NPOAuth?.dismissAccount();
 
+  if(_navCurrent==='fiche') NPInventory.dismiss();
   _recordAppTab(id,_isBack);
   if(_isBack && history.state?.tab===id){
     if(id==='profil') _settingsTab=history.state.settingsTab==='collection'?'collection':'compte';
@@ -5397,7 +5395,7 @@ function renderFicheState(title,msg){
   if(ge("p-av")) ge("p-av").innerHTML='<div class="savph">'+esc((title||'?').slice(0,1))+'</div>';
   if(ge("p-nom")) ge("p-nom").textContent=title||"Ma fiche";
   if(ge("p-cls")) ge("p-cls").textContent="";
-  if(ge("p-wpn")) ge("p-wpn").textContent="";
+  NPInventory.reset();
   if(ge("p-br")) ge("p-br").innerHTML="";
   ["pv-v","ep-v","em-v","p-niv","xp-v"].forEach(function(id){ if(ge(id)) ge(id).textContent='—'; });
   ["pv-b","ep-b","em-b","xp-b"].forEach(function(id){ if(ge(id)) ge(id).style.width='0%'; });
@@ -5446,6 +5444,7 @@ function _showSheetChapter(id){
   // Conserver les nœuds du journal et du sac pour ne perdre ni brouillons ni mises à jour.
   var sheet=ge('fiche');
   var key=id==='np-sheet-equipment'?'np-sheet-inventory':id;
+  if(key!=='np-sheet-inventory') NPInventory.dismiss();
   if(!_sheetChapter(key)) key='np-sheet-resources';
   sheet.querySelectorAll('[data-sheet-pane]').forEach(function(panel){
     panel.hidden=panel.dataset.sheetPane!==key;
@@ -5543,7 +5542,6 @@ function renderView(){
     var sermBundle=getPlayerSermentBundle(p);
     if(ge("p-nom")) ge("p-nom").textContent=p.name;
     ge("p-cls").textContent=p.classe;
-    ge("p-wpn").textContent=sermBundle.weapon||p.arme||"Non renseignée";
     var branch=sermBundle.branch?.nom || p.branch;
     ge("p-br").textContent=branch && !['Aucune','Aucun'].includes(branch) ? "Branche · "+branch : "Aucune branche choisie.";
     var sCol=_sermColor(p.classe);
@@ -5583,19 +5581,7 @@ function renderView(){
     ge("xp-v").textContent=p.xp+" / "+p.xpMax+" XP";
     ge("xp-v").title="Points d’expérience";
     ge("xp-b").style.width=pct(p.xp,p.xpMax);
-    var gems=(p.inventory||[]).filter(function(i){return i.category==="Gemme"&&i.qty>0;});
-    var gd=ge("p-gems");
-    if(!gems.length){ gd.innerHTML='<span style="color:var(--faint);font-style:italic;font-size:14px;">Aucune gemme.</span>'; }
-    else {
-      var wb=gems.filter(function(i){return i.name.indexOf("Blanche")>-1;}).reduce(function(a,i){return a+i.qty;},0);
-      var ib=gems.filter(function(i){return i.name.indexOf("Incarnate")>-1;}).reduce(function(a,i){return a+i.qty;},0);
-      var eb=gems.filter(function(i){return i.name.indexOf("carlate")>-1;}).reduce(function(a,i){return a+i.qty;},0);
-      gd.innerHTML=(wb>0?'<span class="tag tgl">☾ Blanche ×'+wb+'</span>':'')+(ib>0?'<span class="tag tpur">✦ Incarnate ×'+ib+'</span>':'')+(eb>0?'<span class="tag tred">✦ Écarlate ×'+eb+'</span>':'');
-      gems.filter(function(i){return !/Blanche|Incarnate|carlate/.test(i.name);}).forEach(function(i){
-        var gem=document.createElement('span');gem.className='tag';gem.textContent=i.name+' ×'+i.qty;gd.appendChild(gem);
-      });
-    }
-    renderEq(p); renderInv(p); renderSerm(p); renderJournalFiche(p); renderCombatHistFiche(p); renderStatutsFiche(p);
+    renderInv(p,sermBundle.weapon||p.arme); renderSerm(p); renderJournalFiche(p); renderCombatHistFiche(p); renderStatutsFiche(p);
   }catch(err){
     console.error('renderView error', err);
     renderFicheState("Fiche temporairement indisponible","Un élément de la fiche a échoué au chargement. Recharge la page ou reconnecte-toi.");
@@ -5703,34 +5689,8 @@ function renderCombatHistFiche(p){
   el.innerHTML=h;
 }
 
-function renderEq(p){
-  var eq=p.equipment||{helmet:null,chest:null,legs:null};
-  var SL=[{k:"h",lbl:"Casque",ek:"helmet"},{k:"c",lbl:"Plastron",ek:"chest"},{k:"l",lbl:"Jambières",ek:"legs"}];
-  SL.forEach(function(s){var z=ge("ez-"+s.k);if(z)z.classList.toggle("has",!!eq[s.ek]);});
-  var c=ge("p-equip");if(!c)return;
-  c.innerHTML=SL.map(function(s){
-    var item=eq[s.ek];
-    var label=typeof item==='object' ? item?.name||item?.nom||item?.id : item;
-    return'<div class="esl" id="esl-'+s.k+'"><div class="esll">'+s.lbl+'</div><div class="eslv'+(label?'':' empty')+'">'+(label?'<span class="edot"></span>'+esc(label):'Aucun équipement')+'</div></div>';
-  }).join("");
-}
-
-function hlEq(k){document.querySelectorAll(".esl").forEach(function(s){s.classList.remove("hl");});document.querySelectorAll(".ezon").forEach(function(z){z.classList.remove("act");});var sl=ge("esl-"+k);if(sl)sl.classList.add("hl");var z=ge("ez-"+k);if(z)z.classList.add("act");}
-function uhlEq(){document.querySelectorAll(".esl").forEach(function(s){s.classList.remove("hl");});document.querySelectorAll(".ezon").forEach(function(z){z.classList.remove("act");});}
-
-function renderInv(p){
-  var inv=p.inventory||[];
-  var c=ge("p-inv-c");
-  var vis=inv.filter(function(i){return i.qty>0;});
-  if(!vis.length){c.innerHTML='<p class="iempty">Inventaire vide.</p>';}
-  else{
-    var cats=[...new Set(inv.map(function(i){return i.category;}))];
-    c.innerHTML=cats.map(function(cat){
-      var it=inv.filter(function(i){return i.category===cat&&i.qty>0;});
-      if(!it.length)return"";
-      return'<div class="isec"><div class="iset">'+esc(String(cat))+'</div><div class="igrd">'+it.map(function(i){return'<div class="iitm '+gc(i.name)+'"><div class="iiname">'+esc(i.name)+'</div><div class="iitype">'+esc(String(i.category))+'</div><div class="iiqty">×'+esc(String(i.qty))+'</div></div>';}).join("")+'</div></div>';
-    }).join("");
-  }
+function renderInv(p,weapon){
+  NPInventory.render(p,weapon||getPlayerSermentBundle(p).weapon||p.arme);
   var controls=ge('p-inv-controls');
   if(!canManageSheet(p.id,'manage_items')) ge('p-inv-staff')?.remove();
   else if(controls && !ge('p-inv-staff')) controls.before(controls.content.cloneNode(true));
@@ -8936,7 +8896,7 @@ async function addItem(){
   if(ex){ex.qty+=q;}else{p.inventory.push({id:"i"+Date.now(),name:n,category:c,qty:q});}
   p.history=p.history||[];p.history.push({ts:Date.now(),type:"item",text:"Ajout : "+q+"× "+n+(note?" — "+note:""),by:"MJ "+CU.name});
   if(!await _confirmDbSave(up(p))) return false;closeModal("m-addi");
-  if(CU.pid===aiPid)renderView();
+  if(getViewPid()===aiPid)renderView();
   renderSPList();notif(q+"× "+n+" → "+esc(p.name)+".","ok");
 }
 function oRI(pid){
@@ -8957,7 +8917,7 @@ async function removeItem(){
   item.qty=Math.max(0,item.qty-q);p.history=p.history||[];
   p.history.push({ts:Date.now(),type:"item",text:"Retrait : "+q+"× "+esc(item.name)+(note?" — "+note:""),by:"MJ "+CU.name});
   if(!await _confirmDbSave(up(p))) return false;closeModal("m-remi");
-  if(CU.pid===riPid)renderView();
+  if(getViewPid()===riPid)renderView();
   renderSPList();notif(q+"× "+esc(item.name)+" retiré.","inf");
 }
 
@@ -11764,6 +11724,7 @@ var _atlasPosition=(function(){
 // ── Statuts IRP fiche ─────────────────────────────────────────────────────────
 var _playerStatusSync = (function(){
   var timer, request;
+  const inventoryVersions=new WeakMap();
   // Le transport de fond ne doit pas ouvrir la bannière d'erreur des actions interactives.
   var read=window.fetch.bind(window);
   function stop(){
@@ -11774,6 +11735,33 @@ var _playerStatusSync = (function(){
   function active(){
     return CU && CU.pid && _dbToken && !window.__logoutBusy && !document.hidden &&
       navigator.onLine!==false && ge('s-app')?.classList.contains('active');
+  }
+  // La lecture des statuts sert aussi de signal de changement pour le sac ouvert.
+  // Une lecture de joueur ne contient que sa propre fiche. Ne jamais hydrater
+  // le registre complet ni changer sa version avec cette projection.
+  async function refreshInventory(session,player,generation,base,version,signal){
+    const visible=()=>session.role==='joueur' && _navCurrent==='fiche' &&
+      getViewPid()===player.id && _sheetChapter('np-sheet-inventory')?.closest('[data-sheet-pane]')?.hidden===false;
+    if(!visible() || (inventoryVersions.get(player)||base)===version) return;
+    const response=await read('/.netlify/functions/db',{
+      method:'POST',credentials:'same-origin',signal,
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'get',key:'players'})
+    });
+    if(!response.ok) return;
+    const data=await response.json();
+    const current=_playerReadSnapshot();
+    if(signal.aborted || generation!==_dbSessionGeneration || !active() || CU!==session ||
+       CU.pid!==player.id || gpid(player.id)!==player || !visible() || current.pending ||
+       base!==current.version || data.version!==version || !Array.isArray(data.value) ||
+       data.value.length!==1 || data.value[0]?.id!==player.id) return;
+    const latest=_normalizePlayerRecord(data.value[0],0);
+    const fields=['inventory','equipment','arme','history'];
+    if(fields.some(key=>JSON.stringify(player[key])!==JSON.stringify(latest[key]))){
+      fields.forEach(key=>{player[key]=latest[key];});
+      renderInv(player,getPlayerSermentBundle(latest).weapon);
+      renderCombatHistFiche(player);
+    }
+    inventoryVersions.set(player,version);
   }
   async function refresh(){
     if(!active()){ stop(); return; }
@@ -11809,6 +11797,7 @@ var _playerStatusSync = (function(){
       });
       NPAurora.refreshCondition(player);
       if(getViewPid()===pid) _renderPlayerStatuses(player,true);
+      await refreshInventory(session,player,generation,current.version,result.version,controller.signal);
     }catch(error){
       // Conserver les derniers effets connus en cas de coupure ou de session expirée.
     }finally{
@@ -11888,6 +11877,9 @@ function renderStatutsFiche(p){
   var adminEl=ge("p-statuts-admin"),cm=canManageSheet(p.id,'manage_stats');
   if(adminEl){
     if(cm){
+      // Un rendu différé de la même fiche ne doit pas effacer la saisie du MJ.
+      if(adminEl.contains(ge('statut-add-sel-'+p.id)) && adminEl.dataset.session===String(_dbSessionGeneration)) return;
+      adminEl.dataset.session=String(_dbSessionGeneration);
       var opts=Object.keys(STATUT_EFFECTS).map(function(k){return'<option value="'+k+'">'+STATUT_EFFECTS[k].label+'</option>';}).join("");
       adminEl.style.display="flex";adminEl.style.gap="6px";adminEl.style.flexWrap="wrap";
       adminEl.innerHTML='<select id="statut-add-sel-'+escAttr(p.id)+'" style="font-size:12px;padding:4px 8px;background:var(--bg3);border:1px solid var(--border2);color:var(--text);"><option value="">+ Ajouter…</option>'+opts+'</select>'

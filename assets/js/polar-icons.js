@@ -141,16 +141,11 @@
       ['.np-sheet-back','accueil'], ['#p-statuts-card .card-title','blesse'],
       ['.np-sheet-equipment-card .card-title','armor'],
       ['.np-sheet-gems .card-title','collection'],
-      ['#np-sheet-inventory .card-title','inventory']
+      ['#np-inv-title','inventory']
     ]) mark(sheet.querySelector(selector), key);
     for (const key of ['pv','ep','em']) {
       mark(document.getElementById(key + '-v')?.previousElementSibling, key);
     }
-    watchRender('p-equip', root => {
-      for (const [slot,key] of [['h','helmet'],['c','armor'],['l','boots']]) {
-        mark(root.querySelector('#esl-' + slot + ' > .esll'), key);
-      }
-    });
     watchRender('p-av', root => {
       const pencil = root.querySelector('.np-sheet-avatar-edit .av-overlay[aria-hidden="true"]');
       if (pencil) {

@@ -118,6 +118,7 @@ function bounded(promise, label) {
         assert.equal(await sheet.locator('input, textarea, select, form, [contenteditable], #p-inv-staff, #p-consume-card').count(),0);
         const unexpected = await sheet.locator('button').evaluateAll(nodes => nodes
           .filter(b => !b.closest('.np-sheet-nav, #p-hist-filters') && b.id !== 'np-sheet-archives')
+          .filter(b => !b.matches('#np-sheet-inventory button[data-inv-read]:is([data-inv-slot], [data-inv-point], [data-inv-item], [data-inv-filter]), #np-inv-detail button[data-inv-read]:is([data-inv-close], [data-inv-browse])'))
           .map(b => b.outerHTML.slice(0,100)));
         assert.deepEqual(unexpected, [], pseudo + ' · ' + name);
         assert.doesNotMatch(await sheet.textContent(), /déclarer une consommation|enregistrer le journal|modifier le portrait/i);

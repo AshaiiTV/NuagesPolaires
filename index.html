@@ -6435,6 +6435,7 @@ body.theme-aquaris .home-title{
 <link rel="stylesheet" href="./assets/css/polar-navigation.css">
 <link rel="stylesheet" href="./assets/css/polar-icons.css">
 <link rel="stylesheet" href="./assets/css/oauth.css">
+<link rel="stylesheet" href="./assets/css/inventory.css">
 </head>
 <body>
 <!-- Rose des vents du Compagnon. Le tracé compact garde un seul anneau pour les petites tailles. -->
@@ -6984,13 +6985,30 @@ body.theme-aquaris .home-title{
         </section>
       </div>
       <section class="np-sheet-chapter" data-sheet-pane="np-sheet-inventory" hidden aria-label="Inventaire et équipement">
-      <div class="g2 np-sheet-inventory-grid" id="np-sheet-inventory" tabindex="-1" role="group" aria-label="Inventaire et équipement">
-        <div>
-          <div class="card">
-            <h2 class="card-title">Inventaire</h2>
+      <div class="np-sheet-inventory-grid" id="np-sheet-inventory" tabindex="-1" role="group" aria-label="Inventaire et équipement">
+        <section id="np-sheet-equipment" class="np-inv-panel np-sheet-equipment-card" tabindex="-1" aria-labelledby="np-sheet-equipment-title">
+          <div class="np-inv-heading">
+            <h2 class="card-title" id="np-sheet-equipment-title">Équipement</h2>
             <div id="p-inv-statuts"></div>
-            <div id="p-inv-c"></div>
           </div>
+          <div class="np-inv-loadout">
+            <div class="np-inv-stage">
+              <div class="np-inv-rose" aria-hidden="true"><svg viewBox="0 0 256 256"><use href="#np-rose"/></svg></div>
+              <img class="np-inv-figure" src="./assets/images/silhouette-polaire.webp" alt="" width="1024" height="1536" loading="lazy" decoding="async" draggable="false">
+              <div id="np-inv-points"></div>
+            </div>
+            <div id="p-equip"></div>
+          </div>
+        </section>
+        <div class="np-inv-pack">
+          <section class="np-inv-panel np-inv-bag" aria-labelledby="np-inv-title">
+            <div class="np-inv-heading">
+              <h2 class="card-title" id="np-inv-title">Sac</h2>
+              <span id="np-inv-total" aria-live="polite" aria-atomic="true"></span>
+            </div>
+            <div id="np-inv-filters" role="group" aria-label="Filtrer les objets par catégorie"></div>
+            <div id="p-inv-c"></div>
+          </section>
           <template id="p-inv-controls">
           <div class="staff-panel panel-mj mt16" id="p-inv-staff">
             <div class="staff-panel-title">⚙ MJ — Inventaire</div>
@@ -7001,33 +7019,23 @@ body.theme-aquaris .home-title{
           </div>
           </template>
         </div>
-        <div class="np-sheet-loadout-column">
-      <div id="np-sheet-equipment" class="card mt16 np-sheet-equipment-card" tabindex="-1" role="group" aria-labelledby="np-sheet-equipment-title">
-        <h3 id="np-sheet-equipment-title" class="card-title">Équipement</h3>
-        <p class="np-sheet-loadout">Arme · <span id="p-wpn"></span></p>
-        <div class="ewrap">
-          <div class="esil">
-            <svg viewBox="0 0 120 260" xmlns="http://www.w3.org/2000/svg">
-              <defs><linearGradient id="sg" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" style="stop-color:rgba(126,184,212,0.08)"/><stop offset="100%" style="stop-color:rgba(126,184,212,0.02)"/></linearGradient></defs>
-              <ellipse cx="60" cy="26" rx="18" ry="20" fill="url(#sg)" stroke="#252540" stroke-width="1"/>
-              <rect x="53" y="44" width="14" height="10" fill="url(#sg)" stroke="#252540" stroke-width="1"/>
-              <path d="M28,54 L92,54 L88,118 L32,118 Z" fill="url(#sg)" stroke="#252540" stroke-width="1"/>
-              <path d="M28,54 L14,58 L10,110 L28,110 Z" fill="url(#sg)" stroke="#252540" stroke-width="1"/>
-              <path d="M92,54 L106,58 L110,110 L92,110 Z" fill="url(#sg)" stroke="#252540" stroke-width="1"/>
-              <path d="M32,118 L58,118 L56,200 L30,200 Z" fill="url(#sg)" stroke="#252540" stroke-width="1"/>
-              <path d="M62,118 L88,118 L90,200 L64,200 Z" fill="url(#sg)" stroke="#252540" stroke-width="1"/>
-              <ellipse cx="43" cy="206" rx="14" ry="8" fill="url(#sg)" stroke="#252540" stroke-width="1"/>
-              <ellipse cx="77" cy="206" rx="14" ry="8" fill="url(#sg)" stroke="#252540" stroke-width="1"/>
-              <ellipse id="ez-h" class="ezon" cx="60" cy="26" rx="20" ry="23" onmouseenter="hlEq('h')" onmouseleave="uhlEq()"/>
-              <path id="ez-c" class="ezon" d="M24,52 L96,52 L92,122 L28,122 Z" onmouseenter="hlEq('c')" onmouseleave="uhlEq()"/>
-              <path id="ez-l" class="ezon" d="M28,120 L92,120 L92,215 L28,215 Z" onmouseenter="hlEq('l')" onmouseleave="uhlEq()"/>
-            </svg>
+        <dialog id="np-inv-detail" aria-labelledby="np-inv-name">
+          <div class="np-inv-dialog-inner">
+            <button type="button" data-inv-read data-inv-close aria-label="Fermer les détails" autofocus>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6 18 18M6 18 18 6"/></svg>
+            </button>
+            <div id="np-inv-detail-body" aria-live="polite" aria-atomic="true"></div>
+            <div class="np-inv-browse">
+              <button type="button" data-inv-read data-inv-browse="-1" aria-label="Précédent"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+              <span id="np-inv-position"></span>
+              <button type="button" data-inv-read data-inv-browse="1" aria-label="Suivant"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+            </div>
           </div>
-          <div class="eslots" id="p-equip"></div>
-        </div>
-      </div>
-          <div class="card np-sheet-gems"><h3 class="card-title">Gemmes de Sang</h3><div class="fx" id="p-gems"></div></div>
-        </div>
+        </dialog>
+        <section class="np-inv-panel np-sheet-gems" aria-labelledby="np-inv-gem-title">
+          <h3 id="np-inv-gem-title" class="card-title">Gemmes de Sang</h3>
+          <div id="p-gems"></div>
+        </section>
         <div class="card np-sheet-history"><h3 class="card-title">Historique</h3>
           <div id="p-hist-filters" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px;"></div>
           <div class="hist" id="p-hist"></div></div>
@@ -7299,6 +7307,8 @@ body.theme-aquaris .home-title{
 <script src="./assets/js/cartes-relief.js"></script>
 <script src="./assets/js/cartes.js"></script>
 <script src="./assets/js/oauth.js"></script>
+<script src="./assets/js/inventory-art.js"></script>
+<script src="./assets/js/inventory.js"></script>
 <script src="./assets/js/main.js"></script>
 <script src="./assets/js/adventure-archives.js"></script>
 <script src="./assets/js/mj-dossiers.js"></script>

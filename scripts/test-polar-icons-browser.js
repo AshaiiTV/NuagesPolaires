@@ -41,8 +41,12 @@ const { createLocalApp } = require('./helpers/local-app');
     await find('#main-tabs [data-app-tab="fiche"]').click();
     await count('#np-sheet-resources .np-picto:visible', 3);
     await find('.np-sheet-nav [aria-controls=np-sheet-inventory]').click();
-    await find('#p-equip .esll .np-picto').first().waitFor();
-    await count('#p-equip .np-picto', 3);
+    const equipmentArt = '#p-equip [data-inv-slot] svg.np-inv-art';
+    await find(equipmentArt).first().waitFor();
+    await count(equipmentArt, 4);
+    for (const slot of ['helmet','chest','legs','weapon']) {
+      await count('#p-equip [data-inv-slot="' + slot + '"] svg.np-inv-art[aria-hidden="true"]', 1);
+    }
     for (const id of ['blesse','gel']) {
       await page.evaluate(id => _renderPlayerStatuses({id:'p_admin',statuts:[{id,desc:'✦ RP'}]},true), id);
       for (const scope of ['#p-statuts-content','#p-inv-statuts']) {
@@ -52,10 +56,10 @@ const { createLocalApp } = require('./helpers/local-app');
       assert.equal(await find('#p-statuts-content li > span').textContent(), '✦ RP');
     }
     await page.setViewportSize({width:375,height:812});
-    assert.ok(await find('#p-equip .esll svg').evaluateAll(nodes => nodes.every(node => {
+    assert.ok(await find(equipmentArt).evaluateAll(nodes => nodes.length === 4 && nodes.every(node => {
       const { width, height } = node.getBoundingClientRect();
-      return width >= 14 && width <= 24 && Math.abs(width - height) < 1;
-    })), 'Les pièces d’armure conservent leurs proportions sur mobile');
+      return width >= 20 && width <= 64 && Math.abs(width - height) < 1;
+    })), 'Les quatre illustrations de l’équipement conservent leurs proportions sur mobile');
     await find('#burger-btn').click();
     await find('#mobile-drawer:not([inert])').waitFor();
     await page.getByRole('dialog',{name:'Univers',exact:true}).waitFor();
