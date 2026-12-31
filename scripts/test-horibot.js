@@ -245,6 +245,10 @@ test('la fonction Compagnon exige un POST JSON de même origine et une session a
   ]) assert.equal((await handler({ ...event, ...changes })).statusCode, status);
   for (const role of ['player', 'mj']) {
     caller = { role };
+    for (const action of ['schedule', 'schedule-status', 'schedule-cancel']) {
+      assert.equal((await handler({ ...event, body: JSON.stringify({ action }) }, null,
+        () => assert.fail('Accès au planning'))).statusCode, 403);
+    }
     assert.equal((await handler({ ...event, body: JSON.stringify({ action: 'access' }) })).statusCode, 403);
     assert.equal((await handler(event)).statusCode, 403);
     assert.equal((await handler({ ...event, body: JSON.stringify(publish) })).statusCode, 403);
@@ -269,4 +273,83 @@ test('la fonction Compagnon exige un POST JSON de même origine et une session a
   }));
   assert.equal(response.status, 200);
   assert.equal((await response.json()).videoUpload, true);
+});
+
+const plan = require('../netlify/functions/_shared/horibot-planning');
+const card = { ...publish, action:'schedule', slot:new Date(plan.at).toISOString(),
+  file:{ name:'visuel.jpg', data:'data:image/jpeg;base64,/9j/AAAA' } };
+function scheduledFixture(overwrites = []) {
+  const discord = mockDiscord({
+    ['/guilds/'+guildId]: { id:guildId, roles:[{ id:guildId, permissions:'52224' }] },
+    ['/guilds/'+guildId+'/members/'+appId]: { user:{ id:appId }, roles:[otherId] },
+    ['/channels/'+channelId]: { ...channel, permission_overwrites:overwrites }
+  });
+  let entry, version = 0;
+  const store = {
+    async getWithMetadata() { return structuredClone(entry); },
+    async setJSON(key, data, opts = {}) {
+      if ((opts.onlyIfNew && entry) || (opts.onlyIfMatch && opts.onlyIfMatch !== entry?.etag)) return {modified:false};
+      entry = { data:structuredClone(data), etag:String(++version) };
+      return {modified:true};
+    }
+  };
+  return { store, discord, book:(body = card) => plan.manage(store,body,{ ...discord,now:plan.at-60000 }),
+    tick:offset => plan.dispatch(store,{ ...discord,now:plan.at+offset }) };
+}
+
+test('minuit à Paris, réservation privée, envoi unique avec image, aucune récurrence', async () => {
+  const { config, default: handler } = await import('../netlify/functions/horibot-minuit.mjs');
+  assert.equal(config.schedule,'0-2 23 31 12 *');
+  assert.equal(card.slot,'2026-12-31T23:00:00.000Z');
+  await handler(null,{deploy:{published:false}});
+  const {store,discord,book,tick} = scheduledFixture([
+    { type:0,id:guildId,deny:'2048',allow:'0' }, { type:0,id:otherId,deny:'0',allow:'2048' }
+  ]);
+  const saved = await book();
+  assert.equal(saved.planned.state,'pending');
+  assert.deepEqual((await book({action:'schedule-status'})).planned,saved.planned);
+  await assert.rejects(book(), {status:409});
+  await tick(-1);
+  await tick(180000);
+  await tick(365*86400000);
+  assert.ok(discord.calls.every(c => c.method === 'GET'));
+  await Promise.all([tick(0),tick(0)]);
+  await tick(60000);
+  const posts = discord.calls.filter(c => c.method === 'POST');
+  assert.equal(posts.length,1);
+  assert.ok(posts[0].url.endsWith('/channels/'+channelId+'/messages'));
+  const payload = JSON.parse(posts[0].body.get('payload_json'));
+  assert.equal(payload.enforce_nonce,true);
+  assert.equal(payload.nonce,card.nonce);
+  assert.deepEqual(payload.allowed_mentions,{parse:[],users:[]});
+  assert.equal(payload.embeds[0].image.url,'attachment://visuel.jpg');
+  assert.equal((await book({action:'schedule-status'})).planned.state,'sent');
+  assert.equal((await store.getWithMetadata()).data.message,undefined);
+});
+
+test('minuit, droits du bot, annulation et refus des mentions et des dates invalides', async () => {
+  const {book,tick,discord} = scheduledFixture();
+  for (const changes of [{slot:'autre'}, {everyone:true}, {userIds:[otherId]}, {confirm:false}, {file:null}]) {
+    await assert.rejects(book({...card,...changes}),StudioError);
+  }
+  await assert.rejects(plan.manage(scheduledFixture().store, card, {now:plan.at}), {status:409});
+  const denied = scheduledFixture([{type:1,id:appId,deny:'32768',allow:'0'}]);
+  await assert.rejects(denied.book(),/joindre des fichiers/);
+  assert.ok(denied.discord.calls.every(c => c.method === 'GET'));
+  await book();
+  await assert.rejects(book({...card,action:'schedule-cancel',nonce:otherId}),{status:409});
+  await book({...card,action:'schedule-cancel'});
+  await tick(0);
+  assert.ok(discord.calls.every(c => c.method === 'GET'));
+});
+
+test('minuit, reprise sur indisponibilité avec le même nonce',async () => {
+  const {book,store,discord,tick} = scheduledFixture();
+  await book();
+  await assert.rejects(plan.dispatch(store,{env,now:plan.at,fetchImpl:async () => Response.json({}, {status:429})}));
+  await tick(1000);
+  assert.equal(discord.calls.filter(c => c.method === 'POST').length,0);
+  await tick(60000);
+  assert.equal(discord.calls.filter(c => c.method === 'POST').length,1);
+  assert.equal((await book({action:'schedule-status'})).planned.state,'sent');
 });

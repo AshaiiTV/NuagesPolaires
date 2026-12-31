@@ -3,8 +3,9 @@
 const { companion } = require('../db');
 const { run, StudioError, MAX_REQUEST } = require('./horibot');
 const { stagePart, takeVideo } = require('./horibot-video');
+const planning = require('./horibot-planning');
 
-exports.handler = async (event, openStore) => {
+exports.handler = async (event, openStore, getStore) => {
   const headers = { ...companion.getCorsHeaders(event), 'Cache-Control': 'no-store' };
   const reply = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
   const deny = (status, error) => reply(status, { ok: false, error });
@@ -23,6 +24,9 @@ exports.handler = async (event, openStore) => {
     let body;
     try { body = JSON.parse(event.body); } catch { return deny(400, 'Requête invalide.'); }
     if (body?.action === 'access') return reply(200, { ok: true });
+    if (getStore && ['schedule', 'schedule-status', 'schedule-cancel'].includes(body?.action)) {
+      return reply(200, await planning.manage(planning.open(getStore), body));
+    }
     if (body?.action === 'video-part') {
       await stagePart(openStore(), caller.sub, body);
       return reply(200, { ok: true });
@@ -31,6 +35,9 @@ exports.handler = async (event, openStore) => {
       readVideo: video => takeVideo(openStore(), caller.sub, video)
     });
     if (body.action === 'channels') result.videoUpload = true;
+    if (body.action === 'channels' && getStore && Date.now() < planning.at) {
+      result.slot = new Date(planning.at).toISOString();
+    }
     return reply(200, result);
   } catch (error) {
     if (error instanceof StudioError) return deny(error.status, error.message);

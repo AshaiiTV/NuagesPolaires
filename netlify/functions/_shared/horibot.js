@@ -132,7 +132,30 @@ function channelList(list, guildId) {
     .map(row => ({ id: row.id, name: row.name, category: categories.get(row.parent_id)?.name || '' }));
 }
 
-async function run(body, { env = process.env, fetchImpl = globalThis.fetch, readVideo } = {}) {
+// Les droits du serveur peuvent être restreints dans un salon d'annonces.
+function checkPermissions(guild, member, channel, withFile) {
+  const roles = new Set(member.roles);
+  let bits = guild.roles.filter(r => r.id === guild.id || roles.has(r.id))
+    .reduce((mask, role) => mask | BigInt(role.permissions), 0n);
+  if (bits & 8n) return;
+  const apply = matches => {
+    let allow = 0n, deny = 0n;
+    for (const row of channel.permission_overwrites.filter(matches)) {
+      allow |= BigInt(row.allow);
+      deny |= BigInt(row.deny);
+    }
+    bits = (bits & ~deny) | allow;
+  };
+  apply(row => row.id === guild.id);
+  apply(row => row.type === 0 && roles.has(row.id));
+  apply(row => row.type === 1 && row.id === member.user.id);
+  const need = [[1024n,'voir le salon'], [2048n,'envoyer des messages'], [16384n,'intégrer des liens']];
+  if (withFile) need.push([32768n,'joindre des fichiers']);
+  const missing = need.filter(([mask]) => !(bits & mask)).map(([,label]) => label);
+  if (missing.length) throw new StudioError(403, 'Droits manquants de NP pour ce salon · ' + missing.join(', ') + '.');
+}
+
+async function run(body, { env = process.env, fetchImpl = globalThis.fetch, readVideo, inspectOnly = false } = {}) {
   if (!isRecord(body) || !['channels', 'publish'].includes(body.action)) {
     throw new StudioError(400, 'Commande inconnue dans NP · Annonces.');
   }
@@ -177,6 +200,14 @@ async function run(body, { env = process.env, fetchImpl = globalThis.fetch, read
   const channel = await request(path);
   if (channel?.id !== body.channelId || channel.guild_id !== guildId || !isTextChannel(channel)) {
     throw new StudioError(403, 'Choisis un salon textuel ou d’annonces du serveur configuré.');
+  }
+  if (inspectOnly) {
+    const [guild, member] = await Promise.all([
+      request('/guilds/' + guildId), request('/guilds/' + guildId + '/members/' + appId)
+    ]);
+    if (guild?.id !== guildId || member?.user?.id !== appId) throw discordFailure();
+    checkPermissions(guild, member, channel, !!body.file);
+    return { guildId, appId, channelName: channel.name };
   }
   const message = await request(path + '/messages', payload);
   if (!isId(message?.id) || message.channel_id !== body.channelId || message.author?.id !== appId) {

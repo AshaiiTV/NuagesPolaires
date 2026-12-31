@@ -24,6 +24,10 @@
   external_node_modules = ["@neondatabase/serverless", "@netlify/blobs"]
   included_files = ["node_modules/@neondatabase/serverless/**"]
 
+[functions."horibot-minuit"]
+  node_bundler = "esbuild"
+  external_node_modules = ["@netlify/blobs"]
+
 # Conserve les anciens favoris du studio NP.
 [[redirects]]
   from = "/assets/horibot"

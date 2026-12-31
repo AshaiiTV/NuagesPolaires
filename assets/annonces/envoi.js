@@ -57,6 +57,30 @@ window.horiDelivery = helpers => {
     content.append(el('strong',connection.bot.name + ' · ' + connection.guild.name),
       el('p',connection.channels.length + ' salons textuels ou d’annonces. Les permissions du bot varient selon le salon.'),
       el('p','La déconnexion ferme l’accès de cet onglet. Le bot NP reste en service.','hint'));
+    if (connection.slot) content.append(button('Programmation de minuit',showPlan));
+  }
+  const midnight = '1ᵉʳ janvier 2027 à 00 h 00 (Paris)';
+  async function showPlan() {
+    modal('Programmation de minuit',button('Fermer',close));
+    lock(true);
+    try {
+      const {planned,slot} = await api({action:'schedule-status'});
+      if (!planned) return content.append(el('p','Aucune annonce prévue pour le ' + midnight + '.'));
+      content.append(el('strong',planned.title),el('p','#' + planned.channelName + ' · ' + midnight),
+        el('p','Image jointe · Aucune mention'));
+      if (planned.state === 'pending') {
+        content.append(button('Annuler la programmation',() => {
+          modal('Annuler cette annonce ?',button('Conserver',close),primary('Confirmer l’annulation',async () => {
+            lock(true);
+            try {
+              await api({action:'schedule-cancel',nonce:planned.nonce,slot,confirm:true});
+              modal('Programmation annulée',primary('Fermer',close));
+            } catch (e) { error(e.message); } finally { lock(false); }
+          }));
+          content.append(el('p',planned.title + ' · #' + planned.channelName + ' · ' + midnight));
+        }));
+      } else content.append(el('p',planned.state === 'sent' ? 'Annonce publiée.' : 'Envoi en cours.'));
+    } catch (e) { error(e.message); } finally { lock(false); }
   }
   $('connect').onclick = settings;
   $('review').onclick = () => {
@@ -115,6 +139,19 @@ window.horiDelivery = helpers => {
     }
     const mentions = select('Notifications','Aucune mention');
     mentions.append(new Option('Membres précis','members'),new Option('Tout le monde (@everyone)','all'));
+    const later = el('input');
+    later.type = 'checkbox';
+    if (connection.slot && get().art === 'file') {
+      const label = el('label');
+      label.append(later,'Programmer pour le ' + midnight + ' sans mention');
+      content.append(label);
+      later.checked = !!edit?.slot;
+      later.onchange = () => {
+        if (later.checked) mentions.value = '';
+        mentions.disabled = later.checked;
+        mentions.onchange();
+      };
+    }
     const users = field('Identifiants ou mentions de 1 à 10 membres','','Un identifiant par membre');
     users.parentElement.hidden = true;
     const warning = el('p','Une mention @everyone peut prévenir tous les membres du salon.','caution');
@@ -129,6 +166,7 @@ window.horiDelivery = helpers => {
       mentions.value = edit.everyone ? 'all' : edit.userIds.length ? 'members' : '';
       users.value = edit.userIds.join(' ');
       mentions.onchange();
+      if (later.checked) later.onchange();
     }
     function validate() {
       const channel = channels.find(ch => ch.id === target.value);
@@ -141,17 +179,18 @@ window.horiDelivery = helpers => {
       const ids = mentions.value === 'members' ? [...new Set(users.value.trim().split(/[\s,;]+/).map(x => x.replace(/^<@!?(\d+)>$/,'$1')))] : [];
       if (ids.length > 10 || ids.some(id => !/^[1-9]\d{16,19}$/.test(id) || BigInt(id) > 18446744073709551615n))
         return error('Indique jusqu’à dix identifiants Discord valides, séparés par des espaces.');
-      finalReview({channel,everyone,userIds:ids,clip,video});
+      finalReview({channel,everyone,userIds:ids,clip,video,slot:later.checked ? connection.slot : null});
     }
   }
   function finalReview(selection) {
-    const {channel,everyone,userIds,video} = selection;
+    const {channel,everyone,userIds,video,slot} = selection;
     const d = get();
     const dest = [connection.guild.name,channel.category,'#'+channel.name].filter(Boolean).join(' → ');
     const who = everyone ? '@everyone' : userIds.map(id => '<@'+id+'>').join(' ');
     const back = button('Modifier',() => choose(selection));
-    const send = primary('Publier sur Discord',submit);
-    modal('Confirmer la publication',back,send);
+    const send = primary(slot ? 'Programmer pour minuit' : 'Publier sur Discord',submit);
+    modal(slot ? 'Confirmer la programmation' : 'Confirmer la publication',back,send);
+    if (slot) content.append(el('strong',midnight));
     $('channelName').textContent = channel.name;
     $('status').textContent = 'Destination';
     $('mentionView').textContent = who;
@@ -189,6 +228,7 @@ window.horiDelivery = helpers => {
         if (d.footer.trim()) embed.footer = {text:d.footer};
         if (d.art === 'url') embed.image = {url:d.url};
         const body = {action:'publish',confirm:true,channelId:channel.id,everyone,userIds,embed};
+        if (slot) Object.assign(body,{action:'schedule',slot});
         if (video) {
           if (d.art !== 'none') throw new Error('Retire l’illustration avant de joindre la vidéo.');
           const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256',await video.arrayBuffer()));
@@ -210,8 +250,22 @@ window.horiDelivery = helpers => {
             await api({action:'video-part',video:body.video,index,data:part.slice(part.indexOf(',') + 1)});
           }
         }
-        result.textContent = 'Envoi en cours…';
+        result.textContent = slot ? 'Vérification des droits et programmation…' : 'Envoi en cours…';
         const out = await api(body);
+        if (slot) {
+          const saved = await api({action:'schedule-status'});
+          if (saved.slot !== slot || saved.planned?.state !== 'pending' || saved.planned.nonce !== body.nonce ||
+              saved.planned.channelId !== channel.id || saved.planned.title !== d.title) {
+            throw new Error('Programmation non confirmée. Vérifie la connexion Discord.');
+          }
+          lock(false);
+          modal('Annonce programmée',primary('Terminer',close));
+          content.append(el('strong',d.title),el('p',dest),el('p',midnight),
+            el('p','Droits de NP vérifiés · Image jointe · Aucune mention'),
+            el('p','Pour annuler, ouvre NP connecté puis Programmation de minuit.','hint'));
+          resetTarget();
+          return;
+        }
         if (!/^https:\/\/discord\.com\/channels\/\d+\/\d+\/\d+$/.test(out.url)) throw new Error('Résultat incertain. Vérifie le salon avant de réessayer.');
         $('sent').href = out.url;
         $('sent').hidden = false;
