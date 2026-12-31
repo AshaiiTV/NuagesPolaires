@@ -98,30 +98,11 @@
   function navigation(root) {
     if (!root) return;
     const controls = {
-      'dd-aventure-btn':'aventure', 'dd-joueurs-btn':'univers', 'dd-staff-btn':'outils',
       'burger-btn':'menu', 'au-search-btn':'search', 'notif-bell':'bell'
     };
     for (const [id, key] of Object.entries(controls)) mark(root.getElementById(id), key, true);
-    for (const item of root.querySelectorAll('.au-nav-btn[data-app-tab], .au-nav-btn[data-sheet-tab], .drawer-item[data-drawer-page]')) {
-      mark(item, item.dataset.appTab || item.dataset.sheetTab || item.dataset.drawerPage, true);
-    }
-    // Buttons keep their labels, event handlers and badges. The route is
-    // taken from the site's own menu definitions, never from a player's text.
-    for (const item of root.querySelectorAll('.nav-dropdown-item')) {
-      const action = item.getAttribute('onclick') || '';
-      const key = item.dataset.appTab || action.match(/switchDropTab\('([a-z-]+)'/)?.[1] ||
-        (action.includes('forceOpenOwnProfile') ? 'fiche' :
-         action.includes('openFirstSteps') ? 'premiers-pas' :
-         action.includes('np-sheet-stories') ? 'journal' :
-         action.includes('np-sheet-inventory') ? 'inventory' :
-         action.includes('location.reload') ? 'reload' : null);
-      if (!svg(key)) continue;
-      const icon = item.querySelector('.nav-item-icon') || document.createElement('span');
-      if (!icon.parentNode) item.prepend(icon);
-      icon.classList.add('nav-item-icon');
-      icon.setAttribute('aria-hidden','true');
-      icon.replaceChildren();
-      mark(icon, key);
+    for (const item of root.querySelectorAll('.au-nav-btn[data-app-tab], .drawer-item[data-drawer-page]')) {
+      mark(item, item.dataset.appTab || item.dataset.drawerPage, true);
     }
     for (const button of root.querySelectorAll('#hdr-back, #mobile-drawer button[aria-label="Fermer le menu"]')) {
       if (!button.hasAttribute('aria-label')) continue;
@@ -132,7 +113,7 @@
   // Populate the inert templates once so all login/logout cycles inherit
   // the same controls without observing the whole document.
   navigation(document);
-  for (const id of ['tpl-mobile-drawer','tpl-staff-nav']) navigation(document.getElementById(id)?.content);
+  navigation(document.getElementById('tpl-mobile-drawer')?.content);
   for (const [selector,key] of [
     ['.np-nav-login','profil'], ['.np-public-nav [data-public-section="np-home-content"]','accueil'],
     ['.np-public-nav [data-public-section="np-univers"]','univers'],

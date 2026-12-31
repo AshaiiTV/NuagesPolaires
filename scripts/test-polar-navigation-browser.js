@@ -23,70 +23,142 @@ const {createLocalApp} = require('./helpers/local-app');
       return page;
     };
 
-    const desktop = await visit('admin', 1280, 760, 'panel-mj');
+    const accounts = (await app.read('accounts')).value;
+    Object.assign(accounts.find(a => a.id === 'bob'), {pid:null, selectedTheme:'light'});
+    await app.seed('accounts',accounts);
+
+    const team = ['panel-mj','joueurs','apparitions','combat-mj'];
+    const roles = {
+      admin:[...team,'bestiaire-admin','serments-admin','database'],
+      mj:team, designer:['bestiaire-admin'], alice:[], bob:[]
+    };
+    const primary = p => p.locator('#main-tabs button:visible');
+    const drawer = p => p.getByRole('dialog',{name:'Menu',exact:true});
+    const menuButton = '#burger-btn';
+    const item = id => '[data-drawer-page="'+id+'"]';
+    const selected = async (p,selector) => {
+      await p.locator('#main-tabs [aria-current=page]:visible').waitFor();
+      assert.equal(await p.locator('#main-tabs [aria-current=page]').count(),1);
+      assert.equal(await p.locator('#main-tabs '+selector).getAttribute('aria-current'),'page');
+    };
+    async function checkLayout(p,role) {
+      const linked = role === 'admin' || role === 'alice';
+      const labels = await primary(p).evaluateAll(btns => btns.map(b=>b.querySelector('span').textContent.trim()));
+      assert.deepEqual(labels,linked ? ['Accueil','Ma fiche','Carte','Agenda','Menu'] : ['Accueil','Carte','Agenda','Menu'],role);
+      const menu = drawer(p);
+      await menu.waitFor();
+      assert.equal(await p.locator(menuButton).getAttribute('aria-expanded'),'true');
+      const routes = await menu.locator('[data-drawer-page]:visible').evaluateAll(bs=>bs.map(b=>b.dataset.drawerPage));
+      assert.deepEqual(routes,[
+        ...(linked ? ['inventory','journal'] : []),
+        ...(linked || role === 'mj' ? ['archives'] : []),
+        'synopsis','serments','bestiaire','premiers-pas','combat','reglement',
+        ...roles[role],'profil','reload','logout'
+      ],role);
+      assert.equal(await menu.locator('#drawer-staff-section [data-drawer-page]').count(), roles[role].length);
+      assert.deepEqual(await menu.evaluate(root=>{
+        const bounds=root.getBoundingClientRect();
+        const problems=[];
+        if(bounds.left < 0 || bounds.right > innerWidth + 1 || bounds.top < 0 ||
+          bounds.bottom > innerHeight + 1 || root.scrollWidth > root.clientWidth + 1) problems.push('dialog');
+        for (const b of root.querySelectorAll('button')) {
+          if (!b.getClientRects().length) continue;
+          const r=b.getBoundingClientRect();
+          if (r.left < bounds.left - 1 || r.right > bounds.right + 1 || r.height < 43 ||
+              b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1) {
+            problems.push([b.dataset.drawerPage,r.width,r.height,b.clientWidth,b.scrollWidth]);
+          }
+        }
+        return problems;
+      }),[],role+' '+JSON.stringify(p.viewportSize()));
+    }
+
+    const desktop = await visit('admin',1280,760,'panel-mj');
     const key = name => desktop.keyboard.press(name);
-    await desktop.locator('#dd-staff-btn').press('ArrowRight');
-    await desktop.locator('#dd-staff-menu button:focus').waitFor();
-    assert.match(await desktop.locator('#dd-staff-menu [aria-current=page]').innerText(), /Panel MJ/);
-    await key('End');
-    assert.match(await desktop.locator('button:focus').innerText(), /Administration/);
+    await selected(desktop,menuButton);
+    await desktop.locator(menuButton).press('ArrowRight');
+    await checkLayout(desktop,'admin');
+    await desktop.locator(item('inventory')+':focus').waitFor();
+    assert.equal(await desktop.locator(item('panel-mj')).getAttribute('aria-current'),'page');
+    await key('ArrowRight');
+    await desktop.locator(item('journal')+':focus').waitFor();
     await key('ArrowDown');
-    assert.match(await desktop.locator('button:focus').innerText(), /Personnages/);
-    await key('ArrowLeft');
-    await desktop.locator('#dd-staff-btn:focus').waitFor();
-    await desktop.locator('#dd-joueurs-btn').press('Enter');
+    await desktop.locator(item('serments')+':focus').waitFor();
     await key('b');
-    assert.match(await desktop.locator('button:focus').innerText(), /Bestiaire/);
+    await desktop.locator(item('bestiaire')+':focus').waitFor();
     await key('Home');
     await key('Shift+Tab');
-    await desktop.locator('#dd-joueurs-btn:focus').waitFor();
-    await key('ArrowRight');
-    await key('End');
+    await desktop.locator(item('logout')+':focus').waitFor();
     await key('Tab');
-    await desktop.locator('#main-tabs [data-app-tab=serments]:focus').waitFor();
-    await desktop.locator('#dd-aventure-btn').press('Enter');
+    await desktop.locator('.np-menu-head button:focus').waitFor();
     await desktop.setViewportSize({width:390,height:844});
-    await desktop.locator('#burger-btn:focus').waitFor();
-    assert.equal(await desktop.locator('.nav-dropdown-menu.open').count(),0);
-    const closed = () => desktop.waitForFunction(() =>
-      document.getElementById('mobile-drawer').getBoundingClientRect().right <= 1);
-    await closed();
-    await desktop.locator('#burger-btn').click();
-    const drawer = desktop.locator('#mobile-drawer');
-    const staff = drawer.getByRole('button',{name:'Aller à la rubrique Staff'});
-    await staff.click();
-    const mj = drawer.locator('[data-drawer-page="panel-mj"]');
-    assert.equal(await mj.getAttribute('aria-current'),'page');
-    assert.equal(await mj.evaluate(button => {
-      const r = button.getBoundingClientRect();
-      return button.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
-    }), true);
+    await checkLayout(desktop,'admin');
     await key('Escape');
-    await desktop.locator('#burger-btn:focus').waitFor();
-    await closed();
+    await desktop.locator(menuButton+':focus').waitFor();
+    await drawer(desktop).waitFor({state:'hidden'});
+    await desktop.locator('#panel-mj.active').waitFor();
+    assert.equal(await desktop.locator(menuButton).getAttribute('aria-expanded'),'false');
+    assert.equal(await desktop.locator('.mj-header').evaluate(header=>{
+      const a=header.querySelector('.mj-horibot').getBoundingClientRect();
+      return Array.from(header.querySelectorAll('button')).every(b=>{
+        const r=b.getBoundingClientRect();
+        return r.bottom<=a.top+1 || r.right<=a.left+1 || a.right<=r.left+1 || a.bottom<=r.top+1;
+      });
+    }),true);
+    await key('ArrowLeft');
+    await desktop.locator('[data-app-tab=evenements]:focus').waitFor();
+    await key('Enter');
+    await desktop.locator('#evenements.active').waitFor();
+    await selected(desktop,'[data-app-tab=evenements]');
     await desktop.close();
-    console.log('Menus ordinateur et mobile, focus, tabulation, destination et rotation vérifiés.');
+    console.log('Navigation commune, rotation, focus et retour au panneau MJ vérifiés.');
 
-    for (const role of ['alice','mj','designer']) {
-      const p = await visit(role, 320, 640, 'accueil');
-      await p.locator('#burger-btn').click();
-      const menu = p.locator('#mobile-drawer:not([inert])');
-      await menu.locator('.np-drawer-jumps').waitFor();
-      const direct = menu.locator('[data-drawer-page=inventory]:visible');
-      assert.equal(await direct.count(), role === 'alice' ? 1 : 0, role);
-      assert.equal(await menu.locator('.np-drawer-jumps button:visible').count(), role === 'alice' ? 2 : 3);
-      assert.equal(await menu.locator('.perm-admin:visible').count(), 0);
-      assert.equal(await menu.evaluate(el => el.scrollWidth <= el.clientWidth + 1),true);
-      if (role === 'alice') {
-        await direct.click();
-        await p.locator('#fiche.active #np-sheet-inventory:focus').waitFor();
-        assert.equal(await p.locator('#p-inv-c [onclick*="playerConsume"]').count(),0);
+    for (const role of Object.keys(roles)) {
+      const p=await visit(role,320,640,'accueil');
+      await selected(p,'[data-app-tab=accueil]');
+      const results=await p.evaluate(()=>({
+        shortcuts:commandResults('').map(x=>x.id),
+        team:commandResults('équipe').map(x=>x.id),
+        map:commandResults('où suis-je')[0]?.id,
+        bag:commandResults('équipement')[0]?.id
+      }));
+      assert.ok(results.shortcuts.length<=5 && results.shortcuts.length>=4);
+      assert.deepEqual(results.team,[...roles[role],...(role==='admin'?['horibot']:[])],role);
+      assert.equal(results.map,'cartes');
+      if (role==='alice') assert.equal(results.bag,'inventory');
+      await p.locator(menuButton).click();
+      await checkLayout(p,role);
+      await p.setViewportSize({width:844,height:390});
+      await checkLayout(p,role);
+      await p.setViewportSize({width:390,height:844});
+      await checkLayout(p,role);
+      if (role==='alice') {
+        for(const [route,chapter] of [['inventory','np-sheet-inventory'],['journal','np-sheet-stories']]){
+          await p.locator(item(route)).click();
+          await p.locator('#fiche.active #'+chapter+':focus').waitFor();
+          await selected(p,'[data-app-tab=fiche]');
+          assert.equal(await p.locator('#p-inv-c [onclick*="playerConsume"]').count(),0);
+          await p.locator(menuButton).click();
+          await drawer(p).locator(item(route)+'[aria-current=page]').waitFor();
+        }
+        await p.locator(item('synopsis')).click();
+        await p.locator('#synopsis.active').waitFor();
+        await selected(p,menuButton);
+        await p.locator('[data-app-tab=cartes]').click();
+        await p.locator('#cartes.active').waitFor();
+        await selected(p,'[data-app-tab=cartes]');
+        await p.locator('#hdr-profile').click();
+        await p.locator('#profil.active').waitFor();
+        await selected(p,menuButton);
+      } else {
+        await p.mouse.click(2,2);
+        await drawer(p).waitFor({state:'hidden'});
       }
       await p.close();
     }
     assert.deepEqual(errors,[]);
     assert.deepEqual(app.errors,[]);
-    console.log('Accès mobile 320 px et inventaire vérifiés pour joueur, MJ et designer.');
+    console.log('Cinq profils, recherche, accès au compte, carte et chapitres de fiche vérifiés de 320 à 1280 px.');
   } finally {
     await browser?.close();
     await app.close();

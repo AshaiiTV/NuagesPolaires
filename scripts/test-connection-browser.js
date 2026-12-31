@@ -21,7 +21,7 @@ async function checkCookie(page,remember){
 }
 async function openAccount(page){
   await page.locator('#burger-btn').click();
-  await page.locator('#mobile-drawer').getByRole('button',{name:'Mon compte et ma collection'}).click();
+  await page.locator('#mobile-drawer [data-drawer-page=profil]').click();
   await page.getByRole('button',{name:'Mon compte',exact:true}).click();
   await page.locator('#tog-session').waitFor();
 }

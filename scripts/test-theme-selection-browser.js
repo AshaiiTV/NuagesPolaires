@@ -60,7 +60,7 @@ async function bounded(promise, label) {
       });
     }
     async function collection() {
-      await page.locator('#hdr-settings-btn').click();
+      await page.locator('#hdr-profile').click();
       await page.getByRole('button', { name: 'Ma collection', exact: true }).click();
       await preview('dark').waitFor({ state: 'visible' });
     }

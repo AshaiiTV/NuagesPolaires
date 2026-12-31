@@ -3,6 +3,8 @@
 const { randomUUID } = require('node:crypto');
 const { isSnowflake } = require('./mj-discord');
 const { withStatusEffects } = require('./mj-status-store');
+const { isPresence } = require('./mj-presence');
+const atlas = require('../../../assets/js/atlas-lieux');
 
 const labels = {
   appearance: 'Apparence', ability: 'Capacité', knowledge: 'Connaissance', speech: 'Parole rapportée',
@@ -36,7 +38,8 @@ function createDossierStore({
   let ready;
   async function createSchema() {
     const [existing] = await sql`SELECT 1 WHERE to_regclass('np_mj_dossier_queue') IS NOT NULL
-      AND to_regclass('np_mj_status_clock') IS NOT NULL`;
+      AND to_regclass('np_mj_status_clock') IS NOT NULL
+      AND to_regclass('np_mj_dossier_position') IS NOT NULL`;
     if (existing) return;
     await sql`CREATE TABLE IF NOT EXISTS np_mj_bindings (
       binding_id BIGSERIAL UNIQUE NOT NULL,
@@ -51,6 +54,8 @@ function createDossierStore({
       next_poll TIMESTAMPTZ NOT NULL DEFAULT now(), lease TEXT, expires TIMESTAMPTZ,
       PRIMARY KEY (guild_id, channel_id)
     )`;
+    // Existing channels keep their cursor, schedule and outstanding lease.
+    await sql`ALTER TABLE np_mj_channels ADD COLUMN IF NOT EXISTS place_key TEXT`;
     // Keep the ordering marker even after healing removes the visible status.
     await sql`CREATE TABLE IF NOT EXISTS np_mj_status_clock (
       guild_id TEXT NOT NULL, player_id TEXT NOT NULL, status_id TEXT NOT NULL,
@@ -71,11 +76,17 @@ function createDossierStore({
       pending BOOLEAN GENERATED ALWAYS AS (binding_id IS NOT NULL AND watch_id IS NOT NULL) STORED,
       lease TEXT, available_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )`;
+    // Completing analysis clears watch_id. Keep a separate proof of presence
+    // tied to the exact watch generation, never inferred from old text.
+    await sql`ALTER TABLE np_mj_dossiers ADD COLUMN IF NOT EXISTS position_watch_id BIGINT`;
     await sql`CREATE INDEX IF NOT EXISTS np_mj_dossier_player ON np_mj_dossiers (guild_id, player_id, created_at DESC, id DESC)`;
     await sql`CREATE INDEX IF NOT EXISTS np_mj_dossier_source ON np_mj_dossiers (source_id) WHERE source_id IS NOT NULL`;
     await sql`CREATE INDEX IF NOT EXISTS np_mj_dossier_binding ON np_mj_dossiers (binding_id) WHERE binding_id IS NOT NULL`;
     await sql`CREATE INDEX IF NOT EXISTS np_mj_dossier_watch ON np_mj_dossiers (watch_id) WHERE watch_id IS NOT NULL`;
     await sql`CREATE INDEX IF NOT EXISTS np_mj_dossier_queue ON np_mj_dossiers (guild_id, available_at, id) WHERE pending`;
+    await sql`CREATE INDEX IF NOT EXISTS np_mj_dossier_position
+      ON np_mj_dossiers (guild_id, player_id, binding_id, position_watch_id, (message_id::numeric) DESC)
+      WHERE kind = 'rp' AND position_watch_id IS NOT NULL AND message_id IS NOT NULL`;
   }
   function ensureSchema() {
     ready ??= createSchema().catch(err => { ready = undefined; throw err; });
@@ -122,6 +133,15 @@ function createDossierStore({
       WHERE NOT np_mj_channels.active`;
   }
 
+  async function setPlace(g, { channelId, placeKey }) {
+    if (!isSnowflake(g) || !isSnowflake(channelId) || (placeKey !== null && !atlas.valid(placeKey))) {
+      throw problem(400, 'Choisis un lieu de la carte ou la détection automatique.');
+    }
+    const [active] = await sql`UPDATE np_mj_channels SET place_key = ${placeKey}
+      WHERE guild_id = ${g} AND channel_id = ${channelId} AND active RETURNING channel_id`;
+    if (!active) throw problem(404, 'Ce salon ne fait pas partie des salons RP suivis.');
+  }
+
   async function change(g, { action, playerId, entryId, revision, type, text }) {
     if (action !== 'dossier_delete' && (!kinds.has(type) || !content(text, 2000))) {
       throw problem(400, 'Choisis une rubrique et saisis une note de 1 à 2 000 caractères.');
@@ -146,7 +166,7 @@ function createDossierStore({
   async function manage(body, role) {
     const admin = role === 'admin';
     const { action, category = '', search = '', before = null } = body;
-    const settings = action === 'dossier_link' || action === 'dossier_watch';
+    const settings = ['dossier_link', 'dossier_watch', 'dossier_place'].includes(action);
     if (!admin && (role !== 'mj' || settings)) throw problem(403, 'Accès au dossier refusé.');
     if (!settings && !['dossier', 'dossier_add', 'dossier_edit', 'dossier_delete'].includes(action)) {
       throw problem(400, 'Action inconnue.');
@@ -161,16 +181,17 @@ function createDossierStore({
       .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
     const playerId = body.playerId ?? characters[0]?.id ?? null;
     const player = players.find(p => String(p.id) === playerId);
-    if ((playerId !== null && !player) || (!['dossier', 'dossier_watch'].includes(action) && !body.playerId)) {
+    if ((playerId !== null && !player) || (!['dossier', 'dossier_watch', 'dossier_place'].includes(action) && !body.playerId)) {
       throw problem(404, 'Personnage introuvable.');
     }
     await ensureSchema();
     if (action === 'dossier_link') await link(g, playerId, body.discordId);
     else if (action === 'dossier_watch') await watch(g, body);
+    else if (action === 'dossier_place') await setPlace(g, body);
     else if (action !== 'dossier') await change(g, body);
 
     const [channels, links, totals, entries] = await Promise.all([
-      sql`SELECT channel_id AS "channelId", channel_name AS "channelName", last_sync AS "lastSync", error
+      sql`SELECT channel_id AS "channelId", channel_name AS "channelName", place_key AS "placeKey", last_sync AS "lastSync", error
         FROM np_mj_channels WHERE guild_id = ${g} AND active ORDER BY channel_name, channel_id`,
       admin && player ? sql`SELECT discord_id FROM np_mj_bindings WHERE guild_id = ${g} AND player_id = ${playerId}` : [],
       player ? sql`SELECT kind, count(*)::int AS total, (count(*) FILTER (WHERE pending))::int AS pending
@@ -190,7 +211,8 @@ function createDossierStore({
     ]);
     return {
       admin, guildId: g, characters, playerId, profile: player?.mjProfile ?? null, avatar: avatarOf(player),
-      ...(admin ? { discordId: links[0]?.discord_id || '' } : {}), channels,
+      ...(admin ? { discordId: links[0]?.discord_id || '' } : {}),
+      channels: channels.map(c => ({ ...c, autoPlaceKey: atlas.resolve(c.channelName) })),
       entries: entries.slice(0, pageSize), hasMore: entries.length > pageSize,
       counts: Object.fromEntries(totals.map(t => [t.kind, t.total])),
       pending: totals.find(t => t.kind === 'rp')?.pending ?? 0
@@ -235,7 +257,7 @@ function createDossierStore({
       UPDATE np_mj_channels SET lease = ${randomUUID()}, expires = now() + interval '2 minutes',
         next_poll = now() + interval '25 seconds'
       WHERE guild_id = ${g} AND channel_id IN (SELECT channel_id FROM candidate)
-      RETURNING channel_id AS "channelId", channel_name AS "channelName", cursor_id AS cursor, lease`;
+      RETURNING channel_id AS "channelId", channel_name AS "channelName", place_key AS "placeKey", cursor_id AS cursor, lease`;
     return claim || null;
   }
 
@@ -256,16 +278,19 @@ function createDossierStore({
         AND EXISTS (SELECT 1 FROM failed)`;
   }
 
-  async function ingest(claim, { cursor, messages }, effects = []) {
+  async function ingest(claim, { cursor, messages }, effects = [], bindings = []) {
     const g = guild();
     if (!isSnowflake(cursor) || !isSnowflake(claim.cursor) || BigInt(cursor) < BigInt(claim.cursor) ||
         !Array.isArray(messages)) throw problem(400, 'Repère de lecture Discord invalide.');
+    const names = new Map(bindings.map(b => [b.playerId, b.name]));
+    const place = claim.placeKey ?? atlas.resolve(claim.channelName);
     const batch = messages.map(m => {
       if (!isSnowflake(m.messageId) || !isSnowflake(m.discordId) || !content(m.text, 4000) ||
           !Number.isFinite(Date.parse(m.createdAt)) || BigInt(m.messageId) > BigInt(cursor)) {
         throw problem(400, 'Contribution Discord invalide.');
       }
-      return { player: m.playerId, author: m.discordId, message: m.messageId, body: m.text, sent: m.createdAt };
+      return { player: m.playerId, author: m.discordId, message: m.messageId, body: m.text, sent: m.createdAt,
+        present: isPresence(m.text, names.get(m.playerId), place) };
     });
     await ensureSchema();
     // A single statement advances the high-water mark with all matching sources.
@@ -276,13 +301,15 @@ function createDossierStore({
           AND active AND lease = ${claim.lease} AND expires > now() RETURNING *
       ), linked AS (
         SELECT m.*, b.binding_id FROM jsonb_to_recordset(${JSON.stringify(batch)}::jsonb)
-          AS m(player text, author text, message text, body text, sent timestamptz)
+          AS m(player text, author text, message text, body text, sent timestamptz, present boolean)
         JOIN np_mj_bindings b ON b.guild_id = ${g} AND b.player_id = m.player AND b.discord_id = m.author
           AND b.linked_at <= m.sent
         WHERE m.message::numeric > ${claim.cursor}::numeric FOR SHARE OF b
       ), inserted AS (
-        INSERT INTO np_mj_dossiers (guild_id, player_id, kind, body, created_at, channel_id, channel_name, message_id, binding_id, watch_id)
-        SELECT a.guild_id, m.player, 'rp', m.body, m.sent, a.channel_id, a.channel_name, m.message, m.binding_id, a.watch_id
+        INSERT INTO np_mj_dossiers (guild_id, player_id, kind, body, created_at, channel_id, channel_name, message_id,
+          binding_id, watch_id, position_watch_id)
+        SELECT a.guild_id, m.player, 'rp', m.body, m.sent, a.channel_id, a.channel_name, m.message, m.binding_id,
+          a.watch_id, CASE WHEN m.present THEN a.watch_id END
         FROM accepted a CROSS JOIN linked m ORDER BY m.message::numeric
         ON CONFLICT (guild_id, message_id) DO NOTHING RETURNING guild_id, player_id, message_id, created_at
       ), result AS (SELECT count(*)::int AS total FROM inserted)`;

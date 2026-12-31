@@ -79,14 +79,14 @@ async function fixedNavigation(app,browser,errors) {
   }
   await page.context().addCookies([{name:'np_session',value:(await app.cookie('admin')).split('=')[1],url:app.origin,httpOnly:true}]);
   await page.goto(app.origin+'/?session=admin#bestiaire-admin');
-  await page.locator('#dd-staff-btn').waitFor({state:'attached'});
+  await page.locator('#drawer-staff-section [data-drawer-page=database]').waitFor({state:'attached'});
   await settled(page);
   for(const [width,height] of [[390,844],[1366,768],[920,440],[844,390],[810,320]]){
     await page.setViewportSize({width,height});
-    await check('#main-tabs',width<=760?5:9);
+    await check('#main-tabs',5);
   }
-  await page.locator('#dd-staff-btn').click();
-  await page.locator('#dd-staff-menu.open').waitFor();
+  await page.locator('#burger-btn').click();
+  await page.locator('#mobile-drawer:not([inert]) #drawer-staff-section [data-drawer-page=database]').waitFor();
   await page.close();
   console.log('Navigation fixe et boutons accessibles · portail, administration, portrait et paysage');
 }

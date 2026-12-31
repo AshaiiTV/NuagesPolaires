@@ -55,7 +55,7 @@ async function collect(dossiers) {
       const batch = await collector.readBatch({ guildId, channelId: claim.channelId, cursor: claim.cursor, bindings });
       if (batch.messages.length) players ??= await require('../db').companion.readStore('players', []);
       const effects = batch.messages.length ? playerEffects(batch.messages, bindings, players) : [];
-      await dossiers.ingest(claim, batch, effects);
+      await dossiers.ingest(claim, batch, effects, bindings);
     } catch (error) {
       await dossiers.failChannel(claim, error.panelMessage || 'Lecture interrompue. Reprise au prochain passage.', error.retryAfter);
       if (error.status === 429 || error.status === 401) break;

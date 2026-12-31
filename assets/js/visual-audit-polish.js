@@ -184,55 +184,6 @@
 #fiche :where(.card,.staff-panel) :where(.card,.staff-panel),#database :where(.card,.db-card,.staff-panel) :where(.card,.db-card,.staff-panel),#staff :where(.card,.staff-panel) :where(.card,.staff-panel){background:transparent!important;box-shadow:none!important;}
 #app-root :where(.warnbox,.hlbox,.empty-state){box-shadow:none!important;}
 
-/* === v279 — mobile drawer as task navigation === */
-@media(max-width:860px){
-  #mobile-drawer{
-    left:-100vw !important;
-    width:min(86vw, 340px) !important;
-    max-width:340px !important;
-    padding-bottom:max(10px, env(safe-area-inset-bottom)) !important;
-  }
-  #mobile-drawer[style*="left: 0px"],
-  #mobile-drawer[style*="left:0px"]{
-    left:0 !important;
-  }
-  #mobile-drawer .drawer-item{
-    display:flex !important;
-    align-items:center !important;
-    gap:10px !important;
-    width:calc(100% - 20px) !important;
-    margin:3px 10px !important;
-    padding:12px 14px !important;
-    border-radius:14px !important;
-    font-size:10px !important;
-    letter-spacing:1.6px !important;
-    line-height:1.2 !important;
-    text-align:left !important;
-  }
-  #mobile-drawer .drawer-item::before{
-    content:"";
-    width:6px;
-    height:6px;
-    border-radius:999px;
-    background:rgba(var(--tm-accent-rgb,155,216,244),.55);
-    box-shadow:0 0 10px rgba(var(--tm-accent-rgb,155,216,244),.24);
-    flex:0 0 auto;
-  }
-  #mobile-drawer #drawer-staff-section .drawer-item::before{
-    background:rgba(var(--tm-accent-2-rgb,228,191,102),.75);
-    box-shadow:0 0 10px rgba(var(--tm-accent-2-rgb,228,191,102),.24);
-  }
-  #mobile-drawer .drawer-item span{
-    opacity:.72;
-  }
-  #mobile-drawer > div:first-child{
-    position:sticky;
-    top:0;
-    z-index:2;
-    backdrop-filter:blur(12px);
-  }
-}
-
 @media(max-width:760px){
   #s-home .home-footer{
     grid-template-columns:repeat(2,minmax(0,1fr)) !important;

@@ -37,7 +37,7 @@ async function checkPlayer(browser,app,errors){
   const p=await account(browser,app,errors,'alice');
   const field='#p-journal-fiche-content .np-journal-reading';
   const agenda=p.locator('#main-tabs [data-app-tab=evenements]');
-  await p.locator('#accueil .au-round[data-au-route=journal]').tap();
+  await p.locator('#accueil .au-tile[data-au-route=journal]').tap();
   const first=await position(p,field);
   assert.equal(await p.innerText(field),text);
   assert.equal(await p.locator('#journal-fiche-text').count(),0);
@@ -48,7 +48,8 @@ async function checkPlayer(browser,app,errors){
   const second=await position(p,field);
   assert.ok(Math.abs(first-second)<6,'Décalage après retour '+[first,second]);
   assert.equal(await p.innerText(field),text);
-  assert.ok(await p.isVisible('#main-tabs [data-sheet-tab=journal][aria-current=page]'));
+  assert.ok(await p.isVisible('#main-tabs [data-app-tab=fiche][aria-current=page]'));
+  assert.equal(await p.locator('#main-tabs [aria-current=page]').count(),1);
   assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(history.state)),/Trois jours/);
   await shot(p,'reprise-journal');
   await p.reload();
@@ -57,7 +58,7 @@ async function checkPlayer(browser,app,errors){
   assert.equal(await p.innerText(field),text);
   assert.equal(app.requests.some(r=>r.action==='patch_own_player'),false);
   await p.locator('#burger-btn').tap();
-  await p.locator('#mobile-drawer').getByRole('button',{name:'Mon compte et ma collection'}).tap();
+  await p.locator('#mobile-drawer [data-drawer-page=profil]').tap();
   await p.locator('#profil .settings-tab').filter({hasText:'Ma collection'}).tap();
   const selected=p.locator('#profil.active .settings-tab[aria-pressed=true]').filter({hasText:'Ma collection'});
   await selected.waitFor();
@@ -79,7 +80,7 @@ async function checkAdmin(browser,app,errors){
   const p=await account(browser,app,errors,'admin');
   await p.setViewportSize({width:320,height:568});
   await p.locator('#burger-btn').tap();
-  await p.locator('#mobile-drawer').getByRole('button',{name:/Administration/}).tap();
+  await p.locator('#drawer-staff-section [data-drawer-page=database]').tap();
   await p.getByRole('button',{name:'Demandes',exact:true}).tap();
   const box=p.locator('#np-help-inbox');
   await box.locator('article').nth(4).waitFor();

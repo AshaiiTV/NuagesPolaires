@@ -56,4 +56,4 @@ Les commandes `npm run backup:store -- --output <nouveau-fichier>` et `npm run b
 
 ## Panel MJ pour Discord
 
-La commande `/mj` tient compte du groupe, distingue le RP des apartés et peut laisser les joueurs poursuivre leur échange. Dans **Outils → Panel MJ**, le MJ relit le passage et vérifie les effets proposés sur les fiches avant publication. Les statuts et les souvenirs sont enregistrés à la confirmation de l’envoi. Le suivi facultatif des salons RP peut aussi mettre à jour le dossier et les statuts physiques d’un personnage lié en dehors d’une commande. [Configurer le bot et activer la commande](docs/panel-mj.md).
+La commande `/mj` tient compte du groupe, distingue le RP des apartés et peut laisser les joueurs poursuivre leur échange. Dans **Menu → Équipe → Panel MJ**, le MJ relit le passage et vérifie les effets proposés sur les fiches avant publication. Les statuts et les souvenirs sont enregistrés à la confirmation de l’envoi. Le suivi facultatif des salons RP peut aussi mettre à jour le dossier et les statuts physiques d’un personnage lié en dehors d’une commande. [Configurer le bot et activer la commande](docs/panel-mj.md).

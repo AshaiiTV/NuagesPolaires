@@ -93,8 +93,8 @@ const {createLocalApp} = require('./helpers/local-app');
   }
   async function bestiary() {
     const p = await visit('admin',1366,768);
-    await p.locator('#dd-staff-btn').click();
-    await p.locator('#dd-staff-menu').getByRole('button',{name:/Atelier bestiaire/}).click();
+    await p.locator('#burger-btn').click();
+    await p.locator('#drawer-staff-section [data-drawer-page=bestiaire-admin]').click();
     const edit = p.locator('.beast-admin-card').filter({hasText:'Loup'}).getByRole('button',{name:'Éditer'});
     await edit.click();
     const modal = p.locator('#m-editb');
@@ -118,7 +118,7 @@ const {createLocalApp} = require('./helpers/local-app');
   async function character() {
     const p = await visit('admin',375,667);
     await p.locator('#burger-btn').tap();
-    await p.locator('#mobile-drawer .drawer-item').filter({hasText:'Personnages'}).tap();
+    await p.locator('#drawer-staff-section [data-drawer-page=joueurs]').tap();
     const create = p.locator('.players-add-btn');
     const modal = p.locator('#m-addp');
     const importer = modal.getByRole('button',{name:'Importer / recadrer'});

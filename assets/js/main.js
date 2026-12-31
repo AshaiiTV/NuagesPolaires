@@ -1423,7 +1423,7 @@ function _reconcileScrollLocks(){
   var cmdkOpen=!!(cmdk && cmdk.classList.contains('open') && _isElementActuallyOpen(cmdk));
   var popupOpen=!!document.querySelector('.tab-content.tab-popup-active');
   var drawer=ge('mobile-drawer');
-  var drawerOpen=!!(drawer && drawer.style.left==="0px");
+  var drawerOpen=!!(drawer && !drawer.inert);
   document.body.classList.toggle('modal-open', modalOpen);
   document.body.classList.toggle('cmdk-open', cmdkOpen);
   document.body.classList.toggle('tab-popup-open', popupOpen);
@@ -2272,7 +2272,7 @@ function updateHdrProfile(){
   if(userEl) userEl.textContent=p?p.name:CU.name;
   var profile=ge("hdr-profile");
   if(profile){
-    profile.title='Mon profil · '+(p&&p.name||CU.name||CU.pseudo);
+    profile.title='Mon compte et ma collection · '+(p&&p.name||CU.name||CU.pseudo);
     profile.setAttribute('aria-label',profile.title);
   }
   // Badge rôle
@@ -2909,13 +2909,8 @@ async function openOwnChapter(id){
   setTimeout(function(){scrollFicheSection(id);}, 60);
 }
 
-async function handleProfileClick(){
-  if(!CU){ return; }
-  if(!resolveOwnProfilePid()){
-    openSettings("compte");
-    return;
-  }
-  await forceOpenOwnProfile();
+function handleProfileClick(){
+  if(CU) openSettings("compte");
 }
 
 function renderProfil(){
@@ -4061,13 +4056,6 @@ async function saveTheme(){
 var _lastAppTabKey="np_last_app_tab";
 var _tabMemorySuspended=false;
 
-function _tabDropIdFor(id){
-  if(id==='accueil'||id==='fiche'||id==='archives') return 'dd-aventure';
-  if(id==='evenements') return '';
-  var staffTabs=["joueurs","combat-mj","apparitions","panel-mj","bestiaire-admin","serments-admin","database"];
-  return staffTabs.indexOf(id)>=0 ? "dd-staff" : "dd-joueurs";
-}
-
 function _canUseTabNow(id){
   id=String(id||"").trim();
   if(!id) return false;
@@ -4145,12 +4133,13 @@ function _restoreRememberedAppTab(saved){
     _settingsTab=saved.settingsTab==="collection"?"collection":"compte";
   }
   if(id==="database") window._dbTab=_databaseSection(saved.dbTab);
-  switchDropTab(id,null,_tabDropIdFor(id));
+  switchDropTab(id);
   return true;
 }
 
 function launchApp(){
   _playerStatusSync.stop();
+  _atlasPosition.stop();
   if(window.npJournal) npJournal.startSession();
   document.body.setAttribute('data-np-authenticated', 'true');
   _themeSelection = null;
@@ -4223,34 +4212,18 @@ initStorage(); }
   }
   updateHdrProfile();
 
-  // Injecter le drawer mobile depuis template (absent du DOM public)
-  var drawerRoot = document.getElementById("mobile-drawer-root");
-  var drawerTpl  = document.getElementById("tpl-mobile-drawer");
-  if(drawerTpl && drawerRoot && !document.getElementById("mobile-drawer")){
-    drawerRoot.appendChild(document.importNode(drawerTpl.content, true));
+  // Réinitialiser le menu à chaque session, y compris si le rôle change.
+  var drawerRoot = ge("mobile-drawer-root");
+  var drawerTpl = ge("tpl-mobile-drawer");
+  if(drawerRoot && drawerTpl) {
+    drawerRoot.replaceChildren(document.importNode(drawerTpl.content, true));
     closeMobileDrawer();
   }
-
-  // Afficher les éléments privés du header
-  var hdrProfile = document.getElementById("hdr-profile");
-  var hdrSettings = document.getElementById("hdr-settings-btn");
-  if(hdrProfile)  hdrProfile.style.display  = "";
-  if(hdrSettings) hdrSettings.style.display = "";
-
-  // Injecter la nav staff depuis le template si rôle staff
-  if(isStaff){
-    _buildStaffModals(); // toutes les modales staff dans #staff-modal-root
-    var tpl = document.getElementById("tpl-staff-nav");
-    var placeholder = document.getElementById("staff-nav-placeholder");
-    if(tpl && placeholder && !placeholder.querySelector(".nav-dropdown.staff-only")){
-      var clone = document.importNode(tpl.content, true);
-      placeholder.appendChild(clone);
-    }
-    var drawerStaff = document.getElementById("drawer-staff-section");
-    if(drawerStaff) drawerStaff.style.display = "";
-  }
-
+  var hdrProfile = ge("hdr-profile");
+  if(hdrProfile) hdrProfile.style.display = "";
+  if(isStaff) _buildStaffModals();
   if(window.refreshStaffNavigation) window.refreshStaffNavigation();
+
   showScreen("s-app");
 
   _tabMemorySuspended=true;
@@ -4298,10 +4271,9 @@ function updatePendingBadge(){
   // Badge header
   var badge=ge("pending-badge");
   if(badge){ badge.textContent=n; badge.style.display=n>0?"inline-block":"none"; }
-  // Badge bouton Staff (nav)
+  // Signal discret sur Menu, puis compteur dans Personnages.
   var navBadge=ge("nav-pending-badge");
   if(navBadge){ navBadge.textContent=n; navBadge.style.display=n>0?"inline-flex":"none"; }
-  // Badge item Joueurs (dans le dropdown)
   var itemBadge=ge("dd-joueurs-pending-badge");
   if(itemBadge){ itemBadge.textContent=n; itemBadge.style.display=n>0?"inline-block":"none"; }
 }
@@ -5053,6 +5025,7 @@ async function logout(checkDrafts,otherTab){
   signoutLock(ref,true);
   _dbSessionGeneration++;
   _playerStatusSync.stop();
+  _atlasPosition.stop();
   _themeSelection = null;
   document.body.removeAttribute('data-np-authenticated');
   applyTheme('dark', false);
@@ -5086,7 +5059,7 @@ async function logout(checkDrafts,otherTab){
     if(_pollInterval){ clearInterval(_pollInterval); _pollInterval=null; }
     CU=null;
     _navCurrent=null;
-    _closeAllNavDrops();
+    closeMobileDrawer();
     var root=ge("app-root");
     if(root) root.className=root.className.replace(/\bis-(staff|admin|mj|designer|player)\b/g,"").trim();
     var sapp=ge("s-app");
@@ -5111,15 +5084,13 @@ async function logout(checkDrafts,otherTab){
       var el=document.getElementById(id); if(el) el.innerHTML="";
     });
     try{ localStorage.removeItem("np_cache_version"); }catch(e){}
-    var staffNavPh = document.getElementById("staff-nav-placeholder");
-    if(staffNavPh) staffNavPh.innerHTML = "";
+    var navBadge=ge('nav-pending-badge');
+    if(navBadge){ navBadge.textContent=''; navBadge.style.display='none'; }
     if(window.refreshStaffNavigation) window.refreshStaffNavigation();
     var drawerRoot2 = document.getElementById("mobile-drawer-root");
     if(drawerRoot2) drawerRoot2.innerHTML = "";
     var hdrPro = document.getElementById("hdr-profile");
-    var hdrSet = document.getElementById("hdr-settings-btn");
     if(hdrPro)  hdrPro.style.display  = "none";
-    if(hdrSet)  hdrSet.style.display  = "none";
     try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
   } finally {
     if(otherTab) signoutLock(ref,false);
@@ -5317,7 +5288,6 @@ if(!window.__npPopupEscBound){
     if(e.key!=='Escape') return;
     if(document.body.classList.contains('cmdk-open')||ge('burger-btn')?.getAttribute('aria-expanded')==='true') return;
     if(_notifPanelOpen){e.preventDefault();closeNotifPanel(true);return;}
-    if(_openDrop){var trigger=ge(_openDrop+'-btn');_closeAllNavDrops();if(trigger) trigger.focus();return;}
     var openModalEl=document.querySelector('.moverlay.open');
     if(openModalEl){ closeModal(openModalEl.id); return; }
     if(_activePopupTab) _closeActiveTabPopup();
@@ -5367,15 +5337,15 @@ function switchTab(id, btn, _isBack){
 
   var prevActiveEl=document.querySelector('.tab-content.active');
   var prevActiveId=prevActiveEl?prevActiveEl.id:null;
-  document.querySelectorAll("#main-tabs .nav-tab, #main-tabs .nav-dropdown-item").forEach(function(t){t.classList.remove("active");});
-  document.querySelectorAll("#main-tabs .nav-dropdown-btn.has-active").forEach(function(t){t.classList.remove("has-active");});
-  var activeDrop=ge(_tabDropIdFor(id)+'-btn');
-  if(activeDrop) activeDrop.classList.add('has-active');
-  document.querySelectorAll('[data-app-tab]').forEach(function(t){
-    var active=t.getAttribute('data-app-tab')===id;
+  if(ge('mobile-drawer') && !ge('mobile-drawer').inert) closeMobileDrawer();
+  var mainLink=ge('main-tabs').querySelector('[data-app-tab="'+CSS.escape(id)+'"]');
+  document.querySelectorAll('#main-tabs .au-nav-btn').forEach(function(t){
+    var active=mainLink ? t===mainLink : t.id==='burger-btn';
     t.classList.toggle('active',active);
     if(active) t.setAttribute('aria-current','page'); else t.removeAttribute('aria-current');
   });
+  var heading=document.querySelector('#s-app .np-app-wordmark');
+  if(heading) heading.textContent=id==='accueil' ? 'Le Compagnon' : _runtimeViewLabel(id);
   document.querySelectorAll(".tab-content").forEach(function(t){
     t.classList.remove("active");
     t.style.display="";
@@ -5386,14 +5356,18 @@ function switchTab(id, btn, _isBack){
     el.style.display="";
   }
   _applyTabPopupState(id, prevActiveId);
-  NPAurora.sheetNavigation();
   if(btn) btn.classList.add("active");
   // Re-render au besoin si le contenu est vide
   if(id==="accueil"){ renderAccueil("p-accueil-c"); }
   if(id==="profil") renderProfil();
   if(id==="premiers-pas"&&typeof renderFirstSteps==='function') renderFirstSteps('p-first-steps-c');
   if(id==="archives"&&typeof renderAdventureArchives==='function') renderAdventureArchives('p-archives-c');
-  if(id==="cartes") window.NPCartes.render(document.getElementById('p-cartes-c'));
+  if(id==="cartes") {
+    window.NPCartes.render(document.getElementById('p-cartes-c'));
+    _atlasPosition.open();
+  } else if(prevActiveId==='cartes') {
+    _atlasPosition.stop();
+  }
   if(id==="synopsis"){
     var c=ge("p-synopsis-c");
     if(c&&!c.innerHTML.trim()) renderSynopsis("p-synopsis-c");
@@ -5483,7 +5457,6 @@ window.addEventListener("popstate", function(e){
   if(_notifPanelOpen) closeNotifPanel();
   if(ge('mobile-drawer') && !ge('mobile-drawer').inert) closeMobileDrawer();
   if(ge('cmdk')?.classList.contains('open')) closeCommandPalette();
-  _closeAllNavDrops();
   var hash=location.hash;
   var oath=hash.startsWith('#serments?');
   var requested=oath?'serments':(e.state?.tab || hash.slice(1));
@@ -5563,7 +5536,7 @@ function _restoreSheetPosition(position){
     ge('fiche').scrollTop=position.panel||0;
     window.scrollTo({top:position.y,behavior:'instant'});
   }
-  NPAurora.sheetNavigation();
+
 }
 function scrollFicheSection(id){
   var section=ge(id),fiche=ge('fiche');
@@ -8151,153 +8124,24 @@ function bCard(b,staff){
 // ACCUEIL — DASHBOARD
 // ==========================================
 function renderAccueil(tid){
-  var el=ge(tid); if(!el) return;
-  var isStaff=CU&&CU.type==="staff";
-  var isAdmin=can("manage_mjs");
-  var players=[];
-  var accounts=[];
-  var events=[];
-  try{ players=Array.isArray(gp())?gp():[]; }catch(e){ players=[]; }
-  try{ accounts=Array.isArray(getAccounts())?getAccounts():[]; }catch(e){ accounts=[]; }
-  try{ events=(typeof getEvents==='function'&&Array.isArray(getEvents()))?getEvents():[]; }catch(e){ events=[]; }
-
-  function arcFighters(arc){
-    return Array.isArray(arc&&arc.fighters) ? arc.fighters : [];
-  }
-  function combatResultMeta(arc){
-    var fighters=arcFighters(arc);
-    var joueurs=fighters.filter(function(f){ return f&&f.type==='player'; });
-    var monstres=fighters.filter(function(f){ return f&&f.type==='beast'; });
-    var allMKO=!!monstres.length && monstres.every(function(f){ return (Number(f.pvCur)||0)<=0; });
-    var allJKO=!!joueurs.length && joueurs.every(function(f){ return (Number(f.pvCur)||0)<=0; });
-    if(arc&&arc._draft) return {txt:'Brouillon',col:'var(--purple)'};
-    if(allMKO) return {txt:'Victoire',col:'var(--green)'};
-    if(allJKO) return {txt:'Défaite',col:'var(--red)'};
-    return {txt:'Inachevé',col:'var(--faint)'};
-  }
-
-  var semaine=Date.now()-7*24*60*60*1000;
-  var joueurTotal=players.length;
-  var actifsS=accounts.filter(function(a){return a.lastSeen&&a.lastSeen>semaine;}).length;
-  var allArcs=[];
-  try{ allArcs=isAdmin?getAllCombatArchives():(getCombatArchives?getCombatArchives():[]); }catch(e){ allArcs=[]; }
-  if(!Array.isArray(allArcs)) allArcs=[];
-  var myPid=CU?CU.pid:null;
-  var myArcs=myPid?allArcs.filter(function(arc){
-    return arcFighters(arc).some(function(f){return f&&f.type==="player"&&f.pid===myPid;});
-  }):allArcs;
-  if(!myPid) myArcs=allArcs;
-  if(!Array.isArray(myArcs)) myArcs=[];
-  var combatCount=myArcs.length;
-
-  var myCharacter=myPid?gpid(myPid):null;
-  var gemTotal=myCharacter&&Array.isArray(myCharacter.inventory)?myCharacter.inventory.filter(function(item){
-    return item&&item.category==="Gemme";
-  }).reduce(function(total,item){ return total+(Number(item.qty)||0); },0):0;
-
-  var eventsAVenir=events.filter(function(e){return !e.hidden&&e.date&&e.date>Date.now();}).sort(function(a,b){return a.date-b.date;});
-  var prochainEvent=eventsAVenir[0]||null;
-  var derniersCombats=myArcs.slice(0,3);
-  var displayName=CU&&(CU.pseudo||CU.name);
-  var adminPendingCount=accounts.filter(function(a){return (a.role==="joueur"||!a.role)&&!a.pid;}).length;
-
-  var canLead=can("manage_players");
-  var h=NPAurora.dashboard({
-    character:myCharacter, event:prochainEvent, staff:isStaff, lead:canLead, name:displayName
+  var el=ge(tid);
+  if(!el || !CU) return;
+  var staff=CU.type==='staff', lead=can('manage_players');
+  var accounts=lead?getAccounts():[];
+  var character=!staff && CU.pid ? gpid(CU.pid) : null;
+  var now=Date.now();
+  var next=(getEvents()||[]).reduce(function(first,event){
+    if(!event || event.hidden || !(event.date>now)) return first;
+    return !first || Number(event.date)<Number(first.date) ? event : first;
+  },null);
+  var pending=can('manage_mjs') ? accounts.filter(function(a){
+    return a && (a.role==='joueur'||!a.role) && !a.pid;
+  }).length : 0;
+  el.innerHTML=NPAurora.dashboard({
+    character:character, event:next, staff:staff, lead:lead, name:CU.pseudo||CU.name,
+    pendingCount:pending, playerCount:lead?gp().length:0
   });
-  h+='<div class="np-logbook">';
-  if(typeof renderFirstStepsHome==='function') h+=renderFirstStepsHome();
-
-  var stats=isStaff?[
-    {val:joueurTotal,lbl:"Personnages",note:"Dans le registre"},
-    {val:actifsS,lbl:"Comptes actifs",note:"Ces sept derniers jours"},
-    {val:combatCount,lbl:"Combats archivés",note:myPid?"Avec ton personnage":"Dans tes archives"},
-    {val:eventsAVenir.length,lbl:"Rendez-vous",note:"À venir"}
-  ]:[
-    {val:myCharacter?myCharacter.level:'—',lbl:"Niveau",note:"De ton personnage"},
-    {val:combatCount,lbl:"Combats archivés",note:"Avec ton personnage"},
-    {val:gemTotal,lbl:"Gemmes en réserve",note:"Dans ton inventaire"},
-    {val:eventsAVenir.length,lbl:"Rendez-vous",note:"À venir"}
-  ];
-  h+='<dl class="np-logbook-stats">';
-  stats.forEach(function(s){
-    h+='<div><dt>'+esc(s.lbl)+'</dt><dd>'+esc(String(s.val==null?'—':s.val))+'</dd><dd class="np-stat-note">'+esc(s.note)+'</dd></div>';
-  });
-  h+='</dl>';
-
-  h+='<div class="np-logbook-grid"><div class="np-logbook-main">';
-  h+='<section class="card np-event-card" aria-labelledby="np-next-event-title">';
-  h+='<div class="np-section-heading"><h2 id="np-next-event-title">Prochain événement</h2><span class="np-section-number" aria-hidden="true">01</span></div>';
-  if(prochainEvent){
-    var etype=EV_TYPES&&EV_TYPES[prochainEvent.type]?EV_TYPES[prochainEvent.type]:{icon:"☁",col:"var(--glacier)",label:"Événement"};
-    var evDate=new Date(prochainEvent.date);
-    var evDateStr=evDate.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
-    var dayLabel=NPAurora.eventDay(evDate);
-    h+='<div class="np-event-feature"><div class="np-event-calendar" aria-hidden="true"><span>'+evDate.toLocaleDateString('fr-FR',{month:'short'})+'</span><strong>'+evDate.getDate()+'</strong><span>'+evDate.getFullYear()+'</span></div>';
-    h+='<div class="np-event-copy"><p class="np-eyebrow">'+esc(etype.label)+(dayLabel?' <span aria-hidden="true">·</span> '+dayLabel:'')+'</p>';
-    h+='<h3>'+esc(prochainEvent.nom)+'</h3><p class="np-event-date">'+esc(evDateStr)+' à '+evDate.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'</p>';
-    if(prochainEvent.desc) h+='<p class="np-event-description">'+esc(prochainEvent.desc.substring(0,180))+(prochainEvent.desc.length>180?'…':'')+'</p>';
-    h+='<button class="btn np-quiet-button" onclick="switchDropTab(\'evenements\',null,\'\')"><span>Voir les événements</span><span aria-hidden="true">↗</span></button></div></div>';
-  } else {
-    h+='<div class="np-calm-empty"><h3>Un nouveau chapitre se prépare.</h3><p>Aucun événement à venir pour le moment. Les prochains rendez-vous seront affichés ici.</p><button class="btn np-quiet-button" onclick="switchDropTab(\'evenements\',null,\'\')"><span>Ouvrir l’agenda</span><span aria-hidden="true">↗</span></button></div>';
-  }
-  h+='</section>';
-
-  h+='<section class="card np-combat-card" aria-labelledby="np-recent-combats-title"><div class="np-section-heading"><h2 id="np-recent-combats-title">Derniers combats</h2><span class="np-section-number" aria-hidden="true">02</span></div>';
-  if(derniersCombats.length){
-    h+='<ul class="np-combat-list">';
-    derniersCombats.forEach(function(arc){
-      var result=combatResultMeta(arc);
-      h+='<li><div><h3>'+esc(arc.name||'Combat sans titre')+'</h3><p>'+esc(fdt(arc.savedAt))+' · Round '+esc(String(arc.round==null?'—':arc.round))+'</p></div><span class="np-combat-result" style="--result-color:'+result.col+'">'+esc(result.txt)+'</span></li>';
-    });
-    h+='</ul>';
-  } else {
-    h+='<div class="np-calm-empty"><h3>Les récits restent à écrire.</h3><p>Les combats archivés apparaîtront ici, avec leur résultat et leur date.</p></div>';
-  }
-  if(roleKey(CU)!=='designer') h+='<button class="btn np-quiet-button" onclick="switchDropTab(\'archives\',null,\'dd-aventure\')"><span>Retrouver mes combats</span><span aria-hidden="true">↗</span></button>';
-  h+='</section></div>';
-
-  h+='<aside class="np-logbook-aside">';
-  h+='<section class="card np-character-card" aria-labelledby="np-character-title">';
-  h+='<p class="np-eyebrow">'+(myCharacter?(isStaff?'Personnage consulté':'Ton personnage'):isStaff?'Dans les coulisses':'Tes premiers pas')+'</p>';
-  if(myCharacter){
-    h+='<div class="np-character-portrait"><span aria-hidden="true">'+esc(NPAurora.avatarInitial(myCharacter))+'</span>';
-    if(myCharacter.avatar) h+='<img src="'+_imageAttr(myCharacter.avatar)+'" alt="" onerror="this.style.display=\'none\'">';
-    h+='</div><h2 id="np-character-title">'+esc(myCharacter.name)+'</h2>';
-    h+='<p class="np-character-oath">'+esc(myCharacter.classe||'Serment à définir')+'</p>';
-    if(myCharacter.branch&&myCharacter.branch!=='Aucune') h+='<p class="np-character-branch">'+esc(myCharacter.branch)+'</p>';
-    h+='<ul class="np-character-status" aria-label="Statuts du personnage" hidden></ul>';
-    h+='<button class="btn np-primary-button" onclick="forceOpenOwnProfile()"><span>'+(isStaff?'Ouvrir la fiche':'Ouvrir mon personnage')+'</span><span aria-hidden="true">↗</span></button>';
-  } else if(isStaff){
-    h+='<h2 id="np-character-title">L’atelier du monde.</h2><p class="np-character-note">'+esc(ROLE_LABELS[roleKey(CU)]||'Staff')+' · Tes outils de création et de gestion sont accessibles depuis le menu Outils.</p>';
-    if(canLead) h+='<button class="btn np-primary-button" onclick="switchDropTab(\'joueurs\',null,\'dd-staff\')"><span>Voir les personnages</span><span aria-hidden="true">↗</span></button>';
-    else if(can('manage_beasts')) h+='<button class="btn np-primary-button" onclick="switchDropTab(\'bestiaire-admin\',null,\'dd-staff\')"><span>Ouvrir l’atelier bestiaire</span><span aria-hidden="true">↗</span></button>';
-  } else {
-    h+='<h2 id="np-character-title">Le premier chapitre.</h2><p class="np-character-note">Ton compte attend d’être lié à ton personnage par un administrateur. En attendant, découvre les serments et l’univers.</p>';
-    h+='<button class="btn np-primary-button" onclick="switchDropTab(\'serments\',null,\'dd-joueurs\')"><span>Découvrir les serments</span><span aria-hidden="true">↗</span></button>';
-  }
-  h+='</section>';
-
-  h+='</aside></div>';
-
-  if(isStaff){
-    h+='<section class="np-staff-shortcuts" aria-label="Accès rapides staff"><p class="np-eyebrow">Au service des histoires</p><div>';
-    if(canLead){
-      h+='<button class="btn" onclick="switchDropTab(\'combat-mj\',null,\'dd-staff\')"><span>Simulation</span></button>';
-      h+='<button class="btn" onclick="switchDropTab(\'apparitions\',null,\'dd-staff\')"><span>Apparitions</span></button>';
-      h+='<button class="btn" onclick="switchDropTab(\'panel-mj\',null,\'dd-staff\')"><span>Panel MJ</span></button>';
-      h+='<button class="btn" onclick="switchDropTab(\'joueurs\',null,\'dd-staff\')"><span>Personnages</span></button>';
-    }
-    if(isAdmin){
-      h+='<button class="btn" onclick="switchDropTab(\'database\',null,\'dd-staff\')"><span>Administration</span></button>';
-      if(adminPendingCount>0) h+='<button class="btn" onclick="switchDropTab(\'joueurs\',null,\'dd-staff\')"><span>'+adminPendingCount+' compte'+(adminPendingCount>1?'s':'')+' en attente</span></button>';
-    }
-    h+='</div></section>';
-  }
-  h+='</div>';
-  el.innerHTML=h;
-  if(myCharacter) NPAurora.refreshCondition(myCharacter);
-  renderAppearanceSection();
+  if(character) NPAurora.refreshCondition(character);
 }
 
 function renderSynopsis(tid){
@@ -9773,144 +9617,11 @@ function toggleNotifPanel(){
 }
 
 // ==========================================
-// NAVIGATION DROPDOWN
+// Navigation des liens directs et des entrées du menu.
+// Les anciens appels avec des arguments supplémentaires restent compatibles.
 // ==========================================
-var _openDrop=null;
-var _navDropRoot=null;
-function _ensureNavDropRoot(){
-  if(_navDropRoot && document.body && document.body.contains(_navDropRoot)) return _navDropRoot;
-  _navDropRoot = ge("nav-dropdown-root");
-  if(!_navDropRoot){
-    _navDropRoot = document.createElement("div");
-    _navDropRoot.id = "nav-dropdown-root";
-    _navDropRoot.style.position = "fixed";
-    _navDropRoot.style.inset = "0";
-    _navDropRoot.style.pointerEvents = "none";
-    _navDropRoot.style.zIndex = "10135";
-    _navDropRoot.addEventListener("click", function(e){
-      if(e.target === _navDropRoot) try{ _closeAllNavDrops(); }catch(_e){}
-    });
-    document.body.appendChild(_navDropRoot);
-  }
-  return _navDropRoot;
-}
-function _setNavDropLayerActive(active){
-  var root = _ensureNavDropRoot();
-  if(root) root.style.pointerEvents = active ? "auto" : "none";
-}
-function _restoreNavDrop(menu){
-  if(!menu) return;
-  var ownerId = menu.dataset.ownerDrop || "";
-  var host = ownerId ? ge(ownerId) : null;
-  if(host && menu.parentNode !== host) host.appendChild(menu);
-  menu.classList.remove("portal-open");
-  menu.removeAttribute("data-floating");
-  ["position","top","left","right","bottom","min-width","max-width","max-height","margin","pointer-events","visibility","overflow-y","transform-origin"].forEach(function(prop){
-    try{ menu.style.removeProperty(prop); }catch(_e){}
-  });
-  try{
-    menu.style.removeProperty('--np-nav-menu-left');
-    menu.style.removeProperty('--np-nav-menu-top');
-  }catch(_e){}
-}
-function _closeAllNavDrops(){
-  document.querySelectorAll(".nav-dropdown-menu.open,.nav-group-menu.open").forEach(function(m){
-    m.classList.remove("open");
-    _restoreNavDrop(m);
-  });
-  document.querySelectorAll(".nav-dropdown-btn.open,.nav-group-btn.open").forEach(function(b){b.classList.remove("open");b.setAttribute("aria-expanded","false");});
-  _openDrop=null;
-  _setNavDropLayerActive(false);
-}
-function _positionNavDrop(ddId){
-  var wrap=ge(ddId);
-  var menu=ge(ddId+"-menu");
-  var btn=ge(ddId+"-btn");
-  if(!wrap||!menu||!btn) return;
-  var rect=btn.getBoundingClientRect();
-  var rail=ge("main-tabs").getBoundingClientRect();
-  var gap=10;
-  var vw=window.innerWidth||document.documentElement.clientWidth||0;
-  var vh=window.innerHeight||document.documentElement.clientHeight||0;
-  menu.style.position='fixed';
-  menu.style.right='auto';
-  menu.style.bottom='auto';
-  menu.style.left='0px';
-  menu.style.top='0px';
-  menu.style.minWidth=Math.max(220, Math.ceil(rect.width))+'px';
-  menu.style.maxWidth='min(320px, calc(100vw - 16px))';
-  menu.style.maxHeight='calc(100dvh - 24px)';
-  menu.style.visibility='hidden';
-  void menu.offsetWidth;
-  var mr=menu.getBoundingClientRect();
-  var mw=Math.max(menu.offsetWidth||Math.round(mr.width)||0,220);
-  var left=Math.round(Math.max(rail.right,rect.right))+gap;
-  if(left + mw > vw - 8) left=Math.max(8, vw - mw - 8);
-  if(left < 8) left=8;
-  var top=Math.max(8, Math.min(vh - menu.offsetHeight - 12, Math.round(rect.top)));
-  menu.style.left=left+'px';
-  menu.style.top=top+'px';
-  menu.style.setProperty('--np-nav-menu-left', left+'px');
-  menu.style.setProperty('--np-nav-menu-top', top+'px');
-  menu.style.visibility='';
-}
-function _scheduleNavDropPosition(ddId){
-  var place=function(){
-    var menu=ge(ddId+"-menu");
-    if(!menu||!menu.classList.contains("open")) return;
-    try{ _positionNavDrop(ddId); }catch(_e){}
-  };
-  place();
-  if(typeof requestAnimationFrame==="function"){
-    requestAnimationFrame(function(){
-      place();
-      requestAnimationFrame(place);
-    });
-  } else {
-    setTimeout(place,0);
-    setTimeout(place,16);
-  }
-  setTimeout(place,80);
-}
-function toggleNavDrop(ddId){
-  var menu=ge(ddId+"-menu");
-  var btn=ge(ddId+"-btn");
-  if(!menu) return;
-  var isOpen=menu.classList.contains("open");
-  _closeAllNavDrops();
-  if(!isOpen){
-    var root=_ensureNavDropRoot();
-    menu.dataset.ownerDrop=ddId;
-    if(root && menu.parentNode!==root) root.appendChild(menu);
-    _setNavDropLayerActive(true);
-    menu.style.pointerEvents='auto';
-    menu.classList.add("portal-open");
-    menu.classList.add("open");
-    if(btn){btn.classList.add("open");btn.setAttribute("aria-expanded","true");}
-    _openDrop=ddId;
-    _scheduleNavDropPosition(ddId);
-    if(btn && btn.matches(':focus-visible')){
-      var first=Array.from(menu.querySelectorAll('button:enabled')).find(function(item){return item.getClientRects().length;});
-      if(first) first.focus({preventScroll:true});
-    }
-  }
-}
-
-function switchDropTab(id,item,ddId){
-  ddId=_tabDropIdFor(id);
-  // Fermer le dropdown
-  var menu=ge(ddId+"-menu"); var btn=ge(ddId+"-btn");
-  try{ _closeAllNavDrops(); }catch(_e){ if(menu){ menu.classList.remove("open"); _restoreNavDrop(menu); } if(btn){ btn.classList.remove("open"); } _openDrop=null; }
-  // Marquer l'item actif
-  document.querySelectorAll(".nav-dropdown-item.active").forEach(function(i){i.classList.remove("active");});
-  if(item) item.classList.add("active");
-  // Mettre le label du dropdown
-  var btnLabel=item?item.textContent.replace("✓","").trim():"";
-  // Activer le dropdown parent si l'item est actif
-  document.querySelectorAll(".nav-dropdown-btn.has-active").forEach(function(b){b.classList.remove("has-active");});
-  if(btn) btn.classList.add("has-active");
-  try{ if(document.activeElement && typeof document.activeElement.blur==='function') document.activeElement.blur(); }catch(_e){}
-  // switchTab normal
+function switchDropTab(id){
+  if(ge('mobile-drawer') && !ge('mobile-drawer').inert) closeMobileDrawer();
   switchTab(id, null);
   if(id==="bestiaire"){
     setTimeout(function(){ try{ _focusOnScreen(ge("bestiaire"), 'auto'); }catch(_e){} }, 0);
@@ -9919,18 +9630,13 @@ function switchDropTab(id,item,ddId){
   }
 }
 
-// Fermer dropdown au clic dehors
+// La cloche se referme quand on quitte ses notifications.
 document.addEventListener("click",function(e){
-  if(_openDrop&&!e.target.closest(".nav-dropdown")&&!e.target.closest(".nav-dropdown-menu")){
-    try{ _closeAllNavDrops(); }catch(_e){}
-  }
   if(_notifPanelOpen && !e.target.closest('#notif-bell,#notif-panel')) closeNotifPanel();
 });
 document.addEventListener('focusin',function(e){
   if(_notifPanelOpen && !e.target.closest('#notif-bell,#notif-panel')) closeNotifPanel();
 });
-window.addEventListener("resize", function(){ if(_openDrop) { try{ _positionNavDrop(_openDrop); }catch(_e){} } });
-window.addEventListener("scroll", function(){ if(_openDrop) { try{ _positionNavDrop(_openDrop); }catch(_e){} } }, true);
 
 function renderNotifPanel(removed){
 
@@ -12608,6 +12314,79 @@ async function combatDeleteArchive(id){
     return false;
   }
 }
+
+// La position n'est jamais stockée dans les fiches ou le cache hors connexion.
+// La lecture est limitée au temps passé sur la carte, pour la session courante.
+var _atlasPosition=(function(){
+  var atlas, session, generation, pid, timer, request, fix;
+  function display(state){
+    atlas?.dispatchEvent(new CustomEvent('np:position',{detail:{state:state,position:fix}}));
+  }
+  function pause(){
+    clearTimeout(timer);
+    if(request) request.abort();
+    request=null;
+  }
+  function stop(){
+    pause();
+    fix=null;
+    display('hidden');
+    atlas=session=pid=null;
+  }
+  function current(){
+    return atlas && atlas.isConnected && CU && session===CU && CU.pid===pid &&
+      generation===_dbSessionGeneration && _dbToken && !window.__logoutBusy &&
+      ge('s-app')?.classList.contains('active') && ge('cartes')?.classList.contains('active');
+  }
+  async function refresh(){
+    if(!atlas) return;
+    if(!current()) return stop();
+    if(document.hidden) return pause();
+    if(navigator.onLine===false) { pause(); display('offline'); return; }
+    if(request) return;
+    clearTimeout(timer);
+    var controller=request=new AbortController();
+    var deadline=setTimeout(function(){controller.abort();},10000);
+    try {
+      var result=await _dbCall({action:'player_position'},{silent:true,signal:controller.signal});
+      if(request!==controller) return;
+      if(!current()) return stop();
+      if(result.status>=500 || result.status===429) { display('offline'); return; }
+      if(!result.ok || result.playerId!==pid) {
+        fix=null;
+        display('unavailable');
+        return;
+      }
+      var next=result.position;
+      fix=next && NPAtlasLieux.valid(next.key) && typeof next.at==='string' && Number.isFinite(Date.parse(next.at))
+        ? {key:next.key,at:next.at} : null;
+      display(fix?'known':'empty');
+    }catch(error){
+      if(request===controller && current()) display('offline');
+    }finally{
+      clearTimeout(deadline);
+      if(request===controller) {
+        request=null;
+        if(!current()) stop();
+        else if(!document.hidden) timer=setTimeout(refresh,12000);
+      }
+    }
+  }
+  function open(){
+    stop();
+    if(!CU?.pid) return;
+    atlas=ge('p-cartes-c')?.querySelector('[data-atlas]');
+    session=CU; generation=_dbSessionGeneration; pid=CU.pid;
+    display('loading');
+    refresh();
+  }
+  document.addEventListener('visibilitychange',refresh);
+  window.addEventListener('online',refresh);
+  window.addEventListener('offline',refresh);
+  window.addEventListener('pagehide',pause);
+  window.addEventListener('pageshow',refresh);
+  return {open:open,stop:stop};
+})();
 
 // ── Statuts IRP fiche ─────────────────────────────────────────────────────────
 var _playerStatusSync = (function(){
@@ -15918,62 +15697,34 @@ function initLoginParticles(){
 }
 
 
-function mobileDrawerClosedLeft(drawer){
-  if(!drawer) return "-280px";
-  var w=0;
-  try{ w=drawer.getBoundingClientRect().width || drawer.offsetWidth || 280; }catch(e){ w=280; }
-  w=Math.max(280, Math.ceil(Number(w)||280));
-  return "-"+w+"px";
-}
-
 function toggleMobileDrawer(){
-  var drawer=ge("mobile-drawer");
-  var overlay=ge("mobile-drawer-overlay");
-  var burger=ge("burger-btn");
-  if(!drawer) return;
-  var isOpen=drawer.style.left==="0px";
-  if(isOpen){ closeMobileDrawer(); }
-  else {
-    _closeAllNavDrops();
-    NPAurora.drawerNavigation(drawer);
-    drawer.scrollTop=0;
-    drawer.style.left="0px";
-    drawer.inert=false;
-    drawer.removeAttribute('aria-hidden');
-    var closeButton=drawer.querySelector('button');
-    if(closeButton) closeButton.focus({preventScroll:true});
-    if(burger) burger.setAttribute("aria-expanded","true");
-    if(overlay){ overlay.style.display="block"; }
-    if(burger){
-      var lines=burger.querySelectorAll(".burger-line");
-      if(lines[0]) lines[0].style.transform="rotate(45deg) translate(4px,4px)";
-      if(lines[1]) lines[1].style.opacity="0";
-      if(lines[2]){ lines[2].style.transform="rotate(-45deg) translate(4px,-4px)"; lines[2].style.width="16px"; lines[2].style.marginLeft="0"; }
-    }
-    // Afficher section staff si connecté en staff
-    var staffSec=ge("drawer-staff-section");
-    if(staffSec) staffSec.style.display=(CU&&CU.type==="staff")?"block":"none";
+  var drawer=ge("mobile-drawer"), burger=ge("burger-btn");
+  if(!drawer || !CU) return;
+  if(!drawer.inert) return closeMobileDrawer();
+  if(_notifPanelOpen) closeNotifPanel();
+  window.refreshStaffNavigation?.();
+  window.NPMenu?.prepare(drawer);
+  ge("mobile-drawer-overlay").hidden=false;
+  drawer.inert=false;
+  drawer.removeAttribute('aria-hidden');
+  burger.setAttribute("aria-expanded","true");
+  drawer.scrollTop=0;
+  drawer.querySelector('button').focus({preventScroll:true});
+  // En paysage, rendre visible la destination même si la liste est plus haute que l'écran.
+  var current=drawer.querySelector('[aria-current="page"]');
+  if(current && current.getBoundingClientRect().bottom > drawer.getBoundingClientRect().bottom){
+    drawer.scrollTop=current.offsetTop - drawer.clientHeight / 2;
   }
 }
-
 function closeMobileDrawer(){
-  var drawer=ge("mobile-drawer");
-  var overlay=ge("mobile-drawer-overlay");
-  var burger=ge("burger-btn");
+  var drawer=ge('mobile-drawer'), burger=ge('burger-btn');
   if(drawer && burger && drawer.contains(document.activeElement)) burger.focus({preventScroll:true});
   if(drawer){
-    drawer.style.left=mobileDrawerClosedLeft(drawer);
     drawer.inert=true;
     drawer.setAttribute('aria-hidden','true');
   }
-  if(burger) burger.setAttribute("aria-expanded","false");
-  if(overlay) overlay.style.display="none";
-  if(burger){
-    var lines=burger.querySelectorAll(".burger-line");
-    if(lines[0]) lines[0].style.transform="";
-    if(lines[1]) lines[1].style.opacity="1";
-    if(lines[2]){ lines[2].style.transform=""; lines[2].style.width="12px"; lines[2].style.marginLeft="2px"; }
-  }
+  if(burger) burger.setAttribute('aria-expanded','false');
+  if(ge('mobile-drawer-overlay')) ge('mobile-drawer-overlay').hidden=true;
 }
 
 // La navigation reste dans le menu tant qu'il masque le reste de l'écran.
@@ -15994,11 +15745,6 @@ document.addEventListener("keydown",function(e){
     e.preventDefault();
     (e.shiftKey?last:first).focus();
   }
-});
-window.addEventListener("resize",function(){
-  var drawer=ge("mobile-drawer");
-  if(drawer && !drawer.inert && !ge('burger-btn')?.getClientRects().length) closeMobileDrawer();
-  if(drawer && drawer.style.left!=="0px") drawer.style.left=mobileDrawerClosedLeft(drawer);
 });
 
 function _editsBackdropWarning(){
@@ -16411,17 +16157,17 @@ function _runtimeViewLabel(id){
     "serments-admin":"Atelier serments",
     "bestiaire":"Bestiaire",
     "bestiaire-admin":"Atelier bestiaire",
-    "evenements":"Événements",
-    "reglement":"Règlement",
-    "profil":"Profil",
-    "fiche":"Fiche",
-    "joueurs":"Joueurs",
-    "combat":"Combat",
+    "evenements":"Agenda",
+    "reglement":"Règlement HRP",
+    "profil":"Mon compte",
+    "fiche":"Ma fiche",
+    "joueurs":"Personnages",
+    "combat":"Système de jeu",
     "combat-mj":"Simulation",
     "apparitions":"Apparitions",
     "panel-mj":"Panel MJ",
     "stats":"Statistiques",
-    "database":"Base de données",
+    "database":"Administration",
     "s-home":"Accueil public",
     "s-first-steps":"Premiers pas",
     "s-register":"Inscription",
@@ -16429,7 +16175,7 @@ function _runtimeViewLabel(id){
     "s-pending":"Compte en attente",
     "premiers-pas":"Premiers pas",
     "archives":"Archives de combat",
-    "cartes":"Cartes",
+    "cartes":"Carte",
     "s-login":"Connexion",
     "s-hrp":"Rejoindre l'aventure"
   };
@@ -16648,55 +16394,75 @@ window.addEventListener("unhandledrejection", function(e){
 });
 
 function getCommandItems(){
-  var items=[];
-  function push(id,title,sub,fn,key){ items.push({id:id,title:title,sub:sub,run:fn,key:key||""}); }
+  const items=[];
+  function add(id,title,sub,aliases,run){
+    items.push({id,title,sub,aliases,run});
+  }
   if(!CU){
-    push("home-public","Accueil public","Retour à la landing page",function(){ showScreen("s-home"); try{ initHomePage(); }catch(e){}; },"H");
-    push("login-public","Espace joueur","Ouvrir la connexion",function(){ showScreen("s-login"); },"L");
-    push("register-public","Rejoindre l’aventure","Parcourir l’entrée HRP",function(){ showScreen("s-hrp"); },"R");
-    push("premiers-pas-public","Premiers pas","Comprendre comment rejoindre NP",function(){ openFirstSteps(); },"");
+    add('home-public','Accueil','Retour au site','accueil public',function(){ showScreen('s-home'); initHomePage(); });
+    add('login-public','Espace joueur','Se connecter','connexion',()=>showScreen('s-login'));
+    add('register-public','Rejoindre l’aventure','Créer un compte','inscription',()=>showScreen('s-hrp'));
+    add('premiers-pas-public','Premiers pas','Découvrir le Compagnon','guide',()=>openFirstSteps());
     return items;
   }
-  push("accueil","Accueil","Tableau d’ensemble du compagnon",function(){ switchTab("accueil",null); },"A");
-  push("premiers-pas","Premiers pas","Guide et prochaine étape",function(){ openFirstSteps(); },"");
-  if(roleKey(CU)!=='designer') push("archives","Archives de combat","Retrouver les récits et comptes rendus",function(){ switchTab("archives",null); },"");
-  push("synopsis","Synopsis","Univers et contexte",function(){ switchTab("synopsis",null); },"S");
-  push("cartes","Cartes","Atlas des régions, lieux et itinéraires",function(){ switchTab("cartes",null); });
-  push("serments","Serments","Explorer les serments",function(){ switchTab("serments",null); },"S");
-  push("bestiaire","Bestiaire","Voir les créatures",function(){ switchTab("bestiaire",null); },"B");
-  push("reglement","Règlement","Consulter le cadre HRP",function(){ switchTab("reglement",null); },"R");
-  push("combat","Système de jeu","Règles et combat",function(){ switchTab("combat",null); });
-  push("evenements","Événements","Agenda et participants",function(){ switchTab("evenements",null); },"E");
-  if(CU) push("profil","Paramètres","Compte, collection et apparence",function(){ switchTab("profil",null); },"P");
-  push("collection","Ma collection","Thèmes et apparence",function(){ openSettings('collection'); });
-  if(CU.pid){
-    push("fiche","Ma fiche","Ouvrir mon personnage",function(){ forceOpenOwnProfile(); },"F");
-    push("journal","Mon journal","Notes de voyage",function(){ openOwnChapter('np-sheet-stories'); });
-    push("inventory","Mon inventaire","Équipement et objets",function(){ openOwnChapter('np-sheet-inventory'); });
+  // Les raccourcis passent par les mêmes droits que le menu, y compris les outils de l’équipe.
+  function page(id,sub,aliases,run){
+    if(_canUseTabNow(id)) add(id,_runtimeViewLabel(id),sub,aliases,run || (()=>switchTab(id,null)));
   }
-  var role=String((CU&&CU.role)||"").toLowerCase();
-  if(["admin","mj"].indexOf(role)>=0){
-    push("joueurs","Joueurs","Annuaire et comptes liés",function(){ switchTab("joueurs",null); },"J");
-    push("apparitions","Apparitions","Préparer une rencontre",function(){ switchTab("apparitions",null); });
-    push("panel-mj","Panel MJ","Relire les brouillons Discord",function(){ switchTab("panel-mj",null); },"");
-    push("combat-mj","Simulation","Outils de combat",function(){ switchTab("combat-mj",null); },"C");
+  page('accueil','Tableau de bord','retour');
+  page('premiers-pas','Guide de démarrage','aide liaison débuter',()=>openFirstSteps());
+  if(CU.pid || isStaffRole(CU)) page('archives','Archives de combat','historique récits');
+  page('synopsis','Histoire du monde','univers contexte');
+  page('cartes','Régions, lieux et itinéraires','cartes atlas position localisation où suis-je');
+  page('serments','Voies et héritages','univers classes branches');
+  page('bestiaire','Créatures du monde','univers monstres ennemis');
+  page('reglement','Règles du serveur','hors roleplay hors rp');
+  page('combat','Règles de combat','mécaniques');
+  page('evenements','Événements et participants','calendrier sessions dates');
+  page('profil','Profil et préférences','paramètres réglages connexion',()=>openSettings('compte'));
+  add('collection','Ma collection','Thèmes et apparence','couleurs personnalisation',()=>openSettings('collection'));
+  // Une fiche consultée par un MJ ne constitue pas sa liaison personnelle.
+  if(CU.pid && (!isStaffRole(CU) || getAccountByPseudo(CU.pseudo||CU.name||'')?.pid===CU.pid)){
+    page('fiche','Mon personnage et son état','statut santé blessures vie',()=>forceOpenOwnProfile());
+    add('journal','Mon journal','Notes de voyage','carnet',()=>openOwnChapter('np-sheet-stories'));
+    add('inventory','Mon inventaire','Équipement et objets','sac matériel',()=>openOwnChapter('np-sheet-inventory'));
   }
-  if(CU&&can("manage_beasts")){
-    push("bestiaire-admin","Atelier bestiaire","Créer, corriger et organiser les créatures",function(){ switchTab("bestiaire-admin",null); },"AB");
-  }
-  if(role==="admin"){
-    push("serments-admin","Atelier serments","Créer, corriger et organiser les serments",function(){ switchTab("serments-admin",null); },"AS");
-    push("database","Administration","Vue d’ensemble, comptes, thèmes et logs",function(){ switchTab("database",null); },"ADM");
+  page('panel-mj','Scènes et dossiers des personnages','maître du jeu discord brouillons souvenirs équipe');
+  page('joueurs','Joueurs et comptes liés','registre annuaire équipe');
+  page('apparitions','Préparer une rencontre','équipe');
+  page('combat-mj','Outils de combat','équipe');
+  page('bestiaire-admin','Gérer les créatures','équipe');
+  page('serments-admin','Gérer les serments','équipe');
+  page('database','Comptes et données','équipe logs accès');
+  if(roleKey(CU)==='admin'){
+    add('horibot','HoriBot','Annonces Discord · Nouvel onglet','hori bot studio publication équipe',()=>{
+      window.open('./assets/horibot/index.html','_blank','noopener,noreferrer');
+    });
   }
   return items;
 }
 var _cmdkIndex=0, _cmdkReturn=null;
 
-// Search only the same entries that can be read in the two public catalogues.
+// À l’ouverture, quelques repères stables suffisent. La saisie interroge toutes les pages autorisées.
+function commandShortcuts(items){
+  if(!CU) return items;
+  const byId=new Map(items.map(item=>[item.id,item]));
+  let ids;
+  if(byId.has('panel-mj')) ids=['panel-mj','joueurs','cartes','evenements','horibot'];
+  else if(byId.has('bestiaire-admin')) ids=['bestiaire-admin','bestiaire','serments','synopsis'];
+  else if(byId.has('inventory')) ids=['inventory','journal','cartes','synopsis','bestiaire'];
+  else ids=['premiers-pas','profil','cartes','synopsis','reglement'];
+  return ids.map(id=>byId.get(id)).filter(Boolean);
+}
+
+// Chercher uniquement dans les entrées visibles des deux catalogues.
 function commandResults(query){
-  function fold(value){return String(value||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
-  var q=fold(query), items=getCommandItems();
-  if(!q) return items;
+  function fold(value){
+    return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+      .replace(/[\s’'‐‑–-]+/g,' ').trim();
+  }
+  const q=fold(query), items=getCommandItems();
+  if(!q) return commandShortcuts(items);
   if(CU){
     var all=getAllSD();
     Object.keys(all).filter(function(n){return isSermVisibleInLibrary(n,all[n]);}).forEach(function(n){
@@ -16727,8 +16493,19 @@ function commandResults(query){
       }});
     });
   }
-  return items.filter(function(item){return fold(item.title+' '+item.sub+' '+item.id).includes(q);})
-    .sort(function(a,b){return Number(fold(b.title)===q)-Number(fold(a.title)===q);});
+  // Un nom exact l’emporte sur un mot trouvé dans une description.
+  const words=q.split(' ');
+  function score(item){
+    const title=fold(item.title);
+    if(q==='equipe') return NPLibrary.commandGroup(item.id)==='Équipe' || item.id==='horibot' ? 1 : 0;
+    if(title===q) return 4;
+    if(title.startsWith(q) || fold(item.id)===q) return 3;
+    if(title.includes(q)) return 2;
+    const terms=fold([title,item.aliases,item.sub,item.id].join(' '));
+    return words.every(word=>terms.includes(word)) ? 1 : 0;
+  }
+  return items.map(item=>({item,rank:score(item)})).filter(result=>result.rank)
+    .sort((a,b)=>b.rank-a.rank).map(result=>result.item);
 }
 function openCommandPalette(trigger){
   var root=ge("cmdk"), input=ge("cmdk-input");
@@ -16738,7 +16515,6 @@ function openCommandPalette(trigger){
     trigger=ge('burger-btn');
   }
   _cmdkReturn=trigger||document.activeElement;
-  _closeAllNavDrops();
   document.body.classList.add("cmdk-open");
   root.removeAttribute("hidden");
   root.classList.add("open");
@@ -16765,17 +16541,13 @@ function renderCommandPalette(query){
   var feedback=ge('cmdk-feedback');
   if(feedback) feedback.textContent=items.length>1 ? items.length+' résultats' : items.length ? '1 résultat' : 'Aucun résultat';
   if(!items.length){
-    list.innerHTML='<div class="cmdk-empty"><strong>Aucun résultat</strong>Essaie un autre mot-clé ou ouvre directement une zone depuis la navigation.</div>';
+    list.innerHTML='<div class="cmdk-empty"><strong>Aucun résultat</strong>Essaie le nom d’une page, d’un serment ou d’une créature.</div>';
     return;
   }
   if(_cmdkIndex>=items.length) _cmdkIndex=items.length-1;
-  var section='';
   list.innerHTML=items.map(function(it,idx){
-    var group=NPLibrary.commandGroup(it.id);
-    var heading=idx && group!==section ? '<div class="cmdk-section">'+group+'</div>' : '';
-    section=group;
-    return heading+'<button type="button" class="cmdk-item'+(idx===_cmdkIndex?' active':'')+'" data-cmdk-index="'+idx+'" onclick="runCommandPaletteAction('+idx+')">'
-      +(window.NPPolarIcons?.svg(it.id)||'')
+    return '<button type="button" class="cmdk-item'+(idx===_cmdkIndex?' active':'')+'" data-cmdk-index="'+idx+'" onclick="runCommandPaletteAction('+idx+')">'
+      +(window.NPPolarIcons?.svg(it.id==='horibot'?'panel-mj':it.id)||'')
       +'<span class="cmdk-item-main"><span class="cmdk-item-title">'+esc(it.title)+'</span><span class="cmdk-item-sub">'+esc(it.sub)+'</span></span>'
       +'<span class="cmdk-item-key" aria-hidden="true">↵</span>'
       +'</button>';
@@ -16836,18 +16608,21 @@ document.addEventListener("keydown", function(e){
     closeCommandPalette();
     return;
   }
-  // Les boutons gèrent eux-mêmes Entrée et Espace, y compris « Fermer ».
-  if(e.target!==ge('cmdk-input')||e.isComposing) return;
+  // Les flèches fonctionnent aussi après avoir rejoint les résultats avec Tab.
+  const inResults=e.target.closest?.('[data-cmdk-index]');
+  if((e.target!==ge('cmdk-input')&&!inResults)||e.isComposing) return;
   var list=ge("cmdk-list");
   var count=list?list.querySelectorAll('.cmdk-item').length:0;
   if(!count) return;
   if(e.key==="ArrowDown" || e.key==="ArrowUp"){
     e.preventDefault();
     var target=(_cmdkIndex+(e.key==="ArrowDown"?1:-1)+count)%count;
-    selectCommandResult(list.querySelector('[data-cmdk-index="'+target+'"]'),true);
+    const result=list.querySelector('[data-cmdk-index="'+target+'"]');
+    if(inResults) result.focus({preventScroll:true});
+    selectCommandResult(result,true);
     return;
   }
-  if(e.key==="Enter"){
+  if(!inResults && e.key==="Enter"){
     e.preventDefault();
     runCommandPaletteAction(_cmdkIndex);
   }
@@ -16917,14 +16692,6 @@ window.__npStabilityPassV55 = true;
           if(fallback && fallback.classList) fallback.classList.add('active');
         }catch(_){}
       });
-    };
-  }
-
-  var _oldToggleNavDrop = typeof window.toggleNavDrop === 'function' ? window.toggleNavDrop : null;
-  if(_oldToggleNavDrop){
-    window.toggleNavDrop = function(){
-      var args = arguments;
-      return _safeRun('toggleNavDrop', function(){ return _oldToggleNavDrop.apply(window, args); });
     };
   }
 

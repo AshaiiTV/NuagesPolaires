@@ -20,7 +20,7 @@ const { createLocalApp } = require('./helpers/local-app');
       await page.goto(app.origin);
       await page.waitForFunction(() => !!window.CU);
       await page.waitForFunction(() => !document.getElementById('login-transition-overlay').classList.contains('active') && getComputedStyle(document.getElementById('lto-flash')).opacity === '0');
-      await page.locator('#hdr-settings-btn').click();
+      await page.locator('#hdr-profile').and(page.getByRole('button',{name:/Mon compte et ma collection/})).press('Enter');
       await page.getByRole('button', { name: 'Ma collection', exact: true }).click();
       return page;
     }

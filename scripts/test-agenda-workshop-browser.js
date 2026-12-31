@@ -32,6 +32,10 @@ const { createLocalApp } = require('./helpers/local-app');
   async function workshop(width,height) {
     const page = await visit('admin', 'bestiaire-admin',width,height);
     await page.locator('#beast-admin-search-input').waitFor();
+    await page.locator('#db-loader').waitFor({state:'detached'});
+    await page.evaluate(() => document.fonts.ready);
+    await page.locator('#bestiaire-admin').evaluate(el =>
+      Promise.all(el.getAnimations().filter(a => a.animationName === 'tabFadeIn').map(a=>a.finished.catch(()=>{}))));
     assert.equal(await page.getByRole('button',{name:/Nouvelle créature/}).count(),1);
     assert.ok((await page.locator('.beast-admin-card .bnm').first().boundingBox()).y < height-100);
     const filters = page.locator('.beast-admin-advanced-filters summary');
@@ -271,9 +275,11 @@ const { createLocalApp } = require('./helpers/local-app');
       await page.evaluate(() => renderAccueil('p-accueil-c'));
       const top = page.locator('.au-spot .au-meta');
       assert.equal(await top.textContent(),label + ' · 20 h 30');
-      const detail = page.locator('.np-event-copy');
-      assert.match(await detail.textContent(),/16 décembre à 20:30/);
-      if (label !== '16 déc.') assert.ok((await detail.textContent()).includes(label));
+      const detail = page.locator('.au-spot time');
+      assert.equal(await page.locator('[data-au-route="evenements"]').count(),1);
+      assert.equal(await detail.getAttribute('datetime'),'2026-12-16T19:30:00.000Z');
+      assert.match(await detail.getAttribute('title'),/16 décembre à 20:30/);
+      if (label !== '16 déc.') assert.ok((await detail.getAttribute('aria-label')).includes(label));
       if (now.endsWith('19:13')) {
         await detail.scrollIntoViewIfNeeded();
         await capture(page,'13-demain');
@@ -282,7 +288,7 @@ const { createLocalApp } = require('./helpers/local-app');
     // Paris changes clocks in October. 00:01 to 23:59 on the next day exceeds 48 hours.
     assert.equal(await page.evaluate(() => NPAurora.eventDay(new Date(2026,9,25,23,59),new Date(2026,9,24,0,1))), 'Demain');
     await page.close();
-    console.log('13 · Jour local, minuit et changement d’heure vérifiés sur les deux cartes.');
+    console.log('13 · Jour local, minuit et changement d’heure vérifiés sur la carte de l’agenda.');
   }
   try {
     browser = await engine.launch(engine === chromium && process.env.NP_CHROME ? {channel:'chrome'} : {});

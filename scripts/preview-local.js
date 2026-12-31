@@ -1,6 +1,23 @@
 'use strict';
 
 const { createLocalApp } = require('./helpers/local-app');
+const { createDossierStore } = require('../netlify/functions/_shared/mj-dossiers');
+
+// Uniquement dans la base éphémère. Le repère de démonstration passe par le
+// même contrôle de liaison et de présence que les contributions de campagne.
+async function seedAtlas(app, player) {
+  const guildId = app.env.DISCORD_GUILD_ID = '830000000000000001';
+  const discordId = '830000000000000002', channelId = '830000000000000003';
+  const messages = createDossierStore({ sql:app.sql, guild:()=>guildId, readPlayers:()=>app.players });
+  await messages.manage({action:'dossier_link', playerId:player.id, discordId}, 'admin');
+  await messages.manage({action:'dossier_watch', enabled:true, channelId,
+    channelName:'arbre-géant', cursor:'830000000000000100'}, 'admin');
+  const messageId='830000000000000101';
+  await messages.ingest(await messages.claimChannel(), {cursor:messageId, messages:[{
+    playerId:player.id, discordId, messageId, createdAt:new Date().toISOString(),
+    text:'*Je pose ma main sur le tronc de l’arbre géant.*'
+  }]});
+}
 
 async function preview() {
   // The same handlers and isolated, in-memory database as the browser tests.
@@ -16,6 +33,7 @@ async function preview() {
       journal: 'Nous avons franchi le col au crépuscule. La tempête a effacé les traces du groupe.'
     });
     await app.seed('players', app.players);
+    await seedAtlas(app, player);
     const date = new Date();
     date.setDate(date.getDate() + 1);
     date.setHours(20, 30, 0, 0);

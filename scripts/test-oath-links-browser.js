@@ -110,7 +110,7 @@ async function run(){
     await p.locator('.au-intro').waitFor();
     await checkView(p,'Accueil');
     await p.locator('.au-primary').tap();
-    await checkView(p,'Fiche');
+    await checkView(p,'Ma fiche');
     await search(p,'loup');
     await checkView(p,'Bestiaire');
     await checkLibrary(p);

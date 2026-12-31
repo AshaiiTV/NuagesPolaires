@@ -76,7 +76,7 @@
     texture.needsUpdate=true;
     return texture;
   }
-  window.NPAtmosphere=function(T,renderer,scene,camera,time) {
+  window.NPAtmosphere=function(T,renderer,scene,camera,time,night,dusk) {
     const gl2=renderer.capabilities.isWebGL2;
     const useDepth=gl2 || renderer.extensions.has('WEBGL_depth_texture');
     const target=new T.WebGLRenderTarget(1,1,{
@@ -93,7 +93,7 @@
       depthTest:false,depthWrite:false,transparent:false,
       uniforms:{
         terrain:{value:target.texture}, sceneDepth:{value:target.depthTexture},
-        vapour:{value:fogNoise}, clock:time, size:{value:size},
+        vapour:{value:fogNoise}, clock:time, night, dusk, size:{value:size},
         inverseView:{value:inverse}, eye:{value:eye}
       },
       defines:{HAS_DEPTH:+useDepth,MIP_BLUR:+gl2},
@@ -109,7 +109,7 @@
         uniform vec2 size;
         uniform mat4 inverseView;
         uniform vec3 eye;
-        uniform float clock;
+        uniform float clock, night, dusk;
         vec3 noiseAt(vec2 uv) { return texture2D(vapour,uv).rgb; }
         vec3 blurredGround(float falloff) {
           #if MIP_BLUR
@@ -121,6 +121,33 @@
               texture2D(terrain,coord+vec2(-d.x,d.y)).rgb+texture2D(terrain,coord+vec2(d.x,-d.y)).rgb+
               2.*texture2D(terrain,coord).rgb)/6.;
           #endif
+        }
+        // Une lisière lumineuse, puis des filaments qui se perdent en altitude.
+        vec3 curtain(vec2 p,float k) {
+          float t=clock*.17+k*4.32;
+          float x=p.x+.055*(p.y-.8)*sin(3.2*p.x+t);
+          float u=x+.028*sin(14.*x+t)+.012*sin(22.*x-t*.76);
+          float low=.812+.064*k+.048*sin(8.*u+t*.6)+.025*sin(16.*u-t)+.014*cos(26.*u+t);
+          float h=p.y-low;
+          float arc=sin(7.*u-t*.67);
+          vec3 folds=noiseAt(vec2(1.7*u-.042*t,.094*t));
+          float ray=noiseAt(vec2(7.7*u+.085*t,.07*t)).g;
+          float fine=noiseAt(vec2(19.*u-.08*t,.052*t)).b;
+          float density=.36*folds.r+.40*ray+.24*fine;
+          float sheet=smoothstep(-.009,.013,h)*exp(-max(0.,h)*(8.+11.*folds.b));
+          float intensity=(.08+3.1*density*density*density)*sheet+.15*exp(-abs(h)*32.);
+          vec3 mint=mix(vec3(.015,.84,.42),vec3(.025,.43,.78),smoothstep(-.88,.75,arc));
+          vec3 tint=mix(mint,vec3(.43,.074,.72),smoothstep(.01,.18,h+.082*k+.027*arc));
+          return tint*intensity*(.28+folds.g)*(.82-.36*k);
+        }
+        float stars(vec2 p) {
+          vec2 cell=floor(p);
+          float id=fract(sin(dot(mod(cell,1000.),vec2(11.13,77.09)))*9711.53);
+          vec2 offset=vec2(fract(147.19*id),fract(621.21*id))*.78+.11;
+          vec2 delta=(fract(p)-offset);
+          float d2=dot(delta,delta);
+          return step(.84,id)*(.54+.31*sin(clock*1.6+id*563.))*
+            (exp(-d2*410.)+.12*exp(-d2*54.));
         }
         void main(){
           float t=clock;
@@ -151,7 +178,7 @@
           vec3 wisps=noiseAt((bog-wind*.84)*vec2(.017,.046)+vec2(0.,-.003*t));
           float low=marsh*(1.-smoothstep(2.,6.,pos.y))*
             (.06+.50*smoothstep(.36,.86,wisps.r*.62+wisps.g*.38));
-          ground=mix(ground,vec3(.56,.79,.78),low);
+          ground=mix(ground,mix(vec3(.56,.79,.78),vec3(.065,.24,.31),night),low);
           // Two moving cloud decks. Their shadow footprint follows the light.
           vec2 upper=plane+rise*19.;
           vec2 uvA=(upper-wind*1.7)*vec2(.0085,.013)+vec2(.27,.47);
@@ -167,15 +194,41 @@
           vec3 farColour=mix(vec3(.012,.045,.099),vec3(.22,.40,.48),
             smoothstep(.18,.83,.50*banks.r+.23*a.b+.27*b.g));
           farColour*=1.-.45*smoothstep(1.05,1.8,edge);
+          farColour=mix(farColour,farColour*vec3(1.3,.57,.72)+vec3(.085,.01,.028),dusk);
+          farColour=mix(farColour,vec3(.003,.008,.036)+farColour*vec3(.05,.115,.21),night);
           vec3 lit=mix(ground,farColour,haze);
           float flock=smoothstep(.35,.76,banks.b*.51+b.r*.23+a.g*.26);
           float fringe=smoothstep(.76,1.08,edge)*(1.-.56*smoothstep(1.1,1.55,edge));
           float softness=mix(.12,.77,flock)*fringe;
           float light=smoothstep(.28,.85,.64*cover+.36*b.g);
           vec3 pearl=mix(vec3(.26,.43,.58),vec3(1.,.96,.81),light);
+          pearl=mix(pearl,mix(vec3(.19,.12,.27),vec3(1.,.51,.3),light),dusk);
+          pearl=mix(pearl,mix(vec3(.028,.039,.12),vec3(.095,.23,.33),light),night);
           lit=mix(lit,pearl,softness*.67);
           float blanket=cloud*.34+cirrus*.14;
           lit=mix(lit,pearl,blanket*(.72+.28*smoothstep(.49,.97,edge)));
+          #if MIP_BLUR
+            // Le halo suit les feuilles de l’arbre, y compris au zoom.
+            if(night>.01) {
+              vec3 bloom=blurredGround(.85);
+              float amber=smoothstep(.09,.64,bloom.r-bloom.b);
+              lit+=vec3(.29,.145,.028)*amber*night*night;
+            }
+          #endif
+          if(coord.y>.62) {
+            float horizon=smoothstep(.64,.99,coord.y);
+            float peak=1.-.82*smoothstep(5.,15.,pos.y)*(1.-haze);
+            lit+=vec3(.47,.092,.032)*dusk*horizon*peak;
+            if(night>.001) {
+              float n=night*night;
+              vec2 uv=coord;
+              uv.x=(uv.x-.5)*clamp(size.x/(1.65*size.y),.65,1.45)+.5;
+              lit=mix(lit,vec3(.005,.011,.043),.91*n*horizon*peak);
+              vec3 lights=curtain(uv,0.)+curtain(uv,1.);
+              lights+=vec3(.64,.89,1.)*stars(coord*size/16.)*horizon;
+              lit+=lights*n*peak*smoothstep(.62,.75,coord.y)*(1.-.35*cloud);
+            }
+          }
           gl_FragColor=vec4(lit,1.);
           #include <colorspace_fragment>
         }`

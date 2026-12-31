@@ -129,6 +129,12 @@ function bounded(promise, label) {
       }
     }
 
+    async function checkClosedMenu() {
+      await page.locator('#mobile-drawer[inert][aria-hidden=true]').waitFor({ state: 'attached' });
+      assert.equal(await page.locator('#mobile-drawer').isVisible(), false);
+      assert.equal(await page.locator('#burger-btn').getAttribute('aria-expanded'), 'false');
+    }
+
     await page.goto(app.origin, { waitUntil: 'load' });
     await page.waitForFunction(() => typeof window.loginUnified === 'function');
     await login('Alice');
@@ -138,21 +144,27 @@ function bounded(promise, label) {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await page.screenshot({ path: path.join(output, 'home-desktop.png'), fullPage: true, animations: 'disabled' });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForFunction(() => document.getElementById('mobile-drawer').getBoundingClientRect().right <= 1);
+    await checkClosedMenu();
     await page.screenshot({ path: path.join(output, 'home-mobile.png'), fullPage: true, animations: 'disabled' });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await reload('Alice');
-    await page.waitForFunction(() => document.getElementById('mobile-drawer').getBoundingClientRect().right <= 1);
+    await checkClosedMenu();
     await page.screenshot({ path: path.join(output, 'home-mobile-reload.png'), fullPage: true, animations: 'disabled' });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await page.locator('#burger-btn').click();
-    await page.waitForFunction(() => document.getElementById('mobile-drawer').getBoundingClientRect().left === 0);
+    const menu = page.getByRole('dialog', { name: 'Menu' });
+    await menu.waitFor();
+    assert.ok(await menu.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+    }), 'Menu entièrement visible sur mobile');
     await page.screenshot({ path: path.join(output, 'home-mobile-menu.png'), fullPage: true, animations: 'disabled' });
-    await page.locator('#mobile-drawer').getByRole('button', { name: 'Événements', exact: true }).click();
+    await page.locator('#mobile-drawer [data-drawer-page=journal]').click();
+    await page.locator('#fiche.active #np-sheet-stories:focus').waitFor();
+    await page.locator('#main-tabs [data-app-tab=evenements]').click();
     await page.locator('#p-events-c').waitFor({ state: 'visible' });
-    await page.waitForFunction(() => document.getElementById('mobile-drawer').getBoundingClientRect().right <= 1);
-    await page.locator('#burger-btn').click();
-    await page.locator('#mobile-drawer').getByRole('button', { name: 'Tableau de bord', exact: true }).click();
+    await checkClosedMenu();
+    await page.locator('#main-tabs [data-app-tab=accueil]').click();
     await page.locator('#p-accueil-c').waitFor({ state: 'visible' });
     await page.setViewportSize({ width: 1440, height: 1000 });
     observations.push('Login réel ; accueil et agenda cohérents ; navigation joueur desktop/mobile par vrais clics, sans débordement horizontal.');

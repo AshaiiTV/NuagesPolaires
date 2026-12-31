@@ -133,16 +133,31 @@
     sun.shadow.normalBias=.108; sun.shadow.bias=-.00023;
     const fill=new T.DirectionalLight(0x9addee,.72);
     fill.position.set(45,34,72);
-    scene.add(new T.HemisphereLight(0xdce9ff,0x9390ac,1.36),sun,fill);
+    const sky=new T.HemisphereLight(0xdce9ff,0x9390ac,1.36);
+    const hearth=new T.PointLight(0xffaf47,0,29,1.8);
+    hearth.position.set(X(616),ground(616,475)+7,Z(475));
+    scene.add(sky,sun,fill,hearth);
     const {paths,trail}=makePaths(places,edges);
-    const time={value:0};
-    const attrs={T,group,ground,biome,trail,time};
+    const time={value:0}, night={value:0}, dusk={value:0};
+    const attrs={T,group,ground,biome,trail,time,night};
     const palette=new Map();
     function color(hex) {
       if(!palette.has(hex))palette.set(hex,new T.Color(hex));
       return palette.get(hex);
     }
     const blend=(a,b,k)=>color(a).clone().lerp(color(b),clamp(k));
+    // Keep the baked shadow direction. The light over the clearing is local.
+    function setLight(n,d) {
+      night.value=n; dusk.value=d;
+      sun.color.copy(color(0xffe0a6)).lerp(color(0xff9565),d).lerp(color(0x779eff),n);
+      sun.intensity=mix(3.1-d*.75,1.04,n);
+      sky.color.copy(color(0xdce9ff)).lerp(color(0xfaa3be),d).lerp(color(0x809cff),n);
+      sky.groundColor.copy(color(0x9390ac)).lerp(color(0x644baa),n);
+      sky.intensity=mix(1.36,.63,n);
+      fill.color.copy(color(0x9addee)).lerp(color(0x8984ff),n);
+      fill.intensity=mix(.72,.31,n);
+      hearth.intensity=255*n*n;
+    }
     // Indexed facets, shared by the terraces, cut rock and waterways.
     function batch() {
       const pos=[],col=[],indices=[];
@@ -219,7 +234,7 @@
     // Marais, cours d'eau et embruns partagent une horloge. Les coordonnées
     // suivent le lit ou la longueur de la chute, même sur une paroi verticale.
     const streamShader=new T.ShaderMaterial({
-      uniforms:{seconds:time},vertexColors:true,side:T.DoubleSide,
+      uniforms:{seconds:time,night,dusk},vertexColors:true,side:T.DoubleSide,
       vertexShader:`
         uniform float seconds;
         attribute vec4 flow;
@@ -239,7 +254,7 @@
           gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
         }`,
       fragmentShader:`
-        uniform float seconds;
+        uniform float seconds, night, dusk;
         varying vec4 vFlow;
         varying vec3 vPaint;
         float rand2(vec2 p){
@@ -267,7 +282,9 @@
           vec3 surface=vPaint*(0.58+0.54*curl)+vec3(0.0,0.02,0.03);
           surface+=vec3(0.12,0.58,0.67)*smoothstep(0.46,0.93,crest)*(0.08+0.18*drift);
           surface=mix(surface,vec3(0.91,1.0,1.0),foam*(0.22+drift*0.38+rapid*0.38));
-          gl_FragColor=vec4(vFlow.z<0.?vPaint:surface,1.0);
+          vec3 water=vFlow.z<0.?vPaint:surface;
+          water*=mix(mix(vec3(1.),vec3(1.32,.68,.72),dusk),vec3(.09,.29,.49),night);
+          gl_FragColor=vec4(water,1.0);
           #include <colorspace_fragment>
         }`
     });
@@ -434,7 +451,7 @@
     window.NPCite(attrs);
     window.NPArbres(attrs);
 
-    const weather=window.NPAtmosphere(T,renderer,scene,camera,time);
+    const weather=window.NPAtmosphere(T,renderer,scene,camera,time,night,dusk);
     const center=new T.Vector3(), temp=new T.Vector3();
     let w=0,h=0, unit=1, azimuth=0, elevation=0;
     function draw(cam,width,height,seconds=0) {
@@ -449,7 +466,10 @@
       const span=mix(131,105,yaw*yaw);
       const depth=mix(92,132,yaw*yaw)*sin(elevation)+18*cos(elevation);
       const portrait=w/h<1.17;
-      unit=min(w/span,h/(depth+6))*cam.z;
+      // Garder les symboles de la Caserne et du canyon dans le cadre, y
+      // compris au format portrait. La réserve disparaît en vue rapprochée.
+      const gutter=portrait ? 28*clamp(2-cam.z) : 0;
+      unit=min(max(1,w-gutter)/span,h/(depth+6))*cam.z;
       const distance=270;
       const zoomed=clamp(cam.z-1);
       center.set(X(cam.x*1000),mix(1.7,ground(cam.x*1000,cam.y*1000)+2,zoomed),Z(cam.y*1000));
@@ -478,7 +498,7 @@
       scene.traverse(o=>{if(o.geometry&&o.material){o.geometry.dispose();o.material.dispose();}});
       sun.shadow.dispose(); renderer.dispose();
     }
-    return {draw,animate,project,pan,dispose,paths,revision:T.REVISION};
+    return {draw,animate,setLight,project,pan,dispose,paths,revision:T.REVISION};
   }
   window.NPAtlas3D={create};
 })();

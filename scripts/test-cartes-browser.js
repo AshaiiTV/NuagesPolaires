@@ -61,42 +61,92 @@ async function checkEngine(page, expected) {
   }
 }
 
-async function checkMotion(page, action, activate, reduced) {
-  const button = action('motion');
-  const selector = atlasSelector + ' canvas.np-at-three[data-time]';
-  const canvas = page.locator(selector);
+async function checkMotion({page, atlas, action, activate, reduced, webgl, shot}) {
+  const button = atlas.locator('button[data-action="motion"]');
   await button.waitFor();
-  await canvas.waitFor();
+  if (webgl) await atlas.locator('canvas.np-at-three[data-time]').waitFor();
+  const lighting = async () => {
+    const state = await atlas.evaluate(el => ({
+      cycle:el.dataset.cycle, hour:Number(el.dataset.hour), night:Number(el.dataset.night)
+    }));
+    assert.ok(state.hour >= 0 && state.hour <= 24, 'Heure hors plage');
+    assert.ok(state.night >= 0 && state.night <= 1, 'Intensité de la nuit hors plage');
+    return state;
+  };
   const checkClock = async running => {
     assert.equal(await button.getAttribute('aria-pressed'), String(running));
-    const time = await canvas.getAttribute('data-time');
-    assert.ok(time && Number.isFinite(+time) && +time >= 0, 'Horloge de la maquette absente ou invalide');
+    const {cycle, hour} = await lighting();
+    assert.equal(cycle, 'auto');
+    const time = webgl ? await atlas.locator('.np-at-three').getAttribute('data-time') : null;
+    if (webgl) assert.ok(time && Number.isFinite(+time) && +time >= 0, 'Horloge de la maquette invalide');
     if (running) {
-      await page.waitForFunction(({selector, before}) => {
-        const now = Number(document.querySelector(selector)?.dataset.time);
-        return Number.isFinite(now) && now > before;
-      }, {selector, before:+time});
+      await page.waitForFunction(({selector, hour, time}) => {
+        const el = document.querySelector(selector);
+        const now = Number(el.dataset.hour);
+        return now >= 0 && now <= 24 && now !== hour &&
+          (time === null || Number(el.querySelector('.np-at-three').dataset.time) > +time);
+      }, {selector:atlasSelector, hour, time});
     } else {
       // Observer plusieurs rafraîchissements, même sur une machine à faible cadence.
-      const unchanged = await canvas.evaluate(async (el, initial) => {
+      const unchanged = await atlas.evaluate(async (el, {hour, time}) => {
         const start = performance.now();
         let frames = 0;
         do {
           await new Promise(resolve => requestAnimationFrame(resolve));
-          if (Number(el.dataset.time) !== initial) return false;
+          if (Number(el.dataset.hour) !== hour) return false;
+          if (time !== null && Number(el.querySelector('.np-at-three').dataset.time) !== +time) return false;
           frames++;
         } while (frames < 3 || performance.now() - start < 400);
         return true;
-      }, +time);
-      assert.ok(unchanged, 'Le temps de la maquette doit rester fixe en pause');
+      }, {hour, time});
+      assert.ok(unchanged, 'En pause, le temps du paysage et l’heure du jour doivent rester fixes');
     }
   };
-  await checkClock(!reduced);
-  // En mode réduit, démarrer à la demande puis rétablir la pause initiale.
-  for (const running of reduced ? [true, false, true, false] : [false, true]) {
+  const toggleMotion = async running => {
     await activate(button);
     await checkClock(running);
+  };
+  const choose = async cycle => {
+    await activate(action(cycle));
+    assert.ok(await action('auto').isVisible(), 'Le sélecteur reste ouvert après le choix');
+    assert.equal(await button.getAttribute('aria-pressed'), 'false');
+    const state = await lighting();
+    assert.equal(state.cycle, cycle);
+    if (cycle !== 'auto') {
+      assert.equal(state.hour, cycle === 'day' ? 12 : 0);
+      assert.equal(state.night, cycle === 'day' ? 0 : 1);
+    }
+    return state;
+  };
+  const closeMenu = async () => {
+    await activate(action('clock'));
+    await action('night').waitFor({state:'hidden'});
+  };
+  await checkClock(!reduced);
+  if (reduced) await toggleMotion(true);
+  await toggleMotion(false);
+  // En pause, isoler les changements de lumière du passage automatique du temps.
+  for (const engine of webgl ? ['three', 'illustration'] : ['illustration']) {
+    await activate(action('clock'));
+    const night = await choose('night');
+    await closeMenu();
+    await shot(engine === 'three' ? 'nuit' : 'peinture-nuit');
+    await activate(action('reset'));
+    assert.deepEqual(await lighting(), night, 'Le recentrage conserve la nuit');
+    await activate(action('clock'));
+    const day = await choose('day');
+    await closeMenu();
+    if (webgl) {
+      await activate(action('terrain'));
+      await checkEngine(page, engine === 'three' ? 'illustration' : 'three');
+      assert.deepEqual(await lighting(), day, 'Le changement de vue conserve l’heure');
+    }
   }
+  await activate(action('clock'));
+  await choose('auto');
+  await closeMenu();
+  await toggleMotion(true);
+  if (reduced) await toggleMotion(false);
 }
 
 async function checkCamera(page, atlas, action, activate, shot) {
@@ -229,21 +279,19 @@ async function exercise(browser, app, mobile, withoutWebGL = false) {
     const webgl = await hasWebGL(page);
     if (withoutWebGL) assert.equal(webgl, false);
     const defaultEngine = webgl ? 'three' : 'illustration';
-    if (mobile) {
-      await page.locator('#burger-btn').tap();
-      await page.locator('#mobile-drawer [data-drawer-page="cartes"]').tap();
-    } else {
-      await page.locator('#dd-joueurs-btn').click();
-      await page.locator('#dd-joueurs-menu').getByRole('button', {name:'Cartes', exact:true}).click();
-    }
+    const mapLink = page.locator('#main-tabs [data-app-tab=cartes]');
+    assert.equal(await mapLink.innerText(), 'Carte');
+    await activate(mapLink);
+    assert.equal(await mapLink.getAttribute('aria-current'),'page');
     await checkEngine(page, defaultEngine);
     await overview();
+    assert.equal(await atlas.locator('.np-at-gallery').count(), 0, 'Les anciennes bannières doivent être retirées');
     assert.equal(new URL(page.url()).hash, '#cartes');
     const versions = async () => Promise.all(['lieux','players'].map(async key => (await app.read(key)).version));
     const before = await versions();
     await shot('ensemble');
+    await checkMotion({page, atlas, action, activate, reduced:reducedMotion === 'reduce', webgl, shot});
     if (webgl) {
-      await checkMotion(page, action, activate, reducedMotion === 'reduce');
       await checkCamera(page, atlas, action, activate, shot);
       await activate(action('terrain'));
       await checkEngine(page, 'illustration');
@@ -273,16 +321,17 @@ async function exercise(browser, app, mobile, withoutWebGL = false) {
     assert.ok(Number(await atlas.getAttribute('data-zoom')) < enlarged, 'Le zoom arrière réduit la carte');
 
     for (const region of ['foret','cite','marais','canyon']) {
-      await activate(atlas.locator('.np-at-gallery button[data-region="' + region + '"]'));
+      await activate(atlas.locator('.np-at-pin[data-region="' + region + '"]'));
       assert.equal(await atlas.getAttribute('data-active-region'), region);
       assert.ok(Number(await atlas.getAttribute('data-zoom')) > 1, 'Cadrage de ' + region);
       await checkWidth(page);
+      if (region === 'canyon') {
+        await atlas.locator('[data-place="12"][data-live="yes"]').waitFor();
+        await shot('canyon');
+      }
+      await activate(action(region === 'canyon' ? 'reset' : 'back'));
+      await overview();
     }
-    // Attendre que la caméra finisse son déplacement vers le canyon.
-    await atlas.locator('[data-place="12"][data-live="yes"]').waitFor();
-    await shot('canyon');
-    await activate(action('reset'));
-    await overview();
     assert.deepEqual(await versions(), before, 'La consultation ne modifie ni les lieux ni les personnages');
 
     await page.goBack();
@@ -296,7 +345,7 @@ async function exercise(browser, app, mobile, withoutWebGL = false) {
     await overview();
     assert.deepEqual(errors, []);
     console.log('Cartes · ' + viewport.width + ' px · ' + defaultEngine +
-      ' · navigation, quatre régions, zoom, itinéraires et historique');
+      ' · jour et nuit, navigation, quatre régions, zoom, itinéraires et historique');
   } finally {
     await context.close();
   }

@@ -10,7 +10,7 @@ const db = '**/.netlify/functions/db';
 const field = '#journal-fiche-text';
 const save = '#p-journal-fiche-btns button';
 const status = '#journal-status';
-const journalButton = '#main-tabs .au-mobile.au-has-sheet';
+const journalButton = '#fiche button[onclick*="np-sheet-stories"]';
 const patches = app => app.requests.filter(r => r.action === 'patch_own_player');
 async function shot(page, key){
   // Allow the native smooth chapter jump and the page transition to settle.
@@ -18,9 +18,13 @@ async function shot(page, key){
   const role = await page.evaluate(() => CU.role);
   await page.screenshot({path: path.join(output, role + '-' + key + '.png'), animations:'disabled'});
 }
+async function menuChapter(page,route){
+  await page.locator('#burger-btn').click();
+  await page.locator('#mobile-drawer [data-drawer-page="'+route+'"]').click();
+}
 async function journal(page){
   await page.locator('#main-tabs [data-app-tab=accueil]').click();
-  await page.locator('.au-tile[data-au-route=journal]').click();
+  await menuChapter(page,'journal');
   await page.locator('#np-sheet-stories:focus').waitFor();
 }
 async function ready(page){
@@ -110,7 +114,7 @@ async function run(){
     console.log('07 · Double appui, changement de page, actualisation, abandon.');
 
     await page.click('#main-tabs [data-app-tab=accueil]');
-    await page.click('.au-tile[data-au-route=inventory]');
+    await menuChapter(page,'inventory');
     await page.locator('#np-sheet-inventory:focus').waitFor();
     const select = page.locator('#p-csel');
     const reason = page.locator('#p-cnote');
@@ -139,7 +143,7 @@ async function run(){
     assert.equal((await player()).inventory[0].qty,1);
     await page.reload();
     await page.click('#main-tabs [data-app-tab=accueil]');
-    await page.click('.au-tile[data-au-route=inventory]');
+    await menuChapter(page,'inventory');
     await page.locator('#np-sheet-inventory:focus').waitFor();
     assert.equal(await page.locator('#p-hist .hent').filter({hasText:'Une pause au camp'}).count(),1);
     assert.equal(await page.innerText('#p-inv-c .iiqty'),'×1');

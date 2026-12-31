@@ -4,6 +4,7 @@
     "./assets/js/progression.js",
     "./assets/js/theme-catalog.js",
     "./assets/js/polar-loader.js",
+    "./assets/js/atlas-lieux.js",
     "./assets/js/cartes-relief.js",
     "./assets/js/cartes.js",
     "./assets/js/main.js",

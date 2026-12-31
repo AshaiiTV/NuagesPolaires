@@ -6828,46 +6828,11 @@ body.theme-aquaris .home-title{
   <!-- Bannière compte en attente -->
   <div id="pending-banner">Un administrateur doit encore lier ton personnage à ton compte. <button type="button" onclick="openFirstSteps()">Comprendre la liaison</button></div>
     <nav class="hdr-nav" id="main-tabs" aria-label="Navigation principale">
-      <button type="button" class="au-nav-btn" data-app-tab="accueil" onclick="switchDropTab('accueil')"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9.5 12 2l9 7.5V21h-6v-8H9v8H3Z"/></svg><span>Accueil</span></button>
-      <button type="button" class="au-nav-btn au-has-sheet" data-app-tab="fiche" onclick="forceOpenOwnProfile()"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 8a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0ZM3.5 21c.7-9.2 16.3-9.2 17 0"/></svg><span>Ma fiche</span></button>
-      <button type="button" class="au-nav-btn au-has-sheet au-mobile" data-sheet-tab="journal" onclick="openOwnChapter('np-sheet-stories')"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5Q8 2 2 4v16q5-2 10 1 5-3 10-1V4Q16 2 12 5v16"/></svg><span>Journal</span></button>
-      <div class="nav-dropdown" id="dd-aventure">
-        <button class="nav-dropdown-btn" onclick="toggleNavDrop('dd-aventure')" id="dd-aventure-btn" aria-expanded="false" aria-controls="dd-aventure-menu"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5Q8 2 2 4v16q5-2 10 1 5-3 10-1V4Q16 2 12 5v16"/></svg><span>Aventure</span></button>
-        <div class="nav-dropdown-menu nav-section-public" id="dd-aventure-menu">
-          <div class="nav-section-header">MON AVENTURE</div>
-          <button class="nav-dropdown-item" onclick="switchDropTab('accueil',this,'dd-aventure')">Tableau de bord</button>
-          <button class="nav-dropdown-item" onclick="_closeAllNavDrops();forceOpenOwnProfile();">Mon personnage</button>
-          <button class="nav-dropdown-item au-has-sheet" onclick="_closeAllNavDrops();openOwnChapter('np-sheet-stories')">Mon journal</button>
-          <button class="nav-dropdown-item au-has-sheet" onclick="_closeAllNavDrops();openOwnChapter('np-sheet-inventory')">Inventaire</button>
-          <button class="nav-dropdown-item" onclick="location.reload()">Rafraîchir</button>
-          <button class="nav-dropdown-item np-archives-entry" onclick="switchDropTab('archives',this,'dd-aventure')">Archives de combat</button>
-        </div>
-      </div>
-
-      <button type="button" class="au-nav-btn" data-app-tab="evenements" onclick="switchDropTab('evenements')"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 2v5m10-5v5M3 10h18M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 14h1m4 0h1m4 0h.1M7 17h1m4 0h1"/></svg><span>Agenda</span></button>
-      <!-- ══ UNIVERS ET RÈGLES ══ -->
-      <div class="nav-dropdown" id="dd-joueurs">
-        <button class="nav-dropdown-btn" onclick="toggleNavDrop('dd-joueurs')" id="dd-joueurs-btn" aria-expanded="false" aria-controls="dd-joueurs-menu"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9.7 9.7 17 7l-2.7 7.3L7 17Z"/></svg><span>Univers</span></button>
-        <div class="nav-dropdown-menu nav-section-public" id="dd-joueurs-menu">
-          <div class="nav-section-header">UNIVERS</div>
-          <button class="nav-dropdown-item" onclick="switchDropTab('synopsis',this,'dd-joueurs')"><span class="nav-item-icon">✦</span>Synopsis</button>
-          <button type="button" class="nav-dropdown-item" data-app-tab="cartes" onclick="switchDropTab('cartes',this,'dd-joueurs')"><span class="nav-item-icon"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17M15 5v17"/></svg></span>Cartes</button>
-          <button class="nav-dropdown-item" onclick="switchDropTab('serments',this,'dd-joueurs')"><span class="nav-item-icon">⚜</span>Serments</button>
-          <button class="nav-dropdown-item" onclick="switchDropTab('bestiaire',this,'dd-joueurs')"><span class="nav-item-icon">◈</span>Bestiaire</button>
-          <div class="nav-divider"></div>
-          <div class="nav-section-header">RÈGLES</div>
-          <button class="nav-dropdown-item" onclick="openFirstSteps()"><span class="nav-item-icon">◇</span>Premiers pas</button>
-          <button class="nav-dropdown-item" onclick="switchDropTab('combat',this,'dd-joueurs')"><span class="nav-item-icon">⚔</span>Système de jeu</button>
-          <button class="nav-dropdown-item" onclick="switchDropTab('reglement',this,'dd-joueurs');scrollTo(0,0);"><span class="nav-item-icon">§</span>Règlement HRP</button>
-        </div>
-      </div>
-
-      <button type="button" class="au-nav-btn au-wide" data-app-tab="serments" onclick="switchDropTab('serments')"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 1C13.5 9 15 10.5 23 12 15 13.5 13.5 15 12 23 10.5 15 9 13.5 1 12 9 10.5 10.5 9 12 1ZM5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg><span>Serments</span></button>
-      <button type="button" class="au-nav-btn au-wide" data-app-tab="bestiaire" onclick="switchDropTab('bestiaire')"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12C3 9 3 6 6 4m13 8c2-3 2-6-1-8M2 5l2 4 5 1m13-5-2 4-5 1M9 10 7 6l1-4m7 8 2-4-1-4M7 13l3-3h4l3 3-3 8h-4Zm3 1v1m4-1v1m-2 4v1"/></svg><span>Bestiaire</span></button>
-
-      <div id="staff-nav-placeholder"></div>
-      <button class="au-nav-btn" data-app-tab="profil" id="hdr-settings-btn" onclick="openSettings()" title="Mon compte et ma collection" aria-label="Mon compte et ma collection" style="display:none"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 3l.7 2 2.1 1.2 2.2-.3 2 3.5-1.6 1.7v2l1.6 1.6-2 3.4-2.3-.4-2 1.2L14 21h-4l-.7-2.1-2-1.2-2.3.4-2-3.4 1.6-1.6v-2L3 9.4l2-3.5 2.2.3L9.3 5l.7-2Zm1.4 9a3.4 3.4 0 1 0-6.8 0 3.4 3.4 0 0 0 6.8 0"/></svg><span>Compte</span></button>
-      <button class="au-nav-btn au-mobile" id="burger-btn" onclick="toggleMobileDrawer()" aria-expanded="false" aria-controls="mobile-drawer"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h13"/></svg><span>Menu</span></button>
+      <button type="button" class="au-nav-btn" data-app-tab="accueil" onclick="switchDropTab('accueil')"><span>Accueil</span></button>
+      <button type="button" class="au-nav-btn au-has-sheet" data-app-tab="fiche" onclick="forceOpenOwnProfile()"><span>Ma fiche</span></button>
+      <button type="button" class="au-nav-btn" data-app-tab="cartes" onclick="switchDropTab('cartes')"><span>Carte</span></button>
+      <button type="button" class="au-nav-btn" data-app-tab="evenements" onclick="switchDropTab('evenements')"><span>Agenda</span></button>
+      <button type="button" class="au-nav-btn" id="burger-btn" onclick="toggleMobileDrawer()" aria-haspopup="dialog" aria-expanded="false" aria-controls="mobile-drawer"><span>Menu</span><span id="nav-pending-badge" aria-hidden="true" style="display:none"></span></button>
     </nav>
   <header class="app-header">
     <!-- GAUCHE : logo + bouton retour -->
@@ -6882,32 +6847,6 @@ body.theme-aquaris .home-title{
 
 
 
-<template id="tpl-staff-nav">
-      <!-- Séparateur staff -->
-      <div class="nav-sep staff-only" style="height:18px;width:1px;background:rgba(201,168,76,0.25);margin:0 6px;"></div>
-
-      <!-- ══ STAFF (rôle requis) ══ -->
-      <div class="nav-group-label staff-only" style="color:rgba(201,168,76,0.5);">Staff</div>
-      <div class="nav-dropdown staff-only" id="dd-staff" style="display:flex;align-items:center;">
-        <button class="nav-dropdown-btn nav-staff-btn" onclick="toggleNavDrop('dd-staff')" id="dd-staff-btn" aria-expanded="false" aria-controls="dd-staff-menu"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 7l9 5 9-5Zm-9 10 9 5 9-5M3 17l9 5 9-5"/></svg><span>Outils</span><span id="nav-pending-badge" style="display:none;background:var(--red);color:#fff;font-size:8px;min-width:16px;height:16px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;font-family:var(--fd);margin-left:5px;padding:0 3px;vertical-align:middle;"></span></button>
-        <div class="nav-dropdown-menu nav-section-staff" id="dd-staff-menu">
-          <div class="nav-section-header perm-mj" style="color:rgba(201,168,76,0.6);">MAÎTRISER UNE PARTIE</div>
-          <button class="nav-dropdown-item perm-mj" onclick="switchDropTab('joueurs',this,'dd-staff')"><span class="nav-item-icon">👥</span>Personnages<span id="dd-joueurs-pending-badge" style="display:none;background:var(--red);color:#fff;font-size:8px;padding:1px 5px;border-radius:99px;margin-left:auto;font-family:var(--fd);"></span></button>
-          <button class="nav-dropdown-item perm-mj" onclick="switchDropTab('combat-mj',this,'dd-staff')"><span class="nav-item-icon">⚔</span>Simulation</button>
-          <button class="nav-dropdown-item perm-mj" onclick="switchDropTab('apparitions',this,'dd-staff')"><span class="nav-item-icon">🜂</span>Apparitions</button>
-          <button class="nav-dropdown-item perm-mj" onclick="switchDropTab('panel-mj',this,'dd-staff')"><span class="nav-item-icon">✎</span>Panel MJ</button>
-          <div class="nav-divider perm-designer"></div>
-          <div class="nav-section-header perm-designer">CRÉATION</div>
-          <button class="nav-dropdown-item perm-designer" onclick="switchDropTab('bestiaire-admin',this,'dd-staff')"><span class="nav-item-icon">✦</span>Atelier bestiaire</button>
-          <button class="nav-dropdown-item perm-admin" onclick="switchDropTab('serments-admin',this,'dd-staff')"><span class="nav-item-icon">⚜</span>Atelier serments</button>
-          <div class="nav-divider perm-admin"></div>
-          <div class="nav-section-header perm-admin" style="color:rgba(201,74,74,0.5);">ADMIN</div>
-          <button class="nav-dropdown-item perm-admin" onclick="switchDropTab('database',this,'dd-staff')"><span class="nav-item-icon">🗄</span>Administration</button>
-        </div>
-      </div>
-
-</template>
-
     <!-- DROITE : avatar perso lié + nom + badge + déconnexion -->
     <div class="hdr-r">
       <button type="button" class="au-search" id="au-search-btn" aria-label="Rechercher dans l’univers" aria-keyshortcuts="Control+k Meta+k" onclick="openCommandPalette(this)"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 7 7"/></svg><span>Rechercher dans l’univers…</span></button>
@@ -6916,7 +6855,7 @@ body.theme-aquaris .home-title{
         <button class="hdr-settings player-only-tab" id="notif-bell" aria-controls="notif-panel" aria-expanded="false" onclick="toggleNotifPanel()" title="Notifications" style="position:relative;" aria-label="Notifications"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 20c1 2.3 3 2.3 4 0M5.5 10a6.5 6.5 0 0 1 13 0c0 3.5.5 5 2 7h-17c1.5-2 2-3.5 2-7ZM12 2v1.5"/></svg><span id="notif-count" style="display:none;position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;font-size:9px;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--fd);"></span></button>
         <div id="notif-panel" role="region" aria-label="Notifications" tabindex="-1" style="display:none;position:absolute;top:42px;right:0;width:300px;background:rgba(7,8,18,0.99);border:0.5px solid rgba(126,184,212,0.2);border-radius:4px;box-shadow:0 16px 48px rgba(0,0,0,.7);z-index:500;"></div>
       </div>
-      <button type="button" title="Mon profil" class="hdr-profile" id="hdr-profile" onclick="handleProfileClick()" style="display:none;">
+      <button type="button" title="Mon compte et ma collection" class="hdr-profile" id="hdr-profile" onclick="handleProfileClick()" style="display:none;">
         <div class="hdr-av" id="hdr-av"><span id="hdr-av-txt">?</span></div>
         <div class="hdr-profile-info">
           <span class="hdr-user" id="hdr-user"></span>
@@ -6926,51 +6865,61 @@ body.theme-aquaris .home-title{
     </div>
   </header>
 
-  <!-- DRAWER MOBILE — injecté depuis template après auth uniquement -->
+  <!-- Le même menu est utilisé sur chaque écran, après authentification. -->
   <div id="mobile-drawer-root"></div>
   <template id="tpl-mobile-drawer">
-  <div id="mobile-drawer-overlay" onclick="closeMobileDrawer()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:1000;backdrop-filter:blur(2px);"></div>
-  <div id="mobile-drawer" role="dialog" aria-modal="true" aria-label="Navigation" aria-hidden="true" inert style="position:fixed;top:0;left:-280px;width:280px;height:100vh;background:var(--bg2);border-right:0.5px solid rgba(126,184,212,0.15);z-index:1001;transition:left .28s cubic-bezier(.4,0,.2,1);overflow-y:auto;display:flex;flex-direction:column;">
-    <div style="padding:16px 20px;border-bottom:0.5px solid rgba(126,184,212,0.1);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
-      <div style="font-family:var(--fd);font-size:9px;letter-spacing:4px;color:var(--glacier);">NAVIGATION <span class="drawer-more" aria-hidden="true">Suite ↓</span></div>
-      <button aria-label="Fermer le menu" onclick="closeMobileDrawer()" style="background:none;border:none;color:var(--dim);cursor:pointer;font-size:18px;line-height:1;padding:2px;">✕</button>
+    <div id="mobile-drawer-overlay" hidden onclick="closeMobileDrawer()"></div>
+    <div id="mobile-drawer" role="dialog" aria-modal="true" aria-labelledby="np-menu-title" aria-hidden="true" inert>
+      <header class="np-menu-head">
+        <h2 id="np-menu-title">Menu</h2>
+        <button type="button" aria-label="Fermer le menu" onclick="closeMobileDrawer()">×</button>
+      </header>
+      <div class="np-menu-body">
+        <div class="np-menu-groups">
+          <section aria-labelledby="np-menu-mine">
+            <h3 id="np-menu-mine">Mon aventure</h3>
+            <div class="np-menu-items">
+              <button type="button" class="drawer-item" data-drawer-page="inventory">Inventaire</button>
+              <button type="button" class="drawer-item" data-drawer-page="journal">Journal</button>
+              <button type="button" class="drawer-item" data-drawer-page="archives">Archives de combat</button>
+            </div>
+          </section>
+          <section aria-labelledby="np-menu-world">
+            <h3 id="np-menu-world">Univers</h3>
+            <div class="np-menu-items">
+              <button type="button" class="drawer-item" data-drawer-page="synopsis">Synopsis</button>
+              <button type="button" class="drawer-item" data-drawer-page="serments">Serments</button>
+              <button type="button" class="drawer-item" data-drawer-page="bestiaire">Bestiaire</button>
+            </div>
+          </section>
+          <section aria-labelledby="np-menu-guide">
+            <h3 id="np-menu-guide">Règles et aide</h3>
+            <div class="np-menu-items">
+              <button type="button" class="drawer-item" data-drawer-page="premiers-pas">Premiers pas</button>
+              <button type="button" class="drawer-item" data-drawer-page="combat">Système de jeu</button>
+              <button type="button" class="drawer-item" data-drawer-page="reglement">Règlement HRP</button>
+            </div>
+          </section>
+        </div>
+        <section id="drawer-staff-section" aria-labelledby="np-menu-team">
+          <h3 id="np-menu-team">Équipe</h3>
+          <div class="np-menu-tools">
+            <button type="button" class="drawer-item perm-mj" data-drawer-page="panel-mj">Panel MJ</button>
+            <button type="button" class="drawer-item perm-mj" data-drawer-page="joueurs">Personnages<span id="dd-joueurs-pending-badge" style="display:none"></span></button>
+            <button type="button" class="drawer-item perm-mj" data-drawer-page="apparitions">Apparitions</button>
+            <button type="button" class="drawer-item perm-mj" data-drawer-page="combat-mj">Simulation</button>
+            <button type="button" class="drawer-item perm-designer" data-drawer-page="bestiaire-admin">Atelier bestiaire</button>
+            <button type="button" class="drawer-item perm-admin" data-drawer-page="serments-admin">Atelier serments</button>
+            <button type="button" class="drawer-item perm-admin" data-drawer-page="database">Administration</button>
+          </div>
+        </section>
+      </div>
+      <footer class="np-menu-feet">
+        <button type="button" class="drawer-item" data-drawer-page="profil">Mon compte</button>
+        <button type="button" class="drawer-item" data-drawer-page="reload" title="Rafraîchir" aria-label="Rafraîchir"></button>
+        <button type="button" class="drawer-item" data-drawer-page="logout">Déconnexion</button>
+      </footer>
     </div>
-    <div style="padding:8px 0;">
-      <button data-drawer-page="profil" onclick="openSettings();closeMobileDrawer();" class="drawer-item">Mon compte et ma collection</button>
-      <div class="nav-section-header">MON AVENTURE</div>
-      <button data-drawer-page="accueil" onclick="switchDropTab('accueil',null,'dd-aventure');closeMobileDrawer();" class="drawer-item">Tableau de bord</button>
-      <button data-drawer-page="fiche" onclick="forceOpenOwnProfile();closeMobileDrawer();" class="drawer-item drawer-player-only">Mon personnage</button>
-      <button data-drawer-page="archives" onclick="switchDropTab('archives',null,'dd-aventure');closeMobileDrawer();" class="drawer-item np-archives-entry">Archives de combat</button>
-      <button data-drawer-page="evenements" onclick="switchDropTab('evenements',null,'');closeMobileDrawer();" class="drawer-item">Événements</button>
-    </div>
-    <div style="padding:4px 0;border-top:0.5px solid rgba(126,184,212,0.07);">
-      <div style="font-family:var(--fd);font-size:8px;letter-spacing:3px;color:var(--faint);padding:10px 20px 6px;">UNIVERS</div>
-      <button data-drawer-page="synopsis" onclick="switchDropTab('synopsis',null,'dd-joueurs');closeMobileDrawer();" class="drawer-item">Synopsis</button>
-      <button type="button" data-drawer-page="cartes" onclick="switchDropTab('cartes',null,'dd-joueurs');closeMobileDrawer();" class="drawer-item">Cartes</button>
-      <button data-drawer-page="serments" onclick="switchDropTab('serments',null,'dd-joueurs');closeMobileDrawer();" class="drawer-item">Serments</button>
-      <button data-drawer-page="bestiaire" onclick="switchDropTab('bestiaire',null,'dd-joueurs');closeMobileDrawer();" class="drawer-item">Bestiaire</button>
-      <div class="nav-section-header">RÈGLES</div>
-      <button data-drawer-page="premiers-pas" onclick="openFirstSteps();closeMobileDrawer();" class="drawer-item">Premiers pas</button>
-      <button data-drawer-page="combat" onclick="switchDropTab('combat',null,'dd-joueurs');closeMobileDrawer();" class="drawer-item">Système de jeu</button>
-      <button data-drawer-page="reglement" onclick="switchDropTab('reglement',null,'dd-joueurs');closeMobileDrawer();" class="drawer-item">Règlement HRP</button>
-    </div>
-    <div id="drawer-staff-section" style="padding:4px 0;border-top:0.5px solid rgba(126,184,212,0.07);display:none;">
-      <div style="font-family:var(--fd);font-size:8px;letter-spacing:3px;color:var(--gold);padding:10px 20px 6px;">STAFF</div>
-      <div class="nav-section-header perm-mj">MAÎTRISER UNE PARTIE</div>
-      <button data-drawer-page="joueurs" onclick="switchDropTab('joueurs',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-mj">Personnages</button>
-      <button data-drawer-page="combat-mj" onclick="switchDropTab('combat-mj',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-mj">Simulation</button>
-      <button data-drawer-page="apparitions" onclick="switchDropTab('apparitions',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-mj">Apparitions</button>
-      <button data-drawer-page="panel-mj" onclick="switchDropTab('panel-mj',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-mj">Panel MJ</button>
-      <div class="nav-section-header perm-designer">CRÉATION</div>
-      <button data-drawer-page="bestiaire-admin" onclick="switchDropTab('bestiaire-admin',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-designer">Atelier bestiaire</button>
-      <button data-drawer-page="serments-admin" onclick="switchDropTab('serments-admin',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-admin">Atelier serments</button>
-      <button data-drawer-page="database" onclick="switchDropTab('database',null,'dd-staff');closeMobileDrawer();" class="drawer-item perm-admin">Administration</button>
-    </div>
-    <div style="margin-top:auto;padding:16px 20px;border-top:0.5px solid rgba(126,184,212,0.07);">
-      <button data-drawer-page="reload" onclick="location.reload()" class="drawer-item">Rafraîchir</button>
-      <button data-drawer-page="logout" onclick="logout(true)" class="drawer-item" style="color:var(--red);">Déconnexion</button>
-    </div>
-  </div>
   </template>
   <div id="offline-banner" style="display:none;background:rgba(201,160,76,.07);border-bottom:0.5px solid rgba(201,160,76,.25);padding:8px 20px;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:52px;z-index:190;">
     <div style="display:flex;align-items:center;gap:10px;">
@@ -7381,6 +7330,7 @@ body.theme-aquaris .home-title{
 <script src="./assets/js/oath-links.js"></script>
 <script src="./assets/js/journal.js"></script>
 <script src="./assets/js/modal-focus.js"></script>
+<script src="./assets/js/atlas-lieux.js"></script>
 <script src="./assets/js/cartes-relief.js"></script>
 <script src="./assets/js/cartes.js"></script>
 <script src="./assets/js/main.js"></script>

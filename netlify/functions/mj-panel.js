@@ -8,7 +8,7 @@ const { inspectChannel } = require('./_shared/mj-collector');
 
 async function dossier(body, role) {
   const { action, enabled, channelId } = body;
-  if ((action === 'dossier_watch' || action === 'dossier_link') && role !== 'admin') {
+  if (['dossier_watch', 'dossier_link', 'dossier_place'].includes(action) && role !== 'admin') {
     throw store.problem(403, 'Seul un administrateur peut gérer les salons et les liaisons.');
   }
   const guildId = process.env.DISCORD_GUILD_ID;
@@ -89,7 +89,7 @@ exports.handler = async event => {
       const configuration = configurationFor(caller.role);
       return reply(200, { ok: true, configuration, drafts: await store.list() });
     }
-    if (['dossier', 'dossier_add', 'dossier_edit', 'dossier_delete', 'dossier_link', 'dossier_watch'].includes(body.action)) {
+    if (['dossier', 'dossier_add', 'dossier_edit', 'dossier_delete', 'dossier_link', 'dossier_watch', 'dossier_place'].includes(body.action)) {
       return reply(200, await dossier(body, caller.role));
     }
     if (['memories', 'edit_memory', 'pin_memory', 'forget_memory'].includes(body.action)) {

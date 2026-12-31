@@ -133,6 +133,47 @@
       return form;
     }
 
+    function channelPlace(item) {
+      const atlas = window.NPAtlasLieux;
+      const place = atlas?.places.find(p => p.key === (item.placeKey || item.autoPlaceKey));
+      const label = place
+        ? place.name + (item.placeKey ? ' · Lieu choisi' : ' · Détection automatique')
+        : 'Aucun lieu reconnu';
+      if (!data.admin || !atlas) return create('p', label, 'mj-dossier-location mj-note');
+
+      const details = create('details', null, 'mj-dossier-location');
+      const summary = create('summary', label + (place ? ' · Modifier' : ' · Associer un lieu'));
+      summary.dataset.channel = item.channelId;
+      const form = create('form', null, 'mj-dossier-controls');
+      const select = create('select');
+      const automatic = atlas.places.find(p => p.key === item.autoPlaceKey);
+      select.add(new Option('Automatique' + (automatic ? ' · ' + automatic.name : ' · Aucun lieu reconnu'), ''));
+      for (const [region, {name}] of Object.entries(atlas.regions)) {
+        const group = create('optgroup');
+        group.label = name;
+        for (const point of atlas.places) {
+          if (point.region === region) group.append(new Option(point.name, point.key));
+        }
+        select.append(group);
+      }
+      const initial = item.placeKey || '';
+      select.value = initial;
+      const submit = create('button', 'Enregistrer', primary);
+      submit.type = 'submit';
+      submit.disabled = true;
+      select.addEventListener('change', () => {
+        submit.disabled = select.value === initial;
+        if (!status.classList.contains('mj-warning')) status.textContent = '';
+      });
+      form.append(field('Lieu sur la carte', select), submit);
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        if (select.value !== initial) update('dossier_place', {channelId:item.channelId, placeKey:select.value || null});
+      });
+      details.append(summary, form);
+      return details;
+    }
+
     function discordSettings(main) {
       const title = create('h3', 'Suivi Discord');
       title.tabIndex = -1;
@@ -160,6 +201,7 @@
       }
       const channels = create('section');
       channels.append(create('h4', 'Salons de tous les personnages'));
+      channels.append(create('p', 'La carte de chaque joueur suit les messages RP de son personnage. Le lieu est déduit du nom du salon. Sans lieu reconnu ou choisi, le personnage garde sa dernière position connue.', 'mj-note'));
       if (data.admin && data.configured) {
         channels.append(idForm('Identifiant du salon ou du fil RP', 'Suivre le salon', channelId => {
           if (window.confirm('Collecter les nouveaux messages RP des comptes liés dans ce salon pour toute la campagne ?')) {
@@ -170,6 +212,8 @@
       if (!data.channels.length) channels.append(create('p', 'Aucun salon suivi pour le moment.', 'mj-note'));
       for (const item of data.channels) {
         const line = create('div', null, 'mj-dossier-channel');
+        line.setAttribute('role', 'group');
+        line.setAttribute('aria-label', channel(item));
         const address = discordLink({...item, guildId:data.guildId}, null, channel(item));
         const info = create('div');
         info.append(address || create('strong', channel(item)), create('p', item.lastSync ? 'Dernière lecture le ' + date(item.lastSync) : 'Première lecture en attente', 'mj-note'));
@@ -180,6 +224,7 @@
             update('dossier_watch', {channelId:item.channelId, enabled:false});
           }
         }, 'mj-link'));
+        line.append(channelPlace(item));
         channels.append(line);
       }
       main.append(channels);
@@ -348,7 +393,10 @@
         render();
         status.textContent = feedback;
         let target = body.querySelector('.mj-dossier-main h3');
-        if (more) {
+        if (action === 'dossier_place') {
+          body.scrollTop = offset;
+          target = Array.from(body.querySelectorAll('.mj-dossier-location summary')).find(el => el.dataset.channel === params.channelId) || target;
+        } else if (more) {
           body.scrollTop = offset;
           target = body.querySelectorAll('article')[n] || target;
         } else if (first || focused.id === 'mj-dossier-player') {

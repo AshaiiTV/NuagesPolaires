@@ -196,8 +196,8 @@ async function inbox(browser, app) {
   await admin.route('https://**/*', route => route.abort());
   await admin.context().addCookies([{name:'np_session',value:(await app.cookie('admin')).slice('np_session='.length),url:app.origin,httpOnly:true}]);
   await admin.goto(app.origin);
-  await admin.locator('#dd-staff-btn').click();
-  await admin.locator('#dd-staff-menu').getByRole('button',{name:/Administration/}).click();
+  await admin.locator('#burger-btn').click();
+  await admin.locator('#drawer-staff-section [data-drawer-page=database]').click();
   await admin.getByRole('button',{name:'Demandes',exact:true}).click();
   const box = admin.locator('#np-help-inbox');
   await box.getByText(/@aide_fictive/).waitFor();
@@ -216,7 +216,7 @@ async function inbox(browser, app) {
   });
   const retry = admin.locator('#np-signout[open] #signout-retry:enabled');
   async function disconnect() {
-    await admin.locator('#hdr-settings-btn').click();
+    await admin.locator('#hdr-profile').click();
     await admin.locator('.np-account-session-footer button').click();
     await retry.waitFor();
     assert.equal(await admin.locator('#np-help-inbox').count(),0);

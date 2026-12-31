@@ -156,22 +156,6 @@ html,body{
     line-height:1 !important;
     box-sizing:border-box !important;
   }
-  #mobile-drawer{
-    width:min(88vw, 360px) !important;
-    max-width:360px !important;
-  }
-  #mobile-drawer:not([style*="left: 0px"]):not([style*="left:0px"]){
-    left:calc(-1 * min(88vw, 360px)) !important;
-  }
-  #drawer-staff-section .drawer-item{
-    min-height:46px !important;
-    padding-top:12px !important;
-    padding-bottom:12px !important;
-  }
-  .nav-dropdown-menu,
-  .nav-group-menu{
-    max-width:calc(100vw - 24px) !important;
-  }
 }
 
 /* === Dashboard admin mobile === */

@@ -50,7 +50,7 @@
     };
     if (current.kind === 'staff') return {
       label: 'Repères pour l’équipe', title: 'Accompagner les premiers pas.',
-      text: 'Ce parcours explique l’arrivée d’un joueur. La liaison entre compte et personnage relève d’un administrateur ; tes propres outils restent accessibles dans le menu Outils.',
+      text: 'Ce parcours explique l’arrivée d’un joueur. Un administrateur relie le compte au personnage. Tu retrouves tes outils dans la rubrique Équipe du menu.',
       action: 'dashboard', actionLabel: 'Revenir au tableau de bord'
     };
     return {
@@ -122,7 +122,6 @@
   };
 
   function closeMenus() {
-    if (typeof window._closeAllNavDrops === 'function') window._closeAllNavDrops();
     if (typeof window.closeMobileDrawer === 'function') window.closeMobileDrawer();
   }
 

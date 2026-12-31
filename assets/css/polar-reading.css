@@ -273,7 +273,9 @@ html[data-np-design] #s-app.is-player #app-root #fiche.active {
     line-height: 44px;
     text-align: left;
   }
-  #s-app #panel-mj #p-mj-panel .mj-header :is(.mj-open-memory, .mj-open-dossiers) {
+  #s-app #panel-mj #p-mj-panel .mj-header :is(.mj-open-memory, .mj-open-dossiers, .mj-horibot) {
+    box-sizing: border-box;
+    text-align: center;
     display: block;
     clear: both;
     width: 100%;

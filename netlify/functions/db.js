@@ -780,10 +780,16 @@ exports.handler = async (event) => {
 
     if (!caller) return { statusCode: 401, headers, body: JSON.stringify({ error: "Non authentifié" }) };
 
-    if (action === "player_status") {
+    if (action === "player_position" || action === "player_status") {
       if (!caller.pid) return playerActionError(headers, 403, "Aucun personnage lié.");
       if (Object.keys(body).some(field => field !== "action")) {
         return playerActionError(headers, 400, "Cette lecture concerne uniquement ton personnage.");
+      }
+      if (action === "player_position") {
+        const { ownPosition } = require("./_shared/mj-position");
+        const position = await ownPosition(sql, caller.pid, process.env.DISCORD_GUILD_ID);
+        if (position === undefined) return playerActionError(headers, 404, "Personnage introuvable.");
+        return { statusCode: 200, headers, body: JSON.stringify({ ok: true, playerId: caller.pid, position }) };
       }
       // Read the statuses and the version of the same snapshot without loading
       // every character, inventory, journal and private profile into the function.

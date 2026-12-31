@@ -1,4 +1,4 @@
-/* Atlas de Nuages Polaires. Données publiques du dessin Map NP, sans état de partie. */
+/* Atlas de Nuages Polaires. La position personnelle reste en mémoire pendant la consultation. */
 (() => {
   'use strict';
   const base = new URL('../images/cartes/', document.currentScript.src);
@@ -14,31 +14,7 @@
     })));
     return loading;
   }
-  const regions = {
-    cite:   { name:'Cité en ruines', center:[222,385], label:[226,425], scale:2.22, symbol:'cite' },
-    foret:  { name:'Forêt calme', center:[575,469], label:[603,514], scale:2.32, symbol:'foret' },
-    marais: { name:'Marais crasseux', center:[567,158], label:[568,152], scale:2.18, symbol:'marais' },
-    canyon: { name:'Canyon', center:[559,787], label:[552,794], scale:2.16, symbol:'canyon' }
-  };
-  // Positions sur l’illustration, en millièmes. Les noms et les liaisons
-  // proviennent du schéma Canva. Les distances graphiques ne sont pas à l’échelle.
-  const places = [
-    ['Place centrale','cite',238,395],
-    ['Caserne','cite',124,365],
-    ['Ancienne mairie','cite',215,280,'Le bâtiment est en partie effondré.'],
-    ['Entrée des ruines du village','cite',348,465],
-    ['Taverne','cite',208,466,'Un sous-sol se trouve sous la taverne.'],
-    ['Entrée sud des ruines','cite',172,535],
-    ['Forêt centrale','foret',531,487],
-    ['Forêt aux lianes','foret',433,451],
-    ['Forêt aux arbres sombres','foret',517,310],
-    ['Arbre géant','foret',616,475],
-    ['Lisière du canyon','foret',567,624],
-    ['Marais crasseux','marais',568,152],
-    ['Bord du canyon','canyon',555,765],
-    ['Bord ouest du canyon','canyon',426,809],
-    ['Bord est du canyon','canyon',709,770]
-  ].map(([name,region,x,y,note],id)=>({id,name,region,x,y,note}));
+  const {regions, places}=window.NPAtlasLieux;
   // Les points intermédiaires servent uniquement à suivre les sentiers peints.
   const edges = [
     [0,1,[[190,382],[160,368]]], [0,2,[[215,345]]], [0,3,[[288,426],[311,439]]],
@@ -66,6 +42,8 @@
     return [];
   }
   const glyphs = {
+    day:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4.2 4.2l1.5 1.5m12.6 12.6 1.5 1.5m0-15.6-1.5 1.5M5.7 18.3l-1.5 1.5',
+    night:'M20.7 14.2A9 9 0 0 1 9.8 3.3a9 9 0 1 0 10.9 10.9ZM17 3v6m-3-3h6',
     pause:'M8 5v14m8-14v14',play:'M7 4v16l13-8Z',
     left:'M8 7H3V2m0 5 4-3a9 9 0 1 1-3 13',
     right:'M16 7h5V2m0 5-4-3a9 9 0 1 0 3 13',
@@ -114,8 +92,24 @@
           '<div class="np-at-pins">'+Object.entries(regions).map(([key,r])=>
             '<button type="button" class="np-at-pin" data-region="'+key+'"><i>'+icon(r.symbol)+'</i><span>'+r.name+'</span></button>').join('')+
           places.map(p=>'<button type="button" data-place="'+p.id+'" title="'+p.name+'" aria-label="'+p.name+'"><span>'+p.name+'</span></button>').join('')+'</div>'+
+          '<div data-player-marker hidden aria-hidden="true">'+
+            '<svg viewBox="0 0 36 44" fill="none"><path d="M18 42C15 36 2 29 2 18a16 16 0 1 1 32 0c0 11-13 18-16 24Z" fill="#092536" stroke="#adfff2" stroke-width="2"/>'+
+            '<circle cx="18" cy="18" r="12.5" stroke="#62e0d4" stroke-opacity=".52"/>'+
+            '<circle cx="18" cy="15" r="3.6" fill="#feefc8"/><path d="M11 25q1-6 7-6t7 6q-7 5-14 0Z" fill="#feefc8"/></svg></div>'+
         '</div>'+
         '<div class="np-at-heading"><h1>Atlas du monde</h1></div>'+
+        '<div class="np-at-position" hidden aria-live="polite" aria-atomic="true">'+
+          '<button type="button" data-action="locate" disabled>'+
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">'+
+          '<circle cx="12" cy="12" r="7.5"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>'+
+          '<span><small>Ma position</small><span data-position-label></span></span></button></div>'+
+        '<div class="np-at-clock"><button type="button" class="np-at-tool" data-action="clock" aria-expanded="false" aria-label="Cycle jour et nuit" title="Cycle jour et nuit">'+
+          icon('day')+'<time>16:30</time></button>'+
+          '<div class="np-at-light" role="group" aria-label="Éclairage de la carte" hidden>'+
+            '<button type="button" data-action="day" aria-pressed="false">Jour</button>'+
+            '<button type="button" data-action="auto" aria-pressed="true" title="Un jour en deux minutes">Cycle</button>'+
+            '<button type="button" data-action="night" aria-pressed="false">Nuit</button>'+
+          '</div></div>'+
         '<div class="np-at-tools">'+tool('routes','routes','Itinéraires','Itinéraires',false)+tool('terrain','terrain','Maquette en relief','Relief',true)+tool('labels','labels','Repères',null,true)+tool('expand','expand','Plein écran')+'</div>'+
         '<div class="np-at-orbit" hidden>'+tool('rotate-left','left','Tourner à gauche')+tool('tilt','tilt','Changer l’inclinaison')+tool('rotate-right','right','Tourner à droite')+'</div>'+
         '<div class="np-at-weather">'+tool('motion','pause','Animations du paysage',null,true)+'</div>'+
@@ -124,9 +118,7 @@
       '</div>'+
       '<div class="np-at-journey" hidden><div class="np-at-fields">'+field('from','Départ')+tool('swap','swap','Inverser le trajet')+field('to','Arrivée')+
        tool('end','close','Fermer les itinéraires')+'</div><div class="np-at-directions" aria-live="polite"></div></div>'+
-      '<nav class="np-at-gallery" aria-label="Explorer les régions">'+Object.entries(regions).map(([key,r])=>
-        '<button type="button" data-region="'+key+'"><span class="np-at-picture"></span><span class="np-at-name">'+r.name+'</span>'+icon('arrow')+'</button>').join('')+
-      '</nav></section>';
+      '</section>';
   }
 
   function render(host) {
@@ -144,12 +136,93 @@
     const modelCanvas=get('.np-at-three'), orbit=get('.np-at-orbit'), compassRose=get('.np-compass');
     let model=null, three=false;
     const pins=all('.np-at-pin'), points=all('[data-place]'), lines=all('.np-at-lines path');
+    let titleOffsets=[];
+    const marker=get('[data-player-marker]'), locator=get('.np-at-position'), locate=action('locate');
+    const locationLabel=get('[data-position-label]'), locationCaption=locate.querySelector('small');
+    let playerPlace=null, positionStamp='', tracking=false;
+    function locatePlayer() {
+      if (!playerPlace) return;
+      const {x,y,region}=playerPlace;
+      if (!routes) {
+        active=region;
+        chosen=null;
+        updateView();
+      }
+      aim(x/1000,y/1000,Math.max(2.45,target.z));
+      tracking=true;
+    }
+    root.addEventListener('np:position',({detail})=>{
+      const {state,position:fix}=detail;
+      const next=places.find(p=>p.key===fix?.key) || null;
+      const signature=[state,next?.key,fix?.at].join('|');
+      if (signature===positionStamp) return;
+      positionStamp=signature;
+      const changed=next!==playerPlace;
+      playerPlace=next;
+      locator.hidden=state==='hidden';
+      locate.disabled=!next;
+      const date=next ? new Date(fix.at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}) : '';
+      locationCaption.textContent=state==='offline'?'Hors ligne':next?'Dernière position RP':'Ma position';
+      locationLabel.textContent=next?.name || ({hidden:'',loading:'Recherche…',offline:'Indisponible',empty:'Lieu inconnu'}[state] ?? 'Indisponible');
+      locate.title=next ? 'Recentrer sur '+next.name+' · '+date : state==='empty' ?
+        'Aucune présence RP confirmée dans un lieu de la carte.' : '';
+      if (next) locate.setAttribute('aria-label','Recentrer sur ma dernière position RP, '+next.name+', le '+date);
+      else locate.removeAttribute('aria-label');
+      if (!next) { marker.hidden=true; tracking=false; }
+      else if (changed && tracking) locatePlayer();
+      if (changed) refresh();
+    });
     const from=get('[data-point="from"]'), to=get('[data-point="to"]');
     const journey=get('.np-at-journey'), directions=get('.np-at-directions');
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     const limit=(v,min,max)=>Math.max(min,Math.min(max,v));
     let active='', chosen=null, routes=false, path=[], relief=!reduced.matches;
     let elapsed=0, motion=!reduced.matches;
+    const clock=action('clock'), dial=get('.np-at-clock time'), modes=get('.np-at-light');
+    let cycle='auto',hour=16.5,night=0,dusk=0,transition=null;
+    function openClock(open) {
+      modes.hidden=!open;
+      clock.setAttribute('aria-expanded',String(open));
+    }
+    function chooseLight(mode) {
+      cycle=mode;
+      const goal=mode==='night'?0:12;
+      transition=null;
+      if (mode!=='auto') {
+        if (motion&&!reduced.matches) {
+          const delta=(goal-hour+36)%24-12;
+          transition={start:hour,delta,goal,age:0};
+        } else hour=goal;
+      }
+      for(const b of modes.children) b.setAttribute('aria-pressed',String(b.dataset.action===mode));
+      updateLight(0);
+      refresh();
+    }
+    function updateLight(dt) {
+      // Un jour fictif en 120 s. Seul le temps visible de l’atlas compte.
+      if (transition) {
+        const {start,goal,delta}=transition;
+        const u=Math.min(1,(transition.age+=dt)/820);
+        hour=(24+start+delta*u*u*(3-2*u))%24;
+        if (u===1||!motion) { hour=goal; transition=null; }
+      } else if (motion&&cycle==='auto') hour=(hour+dt/5000)%24;
+      const sun=Math.cos((hour-12)*Math.PI/12);
+      const n=limit((.19-sun)/.67,0,1);
+      night=n*n*(3-2*n);
+      dusk=Math.exp(-Math.pow((sun-.025)/.23,2));
+      if (three) model.setLight(night,dusk);
+      const minutes=Math.floor(hour*60);
+      const label=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
+      if(dial.textContent!==label) dial.textContent=label;
+      const phase=night>.5?'night':'day';
+      if(clock.dataset.phase!==phase) {
+        clock.dataset.phase=phase;
+        clock.querySelector('path').setAttribute('d',glyphs[phase]);
+      }
+      root.dataset.cycle=cycle;
+      root.dataset.hour=hour.toFixed(5);
+      root.dataset.night=night.toFixed(4);
+    }
     let surface=null, visible=false, w=0,h=0, bw=0,bh=0, frame=0, last=0, animated=0, dirty=true;
     const camera={x:0,y:0,z:1,dx:0,dy:0,angle:-7,pitch:42};
     const target={...camera};
@@ -198,7 +271,7 @@
       action('terrain').hidden=!model;
       orbit.hidden=!three;
       setTerrain(); size();
-      if (w && h) paint();
+      if (w && h) { updateLight(0); paint(); atmosphere(elapsed); }
     }
     modelCanvas.addEventListener('webglcontextlost',event=>{
       event.preventDefault(); model?.dispose(); model=null; useModel(false);
@@ -219,6 +292,7 @@
     function size() {
       w=view.clientWidth; h=view.clientHeight;
       if (!w || !h) return;
+      titleOffsets=pins.map(pin=>10+(parseFloat(getComputedStyle(pin).marginTop)||0));
       bw=Math.max(w,Math.min(h*1.777,w*1.41));
       bh=Math.max(h,Math.min(w/1.777,h*1.14));
       air.width=w; air.height=h;
@@ -237,6 +311,7 @@
       c.x=limit(c.x,ex,1-ex); c.y=limit(c.y,ey,1-ey);
     }
     function aim(x,y,z) {
+      tracking=false;
       target.x=x; target.y=y; target.z=limit(z,1,4.5);
       constrain(target);
       root.dataset.zoom=target.z.toFixed(2);
@@ -273,18 +348,41 @@
       else image.style.transform='translate3d('+left+'px,'+top+'px,0) scale('+(width/w)+','+(height/h)+')';
       compassRose.style.transform=three?'rotate('+camera.angle+'deg)':'';
       const overview=!active&&!routes;
-      pins.forEach(pin=>{
+      const here=playerPlace && project(playerPlace.x,playerPlace.y);
+      pins.forEach((pin,index)=>{
         pin.hidden=!overview;
         if (!overview) return;
         const [x,y]=project(...regions[pin.dataset.region].label);
         position(pin,x,y);
         pin.style.setProperty('--shift',limit(x,w<540?64:82,w-(w<540?64:82))-x+'px');
+        // Réserver la place de la silhouette sans changer les coordonnées du lieu.
+        // Les titres restent actionnables et suivent la rotation de la maquette.
+        let lift=0;
+        const titleTop=y+titleOffsets[index];
+        if (here && Math.abs(here[0]-x)<(w<620?81:132)) {
+          const delta=here[1]-titleTop;
+          if (delta>=-14 && delta<=(w<620?58:86)) {
+            const below=here[1]+18;
+            lift=(below<h-(three&&w<620?141:80) ? below : here[1]-(w<620?61:85))-titleTop;
+          }
+        }
+        pin.style.setProperty('--np-title-shift',lift+'px');
         pin.inert=x<0||x>w||y<0||y>h;
       });
+      // Garder le centre de la pastille et sa pointe dégagés quand deux
+      // sites sont proches. Le nom du lieu occupé figure déjà dans le bouton.
       const labels=[];
+      if (here) {
+        const [x,y]=here;
+        labels.push({x,y,half:16},{x,y:y+26,half:16});
+      }
       points.forEach((point,i)=>{
         const p=places[i], [x,y]=project(p.x,p.y);
         position(point,x,y);
+        if (p===playerPlace) {
+          marker.hidden=!Number.isFinite(x+y)||x<0||x>w||y<0||y>h;
+          if (!marker.hidden) position(marker,x,y);
+        }
         const outside=x<8||x>w-8||y<10||y>h-8;
         const important=path.includes(i)||chosen===i;
         const eligible=!overview&&!outside&&(routes||p.region===active);
@@ -292,7 +390,7 @@
         point.dataset.live=eligible?'yes':'no';
         point.dataset.spot=important?'yes':'no';
         const enoughRoom=y>94 && y<h-(info.hidden?40:76) && x>47 && x<w-48;
-        let show=eligible&&enoughRoom&&(p.region===active||important||camera.z>1.8);
+        let show=p!==playerPlace&&eligible&&enoughRoom&&(p.region===active||important||camera.z>1.8);
         if(three && routes && w<620 && camera.z<1.6) show=false;
         const half=Math.min(75,p.name.length*3.1+9);
         if (show && labels.some(l=>Math.abs(x-l.x)<l.half+half && Math.abs(y-l.y)<33)) show=false;
@@ -312,21 +410,51 @@
         line.classList.toggle('np-at-lit',lit);
       });
     }
-    // A few spores in the sun, small ripples and mist crossing the marsh.
+    // La peinture reste utilisable même sans WebGL.
     function atmosphere(time) {
       if (!projection || !sky) return;
       sky.clearRect(0,0,w,h);
-      const t=time*.001, unit=(three?w*camera.z:projection.width)/1200;
-      if(three){
-        const [cx,cy]=model.project(616,475,11.8);
-        const r=Math.max(5,unit*64);
-        const glow=sky.createRadialGradient(cx,cy,0,cx,cy,r);
-        glow.addColorStop(0,'rgba(255,230,121,.18)');
-        glow.addColorStop(.52,'rgba(255,187,61,.12)');
-        glow.addColorStop(1,'rgba(255,177,71,0)');
-        sky.fillStyle=glow; sky.fillRect(cx-r,cy-r,r*2,r*2);
+      if(three) return;
+      const t=time*.001, unit=projection.width/1200;
+      if(dusk>.001) {
+        sky.fillStyle='rgba(236,91,36,'+(.29*dusk)+')'; sky.fillRect(0,0,w,h);
       }
-      for(let i=0;i<(three?0:8);i++) {
+      if(night>0) {
+        sky.fillStyle='rgba(4,17,56,'+(.72*night)+')'; sky.fillRect(0,0,w,h);
+        sky.save(); sky.globalCompositeOperation='lighter';
+        for(let band=0;band<2;band++) {
+          const tint=band?'139,110,255':'43,244,185';
+          const ribbon=sky.createLinearGradient(0,-h*.19,0,h*.03);
+          ribbon.addColorStop(0,'rgba('+tint+',0)');
+          ribbon.addColorStop(.64,'rgba('+tint+','+(.18*night*night)+')');
+          ribbon.addColorStop(.85,'rgba('+tint+','+(.51*night*night)+')');
+          ribbon.addColorStop(1,'rgba('+tint+',0)');
+          sky.fillStyle=ribbon;
+          for(let x=0;x<w;x+=2) {
+            const u=9*x/w+t*.1+2*band;
+            sky.globalAlpha=.73+.15*Math.sin(9*u+t)+.11*Math.cos(23*u);
+            sky.setTransform(1,0,0,1,x,h*(.18+.045*Math.sin(u)+.026*Math.cos(u*2.7-t*.26)));
+            sky.fillRect(0,-h*.19,2,h*.22);
+          }
+        }
+        sky.resetTransform();
+        sky.globalAlpha=night;
+        const [cx,cy]=project(600,365);
+        sky.translate(cx,cy);
+        sky.scale(projection.width*.105,projection.height*.128);
+        // Dégager le feuillage de la pénombre et garder les feuilles visibles.
+        sky.globalCompositeOperation='destination-out';
+        const gap=sky.createRadialGradient(0,0,0,0,0,1);
+        gap.addColorStop(0,'#000'); gap.addColorStop(.49,'#000d'); gap.addColorStop(1,'#0000');
+        sky.fillStyle=gap; sky.fillRect(-1,-1,2,2);
+        sky.globalCompositeOperation='lighter';
+        const glow=sky.createRadialGradient(0,0,0,0,0,1);
+        glow.addColorStop(0,'rgba(255,215,95,.34)');
+        glow.addColorStop(.45,'rgba(255,153,51,.21)');
+        glow.addColorStop(1,'rgba(255,177,71,0)');
+        sky.fillStyle=glow; sky.fillRect(-1,-1,2,2); sky.restore();
+      }
+      for(let i=0;i<8;i++) {
         const [x,y]=project(401+i*41+26*Math.sin(t*.1+i*3),130+61*Math.sin(i*81)+5*Math.cos(t*.32+i));
         const radius=132*unit;
         sky.save(); sky.translate(x,y); sky.scale(1,.17);
@@ -334,13 +462,15 @@
         mist.addColorStop(0,'rgba(249,250,231,.24)'); mist.addColorStop(1,'rgba(214,236,237,0)');
         sky.fillStyle=mist; sky.fillRect(-radius,-radius,2*radius,2*radius); sky.restore();
       }
-      for(let i=0;i<62;i++) {
+      sky.globalAlpha=night;
+      for(let i=0;night>0&&i<62;i++) {
         const wave=.5+.5*Math.sin(i*31.09+t*(.85+i%4*.1));
         const [x,y]=project(584+Math.sin(i*9.3)*119+Math.sin(t*.37+i)*12,475+Math.cos(i*13.8)*132+9*Math.sin(i+t*.57));
         const r=(.44+wave)*Math.min(unit,1.55);
         sky.beginPath(); sky.fillStyle='rgba(255,244,164,'+(wave*.92)+')'; sky.arc(x,y,r,0,Math.PI*2); sky.fill();
         sky.beginPath(); sky.fillStyle='rgba(255,200,68,'+(wave*.19)+')'; sky.arc(x,y,r*2.7,0,Math.PI*2); sky.fill();
       }
+      sky.globalAlpha=1;
       for(let i=0;i<16;i++) {
         const [x,y]=project(567+Math.cos(i*667)*49,151+Math.sin(i*41)*44);
         sky.fillStyle='rgba(255,255,225,'+(.34+.29*Math.sin(t*2+i*77))+')';
@@ -352,6 +482,7 @@
       if (!visible || !w || !h || document.hidden) return;
       const dt=last?Math.min(200,now-last):16; last=now;
       if(motion) elapsed+=dt;
+      updateLight(dt);
       let changed=dirty;
       for (const key of Object.keys(camera)) {
         const delta=target[key]-camera[key];
@@ -372,7 +503,6 @@
       root.dataset.routes=String(routes);
       action('routes').setAttribute('aria-pressed',String(routes));
       journey.hidden=!routes;
-      all('.np-at-gallery button').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.region===active)));
       heading.innerHTML=(active||routes?tool('back','back','Vue d’ensemble'):'')+
         '<h1>'+(active?regions[active].name:routes?'Itinéraires':'Atlas du monde')+'</h1>';
       info.hidden=true;
@@ -456,10 +586,13 @@
       if(!show) info.hidden=true;
     }
     const commands={
+      'locate':locatePlayer,
       'reset':overview,'back':overview,'zoom-in':()=>zoom(1.38),'zoom-out':()=>zoom(1/1.38),
       'routes':()=>routes ? overview() : openRoutes(), 'end':overview,
       'terrain':()=>useModel(!three),
       'motion':()=>setMotion(!motion),
+      'clock':()=>openClock(modes.hidden),
+      'day':()=>chooseLight('day'),'night':()=>chooseLight('night'),'auto':()=>chooseLight('auto'),
       'labels':()=>labels(root.dataset.labels!=='true'),
       'rotate-left':()=>orient(target.angle-30,target.pitch),
       'rotate-right':()=>orient(target.angle+30,target.pitch),
@@ -469,6 +602,7 @@
       'dismiss':()=>{ chosen=null; info.hidden=true; refresh(); }
     };
     root.addEventListener('click',event=>{
+      if(!modes.hidden&&!event.target.closest('.np-at-clock')) openClock(false);
       const b=event.target.closest('button');
       if (!b) return;
       if (moved && view.contains(b) && event.detail) return;
@@ -483,6 +617,9 @@
       } else commands[b.dataset.action]?.();
     });
     root.addEventListener('keydown',e=>{
+      if (e.key==='Escape'&&!modes.hidden) {
+        e.stopPropagation(); openClock(false); clock.focus({preventScroll:true}); return;
+      }
       if (e.key==='Escape' && root.dataset.wide==='true') {
         e.stopPropagation(); if (!document.fullscreenElement) expand(); return;
       }
@@ -568,7 +705,7 @@
     const resume=()=>{ if (root.isConnected) refresh(); else document.removeEventListener('visibilitychange',resume); };
     document.addEventListener('visibilitychange',resume);
     action('terrain').hidden=true;
-    setMotion(motion); overview(); size(); setTerrain(); initModel();
+    updateLight(0); setMotion(motion); overview(); size(); setTerrain(); initModel();
   }
   window.NPCartes={render};
 })();

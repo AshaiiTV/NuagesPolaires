@@ -8,6 +8,7 @@ const { createLocalApp } = require('./helpers/local-app');
 const guild = '810000000000000001';
 const account = '810000000000000002';
 const channel = '810000000000000003';
+const forest = '810000000000000006';
 const message = '810000000000000004';
 const playerId = 'p_alice';
 const button = (scope, name) => scope.getByRole('button', {name, exact:true});
@@ -31,6 +32,7 @@ async function fixture(app) {
   };
   await prepare('dossier_link', {discordId:account});
   await prepare('dossier_watch', {channelId:channel, enabled:true});
+  await prepare('dossier_place', {channelId:channel, placeKey:'taverne'});
   await app.sql`INSERT INTO np_mj_dossiers (guild_id, player_id, kind, body)
     SELECT ${guild}, ${playerId}, 'other', 'Ancienne étape ' || n FROM generate_series(1,31) n`;
   await prepare('dossier_add', {type:'relationship', text:'Elle a promis au passeur de lui rapporter la carte.'});
@@ -96,14 +98,43 @@ async function inspect(page, app, mobile) {
   await button(memory, 'Fermer').click();
   await button(view, 'Suivi Discord').click();
   await view.getByRole('link', {name:'#le-phare'}).waitFor();
+  const location = view.locator('.mj-dossier-location');
+  await location.filter({hasText:'Taverne · Lieu choisi'}).waitFor();
   if (mobile) {
     await view.getByText(/Seul un administrateur/).waitFor();
     assert.equal(await view.locator('input').count(), 0);
     assert.equal(await button(view, 'Arrêter le suivi').count(), 0);
+    assert.equal(await location.locator('select,button,summary').count(), 0);
     assert(!(await view.innerText()).includes(account));
   } else {
     await view.getByText(account, {exact:true}).waitFor();
     await button(view, 'Délier le compte').waitFor();
+    const summary = location.locator('summary');
+    const place = location.getByLabel('Lieu sur la carte');
+    const save = button(location, 'Enregistrer');
+    await summary.click();
+    assert.equal(await place.inputValue(), 'taverne');
+    assert.equal(await place.locator('optgroup').count(), 4);
+    assert(await save.isDisabled());
+    await place.selectOption('');
+    await save.click();
+    await summary.filter({hasText:'Aucun lieu reconnu'}).waitFor();
+    assert(await summary.evaluate(el => el === document.activeElement));
+    await page.setViewportSize({width:320,height:568});
+    await summary.click();
+    await place.selectOption('entree-des-ruines-du-village');
+    await save.scrollIntoViewIfNeeded();
+    assert(await location.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    assert(await view.locator('.mj-dossier-body').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    if (process.env.MJ_SCREENSHOT_DIR) {
+      await page.screenshot({path:path.join(process.env.MJ_SCREENSHOT_DIR, 'panel-mj-lieu-mobile.png'), animations:'disabled'});
+    }
+    await save.click();
+    await summary.filter({hasText:'Entrée des ruines du village'}).waitFor();
+    await page.setViewportSize({width:1440,height:960});
+    await button(view, 'Revenir au dossier').click();
+    await button(view, 'Suivi Discord').click();
+    await summary.filter({hasText:'Entrée des ruines du village'}).waitFor();
   }
   await button(view, 'Revenir au dossier').click();
   return view;
@@ -199,6 +230,13 @@ async function settings(page, view) {
   page.once('dialog', prompt => prompt.accept());
   await button(view, 'Suivre le salon').click();
   await button(view, 'Arrêter le suivi').waitFor();
+  await view.getByLabel('Identifiant du salon ou du fil RP').fill(forest);
+  page.once('dialog', prompt => prompt.accept());
+  await button(view, 'Suivre le salon').click();
+  const second = view.getByRole('group', {name:'#arbre-géant'});
+  await second.locator('summary').filter({hasText:'Arbre géant · Détection automatique'}).waitFor();
+  await second.locator('summary').click();
+  assert.equal(await second.getByLabel('Lieu sur la carte').inputValue(), '');
   await view.locator('#mj-dossier-player').selectOption(playerId);
   page.once('dialog', prompt => prompt.accept());
   await button(view, 'Délier le compte').click();
@@ -213,10 +251,11 @@ async function settings(page, view) {
 (async () => {
   const calls = [];
   const app = await createLocalApp({ fetchImpl:async (url, opts) => {
-    const endpoint = 'https://discord.com/api/v10/channels/' + channel;
+    const channelId = String(url).includes(forest) ? forest : channel;
+    const endpoint = 'https://discord.com/api/v10/channels/' + channelId;
     calls.push([opts.method, String(url)]);
-    if (String(url) === endpoint) return Response.json({id:channel, guild_id:guild, type:0, name:'le-phare'});
-    if (String(url) === endpoint + '/messages?limit=1') return Response.json([{id:channel, channel_id:channel}]);
+    if (String(url) === endpoint) return Response.json({id:channelId, guild_id:guild, type:0, name:channelId === forest ? 'arbre-géant' : 'le-phare'});
+    if (String(url) === endpoint + '/messages?limit=1') return Response.json([{id:channelId, channel_id:channelId}]);
     throw new Error('Appel non simulé');
   }});
   let browser;

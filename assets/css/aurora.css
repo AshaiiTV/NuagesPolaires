@@ -133,7 +133,7 @@ html[data-np-design] body :is(.moverlay.open,#cmdk.open,#mobile-drawer-overlay) 
   #s-app{--au-left:13px;--au-right:13px;--au-head:68px;--au-height:432px}
 }
 
-/* The menu items keep their original role guards and portal targets. */
+/* Barre principale partagée entre ordinateur et mobile. */
 html[data-np-design] body #s-app #main-tabs.hdr-nav {
   --rail-width:clamp(89px,7vw,114px);
   position:fixed!important; left:max(.73vw,calc((100vw - 2020px)/2 + 22px)); top:-1px; bottom:6px;
@@ -147,10 +147,7 @@ html[data-np-design] body #s-app #main-tabs.hdr-nav {
   box-shadow:inset 0 0 14px #cddfff21,0 10px 24px #0002;
   backdrop-filter:blur(20px) saturate(120%); -webkit-backdrop-filter:blur(20px) saturate(120%);
 }
-html[data-np-design] body #s-app #main-tabs :is(.nav-dropdown,#staff-nav-placeholder) {
-  flex:none; width:100%; align-self:stretch; height:auto!important; margin:0!important; padding:0!important;
-}
-html[data-np-design] body #s-app #main-tabs :is(.nav-dropdown-btn,.au-nav-btn) {
+html[data-np-design] body #s-app #main-tabs .au-nav-btn {
   position:relative;display:flex!important;align-items:center;justify-content:center;flex-direction:column;
   gap:clamp(4px,.9svh,9px); width:100%!important; height:clamp(50px,10svh,98px)!important;
   padding:0 4px!important; flex:none; border:none!important; border-radius:22px!important;
@@ -160,36 +157,11 @@ html[data-np-design] body #s-app #main-tabs :is(.nav-dropdown-btn,.au-nav-btn) {
 }
 #s-app #main-tabs button .au-icon{width:clamp(21px,1.66vw,28px);height:auto;stroke-width:1.35}
 #s-app #main-tabs #nav-pending-badge{position:absolute;top:8%;right:13%}
-html[data-np-design] body #s-app #main-tabs :is(.np-staff-role-pill,.nav-group-label,.nav-sep,.au-mobile),
-html[data-np-design] body #s-app #main-tabs .nav-dropdown-btn::after,
-html[data-np-design] body #s-app:not(.has-character) #main-tabs .au-has-sheet,
-html[data-np-design] body:not(:has(#s-app.has-character)) #nav-dropdown-root .au-has-sheet {display:none!important}
-html[data-np-design] body #s-app #main-tabs :is(.nav-dropdown-btn,.au-nav-btn):hover{background-color:#cae1ff20!important}
-html[data-np-design] body #s-app #main-tabs :is(.nav-dropdown-btn.open,.au-nav-btn.active,.nav-dropdown-btn.has-active:not(:where(#main-tabs:has(.au-nav-btn.active) *))) {
-  background:radial-gradient(ellipse 52% 84% at 2% 46%,#74ffe5b5,#71b9ff38 65%,transparent),linear-gradient(145deg,#8c9bef77,#202f59a3 74%,#798bff7a)!important;
-  border:1px solid #e6f4ff85!important; align-self:flex-start; width:117%!important;
-  box-shadow:inset 1px 1px 5px #dcfaff72,inset 0 -6px 12px #8198f242,0 0 10px #849ffa55!important;
-  font-weight:700!important;
-}
+html[data-np-design] body #s-app:not(.has-character) #main-tabs .au-has-sheet {display:none!important}
+html[data-np-design] body #s-app #main-tabs .au-nav-btn:hover{background-color:#cae1ff20!important}
 #main-tabs :is(.active,.open) > svg.au-icon{filter:drop-shadow(0 0 4px #6ef6ff);stroke-width:1.8}
 #main-tabs [data-app-tab=accueil].active svg{fill:white}
-#s-app #main-tabs #hdr-settings-btn {margin-top:3svh}
-#main-tabs #hdr-settings-btn:before{content:'';position:absolute;top:-1.35svh;width:50%;height:1px;background:var(--au-edge)}
-#s-app #main-tabs #dd-aventure {display:flex}
-#s-app #main-tabs #dd-joueurs {display:flex}
-html[data-np-design] body #nav-dropdown-root .nav-dropdown-menu.open {
-  padding:10px!important; border-radius:20px!important;
-  overflow:auto!important; max-height:calc(100dvh - 24px)!important;
-}
-html[data-np-design] body #nav-dropdown-root .nav-dropdown-menu .nav-dropdown-item {
-  border-radius:10px!important; padding:10px 14px!important;
-  font-size:14px!important; border-bottom:none!important;
-}
 html:has(#s-app.active #mobile-drawer:not([inert])) { overflow:hidden!important }
-html[data-np-design] body #s-app #mobile-drawer { overscroll-behavior:contain }
-html[data-np-design] body #s-app #mobile-drawer button[aria-label="Fermer le menu"] {min-width:44px;min-height:44px;margin:-9px}
-html[data-np-design] body #s-app #mobile-drawer {border-radius:0 24px 24px 0!important;height:100dvh!important}
-html[data-np-design] body #s-app #mobile-drawer .drawer-item {font-size:14px!important;min-height:44px!important}
 html[data-np-design] body #s-app .app-header .hdr-r {gap:clamp(12px,1.18vw,22px)!important}
 html[data-np-design] body #s-app .app-header .hdr-l {min-width:0;gap:14px!important}
 html[data-np-design] body #s-app .app-header #hdr-logo-svg {width:clamp(40px,3.5vw,64px);height:auto;filter:drop-shadow(0 1px 3px #02091388)!important}
@@ -250,23 +222,16 @@ body[data-np-authenticated="true"][data-theme-tone="light"] :is(#s-home .np-rose
 html[data-np-design] body[data-theme-tone="light"].tab-popup-open #s-app .app-header .np-app-wordmark{color:var(--tm-text)!important;text-shadow:none}
 @media(max-width:1020px) {
   html[data-np-design] body #s-app #main-tabs.hdr-nav{--rail-width:76px;left:8px}
-  html[data-np-design] body #s-app #main-tabs :is(.nav-dropdown-btn,.au-nav-btn){font-size:11px!important}
+  html[data-np-design] body #s-app #main-tabs .au-nav-btn{font-size:11px!important}
 }
 @media(max-height:500px) and (min-width:761px) {
-  /* Adapter les huit entrées au paysage, avec une place de plus pour les outils MJ. */
-  html[data-np-design] body #s-app #main-tabs.hdr-nav{
-    --rail-count:8;
-    overflow-y:auto!important;justify-content:safe center;padding-block:4px!important;
+  html[data-np-design] body #s-app #main-tabs.hdr-nav {
+    overflow-y:auto!important;justify-content:safe center;
   }
-  html[data-np-design] body #s-app #main-tabs.hdr-nav:has(#dd-staff-btn){--rail-count:9}
-  html[data-np-design] body #s-app #main-tabs.hdr-nav :is(.nav-dropdown-btn,.au-nav-btn){
-    width:100%!important;min-height:0!important;
-    height:clamp(33px,calc((100svh - 22px) / var(--rail-count)),50px)!important;
-    font-size:11px!important;gap:2px;border-radius:14px!important;
+  html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn {
+    font-size:11px!important;gap:2px;
   }
   #s-app #main-tabs button .au-icon{width:clamp(16px,5svh,21px);flex:none}
-  #s-app #main-tabs #hdr-settings-btn{margin-top:5px}
-  #main-tabs #hdr-settings-btn:before{top:-3px}
 }
 @media(max-width:760px) {
   html[data-np-design] body #s-app #main-tabs.hdr-nav{
@@ -275,13 +240,12 @@ html[data-np-design] body[data-theme-tone="light"].tab-popup-open #s-app .app-he
     background:linear-gradient(115deg,#344962ed,#152136eb 69%,#213347e6);border-color:#b8d7ff63;
     box-shadow:inset 0 0 14px #cddfff21,0 6px 24px #0009;
   }
-  html[data-np-design] body #s-app #main-tabs.hdr-nav :is(.au-nav-btn,.au-mobile) {
+  html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn {
     display:flex!important;flex:1 1 0;align-self:stretch!important;
     width:auto!important; min-width:0!important; max-width:110px;
     height:59px!important;min-height:44px!important; font-size:10.4px!important;gap:4px;
     border-radius:18px!important;
   }
-  html[data-np-design] body #s-app #main-tabs.hdr-nav :is(#dd-aventure,#dd-joueurs,#staff-nav-placeholder,.au-wide,#hdr-settings-btn),
   html[data-np-design] body #s-app:not(.has-character) #main-tabs.hdr-nav .au-has-sheet {display:none!important}
   html[data-np-design] body #s-app .app-header .hdr-l{gap:7px!important}
   html[data-np-design] body #s-app .app-header .hdr-r{gap:8px!important}
@@ -309,7 +273,7 @@ html[data-np-design] body[data-theme-tone="light"].tab-popup-open #s-app .app-he
 html[data-np-design] body[data-np-authenticated] #s-app.screen.active .app-header {
   background:transparent!important; border:0!important;
 }
-html[data-np-design] body #s-app #main-tabs :is(.nav-dropdown-btn,.au-nav-btn){
+html[data-np-design] body #s-app #main-tabs .au-nav-btn{
   max-width:none!important;align-self:stretch;
 }
 html[data-np-design] body #s-app .app-header #hdr-av {
@@ -320,16 +284,6 @@ html[data-np-design] body #s-app .app-header button.au-search{justify-content:fl
   html[data-np-design] body #s-app .app-header button.au-search{justify-content:center!important}
 }
 
-/* The drawer repeats the desktop destinations, including their active state. */
-html[data-np-design] body #s-app #mobile-drawer .drawer-item::before {content:none!important}
-#s-app #mobile-drawer .drawer-item .au-icon {width:20px;height:20px;color:var(--tm-link);stroke-width:1.55}
-html[data-np-design] body #s-app #mobile-drawer .drawer-item[aria-current] {background:var(--tm-control-bg-hover)!important;color:var(--tm-text)!important;border-color:var(--tm-link)!important}
-html[data-np-design] body #s-app #mobile-drawer > div > div:first-child {
-  font:700 11px/1.4 var(--au-sans)!important;letter-spacing:.14em!important;color:var(--tm-link)!important;
-}
-html[data-np-design] body #s-app #mobile-drawer .drawer-item {gap:12px!important;font:550 14px/1.35 var(--au-sans)!important;letter-spacing:0!important;padding-block:10px!important;}
-html[data-np-design] body #s-app #mobile-drawer > div:first-child {position:sticky;top:0;z-index:2;background:var(--tm-bg2)!important}
-html[data-np-design] body #s-app #mobile-drawer {padding-bottom:max(16px,env(safe-area-inset-bottom))!important}
 html[data-np-design] body #cmdk {font:500 14px/1.45 var(--au-sans)}
 html[data-np-design] body[data-theme-active="dark"] #cmdk {
   --tm-bg2:#101d2e; --tm-bg3:#192c42; --tm-bg4:#243d55; --tm-border-strong:#bad9ef54;

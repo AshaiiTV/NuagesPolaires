@@ -64,11 +64,11 @@ async function slowLandscape(browser,app,errors){
     await p.locator('#evenements.active').waitFor();
     assert.ok(requested);
     await p.locator('#burger-btn').tap();
-    const menu=p.getByRole('dialog',{name:'Navigation'});
+    const menu=p.getByRole('dialog',{name:'Menu',exact:true});
     const close=menu.getByRole('button',{name:'Fermer le menu'});
     await close.waitFor();
     await p.keyboard.press('Shift+Tab');
-    assert.equal(await menu.evaluate(root=>root.contains(document.activeElement)),true);
+    await menu.locator('[data-drawer-page=logout]:focus').waitFor();
     await p.keyboard.press('Tab');
     assert.equal(await close.evaluate(el=>document.activeElement===el),true);
     await p.keyboard.press('Escape');
@@ -98,7 +98,7 @@ async function historyCheck(browser,app,errors){
   const length=()=>p.evaluate(()=>history.length);
   const initial=await length();
   for(const id of ['accueil','accueil','evenements','evenements','profil']){
-    await p.locator('#main-tabs [data-app-tab="'+id+'"]').click();
+    await p.locator(id==='profil'?'#hdr-profile':'#main-tabs [data-app-tab="'+id+'"]').click();
     await p.locator('#'+id+'.active').waitFor();
   }
   assert.equal(await length(),initial+2);
@@ -162,10 +162,14 @@ async function notifications(browser,app,errors){
     return route.continue();
   });
   const dismiss=items.first();
+  const timestamp=await dismiss.getAttribute('data-notice');
   await dismiss.tap();
   await staff.waitForFunction(()=>!document.querySelector('[data-notice]:disabled'));
   assert.equal(await items.count(),8);
+  assert.equal(await dismiss.getAttribute('data-notice'),timestamp);
   await dismiss.tap();
+  // Le bouton initial peut déjà avoir le focus pendant la reprise réseau.
+  await staff.locator('#notif-panel [data-notice="'+timestamp+'"]').waitFor({state:'detached'});
   await staff.locator('#notif-panel [data-notice]:focus').waitFor();
   assert.equal(await items.count(),7);
   assert.equal(calls,2);
@@ -180,22 +184,25 @@ async function notifications(browser,app,errors){
 
 async function returnHome(browser,app,errors){
   const p=await pageFor(browser,app,errors,{account:'alice'});
+  // Le nouvel accueil tient sur un grand écran. Utiliser un petit écran
+  // pour toujours éprouver le retour après un défilement important.
+  await p.setViewportSize({width:320,height:390});
   await open(p,app.origin);
-  const tile=p.locator('#accueil .au-world [data-au-route="reglement"]');
-  await tile.scrollIntoViewIfNeeded();
+  const tile=p.locator('#accueil .au-tile[data-au-route="archives"]');
+  await tile.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
   const y=await p.evaluate(()=>window.scrollY);
   assert.ok(y>250);
   await tile.tap();
-  await p.locator('#reglement.active').waitFor();
-  for(const button of ['#hdr-back','#reglement .tab-popup-close']){
+  await p.locator('#archives.active').waitFor();
+  for(const button of ['#hdr-back','#archives .tab-popup-close']){
     await p.locator(button).tap();
-    await p.locator('#accueil.active .au-world [data-au-route="reglement"]:focus').waitFor();
+    await p.locator('#accueil.active .au-tile[data-au-route="archives"]:focus').waitFor();
     await p.waitForTimeout(300);
     assert.ok(Math.abs((await p.evaluate(()=>window.scrollY))-y)<4);
     if(button==='#hdr-back'){
       await shot(p,'retour-tableau');
       await p.goForward();
-      await p.locator('#reglement.active').waitFor();
+      await p.locator('#archives.active').waitFor();
     }
   }
   await p.close();

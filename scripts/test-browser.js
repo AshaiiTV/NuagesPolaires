@@ -26,7 +26,9 @@ async function checkCompanionNavigation(page,output){
  await page.locator('#burger-btn').click();
  const drawer=page.locator('#mobile-drawer');
  await page.screenshot({path:path.join(output,'drawer-mobile.png'),animations:'disabled'});
- await drawer.getByRole('button',{name:'Événements'}).click();
+ assert.equal(await drawer.locator('[data-drawer-page=evenements]').count(),0);
+ await drawer.getByRole('button',{name:'Fermer le menu'}).click();
+ await page.locator('#main-tabs [data-app-tab=evenements]').click();
  await page.locator('#evenements.active #p-events-c').waitFor();
  await page.locator('#evenements > .tab-popup-close').click();
  await page.locator('#burger-btn').click();
@@ -136,8 +138,8 @@ async function checkCompanionNavigation(page,output){
   await adminPage.waitForFunction(()=>__importNotices.some(n=>n.message.startsWith('Import enregistré')));
   assert.deepEqual((await app.read('accounts')).value.map(a=>({id:a.id,pass:a.pass,role:a.role})),originalAccounts);
   observations.push('Real import keeps existing passwords and roles even when file contains accounts');
-  await adminPage.locator('#dd-staff-btn').click();
-  await adminPage.locator('#dd-staff-menu button').filter({hasText:'Administration'}).click();
+  await adminPage.locator('#burger-btn').click();
+  await adminPage.locator('#drawer-staff-section [data-drawer-page=database]').click();
   await adminPage.locator('#np-admin-dashboard-overview').waitFor({state:'visible'});
   await adminPage.waitForTimeout(1200);
   const dashboardMutations=await adminPage.evaluate(()=>{const observer=new MutationObserver(()=>{});observer.observe(document.getElementById('p-admin-dashboard-c'),{subtree:true,childList:true,attributes:true});npDashboardPolish.refresh();npDashboardPolish.refresh();const count=observer.takeRecords().length;observer.disconnect();return count;});

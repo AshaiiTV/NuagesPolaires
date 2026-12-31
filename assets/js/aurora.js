@@ -2,8 +2,6 @@
 (function () {
   'use strict';
   const arrow = '<svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
-  const quill = '<svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21 15 9M6 18l1-8 7-7c5-4 11 2 7 7l-3 3h-5l2.5 2.5L13 18Z"/></svg>';
-  const peaks = '<svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 19l5-8 2 3 6-10 7 15ZM7 19l2-5m3-5 3 2 2-2"/></svg>';
   function avatarInitial(character) {
     const name = String(character?.name || CU.pseudo || CU.name || '').trim();
     return (Array.from(name)[0] || '✦').toLocaleUpperCase('fr-FR');
@@ -26,12 +24,14 @@
     joueurs:'<path d="M31 22q19 0 19 29Q30 46 31 22Zm38 0q-19 0-19 29 20-5 19-29ZM50 51v38M14 29v15m72-15v15M14 65q3-18 17-16m55 16q-3-18-17-16M25 80q1-18 25-18t25 18"/>',
     apparitions:'<path d="M24 81V40a26 26 0 0 1 52 0v41M16 81h68M34 81V42a16 16 0 0 1 32 0v39M50 42v25M40 54h20M50 7v10M11 46h13m52 0h13"/>'
   };
-  function tileArt(route, character, avatar) {
-    const identity = route === 'fiche' || route === 'profil';
-    const drawing = drawings[route] || drawings[route === 'combat-mj' ? 'combat' : 'panel-mj'];
+  function monogram(character) {
+    const avatar = character && _normalizeImageDataUrl(character.avatar);
     const portrait = avatar ? '<img class="au-tile-portrait" src="' + _imageAttr(avatar) + '" alt="" onerror="this.remove()">' : '';
-    const motif = identity
-      ? '<b class="au-monogram">' + esc(avatarInitial(character)) + portrait + '</b>'
+    return '<b class="au-monogram" aria-hidden="true">' + esc(avatarInitial(character)) + portrait + '</b>';
+  }
+  function tileArt(route) {
+    const drawing = drawings[route] || drawings[route === 'combat-mj' ? 'combat' : 'panel-mj'];
+    const motif = route === 'profil' ? monogram()
       : '<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round">' + drawing + '</svg>';
     return '<span class="au-engraving" aria-hidden="true">' + motif + '</span>';
   }
@@ -41,21 +41,16 @@
     mark.innerHTML = tileArt(mark.dataset.emblem);
   }
 
-  function card([route, title, caption], character) {
-    const p = route === 'fiche' && character;
-    const avatar = p && _normalizeImageDataUrl(p.avatar);
-    const progress = p && p.xpMax > 0
-      ? '<progress max="' + Number(p.xpMax) + '" value="' + Number(p.xp || 0) + '" aria-label="Expérience"></progress>' : '';
+  function card([route, title, caption]) {
     return '<button class="au-tile" type="button" data-au-route="' + route + '">' +
-      tileArt(route, character, avatar) +
+      tileArt(route) +
       '<span><strong>' + esc(title) + '</strong><span class="au-meta">' + esc(caption) + '</span></span>' +
-      '<span class="au-ball">' + arrow + '</span>' + progress + '</button>';
+      '<span class="au-ball">' + arrow + '</span></button>';
   }
 
-  function shelf(title, link, route, items, character, world) {
-    return '<section class="au-row' + (world ? ' au-world' : '') + '"><div class="au-section-head"><h2>' +
-      esc(title) + '</h2>' + (route ? '<button class="au-link" data-au-route="' + route + '">' + esc(link) + arrow +
-      '</button>' : '') + '</div><div class="au-tiles">' + items.map(item => card(item, character)).join('') + '</div></section>';
+  function shelf(title, items) {
+    return '<section class="au-row"><div class="au-section-head"><h2>' + esc(title) +
+      '</h2></div><div class="au-tiles">' + items.map(card).join('') + '</div></section>';
   }
 
   // Compare calendar days in the same local time zone as the displayed hour.
@@ -68,14 +63,19 @@
   }
 
   function eventCard(event) {
-    const date = event && new Date(event.date);
+    const candidate = event && new Date(Number(event.date));
+    const date = candidate && Number.isFinite(candidate.getTime()) ? candidate : null;
     const when = date ? (eventDay(date) || date.toLocaleDateString('fr-FR', { day:'numeric', month:'short' })) +
       ' · ' + date.toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }).replace(':',' h ') : 'Voir l’agenda';
+    const detail = date && date.toLocaleString('fr-FR', {day:'numeric', month:'long', hour:'2-digit', minute:'2-digit'});
+    const stamp = date
+      ? '<time class="au-meta" datetime="' + date.toISOString() + '" title="' + esc(detail) + '" aria-label="' + esc([eventDay(date),detail].filter(Boolean).join(', ')) + '">' + esc(when) + '</time>'
+      : '<span class="au-meta">' + esc(when) + '</span>';
     return '<button type="button" data-au-route="evenements" class="au-spot">' +
       '<span class="au-spot-picture" aria-hidden="true"></span>' +
       '<span class="au-kicker">Prochain événement</span><strong>' +
       esc(event ? event.nom || 'Événement' : 'Aucune date prévue') + '</strong>' +
-      '<span class="au-foot"><span class="au-meta">' + esc(when) + '</span><span class="au-ball">' + arrow + '</span></span></button>';
+      '<span class="au-foot">' + stamp + '<span class="au-ball">' + arrow + '</span></span></button>';
   }
 
   // Les trois jauges reprennent les valeurs de la fiche. Le suivi Discord
@@ -97,83 +97,69 @@
       }).join('') + '</div>';
   }
   function refreshCondition(character) {
-    if(!character || !CU?.pid || character.id!==CU.pid) return;
-    const list = document.querySelector('#p-accueil-c .np-character-status');
+    if (!character || !CU?.pid || character.id !== CU.pid) return;
     const status = document.querySelector('#p-accueil-c .au-condition');
-    if(!list && !status) return;
-    const effects = (character.statuts || []).map(s=>STATUT_EFFECTS[s.id] || {label:s.id});
-    const labels = effects.map(s=>s.label);
-    if (status) {
-      const summary = labels.length ? labels[0] + (labels.length>1 ? ' · +'+(labels.length-1) : '') : '';
-      if(status.textContent!==summary) {
-        status.textContent=summary;
-        status.hidden=!summary;
-      }
-      if (status.title!==labels.join(', ')) status.title=labels.join(', ');
+    if (!status) return;
+    const labels = (character.statuts || []).map(s => STATUT_EFFECTS[s.id]?.label || s.id);
+    const summary = labels.length ? labels[0] + (labels.length > 1 ? ' · +' + (labels.length - 1) : '') : '';
+    if (status.textContent !== summary) {
+      status.textContent = summary;
+      status.hidden = !summary;
     }
-    if (list && (list.childElementCount!==labels.length ||
-        labels.some((label,i)=>list.children[i].textContent!==label))) {
-      list.replaceChildren(...effects.map(effect=>{
-        const li=document.createElement('li');
-        li.textContent=effect.label;
-        if(effect.col) li.style.setProperty('--status-color',effect.col);
-        return li;
-      }));
-      list.hidden=!effects.length;
+    const detail = labels.join(', ');
+    if (status.title !== detail) {
+      status.title = detail;
+      status.setAttribute('aria-label',detail);
     }
   }
 
-  function dashboard({character, event, staff, lead, name}) {
+  function dashboard({character, event, staff, lead, name, pendingCount, playerCount}) {
     const hour = new Date().getHours();
     const greeting = hour < 6 ? 'Bonne nuit' : hour < 12 ? 'Bonjour' : hour < 18 ? 'Bon après-midi' : 'Bonsoir';
-    const linked = Boolean(CU.pid);
-    const action = linked ? ['fiche','Ouvrir ma fiche'] : lead ? ['joueurs','Personnages'] :
-      staff ? ['bestiaire-admin','Atelier bestiaire'] : ['premiers-pas','Comprendre la liaison'];
-    const pending = !staff && !linked;
-    const journal = pending ? '' : linked ? '<button class="au-round" data-au-route="journal" aria-label="Consulter mon journal" title="Consulter mon journal">' + quill + '</button>' :
-      '<button class="au-round" data-au-route="synopsis" aria-label="Découvrir le monde">' + peaks + '</button>';
-    const personal = character && !staff;
     const hello = greeting + (name ? ', ' + esc(name) : '') + '.';
-    const intro = personal ?
+    let action, shortcuts;
+    if (lead) {
+      action = ['panel-mj','Panel MJ'];
+      const count = pendingCount ? pendingCount + (pendingCount > 1 ? ' comptes à lier' : ' compte à lier')
+        : playerCount + (playerCount > 1 ? ' fiches' : ' fiche');
+      shortcuts = shelf('Maîtriser une partie',[
+        ['joueurs','Personnages',count],
+        ['apparitions','Apparitions','Rencontres'],
+        ['combat-mj','Simulation','Combat']
+      ]);
+    } else if (staff) {
+      action = ['bestiaire-admin','Atelier bestiaire'];
+      shortcuts = shelf('Mon atelier',[
+        ['bestiaire','Bestiaire','Créatures'],
+        ['serments','Serments','Héritages'],
+        ['collection','Collection','Thèmes']
+      ]);
+    } else if (character) {
+      action = ['fiche','Ma fiche'];
+      shortcuts = shelf('Mon aventure',[
+        ['inventory','Inventaire','Équipement'],
+        ['journal','Journal','Mes notes'],
+        ['archives','Archives','Combats']
+      ]);
+    } else {
+      action = ['premiers-pas','Comprendre la liaison'];
+      shortcuts = shelf('Premiers repères',[
+        ['profil','Mon compte','Mes accès'],
+        ['serments','Serments','Héritages'],
+        ['bestiaire','Bestiaire','Créatures']
+      ]);
+    }
+    const intro = character ?
       '<div class="au-kicker">'+(character.name===name ? 'Nuages Polaires' : hello)+'</div><h1>'+esc(character.name || name || 'Mon personnage')+'</h1>'+
       '<div class="au-overview"><span>'+esc(character.classe || 'Serment à définir')+' · Niv. '+esc(String(character.level || 1))+'</span>'+
       '<span class="au-condition" role="status" hidden></span></div>'+vitals(character) :
-      '<div class="au-kicker">Tableau de bord</div><h1>Nuages <br>Polaires</h1><p>'+hello+'<br>'+
-      (staff ? 'On prépare la prochaine partie ?' : linked ? 'Ta fiche est momentanément indisponible.' : 'Ton compte est créé.') + '</p>';
-    let html = '<section class="au-hero"><div class="au-intro'+(personal?' au-personal':'')+'">'+intro+
-      '<div class="au-actions"><button class="au-primary" data-au-route="' + action[0] + '"><span class="au-ball">' +
-      arrow + '</span>' + action[1] + '</button>' + journal + '</div></div>' + eventCard(event) + '</section>';
-
-    if (lead) {
-      html += shelf('Maîtriser une partie','Voir l’agenda','evenements',[
-        ['panel-mj','Panel MJ','Le Veilleur'],['joueurs','Personnages','Registre'],
-        ['apparitions','Apparitions','Rencontres'],['combat-mj','Simulation','Combat']
-      ]);
-    } else if (staff) {
-      html += shelf('Mon atelier','Voir l’agenda','evenements',[
-        ['bestiaire-admin','Atelier bestiaire','Créatures'],['evenements','Événements','Calendrier'],
-        ['collection','Ma collection','Thèmes'],['premiers-pas','Premiers pas','Guide']
-      ]);
-    }
-    if (character) {
-      const tiles = [
-        ['fiche','Mon personnage',(character.classe || 'Serment à définir') + ' · Niv. ' + (character.level || 1)],
-        ['journal','Mon journal','Notes de voyage'],
-        roleKey(CU) === 'designer' ? ['evenements','Événements','Agenda'] : ['archives','Mes combats','Archives'],
-        ['inventory','Mon inventaire','Équipement']
-      ];
-      html += shelf('Mon aventure','Voir l’agenda','evenements',tiles,character);
-    } else if (pending) {
-      html += shelf('Mon espace',null,null,[
-        ['profil','Mon compte','Pseudo et accès'],
-        ['evenements','Événements','Agenda'],['collection','Ma collection','Thèmes']
-      ]);
-    }
-    return html + shelf('Explorer l’univers','Premiers pas',pending || staff && !lead ? null : 'premiers-pas',[
-      ['synopsis','Le monde','Synopsis'],['serments','Les Serments','Voies et héritages'],
-      ['bestiaire','Le bestiaire','Créatures'],['combat','Système de jeu','Mécaniques'],
-      ['reglement','Le règlement','Hors roleplay']
-    ],null,true);
+      '<div class="au-kicker">'+hello+'</div><h1>Nuages <br>Polaires</h1><p>'+
+      (staff ? 'On prépare la prochaine partie ?' : CU.pid ? 'Ta fiche est momentanément indisponible.' :
+        'Pour relier ta fiche, transmets ton pseudo à un administrateur sur Discord.') + '</p>';
+    const icon = character ? monogram(character) : '<span class="au-ball">'+arrow+'</span>';
+    return '<section class="au-hero"><div class="au-intro'+(character?' au-personal':'')+'">'+intro+
+      '<div class="au-actions"><button type="button" class="au-primary" data-au-route="'+action[0]+'">'+
+      icon + action[1] + '</button></div></div>' + eventCard(event) + '</section>' + shortcuts;
   }
 
   const home = document.getElementById('p-accueil-c');
@@ -204,62 +190,5 @@
     if (route === 'premiers-pas') return openFirstSteps();
     if (_canUseTabNow(route)) switchDropTab(route);
   });
-  // Le journal est un chapitre de la fiche avec son propre raccourci mobile.
-  const journal = document.querySelector('#main-tabs [data-sheet-tab="journal"]');
-  const character = document.querySelector('#main-tabs [data-app-tab="fiche"]');
-  let scheduled = false;
-  function sheetNavigation() {
-    if (scheduled) return;
-    scheduled = true;
-    requestAnimationFrame(() => {
-      scheduled = false;
-      const sheet = document.querySelector('#fiche.active');
-      const section = sheet?.querySelector('#np-sheet-stories');
-      const bounds = section && journal.getClientRects().length && section.getBoundingClientRect();
-      const current = Boolean(bounds && bounds.top <= innerHeight*.45 && bounds.bottom >= innerHeight*.35);
-      for (const [button, selected] of [[journal,current],[character,Boolean(sheet) && !current]]) {
-        if (button.classList.contains('active') === selected) continue;
-        button.classList.toggle('active',selected);
-        if (selected) button.setAttribute('aria-current','page');
-        else button.removeAttribute('aria-current');
-      }
-    });
-  }
-  function checkSheet() {
-    if (window._navCurrent === 'fiche') sheetNavigation();
-  }
-  window.addEventListener('scroll',checkSheet,{passive:true});
-  window.addEventListener('resize',checkSheet,{passive:true});
-  document.getElementById('fiche').addEventListener('scroll',checkSheet,{passive:true});
-  const drawerIcons = {
-    archives:'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
-    'premiers-pas':'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9.7 9.7 17 7l-2.7 7.3L7 17Z',
-    synopsis:'M2 19l5-8 2 3 6-10 7 15ZM7 19l2-5m3-5 3 2 2-2',
-    combat:'M12 2 22 8v9l-10 5-10-5V8ZM2 8l10 5 10-5M12 13v9',
-    reglement:'M5 2h10l4 4v16H5ZM14 2v5h5m-10 5h6m-6 4h4',
-    reload:'M20 5v6h-6M20 11a8 8 0 1 0-1 6',
-    logout:'M13 3H4v18h9M10 12h12l-5-5m5 5-5 5',
-    outils:'M12 2 22 7 12 12 2 7ZM2 12l10 5 10-5M2 17l10 5 10-5'
-  };
-  function drawerNavigation(drawer) {
-    if (!drawer.dataset.scrollHint) {
-      const last = drawer.querySelector('[data-drawer-page="logout"]');
-      const observer = new IntersectionObserver(([entry]) => {
-        drawer.dataset.scrollHint = entry.intersectionRatio < .98 ? 'more' : 'end';
-      }, {root: drawer, threshold: .98});
-      drawer.dataset.scrollHint = 'end';
-      observer.observe(last);
-    }
-    for (const entry of drawer.querySelectorAll('[data-drawer-page]')) {
-      const route = entry.dataset.drawerPage;
-      if (route === window._navCurrent) entry.setAttribute('aria-current','page');
-      else entry.removeAttribute('aria-current');
-      if (entry.querySelector('svg')) continue;
-      const railIcon = document.querySelector('#main-tabs [data-app-tab="' + route + '"] svg');
-      if (railIcon) entry.prepend(railIcon.cloneNode(true));
-      else entry.insertAdjacentHTML('afterbegin','<svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="' +
-        (drawerIcons[route] || drawerIcons.outils) + '"/></svg>');
-    }
-  }
-  window.NPAurora = { avatarInitial, dashboard, refreshCondition, eventDay, rememberHome, restoreHome, sheetNavigation, drawerNavigation };
+  window.NPAurora = { avatarInitial, dashboard, refreshCondition, eventDay, rememberHome, restoreHome };
 })();

@@ -1,7 +1,7 @@
 /* Atlas de Nuages Polaires. Végétation générée une fois, en coordonnées du relief. */
 (() => {
   'use strict';
-  window.NPArbres = function ({ T, group, ground, biome, trail, time }) {
+  window.NPArbres = function ({ T, group, ground, biome, trail, time, night }) {
     // L'aléatoire est local. La même graine restitue les mêmes clairières à chaque visite.
     let seed = 716121;
     function random() {
@@ -18,6 +18,7 @@
 
     // Un lot par matériau, sans objet Three.js supplémentaire par arbre ou par feuille.
     const forest = { xyz:[], rgb:[], wind:[] }, gold = { xyz:[], rgb:[], wind:[] };
+    const veins = { xyz:[], wind:[] }, clock=time || {value:0};
     const triangles = () => (forest.xyz.length+gold.xyz.length)/9;
     // Même profil pour les branches, les feuilles et les sommets communs d'un arbre.
     // La flexion croît avec la hauteur. Les grandes cimes répondent avec du retard.
@@ -48,6 +49,25 @@
         transformed.y-=flex*.09*push*push;`
       );
     }
+    // Garder les facettes et la teinte de chaque bouquet jusque dans l'émission.
+    // Les fleurs proches du sol partagent le lot ambré, mais restent dans l'ombre.
+    function honeyShader(shader) {
+      if (time) windShader(shader);
+      shader.uniforms.npDusk=night;
+      shader.uniforms.npClock=clock;
+      shader.uniforms.npRootY={value:heart.y};
+      shader.vertexShader='uniform float npClock, npRootY;\nvarying float npHoney;\n'+shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `float spark=sin(npClock*.81-position.y*.47+position.x*.42+position.z*.28);
+        npHoney=smoothstep(3.,7.,position.y-npRootY)*(.89+.11*spark);
+        #include <project_vertex>`
+      );
+      shader.fragmentShader='uniform float npDusk;\nvarying float npHoney;\n'+shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        totalEmissiveRadiance+=npDusk*npHoney*diffuseColor.rgb*vec3(.79,.88,.57);`
+      );
+    }
     function face(a,b,c,color,light=1,batch=forest) {
       batch.xyz.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z);
       const r=color.r*light, g=color.g*light, blue=color.b*light;
@@ -67,6 +87,10 @@
         geom.setAttribute('npWind',new T.Float32BufferAttribute(batch.wind,2));
         material.onBeforeCompile=windShader;
       }
+      if (night && batch===gold) {
+        material.onBeforeCompile=honeyShader;
+        material.customProgramCacheKey=()=>time?'np-honey-wind':'np-honey';
+      }
       const mesh = new T.Mesh(geom,material);
       mesh.name=name;
       mesh.castShadow=mesh.receiveShadow=true;
@@ -74,7 +98,7 @@
     }
 
     // Section effilée suivant la direction de la branche. Les cannelures suivent la torsion.
-    function limb(spine,widths,color,sides=5,twist=0) {
+    function limb(spine,widths,color,sides=5,twist=0,lit=false) {
       let ring, tangent, axis;
       const grain = Array.from({length:sides},()=>range(.76,1.23));
       for (let i=0;i<spine.length;i++) {
@@ -95,6 +119,13 @@
           const k=(j+1)%sides;
           face(ring[j],ring[k],next[j],color,grain[j]);
           face(next[j],ring[k],next[k],color,grain[j]*1.05);
+          if (lit && night && j%4===0) {
+            // Une ligne lumineuse suit une arête de l'écorce et sa flexion exacte.
+            const a=spine[i-1].clone().lerp(ring[j],1.04);
+            const b=p.clone().lerp(next[j],1.04);
+            veins.xyz.push(a.x,a.y,a.z,b.x,b.y,b.z);
+            if (time) { flexibility(veins,a); flexibility(veins,b); }
+          }
         }
         ring=next;
       }
@@ -130,7 +161,7 @@
       const trunk=[offset(heart,0,0,-.7),offset(heart,0,0,.52),offset(heart,-.8,.4,2.4),
         offset(heart,2.4,.51,4.6),offset(heart,1.6,.33,6.8),offset(heart,3.8,.5,9),offset(heart,1,.25,12.5)];
       const bark=shade(0x714124);
-      limb(trunk,[2.65,1.96,1.29,1.21,.95,.64,.25],bark,20,.14);
+      limb(trunk,[2.65,1.96,1.29,1.21,.95,.64,.25],bark,20,.14,true);
       // Contreforts et racines rampantes ancrées au sol autour de l'arbre.
       for(let i=0;i<14;i++) {
         const a=i*turn/14, radius=range(3.4,6);
@@ -140,7 +171,7 @@
           p.y=ground(p.x/.16+500,p.z/.112+500)+e;
           root.push(p);
         }
-        limb(root,[.31,.53,.52,.33,.2,.05],mix(0x623924,0xb07133,random()),7,.1);
+        limb(root,[.31,.53,.52,.33,.2,.05],mix(0x623924,0xb07133,random()),7,.1,true);
       }
       // Silhouette en parasol à trois étages de branches. Chaque branche se ramifie
       // en éventail avant de porter des bouquets aux teintes miel, orange et safran.
@@ -151,7 +182,7 @@
           const elbow=offset(heart,a-.24,r*.54,y-1.42);
           const tip=offset(heart,a,r,y);
           limb([trunk[2+tier],offset(heart,a+.19,r*.31,y-2.04),elbow,offset(heart,a-.05,r*.82,y-.86),tip],
-            [.72-tier*.12,.56-tier*.09,.36,.25,.12],bark,7,.14);
+            [.72-tier*.12,.56-tier*.09,.36,.25,.12],bark,7,.14,true);
           for(let k=0;k<4;k++) {
             const angle=a+(k-1.5)*.81;
             const end=offset(tip,angle,range(.64,1.65),range(.23,1.08));
@@ -268,6 +299,106 @@
       }
     }
 
+    // Deux lots transparents seulement. Le test de profondeur laisse les troncs,
+    // les murailles et le relief masquer les traits et les insectes lointains.
+    function nightLights(sites) {
+      const glow={
+        transparent:true, blending:T.AdditiveBlending, depthWrite:false,
+        uniforms:{seconds:clock, dusk:night}
+      };
+      const bark=new T.BufferGeometry();
+      bark.setAttribute('position',new T.Float32BufferAttribute(veins.xyz,3));
+      const sap=new T.ShaderMaterial({
+        ...glow,
+        vertexShader:`
+          uniform float seconds,dusk;
+          varying float strength;
+          void main() {
+            #include <begin_vertex>
+            float flow=.5+.5*sin(.91*position.y+position.x*.37-1.6*seconds);
+            strength=smoothstep(.15,.95,dusk)*(.32+.61*flow*flow);
+            gl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.);
+          }`,
+        fragmentShader:`
+          varying float strength;
+          void main() {
+            gl_FragColor=vec4(1.,.51,.09,strength);
+            #include <colorspace_fragment>
+          }`
+      });
+      if (time) {
+        bark.setAttribute('npWind',new T.Float32BufferAttribute(veins.wind,2));
+        sap.onBeforeCompile=windShader;
+      }
+      const lines=new T.LineSegments(bark,sap);
+      lines.name='Arbre géant · sève lumineuse';
+      group.add(lines);
+
+      const xyz=[], params=[];
+      function swarm(p,count,spread,tint) {
+        const beat=range(0,turn);
+        for(let i=0;i<count;i++) {
+          const spot=offset(p,range(0,turn),range(.4,spread),range(.1,2.4));
+          xyz.push(spot.x,spot.y,spot.z);
+          params.push(beat+range(-.55,.55),range(0,turn),range(.75,1.26),tint);
+        }
+      }
+      for (let i=0;i<8;i++) {
+        const p=offset(heart,i*turn/8,range(6.6,10.8),i%3===0?5.4:1.04);
+        swarm(p,5,2.8,range(.0,.32));
+      }
+      // Les sites sont déjà mélangés et exclus des chemins. Garder des espaces
+      // de silence entre les groupes, y compris au niveau de zoom le plus large.
+      const centers=[];
+      for (const {p,kind,u,v} of sites) {
+        if (centers.length===19) break;
+        if (kind!=='foret' || u<316 || u>809 || v<200 || v>664) continue;
+        if (centers.some(q=>q.distanceToSquared(p)<64)) continue;
+        centers.push(p);
+        swarm(offset(p,0,0,1.86),4,3.8,range(.32,1));
+      }
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+      geo.setAttribute('npSwarm',new T.Float32BufferAttribute(params,4));
+      const pixels={value:1};
+      const light=new T.ShaderMaterial({
+        ...glow, uniforms:{...glow.uniforms,pixels},
+        vertexShader:`
+          uniform float seconds,dusk,pixels;
+          attribute vec4 npSwarm;
+          varying vec2 glow;
+          void main() {
+            float t=seconds, id=npSwarm.y;
+            float phase=t*(.87+.17*npSwarm.z)+id;
+            vec3 p=position+vec3(.76*sin(phase),.38*cos(phase*1.63),.64*sin(.72*phase+id));
+            float sync=.5+.5*sin(1.84*t+npSwarm.x+.39*sin(phase));
+            glow=vec2((.12+.88*sync*sync)*smoothstep(.07,.88,dusk),npSwarm.w);
+            gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+            gl_PointSize=clamp(12.+pixels*.56,14.,34.)*npSwarm.z;
+            if (glow.x<.002) gl_Position=vec4(2.,2.,2.,1.);
+          }`,
+        fragmentShader:`
+          varying vec2 glow;
+          void main() {
+            float d=length(gl_PointCoord-.5)*2.;
+            float core=1.-smoothstep(.04,.18,d);
+            float edge=max(1.-d,0.);
+            vec3 tint=mix(vec3(1.,.66,.08),vec3(.54,1.,.12),glow.y);
+            vec3 color=mix(tint,vec3(1.,1.,.54),core*.83);
+            gl_FragColor=vec4(color,glow.x*(.97*core+.44*edge*edge*edge));
+            #include <colorspace_fragment>
+          }`
+      });
+      const motes=new T.Points(geo,light);
+      const size=new T.Vector2();
+      motes.name='Forêt calme · lucioles';
+      motes.onBeforeRender=(renderer,scene,camera)=>{
+        renderer.getDrawingBufferSize(size);
+        pixels.value=.5*size.x*camera.projectionMatrix.elements[0];
+      };
+      group.add(motes);
+    }
+
     elder();
     glade();
     const sites=[];
@@ -312,5 +443,6 @@
     }
     mount(forest,'Sous-bois, futaie et marais',0x000000);
     mount(gold,'Arbre géant · feuillage ambré',0x582500);
+    if (night) nightLights(sites);
   };
 })();

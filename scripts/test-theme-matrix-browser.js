@@ -168,20 +168,16 @@ function inspectFamily(selector) {
       const ids = await page.evaluate(() => NPThemeCatalog.list().map(theme => theme.id));
       assert.deepEqual(ids.slice().sort(), THEMES.slice().sort(), 'La matrice couvre tous les thèmes du catalogue.');
 
-      async function navigate(label, target) {
+      async function navigate(target) {
         // Account/reference pages use an overlay; close it through its own UI
         // before opening the global navigation, on both viewport sizes.
         const close = page.locator('.tab-content.active > .tab-popup-close');
         if (await close.isVisible()) await close.click();
-        if (size === 'mobile') {
-          await page.locator('#burger-btn').click();
-          await page.locator('#mobile-drawer').getByRole('button', { name: label }).click();
-        } else if (target === 'evenements') {
-          await page.locator('[data-app-tab="evenements"]').click();
+        if (['accueil','fiche','evenements'].includes(target)) {
+          await page.locator('#main-tabs [data-app-tab="' + target + '"]').click();
         } else {
-          const group = ['accueil', 'fiche'].includes(target) ? 'aventure' : 'joueurs';
-          await page.locator('#dd-' + group + '-btn').click();
-          await page.locator('#dd-' + group + '-menu').getByRole('button', { name: label }).click();
+          await page.locator('#burger-btn').click();
+          await page.locator('#mobile-drawer [data-drawer-page="' + target + '"]').click();
         }
         await page.locator('#' + target + '.active').waitFor({ state: 'visible' });
       }
@@ -212,7 +208,7 @@ function inspectFamily(selector) {
       }
       const resourceColors = {};
       for (const theme of THEMES) {
-        await navigate('Mon personnage', 'fiche');
+        await navigate('fiche');
         const reading = page.locator('#p-journal-fiche-content .np-journal-reading');
         assert.equal(await reading.textContent(), 'Journal alice');
         assert.equal(await page.locator('#p-cnote, #journal-fiche-text').count(), 0);
@@ -261,20 +257,18 @@ function inspectFamily(selector) {
         await page.locator('#np-sheet-resources-title').scrollIntoViewIfNeeded();
         await audit(theme, 'fiche', '#fiche');
 
-        await navigate('Tableau de bord', 'accueil');
+        await navigate('accueil');
         await audit(theme, 'home', '#accueil');
-        await navigate('Événements', 'evenements');
+        await navigate('evenements');
         await page.locator('.np-agenda-card').waitFor({ state: 'visible' });
         assert.match(await page.locator('.np-agenda-card').innerText(), /Expédition de la banquise/);
         await audit(theme, 'agenda', '#evenements');
 
-        await navigate('Serments', 'serments');
+        await navigate('serments');
         await audit(theme, 'reference', '#serments');
-        await navigate('Tableau de bord', 'accueil');
-        if (size === 'mobile') {
-          await page.locator('#burger-btn').click();
-          await page.locator('#mobile-drawer').getByRole('button', { name: 'Mon compte et ma collection' }).click();
-        } else await page.locator('#hdr-settings-btn').click();
+        await navigate('accueil');
+        if (size === 'mobile') await navigate('profil');
+        else await page.locator('#hdr-profile').click();
         await page.getByRole('button', { name: 'Mon compte', exact: true }).click();
         await page.locator('#mp-old').fill('brouillon-local');
         await audit(theme, 'compte', '#profil');
@@ -290,16 +284,11 @@ function inspectFamily(selector) {
         await staff.locator('#m-avatar-crop.open').waitFor({ state: 'visible' });
         await audit(theme, 'modale', '#m-avatar-crop .modal', staff);
         await staff.locator('#m-avatar-crop').getByRole('button', { name: 'Annuler', exact: true }).click();
-        await navigate('Tableau de bord', 'accueil');
-        if (size === 'mobile') {
-          await page.locator('#burger-btn').click();
-          await audit(theme, 'menu', '#mobile-drawer');
-          await page.locator('#mobile-drawer').getByRole('button', { name: 'Tableau de bord', exact: true }).click();
-        } else {
-          await page.locator('#dd-joueurs-btn').click();
-          await audit(theme, 'menu', '#dd-joueurs-menu');
-          await page.locator('#dd-joueurs-menu').getByRole('button', { name: 'Serments' }).click();
-        }
+        await navigate('accueil');
+        await page.locator('#burger-btn').click();
+        await audit(theme, 'menu', '#mobile-drawer:not([inert])');
+        await page.locator('#mobile-drawer [data-drawer-page=serments]').click();
+        await page.locator('#serments.active').waitFor();
         const motion = await page.evaluate(() => {
           const styles = [];
           for (const selector of ['html', 'body', '#s-app']) {

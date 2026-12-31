@@ -19,7 +19,8 @@ const {createLocalApp}=require('./helpers/local-app');
     await context.addCookies([{name:'np_session',value:(await app.cookie('alice')).slice('np_session='.length),url:app.origin,httpOnly:true}]);
     async function ready(){await page.waitForFunction(()=>window.CU&&CU.pseudo==='Alice');await page.waitForFunction(()=>!document.getElementById('login-transition-overlay').classList.contains('active')&&getComputedStyle(document.getElementById('lto-flash')).opacity==='0');}
     await page.goto(app.origin,{waitUntil:'networkidle'});await ready();
-    await page.locator('#dd-aventure-btn').click();await page.locator('#dd-aventure-menu').getByRole('button',{name:'Archives de combat'}).click();
+    await page.locator('#burger-btn').click();
+    await page.locator('#mobile-drawer [data-drawer-page=archives]').click();
     await page.locator('#p-archives-c h1').waitFor();
     await page.locator('#archives > .tab-popup-close').click();assert.equal(new URL(page.url()).hash,'#accueil');
     await page.evaluate(()=>switchTab('archives',null));

@@ -24,7 +24,7 @@ const { createLocalApp } = require('./helpers/local-app');
     const burger = find('#burger-btn');
     async function checkLayout() {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
-      assert.equal(await find('#dd-staff-btn:visible, #drawer-staff-section:visible, .staff-only:visible').count(), 0);
+      assert.equal(await find('#drawer-staff-section:visible, .staff-only:visible').count(), 0);
       const buttons = await find('#s-app button:visible, #cmdk-list button:visible').allInnerTexts();
       assert.doesNotMatch(buttons.join('\n'), /Panel MJ|Atelier bestiaire|Administration|Simulation/);
     }
@@ -56,16 +56,22 @@ const { createLocalApp } = require('./helpers/local-app');
     await find('.au-intro').filter({ hasText: 'Alice' }).waitFor();
     await find('.au-spot').filter({ hasText: 'Expédition polaire' }).waitFor();
     await checkLayout();
-    const identity = find('.au-tile[data-au-route="fiche"]');
+    const identity = find('.au-primary[data-au-route="fiche"]');
     assert.equal(await identity.locator('.au-monogram').innerText(), 'A');
     assert.equal(await identity.locator('img, .au-art').count(), 0);
-    assert.equal(await find('#p-accueil-c .au-tile .au-engraving').count(), 9);
-    for (const route of ['journal', 'inventory', 'serments']) {
+    const shortcuts = find('#p-accueil-c [data-au-route]');
+    const routes = await shortcuts.evaluateAll(nodes => nodes.map(node => node.dataset.auRoute));
+    assert.deepEqual(routes.sort(), ['archives', 'evenements', 'fiche', 'inventory', 'journal']);
+    assert.equal(await find('#p-accueil-c .au-row').count(), 1);
+    assert.equal(await find('#p-accueil-c .au-tile .au-engraving').count(), 3);
+    async function compareIcon(route) {
       const tile = find('.au-tile[data-au-route="' + route + '"] .au-engraving svg');
       const chapter = find('#fiche [data-emblem="' + route + '"] svg');
       assert.equal(await chapter.innerHTML(), await tile.innerHTML(), 'Même dessin pour ' + route);
     }
-    for (const [width, height] of [[320,640], [568,320], [667,320], [844,390], [1440,1000]]) {
+    await compareIcon('journal');
+    await compareIcon('inventory');
+    for (const [width, height] of [[320,640], [390,844], [568,320], [667,320], [844,390], [1440,1000]]) {
       await page.setViewportSize({width,height});
       const bounds = await page.evaluate(async () => {
         await document.fonts.ready;
@@ -74,15 +80,26 @@ const { createLocalApp } = require('./helpers/local-app');
         const cta = document.querySelector('.au-primary');
         const r = cta.getBoundingClientRect();
         const nav = document.querySelector('#main-tabs').getBoundingClientRect();
-        const caption = document.querySelector('.au-tile[data-au-route="fiche"] .au-meta');
+        const caption = document.querySelector('.au-overview span');
+        const overlaps = [];
+        for (const tile of document.querySelectorAll('#p-accueil-c .au-tile')) {
+          const icon = tile.querySelector('.au-engraving svg').getBoundingClientRect();
+          for (const label of tile.querySelectorAll('strong, .au-meta')) {
+            const text = document.createRange();
+            text.selectNodeContents(label);
+            if ([...text.getClientRects()].some(box => box.right > icon.left && box.left < icon.right &&
+                box.bottom > icon.top && box.top < icon.bottom)) overlaps.push(label.textContent);
+          }
+        }
         return {
+          overlaps,
           visible: r.top >= 0 && r.bottom <= (nav.width > nav.height ? nav.top : innerHeight),
           clickable: cta.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2)),
           legible: parseFloat(getComputedStyle(caption).fontSize) >= 12,
           fits: document.documentElement.scrollWidth <= innerWidth
         };
       });
-      assert.deepEqual(bounds, {visible:true, clickable:true, legible:true, fits:true}, width + ' × ' + height);
+      assert.deepEqual(bounds, {overlaps:[], visible:true, clickable:true, legible:true, fits:true}, width + ' × ' + height);
     }
 
     await find('.au-tile[data-au-route="journal"]').click();
@@ -111,10 +128,10 @@ const { createLocalApp } = require('./helpers/local-app');
     await find('#cmdk-input').press('Enter');
     await find('#bestiaire.active .bnm').filter({ hasText: 'Loup' }).waitFor();
     await home();
-    await find('#dd-aventure-btn').press('Enter');
-    await find('#dd-aventure-menu button:focus').waitFor();
+    await burger.press('Enter');
+    await find('#mobile-drawer:not([inert]) button:focus').waitFor();
     await page.keyboard.press('Escape');
-    await find('#dd-aventure-btn:focus').waitFor();
+    await find('#burger-btn:focus').waitFor();
     await find('.au-search').click();
     await find('#cmdk-input').fill('inventaire');
     await find('.cmdk-item.active').filter({ hasText: 'Mon inventaire' }).waitFor();
@@ -124,8 +141,10 @@ const { createLocalApp } = require('./helpers/local-app');
 
     await page.setViewportSize({ width: 390, height: 844 });
     await openDrawer();
-    assert.equal(await find('#mobile-drawer [aria-current="page"] .au-icon:visible').count(), 1);
-    await find('#mobile-drawer').getByRole('button', { name: 'Événements', exact: true }).click();
+    assert.equal(await find('#main-tabs [aria-current="page"] .au-icon:visible').count(), 1);
+    assert.equal(await find('#mobile-drawer [data-drawer-page="evenements"]').count(), 0);
+    await find('#mobile-drawer').getByRole('button',{name:'Fermer le menu'}).click();
+    await find('#main-tabs [data-app-tab="evenements"]').click();
     await find('.np-agenda-card').filter({ hasText: 'Expédition polaire' }).waitFor();
     assert.equal(await burger.getAttribute('aria-expanded'), 'false');
     await home();
@@ -137,6 +156,7 @@ const { createLocalApp } = require('./helpers/local-app');
     assert.equal(await find('#p-accueil-c [data-au-route="premiers-pas"]').count(), 1);
     assert.equal(await find('#pending-banner button:visible').count(), 0);
     assert.equal(await find('.au-tile[data-au-route="profil"] .au-monogram').innerText(), 'B');
+    await compareIcon('serments');
     assert.equal(await find('.au-has-sheet:visible, [data-au-route="journal"]:visible, [data-au-route="inventory"]:visible').count(), 0);
     await openDrawer();
     await find('#mobile-drawer').getByRole('button', { name: 'Premiers pas', exact: true }).click();

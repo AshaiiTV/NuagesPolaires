@@ -107,8 +107,19 @@
 #p-mj-panel .mj-dossier-controls select { text-overflow:ellipsis; }
 #p-mj-panel .mj-dossier-main section { border-top:1px solid var(--mj-rule); margin-top:20px; padding-top:16px; }
 #p-mj-panel .mj-dossier-main > h3 { margin-bottom:12px; }
-#p-mj-panel .mj-dossier-channel { align-items:center; justify-content:space-between; }
+#p-mj-panel .mj-dossier-channel {
+  align-items:center;
+  justify-content:space-between;
+  gap:4px 12px;
+  border-top:1px solid var(--mj-rule);
+  padding-top:14px;
+  overflow-wrap:anywhere;
+}
+#p-mj-panel .mj-dossier-channel > div { min-width:0; flex:1 1 200px; }
 #p-mj-panel .mj-dossier-channel .mj-note { margin:4px 0; }
+#p-mj-panel .mj-dossier-location { min-width:0; flex:1 0 100%; }
+#p-mj-panel .mj-dossier-location summary { color:var(--mj-accent); min-height:44px; }
+#p-mj-panel .mj-dossier-location .mj-dossier-controls { margin:0 0 4px; }
 #p-mj-panel .mj-dossier-main article { padding:18px 0 6px; border-top:1px solid var(--mj-rule); outline-color:var(--mj-accent); }
 #p-mj-panel .mj-dossier-main .mj-meta { margin:0 0 10px; gap:4px 10px; }
 #p-mj-panel .mj-dossier-main time { margin-left:auto; }
