@@ -121,9 +121,11 @@ async function inspect(app, browser, width, height, user = 'alice') {
     await activate(find('.np-sheet-nav [aria-controls=np-sheet-inventory]'));
     await find('#np-sheet-inventory:focus').waitFor();
     await find('#np-sheet-equipment .np-inv-figure').waitFor();
+    // Firefox peut différer le début du chargement jusqu'à la frame suivante.
+    await page.waitForFunction(()=>document.querySelector('#np-sheet-equipment .np-inv-figure')?.naturalWidth>0);
     await page.evaluate(async () => {
       await document.fonts.ready;
-      for (const img of document.querySelectorAll('#np-sheet-equipment img')) await img.decode();
+      await document.querySelector('#np-sheet-equipment .np-inv-figure').decode();
     });
     await checkLayout(page);
     const rows = find('#p-inv-c .iitm[data-inv-item]');
