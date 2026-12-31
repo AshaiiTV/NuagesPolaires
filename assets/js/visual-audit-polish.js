@@ -148,8 +148,6 @@
 #fiche .dv{margin:22px 0!important;height:1px;background:linear-gradient(90deg,transparent,rgba(var(--tm-accent-rgb,155,216,244),.18),transparent)!important;border:0!important;}
 #fiche .np-fiche-section{position:relative;}
 #fiche .np-fiche-section::after{content:attr(data-visual-section);position:absolute;top:10px;right:12px;max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--fd);font-size:7px;letter-spacing:2px;text-transform:uppercase;color:rgba(var(--tm-accent-rgb,155,216,244),.34);pointer-events:none;}
-#fiche .np-fiche-section[data-visual-section="Action"]{border-color:rgba(var(--tm-accent-2-rgb,228,191,102),.26)!important;}
-#fiche .np-fiche-section[data-visual-section="Action"]::after{color:rgba(var(--tm-accent-2-rgb,228,191,102),.44);}
 #fiche :where(#p-gems,#p-statuts-content,#p-equip,#p-inv-c,#p-hist,#p-journal-fiche-content,#p-combat-hist-content){min-width:0;}
 #fiche :where(#p-inv-c,#p-hist,#p-journal-fiche-content,#p-combat-hist-content):empty::before,#fiche :where(#p-gems,#p-statuts-content,#p-equip):empty::before{content:"Chargement...";display:block;padding:14px;border:1px dashed rgba(var(--tm-accent-rgb,155,216,244),.16);border-radius:14px;color:var(--tm-text-muted,var(--faint));font-style:italic;background:rgba(255,255,255,.025);}
 
@@ -281,7 +279,7 @@
   function markFicheSections(){
     [
       ['p-gems','Ressources'],['p-statuts-content','Etat IRP'],['p-equip','Equipement'],
-      ['p-inv-c','Inventaire'],['p-csel','Action'],['p-hist','Historique'],
+      ['p-inv-c','Inventaire'],['p-hist','Historique'],
       ['p-journal-fiche-content','Journal'],['p-combat-hist-content','Combat']
     ].forEach(function(pair){
       var node=document.getElementById(pair[0]);

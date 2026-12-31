@@ -14,6 +14,8 @@ async function main(){
   try {
     const admin = app.players.find(p => p.id === 'p_admin');
     admin.inventory = [{id:'potion', name:'Potion boréale', category:'Consommable', qty:5}];
+    const ts = Date.now() - 3000;
+    admin.history = [0,1,2].map(n => ({ts:ts+n,type:'item',text:'Objet reçu '+n,by:'Maitre'}));
     await app.seed('players', app.players);
     await app.seed('events', [{
       id:'camp', nom:'Retour au camp', date:Date.now()+86400000, type:'exploration',
@@ -33,20 +35,18 @@ async function main(){
         path:path.join(process.env.NP_TEST_OUTPUT,'reprise-'+name+'.png'),animations:'disabled'
       });
     };
-    const stock = p.locator('#p-csel');
-    const note = p.locator('#p-cnote');
-    const use = p.locator('button[onclick="playerConsume()"]');
+    const dismiss = n => () => p.evaluate(stamp => deleteNotif(CU.pid, stamp), ts+n);
+    const clear = () => p.evaluate(() => clearAllNotifs(CU.pid));
     // No attendance controls in the public agenda. Exercise the retained
     // staff helpers with the linked administrator and the actual local API.
     const join = () => p.evaluate(() => eventInscrit('camp'));
     const leave = () => p.evaluate(() => eventDesinscrit('camp'));
     const participant = p.locator('.np-agenda-card .np-agenda-participant-own');
     const actions = (start,key) => app.requests.slice(start).filter(r => r.key===key ||
-      r.action===(key==='players' ? 'consume_own_item':'set_event_participation')).map(r => r.action);
+      r.action===(key==='players' ? 'dismiss_notifications':'set_event_participation')).map(r => r.action);
     async function settle(button){
-      if (typeof button === 'function') await button();
-      else await button.tap();
-      await p.waitForFunction(() => !document.querySelector('[aria-busy=true][data-own-player-action], [onclick="playerConsume()"][aria-busy=true]'));
+      await button();
+      await p.waitForFunction(() => !document.querySelector('[aria-busy=true][data-own-player-action]'));
     }
     async function disconnect(button){
       await p.context().setOffline(true);
@@ -77,48 +77,47 @@ async function main(){
     await p.locator('#main-tabs [data-app-tab=fiche]').tap();
     await p.locator('.np-sheet-nav [aria-controls=np-sheet-inventory]').tap();
     await p.locator('#np-sheet-inventory:focus').waitFor();
-    await stock.selectOption('potion');
-    await note.fill('Première étape');
-    await disconnect(use);
-    assert.equal((await readAdmin()).inventory[0].qty,5);
-    assert.equal(await note.inputValue(),'Première étape');
+    const assertReadOnly = async () => {
+      assert.equal(await p.locator('#fiche :is(input,textarea,select,form,[contenteditable]), #p-inv-staff, #p-consume-card').count(),0);
+      assert.equal(await p.evaluate(() => typeof window.playerConsume), 'undefined');
+      assert.equal(app.requests.filter(r => r.action === 'consume_own_item').length,0);
+    };
+    await assertReadOnly();
+    assert.match(await p.innerText('#p-inv-c'),/×5/);
+    await disconnect(dismiss(0));
+    assert.deepEqual((await readAdmin()).notifDeleted || [],[]);
     let start = app.requests.length;
-    await settle(use);
-    assert.deepEqual(actions(start,'players'),['get','consume_own_item']);
-    assert.equal((await readAdmin()).inventory[0].qty,4);
-    assert.equal((await readAdmin()).history.length,1);
-    assert.equal(await note.inputValue(),'');
-    console.log('Inventaire hors ligne puis nouvel essai. Une seule consommation après relecture.');
+    await settle(dismiss(0));
+    assert.deepEqual(actions(start,'players'),['get','dismiss_notifications']);
+    assert.deepEqual((await readAdmin()).notifDeleted,[ts]);
+    await assertReadOnly();
+    console.log('Alerte hors ligne puis nouvel essai. Un seul effacement après relecture.');
 
-    await stock.selectOption('potion');
-    await note.fill('Deuxième étape');
-    await loseResponse(use,'consume_own_item');
+    await loseResponse(dismiss(1),'dismiss_notifications');
     start = app.requests.length;
-    await settle(use);
+    await settle(dismiss(1));
     assert.deepEqual(actions(start,'players'),['get']);
-    assert.equal(await stock.inputValue(),'');
-    assert.equal(await note.inputValue(),'Deuxième étape');
-    assert.match(await p.innerText('#p-cerr'),/historique/);
-    assert.match(await p.innerText('#p-inv-c'),/×3/);
-    assert.equal((await readAdmin()).history.length,2);
+    assert.deepEqual((await readAdmin()).notifDeleted,[ts,ts+1]);
+    assert.deepEqual((await readAdmin()).history,admin.history);
+    await assertReadOnly();
     await shot('stock');
-    console.log('Réponse perdue après débit. Aucun second débit, stock actualisé et note conservée.');
+    console.log('Réponse perdue après effacement. Aucun doublon, historique et fiche préservés.');
 
-    await stock.selectOption('potion');
-    await note.fill('Troisième étape');
     const changed = (await app.read('players')).value;
-    changed.find(v => v.id === admin.id).inventory[0].qty = 2;
+    const updated = changed.find(v => v.id === admin.id);
+    updated.inventory[0].qty = 2;
+    updated.history.push({ts:ts+3,type:'item',text:'Stock modifié par le MJ',by:'Maitre'});
     await app.seed('players',changed);
-    await settle(use);
-    assert.equal(app.requests.filter(r => r.action==='consume_own_item').at(-1).status,409);
+    await settle(clear);
+    assert.equal(app.requests.filter(r => r.action==='dismiss_notifications').at(-1).status,409);
     start = app.requests.length;
-    await settle(use);
+    await settle(clear);
     assert.deepEqual(actions(start,'players'),['get']);
-    assert.equal(await stock.inputValue(),'');
-    assert.equal(await note.inputValue(),'Troisième étape');
-    assert.equal((await readAdmin()).inventory[0].qty,2);
-    assert.equal((await readAdmin()).history.length,2);
-    console.log('Stock modifié dans une autre session. Une nouvelle sélection est nécessaire.');
+    assert.deepEqual(await readAdmin(), updated);
+    assert.equal(await p.evaluate(() => gpid(CU.pid).inventory[0].qty),2);
+    assert.equal(await p.evaluate(() => getPlayerNotifs(CU.pid).length),2);
+    await assertReadOnly();
+    console.log('Inventaire modifié en parallèle. La nouvelle alerte reste visible et la fiche en lecture seule.');
 
     await p.locator('#main-tabs [data-app-tab=evenements]').tap();
     await p.locator('.np-agenda-card').waitFor();
@@ -155,7 +154,8 @@ async function main(){
     await p.reload();
     await participant.filter({hasText:'Admin'}).waitFor();
     assert.deepEqual(await attendees(),['Bob','Admin']);
-    assert.equal((await readAdmin()).inventory[0].qty,2);
+    assert.deepEqual(await readAdmin(),updated);
+    await assertReadOnly();
     assert.deepEqual(errors,[]);
     assert.deepEqual(app.errors,[]);
     console.log('Date déplacée avant reprise. Aucune action automatique sur le rendez-vous modifié.');

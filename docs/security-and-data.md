@@ -16,19 +16,21 @@ Les clés publiques sont explicites. Les créatures masquées/archivées, les é
 
 Les opérations génériques `set`/`delete` ne modifient plus les comptes ; les suppressions des collections critiques sont refusées. Un MJ ne peut supprimer des personnages existants ni changer leur identité, serment ou journal. La progression et les statistiques de combat restent permises pour préserver les mécaniques historiques : elles devront être remplacées par des opérations métier calculées au serveur dans une prochaine étape.
 
-`patch_own_player` accepte uniquement `journal` et `avatar` pour le personnage associé au demandeur, sans altérer les autres fiches. Il n'ouvre pas l'écriture générique de toute la collection aux joueurs.
+### Consultation des personnages
+
+« Ma fiche » reste en lecture seule pour tout compte lié, même si ce compte dispose aussi de droits d’équipe. Les quatre chapitres permettent de consulter le personnage, de lire les notes et de filtrer l’historique. Une adresse directe, un rechargement et un retour à « Ma fiche » ouvrent la vue personnelle. La gestion se fait dans Équipe → Personnages, avec les permissions du MJ ou de l’administrateur. Un designer lié reçoit uniquement sa propre fiche, sans le profil privé du MJ.
+
+Le serveur refuse les modifications de jeu du rôle joueur avec `403 PLAYER_READ_ONLY`. L’ancienne déclaration `consume_own_item` est refusée pour tous les rôles, y compris depuis un onglet non rechargé. Les outils de gestion d’inventaire du MJ restent disponibles.
 
 ## Écritures et conflits
 
-### Actions du joueur — reprise du 23 septembre 2026
+### Actions de l’équipe
 
-Trois commandes dédiées complètent les modifications du journal et de l'avatar :
+- `patch_own_player` limite les modifications au journal et au portrait pour les MJ et administrateurs. Pour le journal d’un autre personnage, l’administrateur doit préciser le compte d’édition et la fiche visée.
+- `dismiss_notifications` masque une ou plusieurs notifications du personnage lié et conserve l’historique.
+- `set_event_participation` vérifie la visibilité, la date, la capacité et la révision de l’événement avant de modifier la participation du personnage lié.
 
-- `consume_own_item` : retire une unité d'un objet existant du personnage lié et ajoute une entrée d'historique échappée côté serveur, sans changer ses statistiques.
-- `dismiss_notifications` : masque une notification existante ou toutes les notifications du personnage, sans supprimer l'historique.
-- `set_event_participation` : inscrit/désinscrit le personnage lié, en vérifiant visibilité, date, capacité et révision des événements.
-
-Le serveur dérive le personnage et son nom depuis la session ; un identifiant de personnage, une quantité ou un nom supplémentaire fourni dans ces commandes est refusé. Elles nécessitent `expectedVersion` et ne donnent aucun droit d'écriture générique aux joueurs. Les réponses sont filtrées selon le rôle. Les inscriptions historiques restent identifiées par nom : les homonymes sont refusés avec une explication ; renommer un personnage ne migre pas ses inscriptions anciennes.
+Chaque commande utilise la session et la révision attendue (`expectedVersion`). Les réponses sont filtrées selon le rôle. Les anciennes inscriptions reposent sur le nom du personnage. Les homonymes sont refusés et le changement de nom ne migre pas les anciennes inscriptions.
 
 L'interface applique ces changements uniquement après confirmation, bloque les doubles clics et ignore les réponses d'une session terminée. Les refus métier sans écriture permettent une nouvelle tentative ; un conflit de révision ou une réponse incertaine impose de recharger les données. Une sauvegarde complète préparée avant une action dédiée ne peut pas réutiliser la révision de celle-ci pour effacer ses effets.
 

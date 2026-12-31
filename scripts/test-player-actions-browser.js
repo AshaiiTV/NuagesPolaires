@@ -39,6 +39,15 @@ function bounded(promise, label) {
     const admin=players.find(player=>player.id==='p_admin');
     admin.inventory=structuredClone(alice.inventory);
     admin.history=structuredClone(alice.history);
+    admin.history.push({ ts:now-600, type:'xp', text:'Expédition terminée', by:'Maitre' });
+    admin.statuts=[{id:'blesse',desc:'Contrôle de la fiche',source:'mj',posedBy:'MJ Discord',posedAt:now}];
+    const linkedStaff = ['Maitre', 'Designer'];
+    for (const pseudo of linkedStaff) {
+      const account = app.accounts.find(entry => entry.pseudo === pseudo);
+      account.pid = 'p_' + account.id;
+      players.push({...structuredClone(admin), id:account.pid, name:pseudo, journal:'Journal '+pseudo});
+    }
+    await app.seed('accounts',app.accounts);
     alice.history.push({ts:now-500,type:'combat',text:'Combat sur la glace',by:'Maitre'});
     alice.equipment.helmet='Casque de voyage';
     alice.statuts=[{id:'blesse',desc:'Blessure légère',source:'mj',posedBy:'MJ Discord',posedAt:now}];
@@ -97,11 +106,33 @@ function bounded(promise, label) {
       await page.locator('.np-sheet-nav [aria-controls=np-sheet-' + name + ']').click();
       await page.locator('#np-sheet-' + name + ':focus').waitFor();
     }
-    async function profile() {
-      await page.evaluate(() => forceOpenOwnProfile());
-      await chapter('inventory');
-      await page.locator('#p-csel').waitFor({ state: 'visible' });
-      await page.locator('button[onclick="playerConsume()"]').scrollIntoViewIfNeeded();
+    async function personalSheet(pseudo) {
+      const start = app.requests.length;
+      await page.locator('#main-tabs [data-app-tab=fiche]').click();
+      await page.locator('#fiche.active').waitFor();
+      const sheet = page.locator('#fiche');
+      assert.equal(await sheet.locator('#p-nom').innerText(), pseudo);
+      assert.equal(await sheet.locator('#np-sheet-management').isVisible(), false);
+      for (const name of ['resources','inventory','stories','oath']) {
+        await chapter(name);
+        assert.equal(await sheet.locator('input, textarea, select, form, [contenteditable], #p-inv-staff, #p-consume-card').count(),0);
+        const unexpected = await sheet.locator('button').evaluateAll(nodes => nodes
+          .filter(b => !b.closest('.np-sheet-nav, #p-hist-filters') && b.id !== 'np-sheet-archives')
+          .map(b => b.outerHTML.slice(0,100)));
+        assert.deepEqual(unexpected, [], pseudo + ' · ' + name);
+        assert.doesNotMatch(await sheet.textContent(), /déclarer une consommation|enregistrer le journal|modifier le portrait/i);
+      }
+      assert.match(await sheet.locator('#p-journal-fiche-content .np-journal-reading').textContent(), /Journal/);
+      assert.match(await sheet.locator('#p-inv-c').textContent(),/Potion boréale/);
+      assert.match(await sheet.locator('#p-statuts-content').textContent(), /Blessé/);
+      assert.equal(await page.evaluate(async () => {
+        const pid = CU.pid;
+        return typeof window.playerConsume === 'undefined' && !canManageSheet(pid)
+          && !await addStatutFiche(pid) && !await removeStatutFiche(pid,0)
+          && !await saveJournalFiche(pid) && !await saveJournal();
+      }), true);
+      assert.deepEqual(app.requests.slice(start).filter(r => r.name === 'db' &&
+        (['patch_own_player','consume_own_item'].includes(r.action) || (r.key==='players' && r.action==='set'))), []);
     }
     async function adminState() {
       return (await app.read('players')).value.find(player => player.id === 'p_admin');
@@ -257,7 +288,8 @@ function bounded(promise, label) {
         if(detached.querySelector('em') || !detached.textContent.includes('<em>Note</em>')) return false;
         const snapshot=()=>JSON.stringify([CU.pid,gpid(pid),getEvents(),getLieux(),_cs,_csHist]);
         const before=snapshot();
-        await playerConsume(); await clearAllNotifs(pid); await deleteNotif(pid,gpid(pid).history[0].ts);
+        if(typeof window.playerConsume !== 'undefined') return false;
+        await clearAllNotifs(pid); await deleteNotif(pid,gpid(pid).history[0].ts);
         await eventInscrit('expedition'); await eventDesinscrit('already');
         await saveJournalFiche(pid); await saveJournal(); await npJournal.save(pid);
         openAvatarCropFor(pid); openModal('m-drop'); openModal('m-event'); openModal('m-avatar-crop');
@@ -281,7 +313,13 @@ function bounded(promise, label) {
     observations.push('Joueur sur PC et mobile, fiche, journal, historique, agenda, notifications, archives, guide, compte et raccourcis en consultation. Aucune écriture de jeu.');
 
     await page.setViewportSize({width:1440,height:1000});
+    await login('Designer');
+    await personalSheet('Designer');
+    await page.evaluate(() => loadPlayer('p_alice'));
+    assert.equal(await page.locator('#p-nom').innerText(), 'Designer');
+    assert.equal(await page.locator('#p-inv-staff').count(), 0);
     await login('Maitre');
+    await personalSheet('Maitre');
     await page.evaluate(() => switchTab('evenements'));
     await page.locator('#p-events-c [onclick^="openEventModal"]').first().waitFor({state:'visible'});
     await page.evaluate(() => switchTab('combat-mj'));
@@ -290,53 +328,58 @@ function bounded(promise, label) {
     await chapter('inventory');
     await page.locator('#p-inv-staff button').first().waitFor({state:'visible'});
     assert.equal(await page.locator('#journal-fiche-text').count(),0);
-    observations.push('Outils MJ disponibles pour la gestion de l’agenda, la simulation et les objets.');
+    await personalSheet('Maitre');
+    observations.push('Outils MJ disponibles uniquement en gestion. Fiches personnelles du MJ et du designer en consultation.');
     await login('Admin');
-    await page.locator('#main-tabs [data-app-tab=fiche]').click();
+    await personalSheet('Admin');
+    await page.evaluate(() => switchTab('joueurs'));
+    await page.locator('#pr-p_admin .player-view').click();
+    await page.locator('#np-sheet-management').waitFor({state:'visible'});
     await chapter('stories');
     await page.locator('#journal-fiche-text').waitFor({state:'visible'});
     assert.equal(await page.locator('#p-av button.np-sheet-avatar-edit').count(),1);
     await chapter('inventory');
-    await page.locator('#p-cnote').fill('Après la chasse');
-    await page.locator('#p-csel').selectOption('potion');
+    await page.locator('#p-inv-staff button').first().waitFor({state:'visible'});
+    assert.equal(await page.locator('#p-consume-card, #p-cnote, #p-csel').count(), 0);
+    await personalSheet('Admin');
+    await page.setViewportSize({width:390,height:844});
+    await page.evaluate(() => loadPlayer('p_alice'));
+    await page.locator('#np-sheet-management').waitFor({state:'visible'});
+    await personalSheet('Admin');
+    await reload();
+    await personalSheet('Admin');
+    await page.setViewportSize({width:1440,height:1000});
+    assert.deepEqual(await app.read('players'), initialPlayers);
+    assert.deepEqual(await app.read('events'), initialEvents);
+    observations.push('Ma fiche en lecture seule après gestion de son propre personnage et de celui d’un joueur, sur PC et mobile.');
+
+    await page.locator('#notif-bell').click();
+    const knownSelector = `#notif-panel button[onclick="deleteNotif('p_admin',${now - 2000})"]`;
     let captured;
     const capture = new Promise(resolve => { captured = resolve; });
     const gate = new Promise(resolve => { releasePending = resolve; });
-    let consumeRequests = 0;
-    const holdConsume = async route => {
-      if (route.request().postDataJSON()?.action === 'consume_own_item') {
-        consumeRequests++;
+    let count = 0;
+    const holdDismiss = async route => {
+      if (route.request().postDataJSON()?.action === 'dismiss_notifications') {
+        count++;
         captured();
         await gate;
       }
       await route.continue();
     };
-    await page.route(dbUrl, holdConsume);
-    const firstResponse = responseFor('consume_own_item');
-    await page.locator('button[onclick="playerConsume()"]').dblclick();
-    await bounded(capture, 'consumption request intercepted');
-    assert.equal(consumeRequests, 1, 'Un double clic doit déclencher une seule consommation.');
+    await page.route(dbUrl, holdDismiss);
+    const firstResponse = responseFor('dismiss_notifications');
+    await page.locator(knownSelector).dblclick();
+    await bounded(capture, 'notification request intercepted');
+    assert.equal(count, 1, 'Une seule requête lors du double clic.');
+    assert.equal(await page.locator(knownSelector).isDisabled(), true);
     releasePending();
     releasePending = null;
     assert.equal((await firstResponse).status(), 200);
-    await page.waitForFunction(() => gpid('p_admin').inventory.find(item => item.id === 'potion').qty === 3);
-    await page.unroute(dbUrl, holdConsume);
-    assert.equal((await adminState()).inventory[0].qty, 3);
-    assert.equal((await adminState()).history.length, 3);
-    assert.match((await adminState()).history[2].text, /Après la chasse/);
-    assert.deepEqual((await app.read('players')).value.find(player => player.id === 'p_bob'), originalBob);
-    await reload();
-    await profile();
-    assert.equal((await cachedAdmin()).inventory[0].qty, 3);
-    assert.match(await page.locator('#p-hist').textContent(), /Après la chasse/);
-    observations.push('Consommation persistée une seule fois malgré un double clic ; inventaire et historique relus, Bob inchangé.');
-
-    await page.locator('#notif-bell').click();
-    // Select a known original notification, independently of history sort order.
-    const knownSelector = '#notif-panel button[onclick="deleteNotif(\'p_admin\',' + (now - 2000) + ')"]';
-    assert.equal((await clickAction(page.locator(knownSelector), 'dismiss_notifications')).status(), 200);
     await page.waitForFunction(ts => (gpid('p_admin').notifDeleted || []).includes(ts), now - 2000);
+    await page.unroute(dbUrl, holdDismiss);
     assert.equal((await adminState()).history.length, 3, 'Masquer une notification conserve l’historique.');
+    assert.deepEqual((await app.read('players')).value.find(player => player.id === 'p_bob'), originalBob);
     await reload();
     await page.locator('#notif-bell').click();
     assert.equal(await page.locator(knownSelector).count(), 0);
@@ -362,42 +405,31 @@ function bounded(promise, label) {
     observations.push('Administration des événements accessible au staff.');
 
     await reload();
-    await profile();
-    await page.locator('#p-csel').selectOption('potion');
-    await page.locator('#p-cnote').fill('Brouillon conservé si erreur');
-    const beforeConsumeFailure = await app.read('players');
-    const beforeConsumeCache = await cachedAdmin();
-    await simulateFailure('consume_own_item', () => clickAction(page.locator('button[onclick="playerConsume()"]'), 'consume_own_item'));
-    assert.deepEqual(await cachedAdmin(), beforeConsumeCache);
-    assert.equal((await app.read('players')).version, beforeConsumeFailure.version);
-    assert.equal(await page.locator('#p-cnote').inputValue(), 'Brouillon conservé si erreur');
-
-    await reload();
-    await profile();
-    await page.locator('#p-cnote').fill('Brouillon en conflit');
-    await page.locator('#p-csel').selectOption('potion');
-
     const concurrentPlayers = (await app.read('players')).value;
     concurrentPlayers.find(player => player.id === 'p_bob').journal = 'Modification concurrente conservée';
+    const newNotice = {ts:now, type:'item', text:'Arrivée au camp', by:'Maitre'};
+    concurrentPlayers.find(player => player.id === admin.id).history.push(newNotice);
     await app.seed('players', concurrentPlayers);
     await spyNotices();
-    assert.equal((await clickAction(page.locator('button[onclick="playerConsume()"]'), 'consume_own_item')).status(), 409);
+    const beforeConflict = await cachedAdmin();
+    const stale = responseFor('dismiss_notifications');
+    assert.equal(await page.evaluate(() => clearAllNotifs(CU.pid)),false);
+    assert.equal((await stale).status(), 409);
     await page.waitForFunction(() => __playerActionNotices.some(notice => notice.type === 'err'));
     assert.equal(await page.evaluate(() => __playerActionNotices.some(notice => notice.type === 'ok')), false);
-    assert.equal((await adminState()).inventory[0].qty, 3);
-    assert.equal((await cachedAdmin()).inventory[0].qty, 3);
-    assert.equal((await app.read('players')).value.find(player => player.id === 'p_bob').journal, 'Modification concurrente conservée');
-    observations.push('Consommation refusée sur erreur réseau ou révision périmée : aucune quantité perdue, brouillon conservé, modification concurrente intacte.');
+    assert.deepEqual(await cachedAdmin(), beforeConflict);
+    assert.deepEqual((await app.read('players')).value, concurrentPlayers);
+    observations.push('Révision périmée. Aucun effacement local et modification concurrente intacte.');
 
     await reload();
-    await profile();
-    await page.locator('#p-csel').selectOption('potion');
-    await page.locator('#p-cnote').fill('Consommation Admin avant changement de session');
+    await page.evaluate(() => loadPlayer('p_admin'));
+    await chapter('inventory');
+    await page.locator('#p-inv-staff button').first().waitFor({state:'visible'});
     let saved;
     const savedOnServer = new Promise(resolve => { saved = resolve; });
     const lateGate = new Promise(resolve => { releasePending = resolve; });
     const lateReply = async route => {
-      if (route.request().postDataJSON()?.action !== 'consume_own_item') return route.continue();
+      if (route.request().postDataJSON()?.action !== 'dismiss_notifications') return route.continue();
       const response = await route.fetch();
       saved(response.status());
       await lateGate;
@@ -405,21 +437,23 @@ function bounded(promise, label) {
     };
     await page.route(dbUrl, lateReply);
     await page.evaluate(() => {
-      window.__lateConsumeSettled = false;
-      playerConsume().finally(() => { window.__lateConsumeSettled = true; });
+      window.__lateDismissSettled = false;
+      clearAllNotifs(CU.pid).finally(() => { window.__lateDismissSettled = true; });
     });
-    assert.equal(await bounded(savedOnServer, 'delayed consumption saved on server'), 200);
+    assert.equal(await bounded(savedOnServer, 'delayed notification saved on server'), 200);
     await login('Bob');
     const bobBeforeLateReply = await page.evaluate(() => gpid('p_bob'));
     releasePending();
     releasePending = null;
-    await page.waitForFunction(() => window.__lateConsumeSettled);
+    await page.waitForFunction(() => window.__lateDismissSettled);
     assert.equal(await page.evaluate(() => CU.pseudo), 'Bob');
     assert.deepEqual(await page.evaluate(() => gpid('p_bob')), bobBeforeLateReply);
     assert.equal(await page.evaluate(() => !!gpid('p_admin')), false);
     assert.deepEqual(await page.evaluate(() => __playerActionNotices), []);
     assert.doesNotMatch(await page.locator('body').innerText(), /La session a changé pendant le chargement/);
-    assert.equal((await adminState()).inventory[0].qty, 2);
+    assert.deepEqual((await adminState()).inventory, admin.inventory);
+    assert.ok((await adminState()).notifDeleted.includes(now));
+    assert.equal(app.requests.filter(r => r.action === 'consume_own_item').length,0);
     await page.unroute(dbUrl, lateReply);
     await page.evaluate(() => forceOpenOwnProfile());
     await chapter('stories');
@@ -436,7 +470,7 @@ function bounded(promise, label) {
   } catch (error) {
     if (page) {
       await page.screenshot({ path: path.join(output, 'failure.png'), fullPage: true }).catch(() => {});
-      console.error('Browser state:', await page.evaluate(() => ({ user: window.CU?.pseudo, selected: document.getElementById('p-csel')?.value, error: document.getElementById('p-cerr')?.textContent, notices: window.__playerActionNotices, activeTab: document.querySelector('.tab-content.active')?.id })).catch(() => ({})));
+      console.error('Browser state:', await page.evaluate(() => ({ user: window.CU?.pseudo, record: document.getElementById('p-nom')?.textContent, managing: !!document.querySelector('#np-sheet-management:not([hidden])'), notices: window.__playerActionNotices, activeTab: document.querySelector('.tab-content.active')?.id })).catch(() => ({})));
     }
     throw error;
   } finally {

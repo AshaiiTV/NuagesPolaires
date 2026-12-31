@@ -23,9 +23,11 @@ const code = [
 ].join('\n');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function fixture(role = 'mj') {
-  const requests = [], notices = [], renders = [], reports = [], fields = new Map();
-  function element() { return { value: '', textContent: '', disabled: false, setAttribute() {}, getClientRects() { return []; } }; }
-  const consumeButton = element();
+  const requests = [], notices = [], renders = [], reports = [];
+  const clearButton = {
+    getAttribute: () => 'notifications',
+    setAttribute(name, value) { this[name] = value; }
+  };
   const hero = { id: 'hero', name: 'Hero', inventory: [{ id: 'potion', name: 'Potion', qty: 2 }], history: [{ ts: 111, text: 'XP +1' }, { ts: 222, text: 'XP +2' }] };
   const stranger = { id: 'other', name: 'Other', journal: 'Preserved', inventory: [] };
   const event = { id: 'quest', nom: 'Quest', date: Date.now() + 86400000, inscrits: [], max: 3 };
@@ -35,14 +37,12 @@ function fixture(role = 'mj') {
     _dbVersions: { players: 'p1', events: 'e1' }, _dbCache: { players: [hero, stranger], events: [event] }, _DB_WRITE_QUEUE: {},
     _cloneForDb: clone, _normalizePlayerRecord: clone, _normalizeDbValueForKey: (_key,value) => clone(value),
     _reportDbWriteError: (key, error) => reports.push({ key, message: error.message }), _reportDbWriteSuccess() {},
-    document: { querySelectorAll: () => [], querySelector: () => consumeButton },
-    ge(id) { if (!fields.has(id)) fields.set(id, element()); return fields.get(id); },
+    document: { querySelectorAll: selector => selector === '[data-own-player-action]' ? [clearButton] : [] },
     gp: () => context._dbCache.players,
     gpid: id => context._dbCache.players.find(player => player.id === id),
     getViewPid: () => context.viewPid || (context.CU && context.CU.pid),
     getEvents: () => context._dbCache.events,
     notif: (message, type) => notices.push({ message, type }),
-    renderInv: player => renders.push(['inventory', player.id]),
     updateNotifBadge: () => renders.push(['badge']), renderNotifPanel: () => renders.push(['notifications']),
     renderEvents: target => renders.push(['events', target]),
     _dbCall: payload => new Promise(resolve => requests.push({ payload: clone(payload), resolve })),
@@ -51,11 +51,9 @@ function fixture(role = 'mj') {
     escHtml: String, escAttr: String, jsesc: String,
   };
   context.window = context;
-  context.ge('p-csel').value = 'potion';
-  context.ge('p-cnote').value = '  Après le combat  ';
   vm.createContext(context);
   vm.runInContext(code, context);
-  return { context, requests, notices, renders, reports, fields, hero, stranger, event, consumeButton,
+  return { context, requests, notices, renders, reports, hero, stranger, event, clearButton,
     respond(index, key, value, version) { requests[index].resolve({ ok: true, status: 200, key, value: clone(value), version }); },
     fail(index, status = 503, code = undefined) { requests[index].resolve({ ok: false, status, code, error: 'Refus test' }); },
     changeSession() {
@@ -64,47 +62,62 @@ function fixture(role = 'mj') {
       context._dbCache = { players: [{ id: 'new', name: 'New' }], events: [] };
       context._dbVersions = {};
       context._DB_WRITE_QUEUE = {};
-      context.ge('p-cnote').value = 'New session draft';
     }
   };
 }
 
-test('Consumption waits for confirmation, suppresses double clicks and preserves staff records', async () => {
+test('La fiche ne fournit plus de déclaration de consommation, même aux comptes d’équipe', async () => {
+  const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+  assert.equal(/playerConsume|p-consume-card|p-cnote|p-csel|déclarer une consommation/i.test(html), false);
+  assert.equal(/playerConsume|showItemReview|p-consume-card|p-cnote|p-csel/.test(source), false);
+  for (const role of ['joueur','designer','mj','admin']) {
+    const f = fixture(role);
+    const before = clone(f.context._dbCache);
+    const pending = f.context._runOwnPlayerMutation('players', {action:'consume_own_item',itemId:'potion'}, 'consume');
+    await tick();
+    assert.deepEqual(f.requests, [], role);
+    assert.equal(await pending, false);
+    assert.deepEqual(f.context._dbCache, before);
+    assert.deepEqual(f.context._DB_WRITE_QUEUE, {});
+  }
+});
+
+test('Single-flight notification writes preserve the complete record and neighbouring characters', async () => {
   const f = fixture();
-  const pending = f.context.playerConsume();
-  assert.equal(await f.context.playerConsume(), false);
+  const before = clone(f.hero);
+  const pending = f.context.clearAllNotifs('hero');
+  assert.equal(await f.context.clearAllNotifs('hero'), false);
   await tick();
   assert.equal(f.requests.length, 1);
-  assert.deepEqual(f.requests[0].payload, { action: 'consume_own_item', itemId: 'potion', note: 'Après le combat', expectedVersion: 'p1' });
-  assert.equal(f.hero.inventory[0].qty, 2);
-  assert.equal(f.consumeButton.disabled, true);
+  assert.deepEqual(f.requests[0].payload, { action: 'dismiss_notifications', all: true, expectedVersion: 'p1' });
+  assert.deepEqual(f.context.gpid('hero'), before);
+  assert.equal(f.clearButton.disabled, true);
+  assert.equal(f.clearButton['aria-busy'], 'true');
   assert.equal(f.renders.length, 0);
-  const saved = clone(f.hero); saved.inventory[0].qty--;
+  const saved = { ...before, notifDeleted: [111, 222] };
   f.respond(0, 'players', [saved], 'p2');
   assert.equal(await pending, true);
-  assert.equal(f.context.gpid('hero').inventory[0].qty, 1);
+  assert.deepEqual(f.context.gpid('hero'), saved);
   assert.deepEqual(f.context.gpid('other'), f.stranger);
-  assert.equal(f.context.ge('p-cnote').value, '');
   assert.equal(f.context._dbVersions.players, 'p2');
-  assert.equal(f.consumeButton.disabled, false);
+  assert.equal(f.clearButton.disabled, false);
+  assert.equal(f.clearButton['aria-busy'], 'false');
   assert.equal(f.notices.filter(notice => notice.type === 'ok').length, 1);
 });
 
-test('A failed consumption leaves quantity, history and draft untouched with no success', async () => {
+test('A failed notification write never mutates inventory, history or hidden notifications', async () => {
   const f = fixture(), before = clone(f.context._dbCache);
-  const pending = f.context.playerConsume();
+  const pending = f.context.clearAllNotifs('hero');
   await tick(); f.fail(0);
   assert.equal(await pending, false);
   assert.deepEqual(f.context._dbCache, before);
-  assert.equal(f.context.ge('p-cnote').value, '  Après le combat  ');
-  assert.equal(f.context.ge('p-csel').value, 'potion');
+  assert.equal(f.clearButton.disabled, false);
   assert.equal(f.renders.length, 0);
   assert.equal(f.notices.some(notice => notice.type === 'ok'), false);
 });
 
-test('A staff member cannot consume from another displayed profile or clear its notifications', async () => {
-  const f = fixture(); f.context.CU.role = 'admin'; f.context.viewPid = 'other';
-  assert.equal(await f.context.playerConsume(), false);
+test('A staff member cannot clear notifications from another displayed profile', async () => {
+  const f = fixture('admin'); f.context.viewPid = 'other';
   assert.equal(await f.context.deleteNotif('other', 111), false);
   assert.equal(await f.context.clearAllNotifs('other'), false);
   assert.equal(f.requests.length, 0);
@@ -124,6 +137,7 @@ test('Notification clearing sends only an intention and rerenders after confirma
   assert.equal(f.context.getPlayerNotifs('hero').length, 1);
   const all = f.context.clearAllNotifs('hero'); await tick();
   assert.deepEqual(f.requests[1].payload, { action: 'dismiss_notifications', all: true, expectedVersion: 'p2' });
+  assert.equal(f.requests[1].payload.expectedVersion, 'p2');
   f.respond(1, 'players', [{ ...saved, notifDeleted: [111, 222] }], 'p3');
   assert.equal(await all, true);
   assert.equal(f.context.getPlayerNotifs('hero').length, 0);
@@ -195,7 +209,7 @@ for (const pid of [null, 'hero']) {
         assert.equal(card.includes('Tu participes'), Boolean(pid));
       }
     }
-    assert.equal(await c.playerConsume(), false);
+    assert.equal(typeof c.playerConsume, 'undefined');
     assert.equal(await c.deleteNotif('hero',111), false);
     assert.equal(await c.clearAllNotifs('hero'), false);
     assert.equal(await c.eventInscrit('quest'), false);
@@ -218,17 +232,17 @@ test('Hidden, past and undated events offer no participation action', () => {
   }
 });
 
-for (const action of ['consume', 'notifications', 'participation']) {
+for (const action of ['notifications', 'participation']) {
   test(`A late ${action} response cannot affect a new session or show success`, async () => {
     const f = fixture();
-    const pending = action === 'consume' ? f.context.playerConsume() : action === 'notifications' ? f.context.clearAllNotifs('hero') : f.context.eventInscrit('quest');
+    const pending = action === 'notifications' ? f.context.clearAllNotifs('hero') : f.context.eventInscrit('quest');
     await tick(); f.changeSession();
     const key = action === 'participation' ? 'events' : 'players';
     f.respond(0, key, key === 'events' ? [f.event] : [f.hero], 'old');
     assert.equal(await pending, false);
     assert.equal(f.context._dbCache.players[0].id, 'new');
     assert.equal(f.context._dbVersions[key], undefined);
-    assert.equal(f.context.ge('p-cnote').value, 'New session draft');
+    assert.deepEqual(f.context._DB_WRITE_QUEUE, {});
     assert.equal(f.notices.length, 0);
     assert.equal(f.renders.length, 0);
   });
@@ -249,7 +263,7 @@ test('A confirmed business refusal allows another action but does not advance th
 
 test('A revision conflict keeps later writes blocked until data is refreshed', async () => {
   const f = fixture();
-  const first = f.context.playerConsume(); await tick(); f.fail(0, 409, 'VERSION_CONFLICT');
+  const first = f.context.deleteNotif('hero',111); await tick(); f.fail(0, 409, 'VERSION_CONFLICT');
   assert.equal(await first, false);
   const clear=f.context.clearAllNotifs('hero');
   await tick();
@@ -257,32 +271,32 @@ test('A revision conflict keeps later writes blocked until data is refreshed', a
   f.fail(1,503);
   assert.equal(await clear, false);
   assert.equal(f.requests.length, 2);
-  assert.equal(f.requests.some(r=>r.payload.action==='dismiss_notifications'),false);
+  assert.equal(f.requests.filter(r=>r.payload.action==='dismiss_notifications').length,1);
   assert.equal(f.context._dbVersions.players, 'p1');
-  assert.equal(f.context.ge('p-cnote').value, '  Après le combat  ');
+  assert.equal(f.context.getPlayerNotifs('hero').length, 2);
 });
 
-test('A lost consumption response survives a separate journal refresh and restock at equal quantity', async () => {
+test('A lost notification response is rechecked even after a separate journal refresh', async () => {
   const f = fixture();
-  const pending = f.context.playerConsume();
+  const pending = f.context.deleteNotif('hero',111);
   await tick(); f.fail(0,0);
   assert.equal(await pending,false);
   f.context._rememberDbVersions({players:'after-journal'});
-  const retry = f.context.playerConsume();
-  assert.equal(await f.context.playerConsume(),false);
+  const retry = f.context.deleteNotif('hero',111);
+  assert.equal(await f.context.deleteNotif('hero',111),false);
   assert.deepEqual(f.requests[1].payload,{action:'get',key:'players'});
-  f.respond(1,'players',[f.hero], 'after-journal');
-  assert.equal(await retry,false);
+  const updated = {...f.hero, journal:'Updated', notifDeleted:[111]};
+  f.respond(1,'players',[updated,f.stranger], 'after-journal');
+  assert.equal(await retry,true);
   assert.equal(f.requests.length,2);
-  assert.equal(f.context.ge('p-csel').value,'');
-  assert.equal(f.context.ge('p-cnote').value,'  Après le combat  ');
-  assert.match(f.context.ge('p-cerr').textContent,/historique/);
+  assert.deepEqual(f.context.gpid('hero'),updated);
+  assert.deepEqual(f.context.gpid('other'),f.stranger);
 });
 
 for (const key of ['players','events']) {
   test('A late recovery read cannot cross sessions for ' + key, async () => {
     const f = fixture();
-    const run = () => key==='players' ? f.context.playerConsume() : f.context.eventInscrit('quest');
+    const run = () => key==='players' ? f.context.clearAllNotifs('hero') : f.context.eventInscrit('quest');
     const attempt = run();
     await tick(); f.fail(0,0);
     assert.equal(await attempt,false);
@@ -296,7 +310,7 @@ for (const key of ['players','events']) {
     assert.equal(f.requests.length,2);
     assert.equal(f.context._dbCache.players[0].id,'new');
     assert.equal(f.context._dbVersions[key],undefined);
-    assert.equal(f.context.ge('p-cnote').value,'New session draft');
+    assert.deepEqual(f.context._DB_WRITE_QUEUE, {});
     assert.equal(f.notices.length,noticeCount);
   });
 }
@@ -305,19 +319,19 @@ for (const key of ['players', 'events']) {
   test(`A queued staff ${key} snapshot cannot undo a just-confirmed own-player action`, async () => {
     const f = fixture();
     const staleSnapshot = clone(f.context._dbCache[key]);
-    const ownAction = key === 'players' ? f.context.playerConsume() : f.context.eventInscrit('quest');
+    const ownAction = key === 'players' ? f.context.clearAllNotifs('hero') : f.context.eventInscrit('quest');
     const overwrite = f.context._enqueueDbMutation(key, { action: 'set', key, value: staleSnapshot });
     const rejected = assert.rejects(overwrite, { code: 'VERSION_CONFLICT' });
     await tick();
     const saved = key === 'players'
-      ? [{ ...f.hero, inventory: [{ ...f.hero.inventory[0], qty: 1 }] }]
+      ? [{ ...f.hero, notifDeleted: [111,222] }]
       : [{ ...f.event, inscrits: ['Hero'] }];
     f.respond(0, key, saved, 'new-revision');
     assert.equal(await ownAction, true);
     await rejected;
     assert.equal(f.requests.length, 1, 'The old snapshot must never reach the API');
     assert.equal(f.context._dbVersions[key], 'new-revision');
-    if (key === 'players') assert.equal(f.context.gpid('hero').inventory[0].qty, 1);
+    if (key === 'players') assert.equal(f.context.getPlayerNotifs('hero').length, 0);
     else assert.deepEqual(clone(f.context.getEvents()[0].inscrits), ['Hero']);
   });
 }
@@ -325,26 +339,27 @@ for (const key of ['players', 'events']) {
 test('Snapshot protection also crosses another queued own-player command', async () => {
   const f = fixture();
   const stale = clone(f.context._dbCache.players);
-  const consume = f.context.playerConsume();
+  const journal = f.context._enqueueDbMutation('players', {action:'patch_own_player', patch:{journal:'Updated'}});
   const clear = f.context.clearAllNotifs('hero');
   const overwrite = f.context._enqueueDbMutation('players', { action: 'set', key: 'players', value: stale });
   const rejected = assert.rejects(overwrite, { code: 'VERSION_CONFLICT' });
   await tick();
-  const saved = { ...f.hero, inventory: [{ ...f.hero.inventory[0], qty: 1 }] };
+  const saved = { ...f.hero, journal: 'Updated' };
   f.respond(0, 'players', [saved], 'p2');
-  assert.equal(await consume, true);
+  assert.equal((await journal).version, 'p2');
   await tick();
+  assert.equal(f.requests[1].payload.expectedVersion, 'p2');
   f.respond(1, 'players', [{ ...saved, notifDeleted: [111, 222] }], 'p3');
   assert.equal(await clear, true);
   await rejected;
   assert.equal(f.requests.length, 2);
-  assert.equal(f.context.gpid('hero').inventory[0].qty, 1);
+  assert.equal(f.context.gpid('hero').journal, 'Updated');
   assert.equal(f.context.getPlayerNotifs('hero').length, 0);
 });
 
 test('An error payload arriving in another session cannot report a save failure there', async () => {
   const f = fixture();
-  const pending = f.context.playerConsume();
+  const pending = f.context.clearAllNotifs('hero');
   await tick(); f.changeSession();
   f.fail(0, 503);
   assert.equal(await pending, false);
@@ -355,11 +370,11 @@ test('An error payload arriving in another session cannot report a save failure 
 
 test('Old queued commands stop silently before issuing a request in the new session', async () => {
   const f = fixture();
-  const consume = f.context.playerConsume();
+  const journal = f.context._enqueueDbMutation('players', {action:'patch_own_player', patch:{journal:'Updated'}});
   const clear = f.context.clearAllNotifs('hero');
   await tick(); f.changeSession();
   f.respond(0, 'players', [f.hero], 'old');
-  assert.equal(await consume, false);
+  await assert.rejects(journal, {code:'SESSION_CHANGED'});
   assert.equal(await clear, false);
   assert.equal(f.requests.length, 1);
   assert.deepEqual(f.reports, []);

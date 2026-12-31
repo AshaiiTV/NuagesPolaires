@@ -31,7 +31,13 @@ async function ownChapter(page,chapter){
 }
 async function journal(page){
   await page.locator('#main-tabs [data-app-tab=accueil]').click();
-  await ownChapter(page,'stories');
+  if(await page.evaluate(()=>can('manage_players'))){
+    await page.evaluate(()=>loadPlayer(CU.pid));
+    await page.locator(journalButton).tap();
+    await checkChapter(page,'stories');
+  } else {
+    await ownChapter(page,'stories');
+  }
   await page.locator('#np-sheet-stories:focus').waitFor();
 }
 async function ready(page){
@@ -134,38 +140,29 @@ async function run(){
     await page.click('#main-tabs [data-app-tab=accueil]');
     await ownChapter(page,'inventory');
     await page.locator('#np-sheet-inventory:focus').waitFor();
-    const select = page.locator('#p-csel');
-    const reason = page.locator('#p-cnote');
-    const consume = page.locator('button[onclick="playerConsume()"]');
     const filters = page.locator('#p-hist-filters');
-    await reason.fill('Une pause au camp');
-    await consume.click();
-    assert.match(await page.innerText('#p-cerr'),/Choisis/);
-    await select.selectOption('potion');
-    assert.match(await page.innerText('#np-item-review'), /Potion boréale · 2 en stock/);
-    await select.selectOption('');
-    assert.ok(await page.locator('#np-item-review').isHidden());
-    await select.selectOption('potion');
-    assert.equal(await page.innerText('#p-cerr'),'');
+    const beforeReading = await app.read('players');
+    assert.equal(await page.locator('#fiche :is(select,textarea,input,[contenteditable=true]),#p-inv-staff,#p-consume-card').count(),0);
+    assert.equal(await page.locator('#fiche button[title=Supprimer],#fiche .np-sheet-avatar-edit').count(),0);
+    assert.equal(await page.evaluate(() => typeof window.playerConsume), 'undefined');
     for(const filter of ['Objets','Tous']){
       await filters.getByRole('button',{name:new RegExp(filter)}).click();
-      assert.equal(await select.inputValue(),'potion');
-      assert.equal(await reason.inputValue(),'Une pause au camp');
       assert.match(await filters.locator('button:focus[aria-pressed=true]').innerText(), new RegExp(filter));
+      assert.match(await page.innerText('#p-hist'), /Réserve reçue/);
     }
-    await select.evaluate(el => el.closest('.card').scrollIntoView({block:'start',behavior:'instant'}));
     await shot(page,'inventaire');
-    await consume.dblclick();
-    await page.locator('#p-inv-c .iiqty').filter({hasText:'×1'}).waitFor();
-    assert.equal(app.requests.filter(r => r.action==='consume_own_item').length,1);
-    assert.equal((await player()).inventory[0].qty,1);
+    await page.locator(journalButton).tap();
+    assert.equal(await reading.innerText(),admin.journal);
+    assert.equal(await page.evaluate(() => npJournal.save(CU.pid)),false);
     await page.reload();
     await page.click('#main-tabs [data-app-tab=accueil]');
     await ownChapter(page,'inventory');
     await page.locator('#np-sheet-inventory:focus').waitFor();
-    assert.equal(await page.locator('#p-hist .hent').filter({hasText:'Une pause au camp'}).count(),1);
-    assert.equal(await page.innerText('#p-inv-c .iiqty'),'×1');
-    console.log('08 · Filtres sans perte, erreur effacée, une seule consommation et une seule trace.');
+    assert.equal(await page.innerText('#p-inv-c .iiqty'),'×2');
+    assert.equal(await page.locator('#fiche :is(select,textarea,input),#p-inv-staff').count(),0);
+    assert.equal((await app.read('players')).version,beforeReading.version);
+    assert.equal(app.requests.filter(r => r.action==='consume_own_item').length,0);
+    console.log('08 · Ma fiche reste en lecture seule après la gestion, le filtrage et le rechargement.');
     await journal(page);
 
     const note = 'Nous sommes arrivés au camp, le jour se lève.';

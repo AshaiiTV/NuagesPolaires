@@ -605,7 +605,8 @@ async function buildSessionBundle(account) {
   } else if (role === "mj") {
     filteredPlayers = players;
   } else if (role === "designer") {
-    filteredPlayers = [];
+    // Même périmètre que la lecture de « players » dans db.js.
+    filteredPlayers = account.pid ? players.filter(p => p && p.id === account.pid) : [];
   } else if (account) {
     const own = accounts.find(a => a.id === account.id);
     if (own) {

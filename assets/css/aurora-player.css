@@ -349,12 +349,8 @@ html[data-np-design] #s-app #fiche .np-sheet-stories-grid:has(#p-combat-hist-con
 html[data-np-design] #s-app #fiche .np-sheet-stories-grid:has(#journal-compare[open]) {
   grid-template-columns:minmax(0,1fr);
 }
-#s-app #fiche #np-item-review:not([hidden]) {
-  display:grid; gap:4px; padding:11px 14px; margin:0 0 14px; line-height:1.55;
-  font:500 13px/1.5 var(--au-sans); color:var(--tm-text-soft);
-  border-left:2px solid var(--tm-link); background:var(--tm-control-bg); overflow-wrap:anywhere;
-}
-#np-item-review strong {color:var(--tm-text);font-size:14px}
+#s-app #fiche #np-sheet-management[hidden] {display:none!important}
+#s-app #fiche #np-sheet-management {color:var(--tm-link);font-weight:700}
 #s-app #fiche #p-hist-filters button { min-height:36px;font-size:12px!important;font-family:var(--au-sans)!important;letter-spacing:normal!important }
 #s-app #fiche #p-journal-fiche-content {min-width:0;max-width:72ch;margin-inline:auto;font-size:16px}
 #s-app #fiche .np-journal-reading {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}

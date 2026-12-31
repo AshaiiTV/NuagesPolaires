@@ -228,7 +228,16 @@ const { createLocalApp } = require('./helpers/local-app');
     // is read; reload before the next independent mutation.
     await page.reload({ waitUntil: 'load' });
     await ready('Admin');
-    await page.evaluate(() => openChangeSerm('p_alice'));
+    // Une actualisation ramène à la fiche personnelle. Il faut rouvrir
+    // le personnage depuis l’équipe pour retrouver les outils de gestion.
+    await page.locator('#fiche.active').waitFor();
+    assert.equal(await page.evaluate(() => openChangeSerm('p_alice')), false);
+    assert.equal(await page.locator('#mcs-sel').isVisible(), false);
+    await page.locator('#team-btn').click();
+    await page.locator('#drawer-staff-section [data-drawer-page=joueurs]').click();
+    await aliceCard.locator('.player-view').click();
+    await page.locator('#np-sheet-management').waitFor();
+    await page.locator('#shero-admin-btns button[onclick^="openChangeSerm"]').click();
     await page.locator('#mcs-sel').selectOption('Croisé');
     assert.equal((await clickSave('button[onclick="saveChangeSerm()"]')).status(), 200);
     await page.waitForFunction(() => gpid('p_alice').classe === 'Croisé');

@@ -151,8 +151,8 @@ window.npJournal = (function(){
   }
 
   function render(player, content, owner){
-    if(!isStaffRole(CU)){
-      if(CU?.pid === player.id) renderJournalReading(player,content);
+    if(!canManageSheet(player.id) || (!can('manage_stats') && CU?.pid !== player.id)){
+      if(CU?.pid === player.id || can('manage_players')) renderJournalReading(player,content);
       return;
     }
     const state = getEditor(player);
@@ -266,7 +266,7 @@ window.npJournal = (function(){
 
   async function save(pid){
     const state = active;
-    if(!state || !current(state) || state.pid !== pid || state.pending || !state.account) return;
+    if(!canManageSheet(pid) || !state?.field?.isConnected || !current(state) || state.pid !== pid || state.pending || !state.account) return false;
     if(state.text !== state.field.value) state.field.oninput();
     const submitted = state.text;
     if(submitted.length > limit || state.remote !== state.base) return;

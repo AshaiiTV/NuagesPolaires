@@ -429,13 +429,6 @@ function validActionId(value) {
 function hasOnlyActionFields(body, fields) {
   return Object.keys(body).every(field => ["action", "expectedVersion", ...fields].includes(field));
 }
-function escapeHistoryText(value) {
-  // History entries are rendered as HTML by the legacy client. Sanitizing script
-  // tags alone does not neutralize event attributes or other active markup.
-  return sanitizeText(String(value == null ? "" : value)).replace(/[&<>"']/g, character => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  }[character]));
-}
 function isEventHidden(event) {
   return event.hidden === undefined ? event.published === false : !!event.hidden;
 }
@@ -810,6 +803,12 @@ exports.handler = async (event) => {
       return { statusCode: 200, headers, body: JSON.stringify({ ok: true, playerId: caller.pid, statuts, version: sheet.version }) };
     }
 
+    // Older tabs can still submit a declaration from a linked staff account.
+    // Inventory changes belong to the MJ tools, never to the personal sheet.
+    if (action === "consume_own_item") {
+      return playerActionError(headers, 403, "L’inventaire de la fiche est en lecture seule.", "PLAYER_READ_ONLY");
+    }
+
     // All player reads end above. Only staff can reach game mutations, even
     // with an existing archive, a valid version or a cookie issued before a role change.
     if (!isStaff(caller)) {
@@ -820,16 +819,13 @@ exports.handler = async (event) => {
       return playerActionError(headers, 403, "Le jeu est en lecture seule pour les joueurs.", "PLAYER_READ_ONLY");
     }
 
-    if (["consume_own_item", "dismiss_notifications", "set_event_participation"].includes(action)) {
+    if (action === "dismiss_notifications" || action === "set_event_participation") {
       if (!caller.pid) return playerActionError(headers, 403, "Aucun personnage lié.");
       if (!hasExpectedVersion(body)) return versionRequiredResponse(headers);
       const isParticipation = action === "set_event_participation";
       const actionKey = isParticipation ? "events" : "players";
-      const fields = isParticipation ? ["eventId", "participating"] : action === "consume_own_item" ? ["itemId", "note"] : ["timestamp", "all"];
+      const fields = isParticipation ? ["eventId", "participating"] : ["timestamp", "all"];
       if (!hasOnlyActionFields(body, fields)) return playerActionError(headers, 400, "Paramètres non autorisés pour cette action.");
-      if (action === "consume_own_item" && (!validActionId(body.itemId) || (body.note !== undefined && (typeof body.note !== "string" || body.note.length > 2000)))) {
-        return playerActionError(headers, 400, "Item ou note invalide (2 000 caractères maximum).");
-      }
       if (isParticipation && (!validActionId(body.eventId) || typeof body.participating !== "boolean")) {
         return playerActionError(headers, 400, "Événement ou participation invalide.");
       }
@@ -846,22 +842,7 @@ exports.handler = async (event) => {
       const player = players[playerIndex];
       let nextValue = snapshot.rawValue;
       let details = { pid: caller.pid };
-      if (action === "consume_own_item") {
-        const inventory = Array.isArray(player.inventory) ? player.inventory.slice() : [];
-        const itemIndex = inventory.findIndex(item => item && item.id === body.itemId);
-        if (itemIndex < 0) return playerActionError(headers, 404, "Item introuvable dans ton inventaire.");
-        const item = inventory[itemIndex];
-        if (!Number.isSafeInteger(item.qty) || item.qty <= 0) return playerActionError(headers, 409, "Cet item n'est plus disponible.", "ITEM_UNAVAILABLE");
-        inventory[itemIndex] = { ...item, qty: item.qty - 1 };
-        const history = Array.isArray(player.history) ? player.history.slice() : [];
-        const note = escapeHistoryText((body.note || "").trim());
-        let timestamp = Date.now();
-        const historyTimestamps = new Set(history.map(entry => entry && entry.ts));
-        while (historyTimestamps.has(timestamp)) timestamp++;
-        history.push({ ts: timestamp, type: "item", text: "Consommé : " + escapeHistoryText(item.name || "Item") + (note ? " — " + note : ""), by: escapeHistoryText(player.name) + " (joueur)" });
-        nextValue[playerIndex] = { ...player, inventory, history };
-        details.itemId = body.itemId;
-      } else if (action === "dismiss_notifications") {
+      if (!isParticipation) {
         const timestamps = new Set((Array.isArray(player.history) ? player.history : []).map(entry => entry && entry.ts).filter(ts => Number.isSafeInteger(ts) && ts > 0));
         if (body.all !== true && !timestamps.has(body.timestamp)) return playerActionError(headers, 404, "Notification introuvable.");
         const deleted = new Set((Array.isArray(player.notifDeleted) ? player.notifDeleted : []).filter(ts => timestamps.has(ts)));
@@ -954,6 +935,9 @@ exports.handler = async (event) => {
     }
 
     if (action === "patch_own_player") {
+      if (caller.role !== "admin" && caller.role !== "mj") {
+        return playerActionError(headers, 403, "La fiche est en lecture seule.", "PLAYER_READ_ONLY");
+      }
       if (!isPlainObject(body.patch) || !Object.keys(body.patch).length || Object.keys(body.patch).some(field => !["journal", "avatar"].includes(field))) {
         return { statusCode: 400, headers, body: JSON.stringify({ error: "Seuls le journal et l'avatar peuvent être modifiés." }) };
       }

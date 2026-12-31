@@ -83,7 +83,7 @@ async function _jsonPost(url, payload, opts){
   var sessionGeneration = _dbSessionGeneration;
   var isLogout = payload && payload.action === 'logout';
   var bounded=opts.recheck || payload?.journalAccount!==undefined ||
-    ['consume_own_item','dismiss_notifications','set_event_participation'].includes(payload?.action);
+    ['dismiss_notifications','set_event_participation'].includes(payload?.action);
   _assertDbSessionGeneration(sessionGeneration, isLogout);
   var res = await fetch(url, {
     method: 'POST',
@@ -1099,7 +1099,7 @@ function _enqueueDbMutation(key, payload){
   var sessionGeneration = _dbSessionGeneration;
   var previous = _DB_WRITE_QUEUE[key];
   var expected = Object.prototype.hasOwnProperty.call(_dbVersions, key) ? _dbVersions[key] : null;
-  var ownAction=['consume_own_item','dismiss_notifications','set_event_participation'].indexOf(payload.action)>=0;
+  var ownAction=['dismiss_notifications','set_event_participation'].includes(payload.action);
   var actionFeedback=ownAction;
   var journalEdit=payload.action==='patch_own_player' && payload.journalAccount!==undefined;
   var request = (previous || Promise.resolve()).then(function(previousResult){
@@ -1334,8 +1334,13 @@ function confirmThemePreview(){
   return state.pending;
 }
 
+// Seule une ouverture explicite par l’équipe donne accès aux outils de gestion.
+// Le rôle seul, une URL, un retour navigateur ou une nouvelle session ne suffisent pas.
+function canManageSheet(pid, permission){
+  return !!pid && _navCurrent==='fiche' && _viewPid===pid && can('manage_players') && (!permission || can(permission));
+}
 function getViewPid(){
-  return (CU&&CU.role!=="joueur"&&_viewPid)?_viewPid:(CU?CU.pid:null);
+  return canManageSheet(_viewPid) ? _viewPid : CU?.pid;
 }
 function pct(a,b){return b>0?Math.round(Math.max(0,Math.min(100,(a/b)*100)))+"%":"0%";}
 function fdt(ts){var d=new Date(ts);return d.toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});}
@@ -1584,7 +1589,7 @@ function can(action){
 // STATE
 // ==========================================
 var CU=null;
-var _viewPid=null; // fiche affichée (peut différer de CU.pid pour les admins)
+var _viewPid=null; // Cible de gestion de l’équipe, jamais enregistrée dans l’historique.
 var ePid=null,aiPid=null,riPid=null;
 var _selGem=null,_gemQty=1,_progPid=null;
 
@@ -2535,7 +2540,7 @@ function openAvatarCrop(){
 }
 
 function openAvatarCropFor(pid){
-  if(!isStaffRole(CU)) return;
+  if(!can('manage_players') || (_navCurrent==='fiche' && !canManageSheet(pid,'manage_stats'))) return;
   if(!pid) return;
   _cropTargetPid=pid;
   _cropBeastId=null;
@@ -2878,7 +2883,10 @@ async function forceOpenOwnProfile(){
   _restorePrivateShell("fiche");
   var ownPid=resolveOwnProfilePid();
   try{ showScreen("s-app"); }catch(e){}
-  if(ownPid&&CU.role!=="joueur") _viewPid=ownPid;
+  var session=_dbSessionGeneration;
+  function stillReading(){
+    return session===_dbSessionGeneration && _navCurrent==='fiche' && !_viewPid && CU?.pid===ownPid;
+  }
   switchTab("fiche", null);
   if(!ownPid){
     renderFicheState("Compte en attente","Ton compte n’est pas encore lié à un personnage. Un administrateur doit terminer la liaison avant d’ouvrir la fiche.");
@@ -2888,34 +2896,32 @@ async function forceOpenOwnProfile(){
   if(!p){
     renderFicheState("Chargement de la fiche","Je recharge ton personnage.");
     try{ await _refreshPrivateCaches(); }catch(e){}
+    if(!stillReading()) return false;
     p=gpid(ownPid);
   }
   if(!p){
     try{ await _reloadOwnPlayerIntoCache(ownPid); }catch(e){}
+    if(!stillReading()) return false;
     p=gpid(ownPid);
   }
   if(!p){
     renderFicheState("Fiche indisponible","Impossible de retrouver ton personnage pour le moment. Recharge la page ou reconnecte-toi.");
     return false;
   }
-  if(CU.role!=="joueur") _viewPid=ownPid;
+  if(!stillReading()) return false;
   renderView();
-  setTimeout(function(){
-    if(CU&&CU.role!=="joueur") _viewPid=ownPid;
-    renderView();
-  },40);
   return true;
 }
 
 async function openOwnChapter(id,item){
   var session=_dbSessionGeneration;
   // La recherche depuis le journal doit garder son repère avant d’ouvrir le sac.
-  var onOwnSheet=_navCurrent==='fiche' && CU?.role==='joueur' && CU.pid && _sheetRead.pid===CU.pid;
+  var onOwnSheet=_navCurrent==='fiche' && !_viewPid && CU?.pid && _sheetRead.pid===CU.pid;
   if(!onOwnSheet && !await forceOpenOwnProfile()) return;
   var owner=CU?.pid;
   // Attendre le rendu de la fiche avant de cibler une ligne dans le sac.
   setTimeout(function(){
-    if(_navCurrent!=='fiche' || session!==_dbSessionGeneration || CU?.pid!==owner) return;
+    if(_navCurrent!=='fiche' || _viewPid || session!==_dbSessionGeneration || CU?.pid!==owner) return;
     scrollFicheSection(id);
     if(!item || owner!==_sheetRead.pid) return;
     var row=Array.from(ge('p-inv-c').querySelectorAll('.iitm')).find(function(node){
@@ -2959,7 +2965,7 @@ function renderProfil(){
   }
   h+='</div><div class="np-account-top">';
   h+='<section class="np-account-identity" aria-label="Identité du compte">';
-  if(hasPerso && isStaffRole(CU)){
+  if(hasPerso && can('manage_players')){
     h+='<button type="button" class="np-account-avatar" onclick="openAvatarCrop()" title="Importer ou recadrer l’avatar"><span class="sr-only">Importer ou recadrer l’avatar</span>'+avInner+'<span class="av-overlay" aria-hidden="true">✎</span></button>';
   }else{
     h+='<div class="np-account-avatar np-account-avatar-static">'+avInner+'</div>';
@@ -2968,7 +2974,7 @@ function renderProfil(){
   h+='<span class="np-account-role" style="--account-role-color:'+col+';">'+esc(roleLabels[role]||role)+'</span>';
   if(p2) h+='<p class="np-account-character">'+(role==='joueur'?'Personnage':'Fiche consultée')+' <span aria-hidden="true">·</span> <strong>'+esc(p2.name||'Personnage')+'</strong></p>';
   else if(role==='joueur') h+='<p class="np-account-character">'+(hasPerso?'Ta fiche est indisponible pour le moment.':'Un administrateur doit encore relier ton compte à un personnage.')+'</p>';
-  if(hasPerso && isStaffRole(CU)) h+='<button type="button" class="np-account-text-action" onclick="openAvatarCrop()">Modifier l’avatar</button>';
+  if(hasPerso && can('manage_players')) h+='<button type="button" class="np-account-text-action" onclick="openAvatarCrop()">Modifier l’avatar</button>';
   h+='</div>';
   if(!isCollectionTab && p2){
     h+='<button type="button" class="btn np-account-secondary np-account-pdf" onclick="exportFichePDF()">Télécharger la fiche PDF <span aria-hidden="true">↓</span></button>';
@@ -4185,7 +4191,7 @@ initStorage(); }
       banner.style.display="none";
     }
   }
-  _viewPid=CU.pid; // initialiser la vue sur le perso lié
+  _viewPid=null;
   var sapp=ge("s-app");
   var root=ge("app-root");
   [sapp,root].forEach(function(el){
@@ -4564,7 +4570,7 @@ function renderDatabase(){
       players.forEach(function(pl){ html+='<option value="'+escAttr(pl.id)+'"'+(a.pid===pl.id?' selected':'')+'>'+esc(pl.name)+'</option>'; });
       html+='</select></label></div>';
       if(isLastAdmin) html+='<p>Ce compte est le dernier administrateur. Il doit garder ce rôle.</p>';
-      if(a.pid) html+='<div class="db-actions"><button class="btn btn-sm" onclick="loadPlayer(\''+jsesc(a.pid)+'\');switchTab(\'fiche\',null);"><span>Voir la fiche</span></button>'
+      if(a.pid) html+='<div class="db-actions"><button class="btn btn-sm" onclick="loadPlayer(\''+jsesc(a.pid)+'\');"><span>Voir la fiche</span></button>'
         +'<button class="btn btn-sm" onclick="unlinkAccount(\''+id+'\')"><span>Délier le personnage</span></button></div>';
       html+='<h3>Mot de passe'+(a.forcePasswordReset?' · changement requis':'')+'</h3><div class="db-actions">'
         +'<button class="btn btn-sm" onclick="openEditPassSafe(\''+id+'\',\''+jsesc(encodeURIComponent(a.pseudo||''))+'\')"><span>Changer le mot de passe</span></button>'
@@ -5202,7 +5208,7 @@ if(!window.__npPopupEscBound){
   });
 }
 
-function switchTab(id, btn, _isBack){
+function switchTab(id, btn, _isBack, managedPid){
   if(id==='arena') id='combat-mj';
   if(id==='stats'){
     id='database';
@@ -5240,6 +5246,7 @@ function switchTab(id, btn, _isBack){
     if(id==='database') window._dbTab=_databaseSection(history.state.dbTab);
   }
   _navCurrent = id;
+  _viewPid=id==='fiche' && !_isBack && managedPid && can('manage_players') ? managedPid : null;
   document.title=_runtimeViewLabel(id)+" — Nuages Polaires";
   _rememberAppTab(id);
   _updateBackBtn();
@@ -5311,7 +5318,6 @@ function switchTab(id, btn, _isBack){
   if(id==="fiche"){
     if(CU){
       var _ownPid=resolveOwnProfilePid();
-      if(CU.role!=="joueur"&&!_viewPid&&_ownPid) _viewPid=_ownPid;
       if(!CU.pid&&_ownPid) CU.pid=_ownPid;
     }
     renderView();
@@ -5384,6 +5390,10 @@ window.addEventListener("popstate", function(e){
 
 function renderFicheState(title,msg){
   _showSheetChapter('np-sheet-oath');
+  ge('p-inv-staff')?.remove();
+  ge('shero-admin-btns')?.replaceChildren();
+  ge('p-hist-filters')?.replaceChildren();
+  if(ge('np-sheet-management')) ge('np-sheet-management').hidden=true;
   if(ge("p-av")) ge("p-av").innerHTML='<div class="savph">'+esc((title||'?').slice(0,1))+'</div>';
   if(ge("p-nom")) ge("p-nom").textContent=title||"Ma fiche";
   if(ge("p-cls")) ge("p-cls").textContent="";
@@ -5501,14 +5511,15 @@ function renderView(){
     _restorePrivateShell("fiche");
     if(!CU){ renderFicheState("Connexion requise","Connecte-toi pour accéder à ta fiche."); return; }
     var ownResolvedPid=resolveOwnProfilePid();
-    var activePid=(CU.role!=="joueur"&&_viewPid)?_viewPid:(CU.pid||ownResolvedPid);
-    if(!activePid&&ownResolvedPid) activePid=ownResolvedPid;
+    var activePid=getViewPid()||ownResolvedPid;
     if(CU&&!CU.pid&&ownResolvedPid) CU.pid=ownResolvedPid;
     if(!activePid){ renderFicheState("Compte en attente","Ton compte n’est pas encore lié à un personnage. Un administrateur doit terminer la liaison avant d’ouvrir la fiche."); return; }
     var p=gpid(activePid);
     if(!p){
       renderFicheState("Chargement de la fiche","Je tente de recharger les données de ton personnage.");
+      var session=_dbSessionGeneration, target=_viewPid;
       _reloadOwnPlayerIntoCache(activePid).then(function(ok){
+        if(session!==_dbSessionGeneration || _navCurrent!=='fiche' || target!==_viewPid || getViewPid()!==activePid) return;
         if(ok) renderView();
         else renderFicheState("Fiche indisponible","Impossible de retrouver les données du personnage pour le moment. Recharge la page ou reconnecte-toi.");
       });
@@ -5521,9 +5532,10 @@ function renderView(){
     _showSheetChapter(history.state?.tab==='fiche' ? history.state.sheet?.chapter : null);
     ge('np-sheet-archives').hidden=!_canUseTabNow('archives');
     updateHdrProfile();
+    ge('np-sheet-management').hidden=!canManageSheet(p.id);
     var av=ge("p-av");
     var avContent='<span class="np-sheet-avatar-frame" role="img" aria-label="Portrait de '+escAttr(p.name)+'"><span class="savph" aria-hidden="true">'+esc(NPAurora.avatarInitial(p))+'</span>'+(p.avatar?'<img src="'+_imageAttr(p.avatar)+'" class="sav" alt="" onerror="this.style.display=\'none\'">':'')+'</span>';
-    if(can("manage_stats")){
+    if(canManageSheet(p.id,'manage_stats')){
       av.innerHTML='<button type="button" class="np-sheet-avatar-edit" onclick="openAvatarCropFor(\''+jsesc(p.id)+'\')" aria-label="Modifier le portrait de '+escAttr(p.name)+'" title="Recadrer l\'avatar">'+avContent+'<span class="av-overlay" aria-hidden="true">✎</span></button>';
     }else{
       av.innerHTML=avContent;
@@ -5548,7 +5560,7 @@ function renderView(){
     }
     var adminBtnsEl=ge("shero-admin-btns");
     if(adminBtnsEl){
-      if(can("manage_stats")){
+      if(canManageSheet(p.id,'manage_stats')){
         adminBtnsEl.style.display="";
         adminBtnsEl.style.position="relative";
         adminBtnsEl.style.zIndex="2";
@@ -5607,7 +5619,7 @@ function renderJournalFiche(p){
   if(!contentEl) return;
 
   var isOwner=CU&&CU.pid===p.id;
-  var canEdit=can("manage_stats") || (isOwner && isStaffRole(CU));
+  var canEdit=canManageSheet(p.id) && (can("manage_stats") || isOwner);
   var canRead=isOwner||can("manage_players");
 
   if(!canRead){
@@ -5623,7 +5635,7 @@ function renderJournalFiche(p){
 }
 
 async function saveJournalFiche(pid){
-  if(!isStaffRole(CU)) return false;
+  if(!canManageSheet(pid)) return false;
   return npJournal.save(pid);
 }
 
@@ -5697,7 +5709,9 @@ function renderEq(p){
   SL.forEach(function(s){var z=ge("ez-"+s.k);if(z)z.classList.toggle("has",!!eq[s.ek]);});
   var c=ge("p-equip");if(!c)return;
   c.innerHTML=SL.map(function(s){
-    return'<div class="esl" id="esl-'+s.k+'"><div class="esll">'+s.lbl+'</div><div class="eslv'+(eq[s.ek]?'':' empty')+'">'+(eq[s.ek]?'<span class="edot"></span>'+eq[s.ek]:'Aucun équipement')+'</div></div>';
+    var item=eq[s.ek];
+    var label=typeof item==='object' ? item?.name||item?.nom||item?.id : item;
+    return'<div class="esl" id="esl-'+s.k+'"><div class="esll">'+s.lbl+'</div><div class="eslv'+(label?'':' empty')+'">'+(label?'<span class="edot"></span>'+esc(label):'Aucun équipement')+'</div></div>';
   }).join("");
 }
 
@@ -5717,62 +5731,18 @@ function renderInv(p){
       return'<div class="isec"><div class="iset">'+esc(String(cat))+'</div><div class="igrd">'+it.map(function(i){return'<div class="iitm '+gc(i.name)+'"><div class="iiname">'+esc(i.name)+'</div><div class="iitype">'+esc(String(i.category))+'</div><div class="iiqty">×'+esc(String(i.qty))+'</div></div>';}).join("")+'</div></div>';
     }).join("");
   }
-  if(!isStaffRole(CU)){
-    ge('p-consume-card')?.remove();
-    ge('p-inv-staff')?.remove();
-    renderInventoryHistory(p);
-    return;
-  }
   var controls=ge('p-inv-controls');
-  if(controls && !ge('p-csel')) controls.before(controls.content.cloneNode(true));
-  var sel=ge("p-csel"), note=ge("p-cnote"), error=ge("p-cerr");
-  var samePlayer=sel.dataset.pid===String(p.id);
-  var selected=samePlayer?sel.value:'';
-  sel.dataset.pid=String(p.id);
-  if(!samePlayer) note.value='';
-  sel.innerHTML='<option value="">— Choisir —</option>';
-  inv.filter(function(i){return i.qty>0;}).forEach(function(i){sel.add(new Option(i.name+' (×'+i.qty+')',i.id));});
-  if(vis.some(function(item){return String(item.id)===selected;})) sel.value=selected;
-  error.textContent='';
-  error.setAttribute('role','status');
-  note.oninput=function(){
-    if(sel.value && note.value.trim().length<=2000) error.textContent='';
-  };
-  sel.onchange=function(){
-    note.oninput();
-    showItemReview(p,sel.value);
-  };
-  showItemReview(p,sel.value);
-  _refreshOwnPlayerActionControls();
+  if(!canManageSheet(p.id,'manage_items')) ge('p-inv-staff')?.remove();
+  else if(controls && !ge('p-inv-staff')) controls.before(controls.content.cloneNode(true));
   renderInventoryHistory(p);
 }
-// Older inventory entries have no ID. Match the complete name in the action,
-// never a word in the player's free-form note or a similarly named item.
-function showItemReview(player,id){
-  var panel=ge('np-item-review');
-  if(!panel) return;
-  var item=id&&(player.inventory||[]).find(function(it){return String(it.id)===id&&it.qty>0;});
-  panel.hidden=!item;
-  panel.textContent='';
-  if(!item) return;
-  var last=(player.history||[]).slice().reverse().find(function(entry){
-    if(entry.type!=='item')return false;
-    if(entry.itemId!=null)return String(entry.itemId)===id;
-    var title=String(entry.text||'').split(' — ')[0]
-      .replace(/^(?:Ajout|Retrait|Consommé)\s*:\s*(?:\d+×\s*)?/i,'')
-      .replace(/ reçue?$/i,'');
-    return title===String(item.name)||title===esc(item.name);
-  });
-  var stock=document.createElement('strong');
-  stock.textContent=item.name+' · '+item.qty+' en stock';
-  panel.append(stock);
-  if(last){
-    var summary=String(last.text||'').split(' — ')[0].replace(esc(item.name),function(){return item.name;});
-    panel.append(document.createTextNode((last.ts?fdt(last.ts)+' · ':'')+summary));
-  }
+// Les anciennes entrées de consommation peuvent déjà contenir des entités HTML.
+// Garder ces entités lisibles sans interpréter de balises dans une ligne d’historique.
+function sheetHistoryText(value){
+  return esc(value).replace(/&amp;(amp|lt|gt|quot|#39);/g,'&$1;');
 }
 function renderInventoryHistory(p){
-  var canDelHist=can("manage_players");
+  var canDelHist=canManageSheet(p.id);
   var allHist=[...(p.history||[])].reverse();
   // Construire les filtres disponibles selon les types présents
   var HIST_TYPES={
@@ -5808,10 +5778,10 @@ function renderInventoryHistory(p){
       var realIdx=p.history.length-1-allHist.indexOf(h);
       var typeInfo=HIST_TYPES[h.type||"add"]||HIST_TYPES["add"];
       var typeCol={level:"var(--gold)",xp:"var(--glacier)",gemme:"var(--purple)",combat:"var(--red)",item:"var(--green)",stat:"var(--dim)",serment:"var(--glacier-dim)",de:"var(--gold)",add:"var(--faint)"}[h.type||"add"]||"var(--faint)";
-      return'<div class="hent '+(h.type||"add")+'" style="position:relative;'+(canDelHist?'padding-right:28px;':'')+';border-left:2px solid '+typeCol+';padding-left:8px;">'
+      return'<div class="hent '+escAttr(h.type||"add")+'" style="position:relative;'+(canDelHist?'padding-right:28px;':'')+';border-left:2px solid '+typeCol+';padding-left:8px;">'
         +'<span class="hdate">'+fdt(h.ts)+'</span>'
         +(typeInfo.icon?'<span style="font-size:9px;color:'+typeCol+';margin:0 4px;">'+typeInfo.icon+'</span>':'')
-        +'<span class="htxt">'+h.text+'<br><span class="hby">'+h.by+'</span></span>'
+        +'<span class="htxt">'+sheetHistoryText(h.text)+'<br><span class="hby">'+sheetHistoryText(h.by)+'</span></span>'
         +(canDelHist?'<button onclick="delHistEntry(\''+jsesc(p.id)+'\','+realIdx+')" title="Supprimer" style="position:absolute;top:50%;right:6px;transform:translateY(-50%);background:none;border:none;color:var(--faint);cursor:pointer;font-size:16px;padding:2px 4px;transition:color .15s;" onmouseover="this.style.color=\'var(--red)\'" onmouseout="this.style.color=\'var(--faint)\'">✕</button>':'')
       +'</div>';
     }).join(""):'<p style="color:var(--faint);font-style:italic;font-size:13px;">Aucune entrée pour ce filtre.</p>';
@@ -5820,9 +5790,9 @@ function renderInventoryHistory(p){
     if(filterEl){filterEl.innerHTML="";filterEl.dataset.active="all";}
     ge("p-hist").innerHTML=hist.length?hist.map(function(h,i){
       var realIdx=p.history.length-1-i;
-      return'<div class="hent '+(h.type||"add")+'" style="position:relative;'+(canDelHist?'padding-right:28px;':'')+'">'
+      return'<div class="hent '+escAttr(h.type||"add")+'" style="position:relative;'+(canDelHist?'padding-right:28px;':'')+'">'
         +'<span class="hdate">'+fdt(h.ts)+'</span>'
-        +'<span class="htxt">'+h.text+'<br><span class="hby">'+h.by+'</span></span>'
+        +'<span class="htxt">'+sheetHistoryText(h.text)+'<br><span class="hby">'+sheetHistoryText(h.by)+'</span></span>'
         +(canDelHist?'<button onclick="delHistEntry(\''+jsesc(p.id)+'\','+realIdx+')" title="Supprimer" style="position:absolute;top:50%;right:6px;transform:translateY(-50%);background:none;border:none;color:var(--faint);cursor:pointer;font-size:16px;padding:2px 4px;transition:color .15s;" onmouseover="this.style.color=\'var(--red)\'" onmouseout="this.style.color=\'var(--faint)\'">✕</button>':'')
       +'</div>';
     }).join(""):'<p style="color:var(--faint);font-style:italic;font-size:13px;">Aucun historique.</p>';
@@ -5839,7 +5809,7 @@ function setHistFilter(pid,type){
 }
 
 async function delHistEntry(pid,idx){
-  if(!can("manage_players")){notif("Non autorisé.","err");return;}
+  if(!canManageSheet(pid)){notif("Non autorisé.","err");return;}
   if(!confirm("Supprimer cette entrée de l'historique ?")) return;
   var ps=gp();
   var p=ps.find(function(x){return x.id===pid;});
@@ -5852,7 +5822,7 @@ async function delHistEntry(pid,idx){
 // Dedicated own-player actions only update the cache after server confirmation.
 var _OWN_PLAYER_ACTIONS=Object.create(null);
 // A newer status snapshot can reveal that players changed. It cannot certify
-// the inventory. Recheck a pending item or notification against the full record.
+// the rest of the record. Check pending notifications against the full record.
 var _stalePlayerRead=null;
 // Only the revision and player identity survive a failed attempt in this tab.
 // Keep them separate from the queue: a journal save can refresh that queue too.
@@ -5871,17 +5841,8 @@ function _refreshOwnPlayerActionControls(){
     button.disabled=busy;
     button.setAttribute('aria-busy',busy?'true':'false');
   });
-  var consume=document.querySelector('[onclick="playerConsume()"]');
-  var ownView=CU&&CU.pid&&String(getViewPid())===String(CU.pid);
-  var consumeBusy=_ownPlayerActionBusy('consume');
-  if(consume){
-    consume.disabled=!ownView||consumeBusy;
-    consume.setAttribute('aria-busy',consumeBusy?'true':'false');
-    consume.title=ownView?'':'La consommation se déclare depuis ton propre personnage.';
-  }
-  ['p-csel','p-cnote'].forEach(function(id){ var field=ge(id); if(field) field.disabled=!ownView||consumeBusy; });
 }
-async function _recheckOwnPlayerAction(key,payload,operation,previous){
+async function _recheckOwnPlayerAction(key,payload,operation){
   var queued=_DB_WRITE_QUEUE[key], version=_dbVersions[key];
   if(queued && !queued._failed) throw new Error('Une sauvegarde est en cours.');
   // Read into a detached snapshot. Do not clear the failed write or publish
@@ -5897,12 +5858,7 @@ async function _recheckOwnPlayerAction(key,payload,operation,previous){
   if(key==='players'){
     var player=fresh.find(function(p){return String(p.id)===operation.pid;});
     if(!player) throw new Error('Personnage indisponible.');
-    if(payload.action==='dismiss_notifications'){
-      var known=new Set((gpid(operation.pid).history||[]).map(function(entry){return entry.ts;}));
-    }else{
-      var oldItem=(gpid(operation.pid).inventory||[]).find(function(item){return String(item.id)===String(payload.itemId);});
-      var item=(player.inventory||[]).find(function(entry){return String(entry.id)===String(payload.itemId);});
-    }
+    var known=new Set((gpid(operation.pid).history||[]).map(function(entry){return entry.ts;}));
   }else{
     var eventMatch=function(entry){return String(entry.id)===String(payload.eventId);};
     var oldEvent=getEvents().find(eventMatch);
@@ -5924,26 +5880,7 @@ async function _recheckOwnPlayerAction(key,payload,operation,previous){
     }
     return 'retry';
   }
-  if(key==='players'){
-    // No idempotency token exists for consumption. Even equal quantities can
-    // hide a prior debit followed by a restock. Never replay an uncertain write
-    // against a different revision without a fresh, explicit selection.
-    var uncertain=previous && !previous.refused && previous.version!==response.version;
-    if(uncertain || !item || !oldItem || item.qty!==oldItem.qty || item.name!==oldItem.name){
-      var message='L’inventaire a changé. Vérifie l’historique avant de choisir à nouveau un objet.';
-      if(String(getViewPid())===operation.pid){
-        renderInv(player);
-        ge('p-csel').value='';
-        ge('p-csel').onchange?.();
-        ge('p-cerr').textContent=message;
-        operation.reviewSelection=true;
-      }
-      updateNotifBadge();
-      notif(ge('p-cerr')?.getClientRects().length && item ?
-        'Stock vérifié. '+item.name+' ×'+item.qty : message,'warn');
-      return 'review';
-    }
-  }else{
+  if(key==='events'){
     var event=getEvents().find(eventMatch);
     if(event && event.inscrits.includes(gpid(operation.pid).name)===payload.participating) return 'saved';
     if(!event || event.hidden || !oldEvent || event.date!==oldEvent.date || event.nom!==oldEvent.nom ||
@@ -5963,10 +5900,10 @@ async function _runOwnPlayerMutation(key,payload,lockKey,onSaved){
   }
   if(_ownPlayerActionBusy(lockKey)) return false;
   var operation={generation:_dbSessionGeneration,pid:String(CU.pid),version:_dbVersions[key]};
-  var recoverable=['consume_own_item','set_event_participation','dismiss_notifications'].includes(payload.action);
-  operation.recoverable=recoverable;
-  // Notifications et inventaire partagent la révision du personnage, mais
-  // vérifier une alerte ne confirme jamais le débit d'un objet.
+  var allowed=key==='players' && payload.action==='dismiss_notifications' ||
+    key==='events' && payload.action==='set_event_participation';
+  if(!allowed) return false;
+  operation.recoverable=true;
   var checkKey=payload.action==='dismiss_notifications'?'notifications':key;
   var previous=_OWN_ACTION_RECHECK[checkKey];
   if(previous && (previous.generation!==operation.generation || previous.pid!==operation.pid)) previous=null;
@@ -5975,8 +5912,8 @@ async function _runOwnPlayerMutation(key,payload,lockKey,onSaved){
   try{
     var changed=key==='players' && _stalePlayerRead?.generation===operation.generation &&
       _stalePlayerRead.pid===operation.pid && _stalePlayerRead.version===operation.version;
-    if(recoverable && (previous || changed || _dbOffline || _DB_WRITE_QUEUE[key]?._failed)){
-      var result=await _recheckOwnPlayerAction(key,payload,operation,previous);
+    if(previous || changed || _dbOffline || _DB_WRITE_QUEUE[key]?._failed){
+      var result=await _recheckOwnPlayerAction(key,payload,operation);
       _assertDbSessionGeneration(operation.generation);
       if(_OWN_ACTION_RECHECK[checkKey]===previous) delete _OWN_ACTION_RECHECK[checkKey];
       if(result==='review') return false;
@@ -6005,13 +5942,12 @@ async function _runOwnPlayerMutation(key,payload,lockKey,onSaved){
   }catch(error){
     if(operation.generation===_dbSessionGeneration && !window.__logoutBusy){
       var message='Modification non enregistrée : '+error.message;
-      if(recoverable && !error._ownActionRejected){
+      if(!error._ownActionRejected){
         operation.refused=error.code==='VERSION_CONFLICT';
         _OWN_ACTION_RECHECK[checkKey]=previous || operation;
         message=operation.refused ? 'Les données ont changé. Réessaie pour vérifier la dernière version.' :
           'Action non confirmée. Réessaie dès que la connexion est rétablie.';
       }
-      if(payload.action==='consume_own_item' && String(getViewPid())===operation.pid) ge('p-cerr').textContent=message;
       notif(message,'err');
     }
     return false;
@@ -6019,37 +5955,8 @@ async function _runOwnPlayerMutation(key,payload,lockKey,onSaved){
     if(_OWN_PLAYER_ACTIONS[lockKey]===operation) delete _OWN_PLAYER_ACTIONS[lockKey];
     if(operation.generation===_dbSessionGeneration && !window.__logoutBusy){
       _refreshOwnPlayerActionControls();
-      if(operation.reviewSelection && ge('p-csel')?.getClientRects().length){
-        ge('p-csel').focus({preventScroll:true});
-        ge('p-csel').closest('.card').scrollIntoView({block:'center',behavior:'instant'});
-      }
     }
   }
-}
-async function playerConsume(){
-  if(!isStaffRole(CU)) return false;
-  var p=CU&&CU.pid?gpid(CU.pid):null;
-  if(!p){ notif('Ton compte doit être lié à un personnage pour déclarer une consommation.','err'); return false; }
-  if(String(getViewPid())!==String(p.id)){ notif('La consommation se déclare depuis ton propre personnage.','err'); return false; }
-  if(_ownPlayerActionBusy('consume')) return false;
-  var select=ge('p-csel'), noteField=ge('p-cnote'), errorField=ge('p-cerr');
-  var id=select.value, note=noteField.value.trim(), draft=noteField.value;
-  if(!id){errorField.textContent='Choisis un objet.';return false;}
-  if(note.length>2000){errorField.textContent='La note ne doit pas dépasser 2 000 caractères.';return false;}
-  var item=(p.inventory||[]).find(function(i){return String(i.id)===String(id);});
-  if(!item||item.qty<=0){errorField.textContent='Item indisponible.';return false;}
-  errorField.textContent='';
-  return _runOwnPlayerMutation('players',{action:'consume_own_item',itemId:id,note:note},'consume',function(){
-    // A navigation during the request must not replace the profile now being read.
-    if(String(getViewPid())===String(p.id)){
-      if(noteField.value===draft) noteField.value='';
-      if(select.value===id) select.value='';
-      renderInv(gpid(p.id));
-    }
-    updateNotifBadge();
-    if(_notifPanelOpen) renderNotifPanel();
-    notif(item.name+' consommé.','ok');
-  });
 }
 
 var WEAPON_ICONS={
@@ -6935,6 +6842,7 @@ async function delPalier(nomEnc,brIdx,palIdx){
 var _changeSermPid=null;
 var _changeBranchPid=null;
 function openChangeBranch(pid){
+  if(_navCurrent==='fiche' && !canManageSheet(pid)) return false;
   if(!CU||CU.type!=="staff"){ return; }
   if(!can("manage_stats")){notif("Admin uniquement.","err");return;}
   _changeBranchPid=pid;
@@ -7005,6 +6913,7 @@ async function saveChangeBranch(){
 }
 
 function openChangeSerm(pid){
+  if(_navCurrent==='fiche' && !canManageSheet(pid)) return false;
   if(!CU||CU.type!=="staff"){ return; }
   if(!can("manage_stats")){notif("Admin uniquement.","err");return;}
   _changeSermPid=pid; var p=gpid(pid); if(!p) return;
@@ -7074,7 +6983,7 @@ function renderSerm(p){
     // Badge "Ma branche" + boutons admin
     if(isChosen){
       var adminBtns='';
-      if(can("manage_stats")){
+      if(canManageSheet(p.id,'manage_stats')){
         adminBtns+='<button class="btn btn-sm btn-gold" onclick="oES(\''+jsesc(p.id)+'\')" style="font-size:10px;padding:2px 10px;"><span>✎ Stats</span></button>';
         adminBtns+='<button class="btn btn-sm" onclick="openChangeSerm(\''+jsesc(p.id)+'\')" style="font-size:10px;padding:2px 10px;border-color:var(--glacier-dim);color:var(--glacier-dim);"><span>⇄ Serment</span></button>';
         adminBtns+='<button class="btn btn-sm" onclick="openChangeBranch(\''+jsesc(p.id)+'\')" style="font-size:10px;padding:2px 10px;border-color:var(--purple);color:var(--purple);"><span>⇄ Branche</span></button>';
@@ -8641,16 +8550,13 @@ function renderSPList(){
 // Charger un joueur dans la vue principale (staff peut switcher)
 function loadPlayer(pid){
   pid=pid||resolveOwnProfilePid();
-  if(!pid || !CU || (CU.role==="joueur" && pid!==CU.pid)) return;
-  // Pour les admins : on garde CU.pid intact (compte lié en haut à droite)
-  // On stocke la fiche affichée dans _viewPid
-  if(CU.role!=="joueur") _viewPid=pid;
-  else CU.pid=pid;
-  renderView();
+  if(!pid || !CU) return;
+  if(!can('manage_players')) return pid===CU.pid ? forceOpenOwnProfile() : false;
+  if(!gpid(pid)) return false;
   renderBGrid("p-bgrd",false);
   document.querySelectorAll(".prow").forEach(function(r){r.classList.remove("sel");});
   var row=ge("pr-"+pid);if(row)row.classList.add("sel");
-  switchTab("fiche", null);
+  switchTab("fiche", null, false, pid);
   renderProgPanel(pid);
 }
 
@@ -9014,6 +8920,7 @@ async function delP(id){
 // ITEM MGMT
 // ==========================================
 function oAI(pid){
+  if(_navCurrent==='fiche' && !canManageSheet(pid)) return false;
   if(!CU||!can("manage_items")){ return; }
   aiPid=pid;var p=gpid(pid);
   ge("m-addi-t").textContent="Joueur : "+(p?p.name:"");
@@ -9033,6 +8940,7 @@ async function addItem(){
   renderSPList();notif(q+"× "+n+" → "+esc(p.name)+".","ok");
 }
 function oRI(pid){
+  if(_navCurrent==='fiche' && !canManageSheet(pid)) return false;
   if(!CU||!can("manage_items")){ return; }
   riPid=pid;var p=gpid(pid);
   ge("m-remi-t").textContent="Joueur : "+(p?p.name:"");
@@ -9057,6 +8965,7 @@ async function removeItem(){
 // STATS EDITING
 // ==========================================
 function oES(pid){
+  if(_navCurrent==='fiche' && !canManageSheet(pid)) return false;
   if(!can("manage_stats")){notif("Réservé à l'Admin.","err");return;}
   ePid=pid;var p=gpid(pid);if(!p)return;
   var s=getAllSD()[p.classe]||SD[p.classe];
@@ -9669,7 +9578,7 @@ function renderJournal(tid){
   var el=ge(tid); if(!el) return;
   if(!CU||!CU.pid){ el.innerHTML='<p style="color:var(--faint);">Non connecté.</p>'; return; }
   var p=gpid(CU.pid); if(!p) return;
-  if(!isStaffRole(CU)) return renderJournalReading(p,el);
+  if(!canManageSheet(p.id)) return renderJournalReading(p,el);
   var journal=p.journal||"";
   var h='<div style="max-width:720px;">';
   h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px;">';
@@ -9689,7 +9598,7 @@ function escAttr(s){ return escHtml(s).replace(/"/g,"&quot;").replace(/'/g,"&#x2
 function esc(s){ return escAttr(s); }
 
 async function saveJournal(){
-  if(!isStaffRole(CU) || !CU.pid) return;
+  if(!canManageSheet(CU?.pid)) return false;
   var txt=ge('journal-text'); if(!txt) return;
   try{
     await _savePlayerPatch(CU.pid, {journal:txt.value});
@@ -11924,7 +11833,7 @@ function _renderPlayerStatuses(p, live){
   if(!sheet || !inventory) return;
   var previous=_renderedStatuses.get(sheet);
   if(live && previous?.pid!==p.id) return;
-  var manage=can('manage_stats');
+  var manage=canManageSheet(p.id,'manage_stats');
   var effects=(p.statuts||[]).map(function(st){
     var def=STATUT_EFFECTS[st.id]||{};
     var origin=st.source==='mj'?'MJ Discord':st.source==='rp'?'RP':'';
@@ -11976,7 +11885,7 @@ function _renderPlayerStatuses(p, live){
 
 function renderStatutsFiche(p){
   _renderPlayerStatuses(p,false);
-  var adminEl=ge("p-statuts-admin"),cm=can("manage_stats");
+  var adminEl=ge("p-statuts-admin"),cm=canManageSheet(p.id,'manage_stats');
   if(adminEl){
     if(cm){
       var opts=Object.keys(STATUT_EFFECTS).map(function(k){return'<option value="'+k+'">'+STATUT_EFFECTS[k].label+'</option>';}).join("");
@@ -11991,7 +11900,7 @@ function renderStatutsFiche(p){
   }
 }
 async function addStatutFiche(pid){
-  if(!can('manage_stats')) return false;
+  if(!canManageSheet(pid,'manage_stats')) return false;
   var p=gpid(pid); if(!p) return;
   var sel=ge("statut-add-sel-"+pid); if(!sel||!sel.value) return;
   var descEl=ge("statut-add-desc-"+pid),desc=descEl?descEl.value.trim():"";
@@ -12004,7 +11913,7 @@ async function addStatutFiche(pid){
   notif(lbl+" posé.","ok");renderStatutsFiche(p);
 }
 async function removeStatutFiche(pid,si){
-  if(!can('manage_stats')) return false;
+  if(!canManageSheet(pid,'manage_stats')) return false;
   var p=gpid(pid); if(!p) return;
   var st=p.statuts[si]; if(!st) return;
   var lbl=(STATUT_EFFECTS[st.id]||{}).label||st.id;
@@ -15846,7 +15755,7 @@ window.describeRuntimeError=_resolveRuntimeIssue;
   var _rawSwitchTab=switchTab;
   window.switchTab=function(id, btn, _isBack){
     try{
-      return _rawSwitchTab(id, btn, _isBack);
+      return _rawSwitchTab.apply(this, arguments);
     }catch(err){
       console.error("switchTab failed", id, err);
       showRuntimeFallback(id, err);

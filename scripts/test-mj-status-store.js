@@ -190,26 +190,29 @@ test('Un RP ne remplace pas un statut MJ et un ancien message ne rétablit pas u
   assert.deepEqual((await status()).map(s => s.id), ['gel', 'brulure']);
 });
 
-test('Les publications et la consommation par le MJ restent visibles pour le joueur en lecture seule', async () => {
+test('Les publications et les retraits d’inventaire par le MJ restent visibles pour le joueur en lecture seule', async () => {
   const a = await link();
   const rows = await Promise.all([draft(220), draft(221)]);
   const before = (await read()).data.version;
-  const accounts = structuredClone(app.accounts);
-  accounts.find(account => account.id === 'mj').pid = alice;
-  await app.seed('accounts', accounts);
   const mj = await app.cookie('mj');
-  const consume = (expectedVersion, session = mj) => app.call('db', { action: 'consume_own_item', itemId: 'potion', expectedVersion }, session);
-  assert.equal((await consume(before, cookie)).status, 403);
+  const snapshot = async () => (await app.call('db', { action: 'get', key: 'players' }, mj)).data;
+  const removePotion = ({ value, version }) => {
+    const player = value.find(p => p.id === alice);
+    player.inventory[0].qty -= 1;
+    player.history.push({ ts: 456, type: 'item', text: 'Potion retirée', by: 'MJ' });
+    return app.call('db', { action: 'set', key: 'players', value, expectedVersion: version }, mj);
+  };
+  const initial = await snapshot();
   const [inventory, first, second] = await Promise.all([
-    consume(before),
+    removePotion(structuredClone(initial)),
     memory.confirm(rows[0], id(220), [], [effect(a)]),
     memory.confirm(rows[1], id(221), [], [effect(a, 'brulure')])
   ]);
   assert.equal(first.status, 'sent');
   assert.equal(second.status, 'sent');
-  if (inventory.status === 409) assert.equal((await consume((await read()).data.version)).status, 200);
+  if (inventory.status === 409) assert.equal((await removePotion(await snapshot())).status, 200);
   else assert.equal(inventory.status, 200);
-  assert.equal((await consume(before)).status, 409);
+  assert.equal((await removePotion(initial)).status, 409);
   const stored = await app.read('players');
   const after = (await read()).data;
   assert.notEqual(after.version, before);
