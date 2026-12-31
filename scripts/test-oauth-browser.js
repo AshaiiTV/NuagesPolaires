@@ -10,8 +10,7 @@ const { createLocalApp, hashPassword } = require('./helpers/local-app');
 
 const providers = {
   discord: 'https://discord.com/oauth2/authorize',
-  google: 'https://accounts.google.com/o/oauth2/v2/auth',
-  apple: 'https://appleid.apple.com/auth/authorize'
+  google: 'https://accounts.google.com/o/oauth2/v2/auth'
 };
 const password = 'Alice-audit-123!';
 const proof = 'local-only'.padEnd(43, 'x');
@@ -72,7 +71,7 @@ async function visit(browser, app, viewport, options, run) {
         body: '<!doctype html><script>location.replace(' + JSON.stringify(destination) + ')</script>'
       });
     }
-    if (/^\/connexion\/(discord|google|apple)\/$/.test(url.pathname)) {
+    if (/^\/connexion\/(discord|google)\/$/.test(url.pathname)) {
       return route.fulfill({ path: callbackFile, contentType: 'text/html' });
     }
     if ([req.url(), req.headers().referer || ''].some(value => value.includes(proof) || value.includes(code))) {
@@ -141,12 +140,12 @@ async function visit(browser, app, viewport, options, run) {
   } finally { await context.close(); }
 }
 
-async function loginAndManage({ page, state, starts, visits, use }) {
+async function loginAndManage({ page, state, starts, visits, use }, provider, linkProvider) {
   const desktop = page.viewportSize().width > 760;
-  const provider = desktop ? 'discord' : 'google';
-  await page.locator(login('discord')).waitFor();
+  await page.locator(login(provider)).waitFor();
   await page.evaluate(() => document.fonts.ready);
   await shot(page, 'connexion');
+  assert.equal(await page.locator('#np-oauth-login [data-provider]:visible').count(), 2);
   for (const id of Object.keys(providers)) {
     await checkButton(page, login(id));
     assert.match(await page.locator(login(id)).innerText(), new RegExp(id, 'i'));
@@ -164,14 +163,14 @@ async function loginAndManage({ page, state, starts, visits, use }) {
   await use('#hdr-profile');
   await use('#np-oauth-account > summary');
   await checkButton(page, account(provider, 'unlink'));
-  await checkButton(page, account('apple', 'link'));
-  await use(account('apple', 'link'));
+  await checkButton(page, account(linkProvider, 'link'));
+  await use(account(linkProvider, 'link'));
   const field = page.locator('#np-oauth-password');
   await field.fill(password);
   await use('#np-oauth-cancel');
   await field.waitFor({ state: 'hidden' });
   assert.equal(starts.length, 1);
-  await use(account('apple', 'link'));
+  await use(account(linkProvider, 'link'));
   assert.equal(await field.inputValue(), '');
   await field.fill('exemple-incorrect');
   await use('#np-oauth-confirm');
@@ -181,18 +180,30 @@ async function loginAndManage({ page, state, starts, visits, use }) {
   await field.fill(password);
   await checkButton(page, '#np-oauth-confirm');
   await use('#np-oauth-confirm');
-  await page.locator('#profil.active ' + account('apple', 'unlink')).waitFor();
+  await page.locator('#profil.active ' + account(linkProvider, 'unlink')).waitFor();
   await page.locator(feedback).filter({ hasText: /associ|li[ée]/i }).waitFor();
-  assert.deepEqual(visits, [provider, 'apple']);
+  assert.deepEqual(visits, [provider, linkProvider]);
   assert.equal(starts[1].mode, 'link');
   assert.equal(starts.length, 2);
-  await checkButton(page, account('apple', 'unlink'));
+  await checkButton(page, account(linkProvider, 'unlink'));
   await shot(page, 'associe');
-  await use(account('apple', 'unlink'));
+  await use(account(linkProvider, 'unlink'));
+  await field.fill('exemple-incorrect');
+  await use('#np-oauth-confirm');
+  await page.locator(feedback).filter({ hasText: /incorrect/ }).waitFor();
+  assert.deepEqual(state.linked, [provider, linkProvider]);
+  assert.equal(await field.inputValue(), '');
   await field.fill(password);
   await use('#np-oauth-confirm');
-  await page.locator(account('apple', 'link')).waitFor();
+  await page.locator(account(linkProvider, 'link')).waitFor();
   assert.deepEqual(state.linked, [provider]);
+  await use(account(provider, 'unlink'));
+  await field.fill(password);
+  await use('#np-oauth-confirm');
+  await page.locator(feedback).filter({ hasText: new RegExp(provider + ' a été dissocié', 'i') }).waitFor();
+  await page.locator(account(linkProvider, 'link')).waitFor();
+  assert.equal(await page.locator('#np-oauth-account [data-provider]:visible').count(), 1);
+  assert.deepEqual(state.linked, []);
   assert.equal(await page.evaluate(() => window.CU.pid), 'p_alice');
 }
 
@@ -216,8 +227,8 @@ async function lateReply({ page, state, starts, visits, use }) {
 
 async function invalidReturns({ page, starts }) {
   const root = new URL(page.url()).origin;
-  const callback = root + '/connexion/apple/?code=' + code;
-  await page.locator(login('apple')).waitFor();
+  const callback = root + '/connexion/discord/?code=' + code;
+  await page.locator(login('discord')).waitFor();
   await page.evaluate(() => document.fonts.ready);
   await shot(page, 'connexion');
   await page.goto(callback);
@@ -238,22 +249,26 @@ async function main() {
     browser = await engine.launch();
     const mobile = { width: 320, height: 568 }, desktop = { width: 1440, height: 900 };
     for (const viewport of [desktop, mobile]) {
-      await visit(browser, app, viewport, {}, loginAndManage);
-      console.log(viewport.width, 'Connexion, préférence de session, liaison et dissociation vérifiées.');
+      for (const [provider, linkProvider] of [['discord', 'google'], ['google', 'discord']]) {
+        await visit(browser, app, viewport, {}, ctx => loginAndManage(ctx, provider, linkProvider));
+        console.log(viewport.width, 'Connexion', provider, 'et préférence de session, liaison et dissociation', linkProvider, 'vérifiées.');
+      }
     }
     await visit(browser, app, desktop, { invalidURL: true }, lateReply);
     await visit(browser, app, { width: 390, height: 844 }, {}, invalidReturns);
-    for (const outcome of ['unlinked', 'cancel', 'error', 'conflict']) {
-      await visit(browser, app, mobile, { providers: ['apple'], outcome }, async ({ page, use, visits }) => {
-        await page.locator(login('apple')).waitFor();
+    for (const [provider, outcome] of [
+      ['discord', 'unlinked'], ['google', 'cancel'], ['discord', 'error'], ['google', 'conflict']
+    ]) {
+      await visit(browser, app, mobile, { providers: [provider], outcome }, async ({ page, use, visits }) => {
+        await page.locator(login(provider)).waitFor();
         assert.equal(await page.locator('#np-oauth-login [data-provider]:visible').count(), 1);
         const callback = page.waitForRequest(r => r.url().startsWith(app.origin + '/?np_connexion=' + outcome));
-        await use(login('apple'));
+        await use(login(provider));
         await callback;
         await page.waitForLoadState('domcontentloaded');
         await page.locator('#s-login.active ' + message).filter({ hasText: /\S/ }).waitFor();
         await page.locator('#db-loader').waitFor({ state: 'detached' });
-        assert.deepEqual(visits, ['apple']);
+        assert.deepEqual(visits, [provider]);
         assert.equal(await page.locator('#s-app.active').count(), 0);
         assert.equal(await page.locator('#login-submit').isEnabled(), true);
         if (outcome === 'unlinked') await shot(page, 'sans-liaison');

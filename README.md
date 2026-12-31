@@ -54,7 +54,7 @@ Les conflits de version sont refusés par le serveur. Conserver son brouillon, r
 
 Les commandes `npm run backup:store -- --output <nouveau-fichier>` et `npm run backup:verify -- --input <fichier>` permettent un snapshot logique complet de `np_store` et une restauration de vérification locale. Voir `docs/backups.md` pour la connexion source explicite et les précautions de conservation.
 
-## Connexion par Discord, Google et Apple
+## Connexion par Discord et Google
 
 [Associer un compte, configurer les fournisseurs et vérifier les connexions](docs/connexions.md).
 

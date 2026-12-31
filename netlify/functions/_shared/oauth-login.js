@@ -2,10 +2,10 @@
 // L'identité de connexion ne dépend ni du personnage, ni des liaisons RP du MJ.
 // Seul le serveur utilise les identifiants stables, sous forme d'empreintes.
 const crypto = require('node:crypto');
-const supported = ['discord', 'google', 'apple'];
 const issuers = {
-  discord: 'https://discord.com', google: 'https://accounts.google.com', apple: 'https://appleid.apple.com'
+  discord: 'https://discord.com', google: 'https://accounts.google.com'
 };
+const supported = Object.keys(issuers);
 const random = () => crypto.randomBytes(32).toString('base64url');
 const digest = value => crypto.createHash('sha256').update(value).digest('hex');
 const cookieName = '__Host-np_oauth';

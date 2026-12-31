@@ -12,7 +12,7 @@ for(const [route,html] of Object.entries(require('./public-documents')())){
   fs.mkdirSync(dir,{recursive:true});
   fs.writeFileSync(path.join(dir,'index.html'),html);
 }
-for(const provider of ['discord','google','apple']){
+for(const provider of ['discord','google']){
   const dir=path.join(dist,'connexion',provider);
   fs.mkdirSync(dir,{recursive:true});
   fs.copyFileSync(path.join(root,'assets','connexion','retour.html'),path.join(dir,'index.html'));

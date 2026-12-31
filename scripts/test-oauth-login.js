@@ -24,14 +24,15 @@ async function fixture(t) {
   const alice=await app.cookie('alice'),bob=await app.cookie('bob');
   const call=(action,body={},session)=>app.call('auth',{action,...body},session);
   async function begin(session, opts={}) {
-    const start=await call('oauth_start',{provider:'discord',mode:session?'link':'login',...(session?{passHash}:{}),...opts},session);
+    const provider=opts.provider || 'discord';
+    const start=await call('oauth_start',{provider,mode:session?'link':'login',...(session?{passHash}:{}),...opts},session);
     assert.equal(start.status,200,JSON.stringify(start.data));
     const u=new URL(start.data.url);
-    assert.equal(u.searchParams.get('redirect_uri'),app.origin+'/connexion/discord/');
+    assert.equal(u.searchParams.get('redirect_uri'),app.origin+'/connexion/'+provider+'/');
     assert.match(start.headers['Set-Cookie'],/^__Host-np_oauth=.+HttpOnly; Secure; SameSite=Strict$/);
     const binding=start.headers['Set-Cookie'].split(';')[0];
     const cookie=[binding,session].filter(Boolean).join('; ');
-    return (args={}, override=cookie)=>call('oauth_finish',{code:'valid',provider:'discord',state:u.searchParams.get('state'),...args},override);
+    return (args={}, override=cookie)=>call('oauth_finish',{...(args.error?{}:{code:'valid'}),provider,state:u.searchParams.get('state'),...args},override);
   }
   return {app,call,begin,alice,bob,hits:()=>hits,change:()=>{profile='999888777666555444';}};
 }
@@ -40,7 +41,7 @@ test('Association explicite, connexion, rôle local, déliaison et absence de do
   const {app,call,begin,alice,bob,change}=await fixture(t);
   const snapshot=(await app.read('accounts')).value;
   assert.deepEqual((await call('oauth_status')).data,{ok:true,providers:['discord'],linked:[]});
-  assert.equal((await call('oauth_start',{provider:'apple',mode:'login'})).status,503);
+  assert.equal((await call('oauth_start',{provider:'google',mode:'login'})).status,503);
   assert.equal((await call('oauth_start',{provider:'discord',mode:'link',passHash})).status,401);
   assert.equal((await call('oauth_start',{provider:'discord',mode:'link',passHash:hashPassword('faux')},alice)).status,403);
   assert.equal((await (await begin())()).data.result,'unlinked');
@@ -82,6 +83,23 @@ test('Le navigateur, la session, le fournisseur et la durée sont vérifiés ava
   assert.equal((await out()).data.result,'error');
   assert.equal(hits(),0);
   assert.equal((await app.database.query('SELECT * FROM np_login_links')).rows.length,0);
+});
+
+test('Seuls Discord et Google sont proposés, une ancienne association Apple reste inactive et intacte', async t=>{
+  const {app,call,begin,alice,hits}=await fixture(t);
+  Object.assign(app.env,{GOOGLE_CLIENT_ID:'fixture-google',GOOGLE_CLIENT_SECRET:'fixture-secret'});
+  const finish=await begin(null,{provider:'google'});
+  assert.equal((await finish({error:'access_denied'})).data.result,'cancel');
+  const created=app.accounts.find(a=>a.id==='alice').createdAt;
+  await app.database.query("INSERT INTO np_login_links (provider,subject_hash,account_id,account_created) VALUES ('apple','ancienne','alice',$1)",[created]);
+  assert.deepEqual((await call('oauth_status',{},alice)).data,{ok:true,providers:['discord','google'],linked:[]});
+  for (const action of ['oauth_start','oauth_finish','oauth_unlink']) {
+    const response=await call(action,{provider:'apple',mode:'link',passHash},alice);
+    assert.equal(response.status,400);
+    assert.equal(response.data.error,'Service inconnu.');
+  }
+  assert.equal(hits(),0);
+  assert.equal((await app.database.query("SELECT * FROM np_login_links WHERE provider='apple' AND subject_hash='ancienne'")).rows.length,1);
 });
 
 test('La récupération administrative retire la connexion externe et bloque la réutilisation', async t=>{

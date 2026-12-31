@@ -3,7 +3,7 @@
 (async () => {
   'use strict';
   const params = new URLSearchParams(location.search);
-  const provider = location.pathname.match(/^\/connexion\/(discord|google|apple)\/(?:index\.html)?$/)?.[1];
+  const provider = location.pathname.match(/^\/connexion\/(discord|google)\/(?:index\.html)?$/)?.[1];
   history.replaceState(null, '', location.pathname);
   const back = result => location.replace('/?np_connexion=' + result +
     (result === 'linked' ? '#profil' : result === 'ok' ? '#accueil' : ''));

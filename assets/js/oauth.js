@@ -11,10 +11,6 @@ window.NPOAuth = (() => {
     google: {
       label: 'Google', auth: 'https://accounts.google.com/o/oauth2/v2/auth',
       icon: '<svg aria-hidden="true" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94a11.07 11.07 0 0 1-4.8 7.19l7.73 5.99c4.51-4.18 7.11-10.36 7.11-17.65Z"/><path fill="#FBBC05" d="M10.53 28.59a14.39 14.39 0 0 1 0-9.18l-7.98-6.19A23.99 23.99 0 0 0 0 24c0 3.88.93 7.54 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-5.99c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg>'
-    },
-    apple: {
-      label: 'Apple', auth: 'https://appleid.apple.com/auth/authorize',
-      icon: '<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M17.05 12.54c-.03-3.04 2.48-4.52 2.6-4.59a5.59 5.59 0 0 0-4.4-2.38c-1.86-.2-3.65 1.11-4.6 1.11-.96 0-2.41-1.09-3.96-1.05a5.85 5.85 0 0 0-4.95 3.02c-2.14 3.71-.54 9.16 1.51 12.16 1.03 1.46 2.23 3.1 3.8 3.04 1.52-.06 2.09-.98 3.93-.98 1.82 0 2.36.98 3.96.94 1.65-.02 2.69-1.47 3.68-2.94a12.1 12.1 0 0 0 1.68-3.4 5.26 5.26 0 0 1-3.25-4.93ZM14.02 3.6A5.31 5.31 0 0 0 15.24 0a5.45 5.45 0 0 0-3.53 1.7 5.07 5.07 0 0 0-1.27 3.53 4.51 4.51 0 0 0 3.58-1.63Z" transform="translate(1 0)"/></svg>'
     }
   };
   const names = Object.keys(providers);
@@ -205,7 +201,7 @@ window.NPOAuth = (() => {
         }
         info.textContent = available.length
           ? 'Associe un compte pour te connecter plus vite. Ton mot de passe reste utilisable.'
-          : 'Les connexions Discord, Google et Apple sont en attente d’activation.';
+          : 'Les connexions Discord et Google sont en attente d’activation.';
         for (const provider of available) {
           const mode = linked.includes(provider) ? 'unlink' : 'link';
           const button = providerButton(provider, mode);
