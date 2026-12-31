@@ -87,10 +87,15 @@ window.NPPortal=(function(){
     caption.textContent='Ouverture en cours…';
   }
   document.addEventListener('submit',queueSubmission,true);
+  // Retour, Suivant puis Échap peuvent livrer deux événements close avant le premier popstate.
+  let helpBackPending=false;
   help.addEventListener('close',()=>{
     if(help.open) return;
     if(queued?.form.id==='help-form') unlock();
-    if(guest() && history.state?.npPortal?.help) history.back();
+    if(!helpBackPending && guest() && history.state?.npPortal?.help){
+      helpBackPending=true;
+      history.back();
+    }
   });
   document.addEventListener('input',event=>{if(queued?.form.contains(event.target)) unlock();});
   document.addEventListener('DOMContentLoaded',()=>{
@@ -124,6 +129,7 @@ window.NPPortal=(function(){
   }
   // Retour ferme d'abord le dialogue. Suivant le rouvre sans conserver le contact.
   function openingHelp(trigger){
+    helpBackPending=false;
     unlock();
     if(guest() && owns(current()?.id) && !history.state?.npPortal?.help){
       push({...snapshot(),help:trigger.dataset.npHelp},trigger);

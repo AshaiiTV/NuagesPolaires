@@ -189,7 +189,17 @@ window.NPReader = (() => {
     }
     down.addEventListener('click',()=>scale(-1));
     up.addEventListener('click',()=>scale(1));
-    panel.prepend(bar,index);
+    // Depuis le titre, Maj + Tab permet d’éviter de retraverser tout le sommaire.
+    const jump=document.createElement('button');
+    jump.type='button';
+    jump.className='np-reader-jump';
+    jump.textContent='Retour au menu principal';
+    jump.addEventListener('click',()=>{
+      const nav=document.getElementById('main-tabs');
+      const target=nav.querySelector('[data-app-tab="fiche"]');
+      (target?.getClientRects().length ? target : nav.querySelector('[data-app-tab="accueil"]')).focus({preventScroll:true});
+    });
+    panel.prepend(bar,index,jump);
     panel.append(footer);
     panel.classList.add('np-book');
     const reader={bar,layout,restore(){

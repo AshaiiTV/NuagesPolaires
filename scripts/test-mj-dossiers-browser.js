@@ -83,6 +83,18 @@ async function registry(page, app, admin) {
   await toggle.press('Enter');
   assert.equal(await toggle.getAttribute('aria-expanded'),'true');
   await button(person,'Ajouter un objet').waitFor();
+  const shortcut=button(person, 'Dossier MJ · Alice');
+  await shortcut.press('Enter');
+  const view=dossier(page);
+  await view.getByText(thought,{exact:true}).waitFor();
+  assert.equal(await view.locator('#mj-dossier-player:focus').inputValue(),playerId);
+  assert.equal(new URL(page.url()).hash,'#joueurs');
+  // Le registre peut être actualisé indépendamment du dossier.
+  await page.evaluate(()=>window.renderSPList());
+  await page.keyboard.press('Escape');
+  await person.locator('.player-dossier:focus').waitFor();
+  assert.equal(await page.locator('#players-search-input').inputValue(),'Alice');
+  assert.equal(await toggle.getAttribute('aria-expanded'),'true');
   assert.equal(await person.locator('.player-account').count(),admin?1:0);
   if(admin){
     await person.locator('.player-account summary').click();
@@ -92,6 +104,11 @@ async function registry(page, app, admin) {
   await toggle.click();
   await button(person,'Voir la fiche · Alice').click();
   await page.locator('#fiche.active #p-nom').filter({hasText:'Alice'}).waitFor();
+  await page.locator('#team-btn').click();
+  await page.locator('#drawer-staff-section [data-drawer-page="panel-mj"]').click();
+  await button(page,title).click();
+  assert.equal(await view.locator('#mj-dossier-player').inputValue(),playerId);
+  await button(view,'Fermer').click();
 }
 
 async function inspect(page, app, mobile) {

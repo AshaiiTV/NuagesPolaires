@@ -428,5 +428,6 @@
     layout.before(dialog);
     dialog.showModal();
     update();
+    return dialog;
   };
 })();

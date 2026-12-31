@@ -105,11 +105,13 @@
     if (status.textContent !== summary) {
       status.textContent = summary;
       status.hidden = !summary;
+      if (summary) status.dataset.auRoute = 'etat';
+      else delete status.dataset.auRoute;
     }
     const detail = labels.join(', ');
     if (status.title !== detail) {
       status.title = detail;
-      status.setAttribute('aria-label',detail);
+      status.setAttribute('aria-label',detail+' · Voir mon état');
     }
   }
 
@@ -152,7 +154,7 @@
     const intro = character ?
       '<div class="au-kicker">'+(character.name===name ? 'Nuages Polaires' : hello)+'</div><h1>'+esc(character.name || name || 'Mon personnage')+'</h1>'+
       '<div class="au-overview"><span>'+esc(character.classe || 'Serment à définir')+' · Niveau '+esc(String(character.level || 1))+'</span>'+
-      '<span class="au-condition" role="status" hidden></span></div>'+vitals(character) :
+      '<button type="button" class="au-condition" aria-live="polite" hidden></button></div>'+vitals(character) :
       '<div class="au-kicker">'+hello+'</div><h1>Nuages <br>Polaires</h1><p>'+
       (staff ? (lead ? 'Retrouve les scènes en cours et les dossiers des personnages.' : 'Prépare les créatures des prochaines rencontres.') : CU.pid ? 'Ta fiche est momentanément indisponible.' :
         'Pour relier ta fiche, transmets ton pseudo à un administrateur sur Discord.') + '</p>';
@@ -185,7 +187,7 @@
     const route = button.dataset.auRoute;
     if (route === 'journal') return openOwnChapter('np-sheet-stories');
     if (route === 'inventory') return openOwnChapter('np-sheet-inventory');
-    if (route === 'fiche') return forceOpenOwnProfile();
+    if (route === 'fiche' || route === 'etat') return forceOpenOwnProfile();
     if (route === 'collection' || route === 'profil') return openSettings(route === 'collection' ? route : 'compte');
     if (route === 'premiers-pas') return openFirstSteps();
     if (_canUseTabNow(route)) switchDropTab(route);

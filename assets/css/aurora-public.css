@@ -734,8 +734,13 @@ html[data-np-design="polar"] body :is(#np-access-help,#np-signout) {
 #np-access-help #help-title,#np-signout #signout-title { font:500 32px/1.1 var(--public-title);margin:0 0 14px }
 #np-access-help :is(#help-title,#help-result):focus-visible { outline:2px solid var(--public-focus);outline-offset:3px }
 #np-access-help #help-contact { font-size:13px;color:var(--dim);margin-top:8px }
-#np-access-help #help-forgotten { font-size:14px }
-#np-access-help #help-forgotten summary { cursor:pointer;color:var(--glacier);padding:11px 0 }
+#np-access-help details[name="np-access-choice"] > summary:not([hidden]) {
+  cursor:pointer;color:var(--glacier);padding:11px 0;min-height:44px;
+  font-weight:600;border-top:1px solid var(--public-edge);
+}
+#np-access-help #help-explanation + #help-forgotten { margin-top:14px }
+#np-access-help #help-forgotten p { padding-bottom:12px }
+#np-access-help :is(#help-forgotten p,#help-account p) { font-size:14px }
 #np-access-help #help-result:not(:empty) { color:var(--glacier);margin-top:12px }
 #np-access-help label { display:block;margin:14px 0 6px }
 html[data-np-design="polar"] body :is(#np-access-help,#np-signout) :is(input,button) {
@@ -757,7 +762,14 @@ html[data-np-design="polar"] #s-hrp #hrp-content {
   min-height:0;max-height:clamp(270px,calc(100svh - 310px),880px);
   scrollbar-color:var(--glacier) transparent;
 }
-#s-hrp #hrp-content .premium-doc { max-width:850px;margin:auto }
+#s-hrp #hrp-content .premium-doc { max-width:41rem;margin:auto }
+@media (min-width:800px) {
+  html[data-np-design] #s-hrp #hrp-content .rsec :is(p,li,.hlbox,.warnbox) {
+    font-size:clamp(1rem,1.15vw,1.125rem)!important;
+    line-height:1.65!important;
+  }
+  #s-hrp #hrp-content .rsec li + li {margin-top:.55em}
+}
 #s-hrp #hrp-content .rsec {
   max-width:100%;margin:0;padding:0;border:0;background:none!important;
   -webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none!important;overflow-wrap:anywhere;

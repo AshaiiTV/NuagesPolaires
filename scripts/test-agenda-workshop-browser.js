@@ -207,10 +207,12 @@ const { createLocalApp } = require('./helpers/local-app');
   const expedition = {id:'phare',nom:'Expédition du navigateur au phare boréal',type:'exploration',
     max:3,inscrits:[],date:Date.now()+86400000};
   async function attendance(width, height, motion) {
-    await app.seed('events', [expedition]);
+    await app.seed('events', [expedition,{...expedition,id:'sans-date',nom:'Départ à confirmer',date:null}]);
     const page = await visit('alice','accueil',width,height,motion);
     await page.locator('.au-spot').tap();
-    const card = page.locator('.np-agenda-card');
+    const card = page.locator('.np-agenda-card').first();
+    await page.locator('.np-agenda-card').nth(1).waitFor();
+    assert.equal(await card.getAttribute('data-event-id'),'phare','La sortie sans date passe après le prochain rendez-vous');
     async function checkBar(phase) {
       const buttons = await page.locator('#main-tabs button:visible').evaluateAll(nodes => nodes.map(button => {
         const r = button.getBoundingClientRect();

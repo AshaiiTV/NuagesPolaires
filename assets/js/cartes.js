@@ -369,12 +369,20 @@
         pin.style.setProperty('--np-title-shift',lift+'px');
         pin.inert=x<0||x>w||y<0||y>h;
       });
-      // Garder le centre de la pastille et sa pointe dégagés quand deux
-      // sites sont proches. Le nom du lieu occupé figure déjà dans le bouton.
+      // Réserver la silhouette, puis le nom du lieu avant les étiquettes voisines.
+      // Près du panneau inférieur, le nom passe au-dessus de la silhouette.
       const labels=[];
+      const labelHalf=p=>Math.min(75,p.name.length*3.1+9);
+      const above=here && here[1]>h-188 && here[1]>(three?192:96);
+      const nameVisible=here && playerPlace.region===active && here[0]>47 && here[0]<w-48 &&
+        here[1]>94 && here[1]<h-(info.hidden?40:76);
       if (here) {
         const [x,y]=here;
         labels.push({x,y,half:16},{x,y:y+26,half:16});
+        if (nameVisible) {
+          const half=labelHalf(playerPlace), offset=above?-32:57;
+          labels.push({x,y:y+offset,half},{x,y:y+offset+(above?-16:16),half});
+        }
       }
       points.forEach((point,i)=>{
         const p=places[i], [x,y]=project(p.x,p.y);
@@ -392,10 +400,12 @@
         const enoughRoom=y>94 && y<h-(info.hidden?40:76) && x>47 && x<w-48;
         let show=p!==playerPlace&&eligible&&enoughRoom&&(p.region===active||important||camera.z>1.8);
         if(three && routes && w<620 && camera.z<1.6) show=false;
-        const half=Math.min(75,p.name.length*3.1+9);
+        const half=labelHalf(p);
         if (show && labels.some(l=>Math.abs(x-l.x)<l.half+half && Math.abs(y-l.y)<33)) show=false;
         if (show) labels.push({x,y,half});
-        point.classList.toggle('np-at-labelled',show);
+        if (p===playerPlace) point.dataset.playerLabel=above?'above':'below';
+        else point.removeAttribute('data-player-label');
+        point.classList.toggle('np-at-labelled',p===playerPlace?!!nameVisible:show);
         point.style.setProperty('--shift',limit(x,half+6,w-half-6)-x+'px');
       });
       lines.forEach((line,i)=>{

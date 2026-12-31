@@ -205,6 +205,23 @@ async function exercise(browser, app, width, height, {flat = false, linked = tru
       await checkMarker(page, 'Arbre géant');
       await resume(reply('taverne'));
       await locate('Taverne');
+      await activate('labels');
+      const tavern = atlas.locator('[data-place][aria-label="Taverne"]');
+      const placeName = tavern.locator('span');
+      await placeName.waitFor();
+      await (mobile ? tavern.tap() : tavern.click());
+      const info = atlas.locator('.np-at-info');
+      await info.filter({hasText:'sous-sol'}).waitFor();
+      // Sur téléphone, le survol persiste après l'appui et peut réafficher le nom sous la silhouette.
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const caption = await placeName.boundingBox();
+      const icon = await atlas.locator('[data-player-marker] svg').boundingBox();
+      const panel = await info.boundingBox();
+      assert.ok(caption && icon && panel && caption.y + caption.height <= panel.y &&
+        (caption.y >= icon.y + icon.height || caption.y + caption.height <= icon.y),
+        'Le nom du lieu reste lisible entre les commandes et le repère à ' + width + ' px');
+      await capture('taverne');
+      await activate('dismiss');
       if (!flat) {
         await activate('terrain');
         await page.locator(selector + '[data-engine="illustration"]').waitFor();

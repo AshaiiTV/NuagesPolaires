@@ -394,6 +394,8 @@
   position:absolute; bottom:50%; left:50%; width:34px; height:42px; max-width:none;
   transform:translateX(-50%); filter:drop-shadow(0 2px 3px #041427);
 }
+[data-atlas] [data-player-label=below] span {top:calc(50% + 18px);bottom:auto}
+[data-atlas] [data-player-label=above] span {bottom:calc(50% + 46px)}
 [data-atlas] [data-player-marker]::before {
   content:""; position:absolute; inset:-9px; border:1px solid #afffee;
   border-radius:50%; box-shadow:0 0 5px #06141c;

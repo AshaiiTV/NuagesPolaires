@@ -92,6 +92,12 @@ async function player(page, origin, width) {
     const rect = button.getBoundingClientRect();
     return button.contains(document.elementFromPoint(rect.x + rect.width/2, rect.y + rect.height/2));
   }), 'Accès aux chapitres pendant la lecture du journal à ' + width + ' px');
+  const offset = await page.evaluate(()=>scrollY);
+  await page.locator('.np-sheet-nav [aria-controls="np-sheet-inventory"]').click();
+  await pane('inventory');
+  await page.locator('.np-sheet-nav [aria-controls="np-sheet-stories"]').click();
+  await pane('stories');
+  assert.equal(await page.evaluate(()=>scrollY),offset,'Retour au même passage du journal');
   await page.locator('#np-sheet-archives').click();
   await page.locator('#archives.active').waitFor();
   await page.goBack();
@@ -106,11 +112,20 @@ async function player(page, origin, width) {
   await page.evaluate(()=>document.documentElement.style.setProperty('font-size','125%','important'));
   await checkGeometry(page, '.np-sheet-nav button, #p-statuts-card, #np-sheet-resources, #p-nom');
   await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
+  await page.locator('#au-search-btn').click();
+  await page.locator('#cmdk-input').fill('baume du nord');
+  const match=page.locator('#cmdk-list .cmdk-item').filter({hasText:'Baume du nord'});
+  assert.match(await match.innerText(),/×2/);
+  await match.click();
+  await page.locator('#p-inv-c .iitm:focus').filter({hasText:'Baume du nord'}).waitFor();
+  await pane('inventory');
 }
 
 async function dossier(page, origin, width) {
   await page.setViewportSize({width, height:width > 760 ? 960 : 844});
   await page.goto(origin + '/#panel-mj');
+  await page.locator('#panel-mj.active').waitFor();
+  assert.equal(await page.evaluate(()=>commandResults('baume du nord').length),0,'Aucun objet emprunté à une autre fiche');
   await page.getByRole('button', {name:'Dossiers des personnages',exact:true}).click();
   await page.locator('#mj-dossier-player').selectOption('p_alice');
   await page.locator('.mj-dossier-main article').nth(23).waitFor();

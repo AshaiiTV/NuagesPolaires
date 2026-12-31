@@ -34,6 +34,9 @@ const { createLocalApp } = require('./helpers/local-app');
     assert.match(await p.locator('.au-condition').innerText(),/Blessé/i);
     assert.equal(await p.locator('.au-vital-pv b').innerText(),'13');
     await capture('personnage');
+    await p.locator('.au-condition').click();
+    await p.locator('#fiche.active #p-statuts-content').filter({hasText:'Blessé'}).waitFor();
+    await go('accueil');
     await p.locator('#au-search-btn').click();
     const query = p.locator('#cmdk-input');
     await query.fill('serment');
@@ -114,6 +117,14 @@ const { createLocalApp } = require('./helpers/local-app');
         }));
         assert.ok(state.label.startsWith('2 /') && state.focus>50,route+' chapitre '+width+' '+JSON.stringify(state));
         if(route!=='synopsis') assert.equal(await panel.locator('.rsec:visible').count(),1);
+        if(desktop && route==='combat'){
+          await p.keyboard.press('Shift+Tab');
+          assert.equal(await panel.locator('.np-reader-jump:focus').count(),1);
+          await p.keyboard.press('Enter');
+          assert.equal(await p.locator('#main-tabs [data-app-tab="fiche"]:focus').count(),1);
+          await search.focus();
+          assert(await search.evaluate(el=>parseFloat(getComputedStyle(el).outlineWidth)>=2));
+        }
         if(!desktop) await reader.locator('.np-contents-btn').click();
         await index.locator('.np-read-all').click();
         if(route!=='synopsis') assert.equal(await panel.locator('.rsec:visible').count(),await choices.count());

@@ -5,8 +5,19 @@
   const field = id => dialog.querySelector('#help-' + id);
   const form = field('form'), result = field('result'), submit = field('submit');
   const pseudo = field('pseudo'), discord = field('discord');
+  const forgotten = field('forgotten'), password = field('password'), account = field('account');
   let turn = 0;
   let opener = null;
+
+  dialog.addEventListener('click', event => {
+    if (submit.disabled && event.target.closest('summary')) event.preventDefault();
+  });
+  function syncFields() {
+    pseudo.disabled = account.hidden || !password.open;
+    discord.disabled = !password.open;
+    if (!password.open) result.textContent = '';
+  }
+  password.addEventListener('toggle', syncFields);
 
   document.addEventListener('click', event => {
     const trigger = event.target.closest('[data-np-help]');
@@ -19,13 +30,17 @@
     form.reset();
     field('title').textContent = access ? 'Retrouver mon accès' : 'Invitation Discord';
     field('explanation').textContent = access
-      ? 'Ne donne jamais ton mot de passe. Après vérification, l’équipe pourra te fournir un code temporaire. Utilise ce code à la place de ton mot de passe.'
+      ? 'Ne communique jamais ton mot de passe.'
       : 'Demande à l’équipe de t’inviter sur le serveur. Tu peux le faire sans compte sur le Compagnon.';
     const returns = {'s-login':'Retour à la connexion','s-first-steps':'Retour au guide','s-hrp':'Retour au règlement','s-home':'Retour à l’accueil'};
     field('close').textContent = returns[trigger.closest('.screen')?.id] || 'Fermer';
-    field('account').hidden = pseudo.disabled = !access;
-    field('forgotten').open = false;
+    account.hidden = forgotten.hidden = !access;
+    forgotten.open = false;
     pseudo.value = access ? document.getElementById('login-id').value.trim() : '';
+    password.hidden = false;
+    password.querySelector('summary').hidden = !access;
+    password.open = !access || Boolean(pseudo.value);
+    syncFields();
     form.hidden = submit.disabled = pseudo.readOnly = discord.readOnly = false;
     result.textContent = '';
     // Record the correct native return target even on browsers that don't
@@ -51,16 +66,16 @@
   }
   form.onsubmit = async event => {
     event.preventDefault();
-    if (submit.disabled) return;
+    if (submit.disabled || form.hidden || !password.open) return;
     const contact = discord.value.trim().replace(/^@/, '').toLowerCase();
-    if (!pseudo.disabled && !/^[a-zA-ZÀ-ÿ0-9_ -]{2,32}$/.test(pseudo.value.trim())) {
+    if (!account.hidden && !/^[a-zA-ZÀ-ÿ0-9_ -]{2,32}$/.test(pseudo.value.trim())) {
       return invalid(pseudo, 'Indique le pseudo de ton compte, entre 2 et 32 caractères.');
     }
     if (!/^[a-z0-9._]{2,32}$/.test(contact) || contact.includes('..')) {
       return invalid(discord, 'Utilise ton nom Discord sans espaces, avec 2 à 32 lettres, chiffres, points ou tirets bas.');
     }
-    const payload = { action:'request_access_help', kind:pseudo.disabled ? 'invite' : 'access', discord:contact };
-    if (!pseudo.disabled) payload.pseudo = pseudo.value.trim();
+    const payload = { action:'request_access_help', kind:account.hidden ? 'invite' : 'access', discord:contact };
+    if (!account.hidden) payload.pseudo = pseudo.value.trim();
     const request = ++turn;
     result.textContent = 'Envoi en cours…';
     submit.disabled = pseudo.readOnly = discord.readOnly = true;
@@ -74,7 +89,7 @@
       return;
     }
     form.reset();
-    form.hidden = true;
+    forgotten.hidden = password.hidden = form.hidden = true;
     result.textContent = 'Demande reçue. Surveille tes messages et tes demandes d’amis sur Discord.';
     result.focus();
   };

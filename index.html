@@ -6766,20 +6766,24 @@ body.theme-aquaris .home-title{
 <dialog id="np-access-help" aria-labelledby="help-title" aria-describedby="help-explanation">
   <h2 tabindex="-1" id="help-title"></h2>
   <p id="help-explanation"></p>
-  <form id="help-form" autocomplete="off">
-    <div id="help-account">
-      <label for="help-pseudo">Pseudo du Compagnon</label>
-      <input id="help-pseudo" autocomplete="off" type="text" spellcheck="false" autocapitalize="none" required maxlength="32">
-      <details id="help-forgotten">
-        <summary>Pseudo oublié ?</summary>
-        <p>Ouvre un ticket privé sur le serveur Discord. Indique à l’équipe le nom de ton personnage ou celui de ton MJ pour l’aider à retrouver ton compte. Ne communique jamais ton mot de passe.</p>
-      </details>
-    </div>
-    <label for="help-discord">Nom d’utilisateur Discord</label>
-    <input id="help-discord" autocomplete="off" type="text" spellcheck="false" autocapitalize="none" placeholder="@exemple" required maxlength="33" aria-describedby="help-contact">
-    <p id="help-contact">Les administrateurs te répondront sur Discord. Ta demande leur sera visible pendant 7 jours ou jusqu’à sa clôture.</p>
-    <button class="btn btn-full" id="help-submit" type="submit"><span>Envoyer ma demande</span></button>
-  </form>
+  <details id="help-forgotten" name="np-access-choice" hidden>
+    <summary>Pseudo oublié ?</summary>
+    <p>Ouvre un ticket privé sur le serveur Discord. Donne à l’équipe le nom de ton personnage ou de ton maître du jeu pour retrouver ton pseudo.</p>
+  </details>
+  <details id="help-password" name="np-access-choice" open>
+    <summary hidden>Mot de passe oublié ?</summary>
+    <form id="help-form" autocomplete="off">
+      <div id="help-account">
+        <p>Après vérification, l’équipe pourra te donner un code temporaire à saisir à la place du mot de passe.</p>
+        <label for="help-pseudo">Pseudo du Compagnon</label>
+        <input id="help-pseudo" autocomplete="off" type="text" spellcheck="false" autocapitalize="none" required maxlength="32">
+      </div>
+      <label for="help-discord">Nom d’utilisateur Discord</label>
+      <input id="help-discord" autocomplete="off" type="text" spellcheck="false" autocapitalize="none" placeholder="@exemple" required maxlength="33" aria-describedby="help-contact">
+      <p id="help-contact">Les administrateurs te répondront sur Discord. Ta demande leur sera visible pendant 7 jours ou jusqu’à sa clôture.</p>
+      <button class="btn btn-full" id="help-submit" type="submit"><span>Envoyer ma demande</span></button>
+    </form>
+  </details>
   <p role="status" id="help-result" tabindex="-1"></p>
   <button type="button" class="btn-out btn-full" id="help-close">Retour</button>
 </dialog>

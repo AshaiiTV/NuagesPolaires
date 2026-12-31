@@ -235,7 +235,7 @@
 
   function openDossier(p, playerId) {
     if (!active(p) || p.demo) return;
-    window.npOpenMjDossiers({
+    return window.npOpenMjDossiers({
       create, button, request, channel, date, discordLink, playerId,
       layout:p.layout, active:() => active(p), memories:id => memoryDialog(p, id),
       // Une source RP oubliée peut aussi avoir plusieurs observations. Relire
@@ -1093,12 +1093,9 @@
     document.getElementById('p-mj-panel')?.replaceChildren();
   };
 
-  window.renderMjPanel = function () {
-    if (!window.CU || !['admin','mj'].includes(roleKey(CU))) return;
-    if (panel) {
-      refresh(panel);
-      return;
-    }
+  function getPanel() {
+    if (window.__logoutBusy || !window.CU || !['admin','mj'].includes(roleKey(CU))) return;
+    if (panel) return panel;
     const root = document.getElementById('p-mj-panel');
     const requested = new URLSearchParams(location.search).get('brouillon');
     const selected = /^\d{17,20}$/.test(requested) ? requested : null;
@@ -1109,7 +1106,7 @@
     const tools = create('div', null, 'mj-shortcuts');
     tools.setAttribute('role','group');
     tools.setAttribute('aria-label','Outils de la partie');
-    p.dossiers = button('Dossiers', () => openDossier(p), 'mj-button mj-open-dossiers');
+    p.dossiers = button('Dossiers', () => openDossier(p, gpid(getViewPid())?.id), 'mj-button mj-open-dossiers');
     p.dossiers.setAttribute('aria-label','Dossiers des personnages');
     p.dossiers.title = 'Consulter les personnages et les faits de jeu';
     const memories = button('Mémoire', () => memoryDialog(p), 'mj-button mj-open-memory');
@@ -1144,7 +1141,27 @@
     p.detail = create('section', null, 'mj-detail');
     p.layout.append(sidebar(p), p.detail);
     root.replaceChildren(heading, p.trial, p.status, p.layout, p.config);
-    refresh(p);
+    return p;
+  }
+
+  window.renderMjPanel = function () {
+    const p = getPanel();
+    if (p) refresh(p);
+  };
+
+  // Le registre ouvre uniquement le dossier, sans charger les brouillons du panel.
+  window.npOpenPlayerDossier = function (playerId) {
+    if (!document.querySelector('#joueurs.active') || document.querySelector('dialog[open]')) return;
+    const p = getPanel();
+    if (!p || !gpid(playerId)) return;
+    if (p.demo) return notif('Quitte la scène d’essai dans le Panel MJ pour consulter les dossiers.', 'inf');
+    const dialog = openDossier(p, playerId);
+    dialog?.addEventListener('close', () => {
+      if (!active(p) || !document.querySelector('#joueurs.active')) return;
+      // Une actualisation du registre peut avoir remplacé le bouton d’origine.
+      const target = document.getElementById('pr-' + playerId)?.querySelector('.player-dossier');
+      (target || document.getElementById('players-search-input'))?.focus({preventScroll:true});
+    }, {once:true});
   };
 
   document.addEventListener('visibilitychange', () => {

@@ -53,9 +53,13 @@ async function exercise(browser, app, width, height, errors) {
     // 01 & 02 – Discover the game and request an invitation without an account.
     await el('.np-start-card').click();
     const guide = el('#s-first-steps');
-    assert.match(await guide.innerText(), /roleplay textuel sur Discord/);
+    assert.match(await guide.innerText(), /Tu joues par écrit sur Discord/);
     assert.equal(await guide.locator('.np-steps-step').count(), 4);
     await shot('guide');
+    await guide.locator('.np-steps-step').nth(1).getByRole('button',{name:'Lire le règlement et m’inscrire'}).click();
+    await el('#s-hrp.active #hrp-content .rsec').first().waitFor();
+    await el('#s-hrp .hrp-actions .btn-out').click();
+    await el('#s-first-steps.active').waitFor();
     await guide.locator('.np-steps-actions [data-np-help]').click();
     await page.keyboard.press('Escape');
     await el('#np-access-help').waitFor({state:'hidden'});
@@ -73,10 +77,24 @@ async function exercise(browser, app, width, height, errors) {
     await el('#help-close').click();
     // 04 – The help flow keeps the original sign-in form intact after a rejection.
     await el('.np-nav-login').click();
+    await page.setViewportSize({width:320,height:568});
     await el('#login-help').click();
+    assert.ok(await el('#help-form').isHidden());
     await el('#help-forgotten summary').click();
     assert.match(await el('#help-forgotten p').innerText(),/ticket privé/);
+    assert.ok(await el('#help-submit').isHidden());
+    assert.ok(await el('#help-pseudo').isDisabled());
+    assert.ok(await el('#np-access-help').evaluate(dialog => dialog.scrollHeight <= dialog.clientHeight + 1),
+      'Le ticket et le retour sont visibles sans défilement à 320 × 568');
+    await el('#help-password summary').press('Enter');
+    await el('#help-pseudo:enabled').waitFor();
+    assert.ok(await el('#help-forgotten p').isHidden());
+    await el('#help-forgotten summary').press('Space');
+    await el('#help-pseudo:disabled').waitFor({state:'attached'});
+    assert.ok(await el('#help-form').isHidden());
     await el('#help-close').click();
+    await el('#login-help:focus').waitFor();
+    await page.setViewportSize({width,height});
     await el('#login-id').fill('Alice');
     await el('#login-pass').fill('MotDePasseErrone!');
     await el('#login-pass').press('Enter');

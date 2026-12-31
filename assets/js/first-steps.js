@@ -55,7 +55,7 @@
     };
     return {
       label: 'Rejoindre Nuages Polaires', title: 'Jouer sur Discord',
-      text: 'Le jeu se déroule en roleplay textuel sur Discord. Demande une invitation sans créer de compte. Si tu es déjà sur le serveur, lis le règlement pour t’inscrire.',
+      text: 'Tu joues par écrit sur Discord. Ici, tu retrouves ta fiche, la carte et les règles. Tu peux demander une invitation sans compte.',
       action: 'register', actionLabel: 'Lire le règlement HRP'
     };
   }
@@ -103,9 +103,9 @@
       html += step(2, 'Vérifier ton compte', 'Retrouve ton pseudo dans ton compte. Il sert à relier ton personnage à ta fiche.', button('Consulter mon compte', 'account'));
     } else {
       html += step(1, 'Rejoindre le serveur', 'Ouvre le lien Discord reçu de ton parrain ou de l’équipe.');
-      html += step(2, 'Créer ton compte', 'Accepte le règlement hors roleplay (HRP). Choisis ensuite ton pseudo et ton mot de passe sur le Compagnon.', button('J’ai déjà un compte', 'login'));
+      html += step(2, 'Créer ton compte', 'Accepte le règlement hors roleplay (HRP). Choisis ensuite ton pseudo et ton mot de passe sur le Compagnon.', button('Lire le règlement et m’inscrire', 'register', true) + button('J’ai déjà un compte', 'login'));
     }
-    html += step(3, 'Relier ta fiche', 'Sur Discord, donne ton pseudo du Compagnon à un administrateur. Dès qu’il confirme la liaison, recharge le site.');
+    html += step(3, 'Relier ta fiche', 'Pas encore de personnage ? Demande à l’équipe sur Discord de t’aider à le créer. Donne ensuite ton pseudo du Compagnon à un administrateur. Recharge le site après la liaison.');
     html += step(4, 'Préparer ta partie', 'Vérifie la date dans l’agenda. Sur Discord, retrouve ton groupe et indique au maître du jeu ce que fait ton personnage.', connected ? button('Consulter les événements', 'events') : '');
     html += '</ol></section>';
     html += '<section class="np-steps-essentials" aria-label="Bien utiliser le compagnon"><div class="np-steps-section-title"><h2>Ta fiche et ton journal</h2></div><div class="np-steps-cards">';
@@ -113,7 +113,7 @@
     html += '<article><h3>Ton journal</h3><p>Relis les notes de tes aventures. Les maîtres du jeu et les administrateurs peuvent aussi les lire.</p></article>';
     html += '</div></section>';
     html += '<section class="np-steps-faq" aria-label="Questions fréquentes"><div class="np-steps-section-title"><h2>Avant de partir</h2></div>';
-    html += '<details><summary>Pourquoi ma fiche est-elle absente ?</summary><p>Un administrateur doit relier ton compte à ton personnage. En attendant, tu peux explorer l’univers et l’agenda. Recharge le site après la confirmation.</p></details>';
+    html += '<details><summary>Pourquoi ma fiche est-elle absente ?</summary><p>Si tu débutes, contacte l’équipe sur Discord pour créer ton personnage. Un administrateur doit ensuite le relier à ton compte. En attendant, tu peux explorer l’univers et l’agenda. Recharge le site après la confirmation.</p></details>';
     html += '<details><summary>Comment rejoindre Discord ?</summary><p>Ton compte du Compagnon ne donne pas accès au serveur. Utilise ton invitation ou demande-en une à l’équipe.</p>' + inviteButton() + '</details>';
     html += '<details><summary>Qui peut corriger ma fiche ?</summary><p>Sur Discord, indique ton pseudo et le nom de ton personnage à l’équipe. Un maître du jeu ou un administrateur peut gérer les récompenses selon ses droits. Seul un administrateur peut modifier les statistiques ou relier ta fiche.</p></details>';
     html += '</section><footer class="np-steps-footer">' + button(connected ? 'Revenir au tableau de bord' : 'Retour à l’accueil', 'dashboard') + '</footer></div>';

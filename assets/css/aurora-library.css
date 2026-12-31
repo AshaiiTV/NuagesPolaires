@@ -359,7 +359,7 @@ html[data-np-design] #s-app #app-root #p-combat-c .rtbl th {font-size:13px;font-
     background:var(--tm-control-bg-hover)!important;
   }
   #p-combat-c .rtbl .rule-label {
-    display:inline-block;margin-right:10px;font:650 12px/1.5 var(--au-sans);color:var(--tm-link);
+    display:inline-block;margin-right:10px;font:650 max(13px,.86em)/1.5 var(--au-sans);color:var(--tm-link);
   }
 }
 
