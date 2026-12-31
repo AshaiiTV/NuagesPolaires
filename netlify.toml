@@ -21,7 +21,10 @@
 
 [functions."auth"]
   node_bundler = "esbuild"
-  external_node_modules = ["@neondatabase/serverless", "jose"]
+  # Inclure jose dans le bundle de la fonction CommonJS, y compris si le
+  # moteur d'exécution désactive le chargement direct de modules ESM.
+  external_node_modules = ["@neondatabase/serverless"]
+  included_files = ["node_modules/@neondatabase/serverless/**"]
 
 [functions."horibot"]
   node_bundler = "esbuild"
