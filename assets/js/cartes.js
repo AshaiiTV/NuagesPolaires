@@ -31,11 +31,19 @@
     // Au deuxième essai, ne redemander que les modules qui n'ont pas chargé.
     const modules={THREE:'../vendor/three/three-0.160.1.min.js',NPAtlas3D:'cartes-maquette.js',
       NPCite:'cartes-cite.js',NPArbres:'cartes-arbres.js',NPAtmosphere:'cartes-atmosphere.js',
-      NPAtlasMeteo:'cartes-meteo.js',NPAtlasLointains:'cartes-lointains.js',NPAtlasHorizon:'cartes-horizon.js',NPAtlasAurores:'cartes-aurores.js'};
+      NPAtlasSites:'cartes-lisieres.js',NPAtlasMeteo:'cartes-meteo.js',NPAtlasLointains:'cartes-lointains.js',NPAtlasHorizon:'cartes-horizon.js',NPAtlasAurores:'cartes-aurores.js'};
     return Promise.all(Object.keys(modules).filter(name=>!window[name]).map(name=>
       loadScript(new URL(modules[name],moduleURL).href,()=>window[name])));
   }
-  const {regions, places}=window.NPAtlasLieux;
+  const {regions,places,siteParents}=window.NPAtlasLieux;
+  const siteKeys=Object.keys(siteParents);
+  const isSite=key=>Object.hasOwn(siteParents,key);
+  function prerequisites(zone){
+    const parent=siteParents[zone];
+    const chain=parent&&!regions[parent]?[parent]:[];
+    if(zone==='z5'||parent==='z5')chain.unshift('nord');
+    return chain;
+  }
   const {edges,plan}=window.NPAtlasRoutes;
   // La marche s’arrête dans la couronne publique. Sa géométrie est indépendante
   // de celle de la région secrète que le serveur délivrera à la dernière étape.
@@ -43,6 +51,23 @@
     nord:[3,-37,5,-69], z1:[-53,21,-88,18], z2:[48,7,85,13],
     z3:[21,-45,63,-52], z4:[0,34,2,70], z5:[15,-159,15,-199]
   };
+  // Seul le début des petites pistes est disponible avant l'ouverture.
+  const starts=[
+    [-66,-20,-78,-28],[-47,-30,-57,-40],[54,-7,65,-13],[45,16,56,26],
+    [18,-43,32,-45],[-8,-43,-19,-48],[-29,36,-40,43],[25,39,33,48]
+  ];
+  function trailFor(zone){
+    if(!isSite(zone))return trails[zone];
+    const parent=siteParents[zone],i=siteKeys.indexOf(zone),side=i%2?1:-1;
+    if(i<8)return starts[i];
+    const [x,,z]=source(parent)?.origin||[5,2,-122];
+    const dx=['nord','z1'].includes(parent)?-1:['z2','z3'].includes(parent)?1:side;
+    const dz=parent==='nord'?-Number(side>0)*.62:parent==='z3'?-(side+1)*.55:
+      parent==='z4'?.6:parent==='z5'?-.5:side*(parent==='z2'?-.55:.55);
+    const dist=parent==='nord'?66:32;
+    return [x+dist*dx,z+dist*dz,x+(dist+12)*dx,z+(dist+12)*dz];
+  }
+  const validZone=zone=>Object.hasOwn(trails,zone)||isSite(zone);
   const nameOf=zone=>zone==='nord'?'north':zone;
   const zoneOf=key=>key==='north'?'nord':key;
   const bearing=([x,z,u,v])=>Math.atan2(x-u,z-v)*180/Math.PI;
@@ -50,7 +75,7 @@
   const blend=(a,b,t)=>a+(b-a)*t;
   const limit=(v,min,max)=>Math.max(min,Math.min(max,v));
   const source=zone=>zone==='nord'?window.NPAtlasNorth:window.NPAtlasZones?.[zone];
-  const discoveredName=zone=>Object.hasOwn(trails,zone)?source(zone)?.name||'':'';
+  const discoveredName=zone=>validZone(zone)?source(zone)?.name||'':'';
   function loadScene(zone){
     window.NPAtlasZones ||= Object.create(null);
     return loadScript(northURL+(zone==='nord'?'':'?zone='+zone),()=>source(zone));
@@ -99,6 +124,7 @@
   function landing(key,region,width){
     if(key==='north')return {x:.54,y:-.635,z:1.42,angle:6,pitch:37};
     const [x,,z]=region.origin;
+    if(isSite(key))return {x:.5+x/160,y:.5+z/112,z:3.6,angle:-9,pitch:width<620?46:38};
     return {x:.5+x/160,y:.5+z/112,z:1.43,angle:-7,pitch:width<620?49:41};
   }
   function unveil(model,key,amount){
@@ -107,14 +133,15 @@
   }
   // Même traversée de la brume pour le menu, la carte et les relectures.
   function discoveryFrame(model,key,pose,camera,u){
-    const path=trails[zoneOf(key)];
+    const small=isSite(key);
+    const path=small?source(key).link:trails[zoneOf(key)];
     const travel=ramp(u,.05,.88),turn=ramp(u,.12,.99);
     const arc=Math.sin(Math.PI*travel);
-    const yaw=blend(bearing(path),pose.angle,.42);
+    const yaw=blend(bearing(path),pose.angle,small?.76:.42);
     Object.assign(camera,pose,{
       x:blend(.5+path[0]/160,pose.x,travel)+.035*arc,
       y:blend(.5+path[1]/112,pose.y,travel),
-      z:blend(2.28,pose.z,travel)+.19*arc,
+      z:blend(small?1.86:2.28,pose.z,travel)+.19*arc,
       angle:blend(yaw,pose.angle,turn)-10*arc,
       pitch:blend(34,pose.pitch,turn)-7*arc
     });
@@ -124,8 +151,8 @@
   // redimensionnable jusqu’à l’annulation, même une fois la promesse résolue.
   function projectDiscovery(canvas,{zone,zones,signal,still=false,onReady,onProgress}){
     return new Promise((resolve,reject)=>{
-      if(!/^https?:$/.test(location.protocol)||typeof zone!=='string'||!Object.hasOwn(trails,zone)||
-          !Array.isArray(zones)||!zones.includes(zone)||(zone==='z5'&&!zones.includes('nord'))){
+      if(!/^https?:$/.test(location.protocol)||typeof zone!=='string'||!validZone(zone)||
+          !Array.isArray(zones)||!zones.includes(zone)||prerequisites(zone).some(id=>!zones.includes(id))){
         reject(new Error('Cette région n’est pas encore accessible.'));return;
       }
       const key=nameOf(zone),camera={dx:0,dy:0,horizon:0,world:0};
@@ -183,16 +210,19 @@
       }
       if(signal.aborted){cancel();return;}
       signal.addEventListener('abort',cancel,{once:true});
-      // Une seule destination. Le deuxième passage au nord s’appuie aussi sur
-      // le terrain du premier, que le serveur contrôle indépendamment.
-      Promise.all([loadScene(zone),zone==='z5'?loadScene('nord'):null,loadModel()]).then(([scene,north])=>{
+      // Ne demander que les terrains qui portent effectivement le lieu.
+      const parents=prerequisites(zone);
+      Promise.all([loadScene(zone),Promise.all(parents.map(loadScene)),loadModel()]).then(([scene,support])=>{
         if(closed)return;
         region=scene;
         canvas.addEventListener('webglcontextlost',lost);
         model=window.NPAtlas3D.create(canvas,places,edges);
         if(!model)throw new Error('WebGL indisponible.');
         gl=canvas.getContext('webgl2')||canvas.getContext('webgl');
-        if(north){model.extend(north);model.opening.value=1;}
+        parents.forEach((id,i)=>{
+          if(id==='nord'){model.extend(support[i]);model.opening.value=1;}
+          else{model.attach(id,support[i]);model.reveal(id,1);}
+        });
         if(zone==='nord')model.extend(scene);
         else model.attach(key,scene);
         model.setClimate('auto','auto',still);
@@ -328,22 +358,25 @@
     const reel=get('.np-at-reel'), skip=action('skip');
     const intro=discoveryIntro(reel);
     reel.setAttribute('aria-label',discoveryMessage);
-    const marches=Object.keys(trails).map(key=>({key,points:trails[key],level:0,value:0}));
+    const marches=[...Object.keys(trails),...siteKeys].map(key=>({key,points:null,level:0,value:0}));
     function trace(dt){
       marches.forEach((m,index)=>{
+        if(!m.level&&!m.value&&!m.points)return;
+        m.points=trailFor(m.key);
         const goal=m.level*.5;
         if(!dt||!motion||reduceMotion||Math.abs(m.value-goal)<.001)m.value=goal;
         else m.value+=Math.sign(goal-m.value)*Math.min(Math.abs(goal-m.value),dt/2800);
         model.scout(index,m.points,m.value);
+        if(!goal)m.points=null;
       });
     }
     const identifiers=['z1','z2','z3','z4','z5'];
-    const symbol=key=>({z1:'marais',z2:'foret',z3:'marais',z4:'canyon',z5:'north'})[key]||key;
+    const symbol=key=>isSite(key)?'labels':({z1:'marais',z2:'foret',z3:'marais',z4:'canyon',z5:'north'})[key]||key;
     const known=key=>key==='north'?north:discovered.get(key);
-    const allKnown=()=>[...(north?['north']:[]),...identifiers.filter(key=>discovered.has(key))];
+    const allKnown=()=>[...(north?['north']:[]),...[...identifiers,...siteKeys].filter(key=>discovered.has(key))];
     root.addEventListener('np:visit-discovery',({detail})=>{
       const zone=detail?.zone;
-      if(typeof zone!=='string'||!Object.hasOwn(trails,zone))return;
+      if(typeof zone!=='string'||!validZone(zone))return;
       requestedVisit=nameOf(zone);
       if(known(requestedVisit))visitRequested();
     });
@@ -370,13 +403,20 @@
       for(const pin of worldPins) pin.remove();
       worldPins.length=0;
       directoryList.replaceChildren();
-      for(const key of ['world','home',...allKnown()]){
+      const groups=['home',...allKnown().filter(k=>!isSite(k))];
+      const children=key=>siteKeys.filter(id=>known(id)&&(regions[siteParents[id]]?key==='home':nameOf(siteParents[id])===key));
+      for(const key of ['world',...groups.flatMap(k=>[k,...children(k)])]){
         const region=known(key);
         const title=region?.name || (key==='home'?'Terres centrales':'Voir le monde entier');
         const b=document.createElement('button');
         b.type='button'; b.dataset.visit=key;
         b.innerHTML=icon(key==='world'?'expand':key==='home'?'cite':symbol(key))+'<span></span>'+icon('arrow');
         b.querySelector('span').textContent=title;
+        if(isSite(key)){
+          const parent=siteParents[key],legend=document.createElement('small');
+          legend.textContent=(regions[parent]||known(nameOf(parent))).name;
+          b.querySelector('span').prepend(legend);
+        }
         directoryList.append(b);
         if(region){
           const replay=document.createElement('button');
@@ -386,7 +426,7 @@
           replay.innerHTML=icon('play');
           directoryList.append(replay);
         }
-        if(key==='world')continue;
+        if(key==='world'||isSite(key))continue;
         const pin=document.createElement('button');
         pin.type='button'; pin.hidden=true; pin.className='np-at-worldpin';
         pin.dataset.worldPlace=key; pin.textContent=title;
@@ -424,8 +464,10 @@
         }else{
           if(key==='z5'&&!north)return;
           model?.attach(key,region);discovered.set(key,region);
-          root.dataset.zones=identifiers.filter(id=>discovered.has(id)).join(' ');
+          if(isSite(key))root.dataset.sites=siteKeys.filter(id=>discovered.has(id)).join(' ');
+          else root.dataset.zones=identifiers.filter(id=>discovered.has(id)).join(' ');
         }
+        root.dispatchEvent(new CustomEvent('np:region-ready',{detail:{zone:zoneOf(key)}}));
         makeDirectory();
         bulletin();
         if(!search.hidden) results();
@@ -452,17 +494,21 @@
       }
       if(model&&!motion)trace(0);
       refresh();
-      const lake=detail.discovered?loadRegion('north',live):null;
-      if(!Array.isArray(detail.zones))return;
-      for(const key of identifiers){
-        if(!detail.zones.includes(key))continue;
-        if(key==='z5') { await lake; if(!north)continue; }
-        loadRegion(key,live);
+      const open=new Set([...(detail.discovered?['nord']:[]),
+        ...identifiers.filter(id=>detail.zones?.includes(id)),...siteKeys.filter(id=>detail.sites?.includes(id))]);
+      const tasks=new Map();
+      for(const id of open){
+        const parents=prerequisites(id);
+        if(parents.some(p=>!open.has(p)))continue;
+        tasks.set(id,Promise.all(parents.map(p=>tasks.get(p))).then(()=>{
+          if(parents.every(p=>known(nameOf(p))))return loadRegion(nameOf(id),live);
+        }));
       }
     });
     root.addEventListener('np:scout',({detail})=>{
       const m=marches.find(m=>m.key===detail?.zone);
       if(!m||known(nameOf(m.key))||!model||film)return;
+      m.points=trailFor(m.key);
       const [x,z,u,v]=m.points;
       const fraction=m.level*.27;
       openSearch(false);openClock(false);overview();move(0,0);
@@ -526,7 +572,7 @@
       if(modes.hidden||!window.NPAtlasMeteo)return;
       const now=Date.now(),season=seasonChoice.value;
       nextBulletin=now+10000;
-      const keys=[...Object.keys(regions),...allKnown()];
+      const keys=[...Object.keys(regions),...allKnown().filter(key=>!isSite(key))];
       const current=keys.map(key=>window.NPAtlasMeteo.sample(key,pausedAt||now,season,skies));
       const local=season!=='auto'||skies!=='auto';
       const title=document.createElement('strong');
@@ -1190,11 +1236,14 @@
     function selectTerrain(x,y) {
       if(!model || target.horizon || camera.horizon>.08 || root.dataset.labels==='false') return;
       if(!routes) {
+        let near=null,closest=48;
         for(const key of allKnown()){
           const [u,j,v]=known(key).origin||[5,1.37,-121];
           const [px,py]=model.worldPoint(u,j+3,v);
-          if(Math.hypot(x-px,y-py)<48)return visit(key);
+          const distance=Math.hypot(x-px,y-py);
+          if(distance<closest){near=key;closest=distance;}
         }
+        if(near)return visit(near);
       }
       if(panorama)return;
       const hit=model.pick(x,y);

@@ -145,6 +145,13 @@ const action = req => req.url().endsWith('/.netlify/functions/db') &&
     assert.equal(await phone.page.locator('[data-cinematic]').count(),0,'Le bouton Explorer centre la région sans relancer le film');
     await phone.close();
     assert.deepEqual([...requested],['nord','z1']);
+    await reveal('s11');
+    requested.clear();
+    const cinema=await visit();
+    await cinema.show('s11','ended');
+    assert.deepEqual([...requested].sort(),['s11','z1'],'Un seul petit lieu et son terrain de départ');
+    await cinema.dismiss();
+    await cinema.close();
     assert.deepEqual(errors,[]);
     assert.deepEqual(app.errors,[]);
     console.log('Atlas · projection publique et connectée, relecture, suivi multiappareil et mouvement réduit.');

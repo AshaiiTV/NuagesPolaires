@@ -11665,8 +11665,10 @@ var _atlasDiscovery=(function(){
     z5:'Nord · seconde étape'
   };
   var origins={nord:'marais',z1:'cite',z2:'foret',z3:'marais',z4:'canyon'};
-  var keys=Object.keys(labels);
-  var zones=keys.filter(key=>key!=='nord');
+  var zones=Object.keys(labels).filter(key=>key!=='nord');
+  var parents=window.NPAtlasLieux?.siteParents||{};
+  var sites=Object.keys(parents);
+  var keys=Object.keys(labels).concat(sites);
   function current(){
     return atlas?.isConnected && CU && session===CU && generation===_dbSessionGeneration &&
       !window.__logoutBusy && ge('s-app')?.classList.contains('active') && ge('cartes')?.classList.contains('active');
@@ -11676,7 +11678,8 @@ var _atlasDiscovery=(function(){
   }
   function loaded(){
     var ready=(atlas.dataset.zones||'').split(' ');
-    return atlas.dataset.north==='open' && zones.every(key=>ready.includes(key));
+    var nearby=(atlas.dataset.sites||'').split(' ');
+    return atlas.dataset.north==='open' && zones.every(key=>ready.includes(key)) && sites.every(key=>nearby.includes(key));
   }
   function hideControl(){
     control?.remove();
@@ -11693,7 +11696,12 @@ var _atlasDiscovery=(function(){
   function stop(){
     pause();
     atlas?.removeEventListener('np:position',position);
+    atlas?.removeEventListener('np:region-ready',regionReady);
     atlas=session=reported=null;
+  }
+  function regionReady(){
+    // Le nom d'une région confirmée arrive avec son décor après la réponse d'ouverture.
+    if(current() && state) offer();
   }
   function position(event){
     // Seule la position RP lue par le Compagnon propose un départ. Le serveur la revérifie.
@@ -11705,14 +11713,20 @@ var _atlasDiscovery=(function(){
     activity=at;
     if(current() && state && !manager()) offer();
   }
+  function opened(data,key){
+    if(key==='nord') return data.discovered;
+    if(parents[key]) return data.sites?.includes(key);
+    return data.zones.includes(key) || Object.hasOwn(window.NPAtlasLieux.regions,key);
+  }
   function available(data,key){
-    return key==='nord' ? !data.discovered : !data.zones.includes(key) && (key!=='z5' || data.discovered);
+    var parent=key==='z5'?'nord':parents[key];
+    return !opened(data,key) && (!parent || opened(data,parent));
   }
   function started(key){
     return state.progress[key] || state.pending.includes(key);
   }
   function local(key){
-    return _dbToken && roleKey(CU)==='joueur' && CU.pid && region && origins[key]===region;
+    return _dbToken && roleKey(CU)==='joueur' && CU.pid && region && (origins[key]||parents[key])===region;
   }
   function canReport(key){
     return local(key) && activity && activity!==reported && !state.pending.includes(key);
@@ -11763,11 +11777,31 @@ var _atlasDiscovery=(function(){
     var select=field('select');
     var selected=initial ? choices.find(key=>state.pending.includes(key)) || choices[0] : select.value;
     // Une lecture de routine ne doit pas refermer un sélecteur natif ni déplacer la sélection.
-    var options=choices.map(key=>new Option(labels[key]+(state.pending.includes(key)?' · en attente':
-      state.progress[key]?' · '+state.progress[key]+'/3':''),key));
-    if(manage) options.unshift(new Option('Choisir une piste…',''));
-    if(select.length!==options.length || options.some((opt,i)=>select.options[i].text!==opt.text))
-      select.replaceChildren(...options);
+    var groups=new Map();
+    var options=choices.map(key=>{
+      var parent=parents[key];
+      var regionName=parent && (window.NPAtlasLieux.regions[parent]?.name ||
+        window.NPCartes.discoveredName(parent) || labels[parent]);
+      if(!groups.has(parent)){
+        var group=document.createElement('optgroup');
+        group.label=parent?'Alentours · '+regionName:'Grandes régions';
+        groups.set(parent,group);
+      }
+      // Garder le numéro d'origine même si l'autre piste est déjà ouverte.
+      var label=parent?'Piste '+(sites.indexOf(key)%2+1)+' · '+regionName:labels[key];
+      var status=state.pending.includes(key)?' · en attente':state.progress[key]?' · '+state.progress[key]+'/3':'';
+      var option=new Option(label+status,key);
+      groups.get(parent).append(option);
+      return option;
+    });
+    var children=Array.from(groups.values());
+    if(manage){
+      var placeholder=new Option('Choisir une piste…','');
+      options.unshift(placeholder);
+      children.unshift(placeholder);
+    }
+    if(select.length!==options.length || options.some((opt,i)=>select.options[i].value!==opt.value || select.options[i].text!==opt.text))
+      select.replaceChildren(...children);
     // Après une découverte, le MJ doit choisir la prochaine piste explicitement.
     select.value=choices.includes(selected)?selected:manage?'':choices[0];
     var pending=state.pending.length, count=choices.filter(started).length;
@@ -11840,6 +11874,8 @@ var _atlasDiscovery=(function(){
        typeof result.canManage!=='boolean' || !Array.isArray(result.zones) ||
        !result.zones.every((key,i)=>zones.includes(key) && (!i || result.zones[i-1]<key)) ||
        (!result.discovered && result.zones.includes('z5'))) return false;
+    if(result.sites!==undefined && (!Array.isArray(result.sites) ||
+      !result.sites.every((key,i)=>sites.includes(key) && (!i || result.sites[i-1]<key) && opened(result,parents[key])))) return false;
     var allowed=key=>keys.includes(key) && available(result,key);
     return result.progress && typeof result.progress==='object' && !Array.isArray(result.progress) &&
       Object.entries(result.progress).every(([key,level])=>allowed(key) && [1,2].includes(level)) &&
@@ -11866,7 +11902,7 @@ var _atlasDiscovery=(function(){
         writing=false;
         return offer();
       }
-      if(!valid(result) || (reveal && available(result,payload.zone || 'nord'))) throw new Error('Découverte non confirmée');
+      if(!valid(result) || (reveal && !opened(result,payload.zone || 'nord'))) throw new Error('Découverte non confirmée');
       if(report) reported=report;
       var selected=control?.querySelector('select').value;
       if(payload || (decision && (state.progress[selected]!==result.progress[selected] ||
@@ -11879,7 +11915,7 @@ var _atlasDiscovery=(function(){
       }
       offer();
       atlas.dispatchEvent(new CustomEvent('np:discovery',{detail:{discovered:result.discovered,zones:[...result.zones],
-        progress:{...result.progress},pending:[...result.pending]}}));
+        sites:[...(result.sites||[])],progress:{...result.progress},pending:[...result.pending]}}));
       if(payload) notif(reveal?'Découverte confirmée pour toute la campagne.' :
         payload.action==='atlas_explore'?'Avancée signalée au MJ.' :
         payload.decision==='advance'?'Étape validée pour la campagne.':'Demande écartée.','ok');
@@ -11911,6 +11947,7 @@ var _atlasDiscovery=(function(){
     stop();
     atlas=ge('p-cartes-c')?.querySelector('[data-atlas]');
     atlas?.addEventListener('np:position',position);
+    atlas?.addEventListener('np:region-ready',regionReady);
     session=CU; generation=_dbSessionGeneration;
     refresh();
   }

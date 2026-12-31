@@ -36,6 +36,7 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
   };
   const atlas = require('./atlas-sample').sample();
   env.NP_ATLAS_SCENES_V1_C7A2 = atlas.secret;
+  env.NP_ATLAS_SITES_V1 = atlas.siteSecret;
   const cache = new Map();
   function load(file) {
     const filename=path.resolve(file);
@@ -44,7 +45,8 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
     const ctx={module,exports:module.exports,Buffer,URL,URLSearchParams,setTimeout,clearTimeout,process:{env},console:{...console,error:(...args)=>errors.push(args.map(x=>x&&x.stack||String(x)).join(' '))}};
     if (fetchImpl) Object.assign(ctx, { fetch: fetchImpl, AbortSignal, Blob, FormData });
     ctx.require = name => {
-      if(name==='./_shared/atlas-scenes.json')return atlas.encrypted;
+      if(name==='./atlas-scenes.json')return atlas.encrypted;
+      if(name==='./atlas-sites.json')return atlas.encryptedSites;
       if(name==='@neondatabase/serverless')return {neon:()=>sql};
       if(name.startsWith('.')){let resolved=path.resolve(path.dirname(filename),name);if(!path.extname(resolved))resolved+='.js';return load(resolved).module.exports;}
       return require(name);

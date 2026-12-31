@@ -192,12 +192,12 @@
     const glowGeometry=new T.PlaneGeometry(2,2);
     const patches=new Map(),screen=new T.Vector2();
     const seconds={value:0},night={value:0},pixels={value:1};
-    function make(key) {
-      const index=Math.max(0,names.indexOf(key));
+    function make(key,climateKey) {
+      const index=Math.max(0,names.indexOf(climateKey));
       const uniforms={
         seconds,night,pixels,phase:{value:random(index,337)},radius:{value:new T.Vector2()},
         wind:{value:0},fade:{value:0},density:{value:new T.Vector3()},
-        autumn:{value:0},dust:{value:+(key==='canyon'||key==='z4')}
+        autumn:{value:0},dust:{value:+(climateKey==='canyon'||climateKey==='z4')}
       };
       const layer=new T.Mesh(geometry,new T.ShaderMaterial({
         uniforms,vertexShader:windVertex,fragmentShader:windFragment,transparent:true,depthWrite:false
@@ -234,12 +234,12 @@
       const near=1-smooth(.035,.46,retreat);
       for(const {layer,glow} of patches.values())layer.visible=glow.visible=false;
       if(!near)return;
-      for(const {key,x,y,z,rx,rz,amount,state} of zones){
+      for(const {key,climateKey=key,x,y,z,rx,rz,amount,state} of zones){
         const opacity=near*clamp(amount);
         if(!state||opacity<.005||!(rx>0&&rz>0))continue;
         const {rain,snow,storm,pollen,wind,season}=state;
         if(Math.max(rain,snow,storm,pollen)<.005)continue;
-        const {layer,glow,uniforms}=patches.get(key)||make(key);
+        const {layer,glow,uniforms}=patches.get(key)||make(key,climateKey);
         layer.position.set(x,y,z);
         uniforms.density.value.set(rain,snow,pollen);
         uniforms.radius.value.set(rx,rz);
@@ -247,9 +247,9 @@
         uniforms.wind.value=wind;
         uniforms.autumn.value=+(season==='autumn');
         layer.visible=true;
-        const pulse=reducedMotion?0:lightning(key,time)*storm*opacity;
+        const pulse=reducedMotion?0:lightning(climateKey,time)*storm*opacity;
         if(pulse>.001){
-          const {cycle,index}=impulse(key,time);
+          const {cycle,index}=impulse(climateKey,time);
           const u=random(cycle,142+index)-.5,v=random(cycle,192+index)-.5;
           glow.position.set(x+u*rx,y+12,z+v*rz);
           glow.material.uniforms.seed.value=16*u;

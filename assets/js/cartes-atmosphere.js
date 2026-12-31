@@ -91,7 +91,7 @@
     texture.needsUpdate=true;
     return texture;
   }
-  window.NPAtmosphere=function(T,renderer,scene,camera,time,night,dusk,opening={value:0},exits=Array.from({length:5},()=>new T.Vector4()),links=Array.from({length:5},()=>new T.Vector4()),retreat={value:0},noise,smooth) {
+  window.NPAtmosphere=function(T,renderer,scene,camera,time,night,dusk,opening={value:0},exits=Array.from({length:25},()=>new T.Vector4()),links=Array.from({length:25},()=>new T.Vector4()),retreat={value:0},noise,smooth) {
     const gl2=renderer.capabilities.isWebGL2;
     const useDepth=gl2 || renderer.extensions.has('WEBGL_depth_texture');
     const target=new T.WebGLRenderTarget(1,1,{
@@ -108,11 +108,11 @@
     const material=new T.ShaderMaterial({
       depthTest:false,depthWrite:false,transparent:false,
       uniforms:{
-        districts:{value:Array.from({length:10},()=>new T.Vector4())},
-        fronts:{value:Array.from({length:10},()=>new T.Vector4())},
-        pulses:{value:new Float32Array(10)},season:{value:new T.Vector4()},
-        approaches:{value:Array.from({length:6},()=>new T.Vector4())},
-        steps:{value:new Float32Array(6)},
+        districts:{value:Array.from({length:30},()=>new T.Vector4())},
+        fronts:{value:Array.from({length:30},()=>new T.Vector4())},
+        pulses:{value:new Float32Array(30)},season:{value:new T.Vector4()},
+        approaches:{value:Array.from({length:26},()=>new T.Vector4())},
+        steps:{value:new Float32Array(26)},trailCount:{value:0},exitCount:{value:0},
         terrain:{value:target.texture}, sceneDepth:{value:target.depthTexture},
         vapour:{value:fogNoise}, clock:time, night, dusk, opening, exits:{value:exits}, links:{value:links}, size:{value:size},
         inverseView:{value:inverse}, eye:{value:eye},retreat,skyline:{value:1.},
@@ -132,9 +132,10 @@
         uniform mat4 inverseView;
         uniform vec3 eye;
         uniform float clock, night, dusk, opening, retreat, skyline;
-        uniform vec4 exits[5], links[5];
-        uniform vec4 districts[10], fronts[10], season, approaches[6];
-        uniform float pulses[10], steps[6];
+        uniform int trailCount,exitCount;
+        uniform vec4 exits[25], links[25];
+        uniform vec4 districts[30], fronts[30], season, approaches[26];
+        uniform float pulses[30], steps[26];
         // Un col ou une vallée fait le lien entre deux masses de brume.
         float passage(vec2 p,vec4 ends) {
           vec2 ab=ends.zw-ends.xy;
@@ -183,29 +184,48 @@
           if(opening>0.) {
             float ridge=length((pos.xz-vec2(5.,-122.))/vec2(97.,78.));
             ridge=min(ridge,passage(pos.xz,vec4(3.,-41.,5.,-73.))/29.);
+            // Les deux rives basses restent voilées, même après l'ouverture
+            // du lac. Seule une petite trouée indépendante les dévoile.
+            float shore=smoothstep(-96.,-75.,pos.z)*smoothstep(11.,23.,abs(pos.x-3.));
+            ridge=max(ridge,1.15*shore);
             edge=mix(edge,min(edge,ridge),smoothstep(.0,.32,opening));
           }
           // Les coordonnées d'une région ne sont connues qu'après la réponse du serveur.
           // La brume se retire d'abord par le passage, puis s'ouvre en éventail.
           float frontier=2.,distantEdge=2.;
-          for(int i=0;i<5;i++){
+          for(int i=0;i<25;i++){
+            if(i>=exitCount)break;
             vec4 patchData=exits[i];
             if(patchData.z<=0.) continue;
             vec2 local=pos.xz-patchData.xy;
-            float radius=length(local/vec2(53.,43.));
+            vec2 radii=i<5?vec2(53.,43.):vec2(20.,19.);
+            float radius=length(local/radii);
+            // Limiter la turbulence à la lisière. Loin de la trouée elle
+            // ne doit en aucun cas créer une seconde fenêtre dans la brume.
+            if(i>=5&&radius<1.4){
+              vec2 slope=local*.052;
+              radius+=min(1.,dot(slope,slope))*(.18*(banks.r-.5)+.055*sin(slope.x*5.+slope.y*3.));
+            }
             float seam=passage(pos.xz,links[i])/patchData.w;
+            // Le bord d'un grand versant ne dissipe pas la brume des
+            // vallons mitoyens. Les accès traversants restent dégagés.
+            if(i==1||i==2){
+              float divide=smoothstep(19.,37.,i==1?-local.y:local.y);
+              radius=max(radius,divide*smoothstep(6.,23.,-local.x)*1.12);
+            }
             float cut=min(radius,seam);
-            float horizon=length((plane-patchData.xy)/vec2(53.,43.));
+            float horizon=length((plane-patchData.xy)/radii);
             distantEdge=min(distantEdge,max(horizon,2.-1.4*patchData.z));
-            float progress=length((pos.xz-links[i].xy)/vec2(114.,99.));
-            cut=max(cut,1.3+progress*.84-2.8*patchData.z);
+            float progress=length((pos.xz-links[i].xy)/(i<5?vec2(114.,99.):vec2(42.)));
+            cut=max(cut,1.3+min(1.7,progress)*.84-2.8*patchData.z);
             frontier=min(frontier,cut);
           }
           edge=min(edge,frontier);
           // Les marches ne changent que la lisière déjà publique. Aucune
           // texture ni géométrie de la destination n'est nécessaire ici.
           float track=0.,gap=0.;
-          for(int i=0;i<6;i++){
+          for(int i=0;i<26;i++){
+            if(i>=trailCount)break;
             if(steps[i]<=0.)continue;
             vec4 path=approaches[i];
             vec2 dir=normalize(path.zw-path.xy);
@@ -239,7 +259,7 @@
           // teintes de deux biomes contigus se fondent jusque dans leurs vallées.
           vec4 skyState=vec4(0.);
           float sum=0.,pulse=0.;
-          for(int i=0;i<10;i++){
+          for(int i=0;i<30;i++){
             vec4 area=districts[i];
             if(area.z==0.)break;
             vec2 delta=(pos.xz-area.xy+3.8*(banks.rg-.5))*area.zw;
@@ -419,15 +439,20 @@
     function scout(index,points,value){
       approaches.value[index].fromArray(points);
       steps.value[index]=value;
+      if(value>0)material.uniforms.trailCount.value=Math.max(index+1,material.uniforms.trailCount.value);
+      else while(material.uniforms.trailCount.value&&steps.value[material.uniforms.trailCount.value-1]<=0)material.uniforms.trailCount.value--;
     }
     function climate(zones,seconds,still){
+      let count=exits.length;
+      while(count&&exits[count-1].z<=0)count--;
+      material.uniforms.exitCount.value=count;
       const s=zones[0].state.season;
       season.value.set(+(s==='spring'),+(s==='summer'),+(s==='autumn'),+(s==='winter'));
       for(let i=0;i<zones.length;i++){
-        const {key,x,z,rx,rz,amount,state}=zones[i];
+        const {climateKey,x,z,rx,rz,amount,state}=zones[i];
         districts.value[i].set(x,z,1/rx,1/rz);
         fronts.value[i].set(state.cloud,state.rain,state.snow,state.mist).multiplyScalar(amount);
-        pulses.value[i]=still?0:window.NPAtlasMeteo.lightning(key,seconds)*state.storm*amount;
+        pulses.value[i]=still?0:window.NPAtlasMeteo.lightning(climateKey,seconds)*state.storm*amount;
       }
       districts.value[zones.length]?.set(0,0,0,0);
     }

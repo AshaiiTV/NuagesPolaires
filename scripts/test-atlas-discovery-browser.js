@@ -6,6 +6,11 @@ const {createMapFixture} = require('./helpers/map-fixture');
 const atlas = '#cartes.active [data-atlas]';
 const {nord, ...titles} = require('./helpers/atlas-sample').titles;
 const keys = Object.keys(titles);
+const pair=index=>[1,2].map(n=>'s'+String(index*2+n).padStart(2,'0'));
+const central=[0,1,2,3].flatMap(pair);
+const afterNorth=zones=>[...central,...pair(4),...zones.flatMap(z=>pair(4+Number(z.slice(1))))];
+const groups=select=>select.locator('optgroup').evaluateAll(groups=>
+  groups.map(group=>Array.from(group.children,option=>option.value)));
 const requestAction = req => req.url().endsWith('/.netlify/functions/db') &&
   req.method()==='POST' && req.postDataJSON().action;
 const reading = res => requestAction(res.request())==='atlas_discovery';
@@ -14,6 +19,8 @@ async function checkZones(page,zones) {
   const root=page.locator(atlas);
   const loaded=(await root.getAttribute('data-zones')||'').split(/\s+/).filter(Boolean);
   assert.deepEqual(loaded.sort(),zones,'Seules les scènes confirmées sont chargées');
+  assert.equal(await root.getAttribute('data-sites')||'','','Les pistes n’ouvrent aucun lieu annexe');
+  assert.equal(await root.locator('[data-visit^="s"]').count(),0);
   const north=await root.getAttribute('data-north')==='open';
   assert.equal(await root.locator('[data-action="regions"]:visible').count(),north||zones.length?1:0);
   const replays=await root.locator('[data-replay]').evaluateAll(nodes=>nodes.map(el=>el.dataset.replay));
@@ -158,7 +165,13 @@ async function checkNorth(page, mobile) {
     await summary.tap();
     await button.waitFor();
     assert.equal(await select.inputValue(),'nord');
-    assert.deepEqual(await choices(),['nord','z1','z2','z3','z4'],'La cinquième scène exige la découverte du nord');
+    assert.deepEqual(await choices(),['nord',...central,'z1','z2','z3','z4'],'Seuls les lieux des régions atteintes sont proposés');
+    assert.deepEqual(await groups(select),[['nord','z1','z2','z3','z4'],...([0,1,2,3].map(pair))]);
+    await select.selectOption('s08');
+    await button.tap();
+    await act(control,'cancel').tap();
+    assert.equal(await select.inputValue(),'s08');
+    await select.selectOption('nord');
     assert.equal(await control.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
     assert.deepEqual(scenery,[]);
     assert.deepEqual(writes,[]);
@@ -179,10 +192,13 @@ async function checkNorth(page, mobile) {
     assert.deepEqual(writes,[]);
     if(!await select.isVisible()) await summary.tap();
 
-    // Deux départs possibles dans le marais. Une visite de carte seule n'envoie rien.
+    // Deux grandes pistes et deux lieux proches. Consulter la carte n'envoie rien.
     const panel=player.locator(atlas+' .np-at-expeditions');
     await panel.locator('summary').click();
-    assert.deepEqual(await panel.locator('option').evaluateAll(nodes=>nodes.map(el=>el.value)),['nord','z3']);
+    assert.deepEqual(await groups(panel.locator('select')),[['nord','z3'],pair(2)]);
+    await panel.locator('select').selectOption('s05');
+    assert.equal(await act(panel,'report').isVisible(),true);
+    await panel.locator('select').selectOption('nord');
     assert.equal(await act(panel,'reveal').count(),0);
     assert.deepEqual(expeditions,[]);
     await act(panel,'report').click();
@@ -190,6 +206,8 @@ async function checkNorth(page, mobile) {
     assert.equal(await act(panel,'report').isVisible(),false);
     await panel.locator('select').selectOption('z3');
     assert.equal(await act(panel,'report').isVisible(),false,'La même activité ne signale pas une seconde piste');
+    await panel.locator('select').selectOption('s06');
+    assert.equal(await act(panel,'report').isVisible(),false,'Une piste annexe exige aussi une nouvelle activité');
     await panel.locator('select').selectOption('nord');
     await page.evaluate(()=>window.dispatchEvent(new Event('online')));
     await act(control,'dismiss').waitFor();
@@ -249,7 +267,7 @@ async function checkNorth(page, mobile) {
       await summary.waitFor();
       if(!await select.isVisible()) await summary.tap();
       assert.equal(await select.inputValue(),'');
-      assert.deepEqual(await choices(),keys.filter(k=>!zones.includes(k)));
+      assert.deepEqual(await choices(),[...afterNorth(zones),...keys.filter(k=>!zones.includes(k))].sort());
       await select.selectOption(key);
       checkScripts();
       assert.deepEqual(writes,expectedWrites,'La sélection seule ne confirme rien');
@@ -273,14 +291,17 @@ async function checkNorth(page, mobile) {
       checkScripts();
       assert.deepEqual(writes,expectedWrites);
     }
-    await control.waitFor({state:'detached'});
+    const remaining=Array.from({length:10},(_,i)=>pair(i));
+    assert.deepEqual(await groups(select),remaining,'Toutes les grandes régions sont ouvertes, il reste leurs pistes annexes');
+    assert.equal(await select.inputValue(),'');
     for(const session of [player,page]){
       const [first]=await Promise.all([session.waitForResponse(reading),session.reload()]);
       assert.deepEqual(await first.json(),{ok:true,discovered:true,canManage:session===page,zones,progress:{},pending:[]});
       const allLoaded=zones.map(k=>'[data-zones~="'+k+'"]').join('');
       await session.locator(revealed+'[data-engine="three"]'+allLoaded).waitFor();
       await checkZones(session,zones);
-      assert.equal(await session.locator('.np-at-discovery').count(),0);
+      if(session===page)assert.deepEqual(await groups(select),remaining);
+      else assert.equal(await session.locator('.np-at-discovery').count(),0);
     }
     checkScripts();
     assert.deepEqual(writes,expectedWrites);

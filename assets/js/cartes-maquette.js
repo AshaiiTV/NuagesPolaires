@@ -688,7 +688,9 @@
 
     // La brume ne dépend ni de l'heure ni du temps passé à explorer la carte.
     const opening={value:0}, chapters=new Map();
-    const vectors=()=>Array.from({length:5},()=>new T.Vector4());
+    const parents=window.NPAtlasLieux.siteParents;
+    const weatherKey=key=>parents[key]==='nord'?'north':parents[key]||key;
+    const vectors=()=>Array.from({length:25},()=>new T.Vector4());
     const exits=vectors(), links=vectors();
     const heightOfView={value:0};
     const weather=window.NPAtmosphere(T,renderer,scene,camera,time,night,dusk,opening,exits,links,heightOfView,noise,smooth);
@@ -696,7 +698,7 @@
     const climate=window.NPAtlasMeteo.create({T,scene,camera,renderer});
     const districts=new Map();
     function district(key,[x,y,z],rx,rz){
-      districts.set(key,{key,x,y,z,rx,rz,amount:1,state:null});
+      districts.set(key,{key,climateKey:weatherKey(key),x,y,z,rx,rz,amount:1,state:null});
     }
     district('cite',[-45,0,-12],39,33);
     district('foret',[13,0,0],39,28);
@@ -716,7 +718,7 @@
         if(zone.key==='north')zone.amount=opening.value;
         else if(chapters.has(zone.key))zone.amount=exits[chapters.get(zone.key).index].z;
         if(!zone.amount)continue;
-        if(update||!zone.state)zone.state=window.NPAtlasMeteo.sample(zone.key,now,season,skyMode);
+        if(update||!zone.state)zone.state=window.NPAtlasMeteo.sample(zone.climateKey,now,season,skyMode);
         visibleZones.push(zone);
       }
       weather.climate(visibleZones,seconds,still);
@@ -726,7 +728,7 @@
     const center=new T.Vector3(), temp=new T.Vector3();
     const fringeMesh=fringe.geometry.attributes.position;
     const originalRim=fringeMesh.array.slice();
-    let north=null;
+    let north=null,rimDirty=false;
     // Toujours repartir de la couronne initiale. Deux découvertes dans un ordre
     // différent doivent donner un relief identique, y compris au rechargement.
     function blendRim(){
@@ -739,8 +741,8 @@
           y=mix(y,-6,c);
         }
         let bed=y;
-        for(const {origin:[cx,cy,cz],carve} of chapters.values()){
-          const q=Math.hypot((x-cx)/57,(z-cz)/47);
+        for(const {origin:[cx,cy,cz],carve,small} of chapters.values()){
+          const q=small?Infinity:Math.hypot((x-cx)/57,(z-cz)/47);
           if(q<1.38){
             const outer=smooth(1.07,1.52,Math.hypot(x/80,z/56));
             bed=min(bed,mix(y,cy-3.5,smooth(1.16+.22*outer,.83+.27*outer,q)));
@@ -781,31 +783,35 @@
       north=region.create({T,group:terrain,scene,renderer,camera,center,time,night,dusk,sky,sun,fill,aurora:weather.aurora,
         batch:()=>batch(terrain),blend,color,noise,smooth,mix});
       group.add(terrain);
-      blendRim();
+      rimDirty=true;
     }
     function attach(key,region) {
-      if(chapters.has(key) || !/^z[1-5]$/.test(key) || (key==='z5'&&!north))return;
-      const index=Number(key[1])-1, [x,y,z]=region.origin;
+      const small=Object.hasOwn(parents,key), parent=parents[key];
+      if(chapters.has(key)||(!small&&!/^z[1-5]$/.test(key)))return;
+      if((key==='z5'||parent==='nord')&&!north)return;
+      if(small&&parent.startsWith('z')&&!chapters.has(parent))return;
+      const index=small?4+Number(key.slice(1)):Number(key[1])-1, [x,y,z]=region.origin;
       const terrain=new T.Group();
       terrain.name=region.name;
       terrain.position.set(x,y,z);
       // Une région ouverte sur ces versants reçoit le sol qui portait ses
       // cimes dans le panorama. La scène locale ne fournit que ses détails.
-      if(Math.hypot(x,z+55)>=255){
+      if(!small&&Math.hypot(x,z+55)>=255){
         const slope=altitude.tile(T,{x:x-64,z:z-64,size:128,segments:144});
         slope.position.set(-x,-y,-z);
         terrain.add(slope);
       }
-      const extras=region.create({T,group:terrain,batch:()=>batch(terrain),blend,color,noise,smooth,mix,time,night,dusk,hash,altitude});
+      const ctx={T,group:terrain,batch:()=>batch(terrain),blend,color,noise,smooth,mix,time,night,dusk,hash,altitude};
+      const extras=small?window.NPAtlasSites.create(region,ctx):region.create(ctx);
       const [ax,az,bx,bz,r]=region.link || [x*.48,z*.48,x,z,19];
       exits[index].set(x,z,0,r);
       links[index].set(ax,az,bx,bz);
-      if(key==='z5') terrain.traverse(o=>o.layers.enable(1));
-      district(key,region.origin,49,39);
-      chapters.set(key,{index,origin:region.origin,carve:extras?.carve,animate:typeof extras==='function'?extras:extras?.animate});
+      if(key==='z5'||parent==='z5') terrain.traverse(o=>o.layers.enable(1));
+      district(key,region.origin,small?18:49,small?17:39);
+      chapters.set(key,{index,small,origin:region.origin,carve:extras?.carve,animate:typeof extras==='function'?extras:extras?.animate});
       group.add(terrain);
       if(key==='z5') north.join?.();
-      blendRim();
+      rimDirty=true;
     }
     function reveal(key,amount){
       const entry=chapters.get(key);
@@ -819,7 +825,7 @@
     function frameWorld(angle,pitch){
       const extents=[[0,0,0,77,55,18]];
       if(north)extents.push([5,2,-121,92,73,29]);
-      for(const {origin} of chapters.values()) extents.push([...origin,51,43,21]);
+      for(const {origin,small} of chapters.values()) extents.push(small?[...origin,20,19,12]:[...origin,51,43,21]);
       const ca=cos(angle),sa=sin(angle),sp=sin(pitch),cp=cos(pitch);
       let lo=Infinity,hi=-Infinity,top=Infinity,bottom=-Infinity;
       for(const [x,y,z,rx,rz,rise] of extents){
@@ -843,6 +849,7 @@
       return min(max(1,w-gutter)/span,h/(depth+6));
     }
     function draw(cam,width,height,seconds=0) {
+      if(rimDirty){blendRim();rimDirty=false;}
       if(w!==width||h!==height) {
         w=width;h=height;
         renderer.setPixelRatio(min(max(devicePixelRatio||1,1.12),2,sqrt(1850000/(w*h))));
@@ -861,11 +868,19 @@
       let distance=270;
       const zoomed=clamp(cam.z-1);
       let focus=cam.y<0?mix(3.2,6.6,polar):ground(cam.x*1000,cam.y*1000)+2;
-      for(const {origin:[x,y,z]} of chapters.values()){
+      for(const {origin:[x,y,z],small} of chapters.values()){
+        if(small)continue;
         const a=smooth(1.36,.63,Math.hypot((cx-x)/57,(cz-z)/47));
         if(!a)continue;
         focus=mix(focus,y+5.7,a);
         unit=mix(unit,min(w/(portrait?97:145),h/106)*cam.z,a);
+      }
+      for(const {origin:[x,y,z],small} of chapters.values()){
+        if(!small)continue;
+        const a=smooth(1.35,.58,Math.hypot(cx-x,cz-z)/21);
+        if(!a)continue;
+        focus=mix(focus,y+2.7,a);
+        unit=mix(unit,min(w/(portrait?123:172),h/106)*cam.z,a);
       }
       center.set(cx,mix(1.7,focus,zoomed),cz);
       const framing=max(cam.world||0,(north||chapters.size)?smooth(0,.62,retreat):0);

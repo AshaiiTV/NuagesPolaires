@@ -1,18 +1,7 @@
 'use strict';
 
-const { createDecipheriv } = require('node:crypto');
 const { companion } = require('./db');
-const scenes = require('./_shared/atlas-scenes.json');
-
-// Associer chaque contenu à son identifiant empêche de substituer une région à une autre.
-function readScene(id) {
-  const packed = Buffer.from(scenes[id], 'base64');
-  const key = Buffer.from(process.env.NP_ATLAS_SCENES_V1_C7A2 || '', 'base64');
-  const decipher = createDecipheriv('aes-256-gcm', key, packed.subarray(0,12));
-  decipher.setAuthTag(packed.subarray(12,28));
-  decipher.setAAD(Buffer.from(id));
-  return Buffer.concat([decipher.update(packed.subarray(28)), decipher.final()]).toString('utf8');
-}
+const { readScene } = require('./_shared/atlas-content');
 
 // Le décor reste dans la fonction. Aucun fichier de la distribution statique
 // ne permet de contourner la brume en appelant directement le script.

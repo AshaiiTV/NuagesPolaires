@@ -37,7 +37,7 @@
   const intro=window.NPCartes.discoveryIntro(hall);
   const sign=get('.np-premiere-sign');
   const buttons=get('.np-premiere-buttons'), steps=get('.np-premiere-steps'), wait=get('.np-premiere-wait');
-  const validZone=zone=>/^(nord|z[1-5])$/.test(zone);
+  const validZone=zone=>/^(nord|z[1-5])$/.test(zone)||Object.hasOwn(window.NPAtlasLieux.siteParents,zone);
   const keyOf=zone=>'np_atlas_premiere_'+zone;
   const active=el=>el.classList.contains('active');
   const screen=()=>active(home)?home:active(app)&&active(dashboard)?dashboard:null;
@@ -58,7 +58,7 @@
   }
   async function read(signal){
     const data=await window._dbCall({action:'atlas_premieres'},{silent:true,signal});
-    if(!data.ok||typeof data.signedIn!=='boolean'||!Array.isArray(data.scenes)||data.scenes.length>6||
+    if(!data.ok||typeof data.signedIn!=='boolean'||!Array.isArray(data.scenes)||data.scenes.length>6+Object.keys(window.NPAtlasLieux.siteParents).length||
        data.scenes.some(s=>!s||!validZone(s.zone)||!/^[a-f0-9]{32}$/.test(s.revision)||typeof s.seen!=='boolean'))
       throw new Error('Liste des découvertes indisponible');
     return data;

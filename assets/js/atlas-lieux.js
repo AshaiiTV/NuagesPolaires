@@ -37,7 +37,11 @@
       .replace(/^rp-/,'').replace(/^(?:le|la|les|l)-/,'');
     return valid(normalized)?normalized:null;
   }
-  const api={regions,places,valid,resolve};
+  // Les identifiants sont stables. Noms et géométrie restent côté serveur.
+  const siteParents=Object.freeze(Object.fromEntries(
+    ['cite','foret','marais','canyon','nord','z1','z2','z3','z4','z5'].flatMap((parent,i)=>
+      [1,2].map(n=>['s'+String(2*i+n).padStart(2,'0'),parent]))));
+  const api={regions,places,valid,resolve,siteParents};
   if (typeof module!=='undefined' && module.exports) module.exports=api;
   else window.NPAtlasLieux=api;
 })();
