@@ -10318,7 +10318,8 @@ function cParseDescMechanics(desc){
   };
 }
 function cSerializeOpts(obj){
-  return JSON.stringify(obj||{}).replace(/</g,'\u003c').replace(/>/g,'\u003e').replace(/'/g,'&#39;');
+  // L'attribut HTML est lu par JSON.parse, sans intermédiaire JavaScript.
+  return escAttr(JSON.stringify(obj||{}));
 }
 function cActiveSummonForOwner(ownerPid){
   return (_cs.fighters||[]).find(function(x){ return x&&x.isSummon&&x.ownerPid===ownerPid&&x.pvCur>0; }) || null;
@@ -10583,7 +10584,7 @@ function cRenderAbilityButtons(fi, actLeft, accent, accentDim, accentBorder){
     if(op.targetType==='ally') guard="var _ht=parseInt((document.getElementById('decl-htgt-"+fi+"')&&document.getElementById('decl-htgt-"+fi+"').value)||csGet('h',"+fi+")||-1);if(isNaN(_ht)||_ht<0){return;}window.__cDeclHealTarget=_ht;";
     if(op.targetType==='enemy'&&op.healTargetType==='ally') guard+="var _hel=document.getElementById('decl-htgt-"+fi+"');var _htv=_hel&&_hel.value?parseInt(_hel.value):-1;if(!isNaN(_htv)&&_htv>=0)window.__cDeclHealTarget=_htv;";
     var onclick=guard+"var _o=JSON.parse(this.getAttribute('data-opts'));if(window.__cDeclTarget!==undefined){_o.target=window.__cDeclTarget;window.__cDeclTarget=undefined;}if(window.__cDeclHealTarget!==undefined){_o.healTarget=window.__cDeclHealTarget;window.__cDeclHealTarget=undefined;}cDeclareAction("+fi+",_o.action||'capacite',_o);";
-    h+='<button data-opts=\''+jsesc(payload)+'\' onclick="'+onclick+'" style="width:100%;padding:8px 8px;background:'+bg+';border:1px solid '+bd+';cursor:pointer;text-align:left;transition:all .15s;margin-bottom:6px;" onmouseover="this.style.opacity=\'0.84\'" onmouseout="this.style.opacity=\'1\'">';
+    h+='<button data-opts=\''+payload+'\' onclick="'+onclick+'" style="width:100%;padding:8px 8px;background:'+bg+';border:1px solid '+bd+';cursor:pointer;text-align:left;transition:all .15s;margin-bottom:6px;" onmouseover="this.style.opacity=\'0.84\'" onmouseout="this.style.opacity=\'1\'">';
     h+='<div style="font-size:10px;color:'+col+';display:flex;justify-content:space-between;gap:8px;align-items:flex-start;"><span>'+esc(op.label||op.palNom||'Capacité')+'</span>'+(op.value?'<span style="color:var(--text);">'+op.value+' dmg</span>':(op.healAmt?'<span style="color:var(--green);">+'+op.healAmt+' PV</span>':''))+'</div>';
     if(op.descText) h+='<div style="font-size:9px;color:rgba(255,255,255,0.45);margin-top:3px;line-height:1.45;">'+esc(op.descText)+'</div>';
     h+='<div style="font-family:var(--fm);font-size:7px;color:rgba(255,255,255,0.22);margin-top:3px;">'+esc(sub.join(' · '))+'</div>';
@@ -10594,7 +10595,7 @@ function cRenderAbilityButtons(fi, actLeft, accent, accentDim, accentBorder){
 }
 function cFindAutoInterpose(target){
   return (_cs.fighters||[]).find(function(x){
-    return x&&x.isSummon&&x.autoInterpose&&x.ownerPid&&target&&target.pid===x.ownerPid&&x.type===target.type&&x.pvCur>0;
+    return x&&x.isSummon&&x.autoInterpose&&x.ownerPid&&target&&x!==target&&NPCombatRange.distance(x,target)===0&&target.pid===x.ownerPid&&x.type===target.type&&x.pvCur>0;
   })||null;
 }
 function cEnsureFighterCid(f){
@@ -10673,51 +10674,82 @@ function cTickShieldCallTaunts(){
     }
   });
 }
-function cGetDeclaredTargetActionBonus(fi){
-  var f=_cs.fighters[fi]; if(!f||f.isSummon) return 0;
-  var decls=cDecl(fi);
-  var best=0;
-  decls.forEach(function(a){
-    if(!a) return;
-    var ti=parseInt(a.target,10);
-    if(!Number.isFinite(ti)) return;
-    var target=_cs.fighters[ti];
-    if(!target||target.pvCur<=0||target.type===f.type) return;
-    best=Math.max(best, Math.max(0,(f.level||1)-(target.level||1)));
-  });
-  return best;
-}
-
-function cGetFighterActionDebuff(fi){
-  var f=_cs.fighters[fi]; if(!f) return 0;
-  var malus=0;
-  (f.statuts||[]).forEach(function(st){
-    if(!st||!st.id) return;
-    if(st.id==='etourdi') malus=Math.max(malus,2);
-    else if(st.id==='entrave') malus=Math.max(malus,1);
-  });
-  return malus;
-}
-
-function cGetFighterActionBonus(fi){
-  return cGetDeclaredTargetActionBonus(fi);
-}
-
-// Calcul actions disponibles pour un combattant
+function cDecl(fi){return _cs.decl?.[fi]||[];}
+function cDeclCount(fi){return cDecl(fi).reduce((sum,a)=>sum+NPCombatTurn.cost(a),0);}
 function cActionsMax(fi){
-  var f=_cs.fighters[fi]; if(!f) return 3;
-  if(f.isSummon) return f.actionsMax||2;
-  var baseActions=3;
-  var debuff=cGetFighterActionDebuff(fi);
-  var effectiveBase=Math.max(1, baseActions-debuff);
-  return effectiveBase + cGetFighterActionBonus(fi);
+  return NPCombatTurn.plan(_cs.fighters,fi,cDecl(fi),_cs.round,true).max;
+}
+function cActionsLeft(fi){
+  return Math.max(0,cActionsMax(fi)-cDeclCount(fi));
 }
 
-// Déclarations du combattant actuel
-function cDecl(fi){ return (_cs.decl=_cs.decl||{})[fi]||[]; }
-function cDeclCount(fi){ return cDecl(fi).reduce(function(sum,a){ return sum + (a&&a.consumeActions?a.consumeActions:1); },0); }
-function cActionsLeft(fi){
-  return Math.max(0, cActionsMax(fi) - cDeclCount(fi));
+// Le MJ voit les déplacements déjà annoncés. Les effets conditionnels
+// (par exemple un recul après impact) seront revérifiés à la résolution.
+function cProjectedFighters(fi){
+  const projections=_cs.fighters.slice();
+  for(const other of _cs.order){
+    if(other===fi) break;
+    const steps=cDecl(other).filter(a=>a.action==='deplacer');
+    if(!steps.length) continue;
+    const actor=projections[other]={...projections[other]};
+    for(const step of steps) NPCombatRange.move(actor,step.zone);
+  }
+  return projections;
+}
+function cTurnPlan(fi,entry){
+  const moves=entry ? cDecl(fi).concat(entry) : cDecl(fi);
+  return NPCombatTurn.plan(cProjectedFighters(fi),fi,moves,_cs.round);
+}
+function cSetZone(fi,value){
+  if(!can('manage_players') || _cs.active || !_cs.fighters[fi]) return false;
+  const zone=Number(value);
+  if(![0,1,2].includes(zone)) return false;
+  combatSnapshot();
+  _cs.fighters[fi].zone=zone;
+  rCombat("p-combat-mj-c");
+}
+function cImportStatus(fi){
+  if(!can('manage_players') || _cs.active) return false;
+  const f=_cs.fighters[fi];
+  if(!f?.pid || f.isSummon) return false;
+  const id=ge('sim-import-id-'+fi)?.value, turns=ge('sim-import-turns-'+fi)?.value;
+  const draft={...f};
+  if(!NPCombatStatus.importStatus(draft,gpid(f.pid),id,turns,STATUT_EFFECTS)){
+    notif("Vérifie le statut et sa durée de 1 à 10 tours.","err");
+    return false;
+  }
+  combatSnapshot();
+  draft.statuts.at(-1).fromSheet=true;
+  f.statuts=draft.statuts;
+  rCombat("p-combat-mj-c");
+  return true;
+}
+function cHydrateCombatState(state){
+  state.fighters=state.fighters||[];
+  state._iv=state._iv||{};
+  state.decl=state.decl||{};
+  state.order=state.order||[];
+  state.log=state.log||[];
+  for(const f of state.fighters){
+    f.zone=NPCombatRange.position(f);
+    f.statuts=f.statuts||[];
+    cEnsureFighterCid(f);
+  }
+  if(!state.active) return;
+  // Les anciennes archives peuvent omettre l'ordre ou les invocations.
+  const order=new Set(state.order.filter(i=>Number.isInteger(i) && state.fighters[i]));
+  state.fighters.forEach((f,i)=>order.add(i));
+  state.order=Array.from(order);
+  if(state.phase==="resolution") state.turn=state.order.length;
+  else {
+    state.phase="declaration";
+    state.turn=state.order.findIndex(i=>state.fighters[i].pvCur>0 &&
+      NPCombatTurn.plan(state.fighters,i,state.decl[i]||[],state.round,true).left>0);
+    if(state.turn<0){
+      state.turn=state.order.length;
+      state.phase="resolution";
+    }
+  }
 }
 
 // ── Démarrer ──────────────────────────────────────────────────────────────────
@@ -10725,12 +10757,13 @@ function combatStart(){
   if(!can('manage_players')) return false;
   if(_cs.active){ notif("Combat déjà en cours.","inf"); return; }
   if(!_cs.fighters.length){ notif("Ajoute des combattants.","err"); return; }
+  cHydrateCombatState(_cs);
   _cs.active=true; _cs.round=1;
   _cs.log=[]; _cs.decl={}; _cs._iv={};
   _cs.phase="declaration";
   _cs.turn=0;
   // Ordre : initiateur en premier
-  var initFi=typeof _cs.initiative==="number"?_cs.initiative:0;
+  var initFi=Number.isInteger(_cs.initiative)&&_cs.fighters[_cs.initiative]?_cs.initiative:0;
   var all=_cs.fighters.map(function(_,i){return i;});
   _cs.order=[initFi].concat(all.filter(function(i){return i!==initFi;}));
   if(!_cs.id) _cs.id="c"+Date.now();
@@ -10759,6 +10792,9 @@ function _nextDeclarant(){
   }
 }
 
+function cCanShoot(f,sd){
+  return f.rangeType==='distance' || /^arc\b/i.test(sd?.arme||'');
+}
 // ── Déclarer une action ───────────────────────────────────────────────────────
 function cDeclareAction(fi, action, opts){
   if(!can('manage_players')) return false;
@@ -10786,7 +10822,7 @@ function cDeclareAction(fi, action, opts){
   var dmg=dmgBase+(f.level||1);
   var claymoreHeavy=f.claymorePosture||null;
   if(action==="frappe"&&claymoreHeavy&&claymoreHeavy.damage) dmg=claymoreHeavy.damage;
-  var pugDmg=4+(f.level||1);
+  var pugDmg=3+(f.level||1);
 
   var entry={action:action, label:opts.label||"", target:opts.target, defenseOf:opts.defenseOf, consumeActions:consume, kind:opts.kind||"utility"};
 
@@ -10795,6 +10831,9 @@ function cDeclareAction(fi, action, opts){
       entry.kind="attack"; entry.value=dmg; entry.label=entry.label||(claymoreHeavy?("🗡 Frappe Haute ("+dmg+")"):("⚔ Frappe ("+dmg+")")); entry.epCost=claymoreHeavy?(claymoreHeavy.epCost||10):6;
       if(claymoreHeavy){ entry.blockEpDrain=claymoreHeavy.blockEpDrain||0; entry.defenseExtraEp=claymoreHeavy.defenseExtraEp||0; entry.defenseChipPct=claymoreHeavy.defenseChipPct||0; entry.noReposition=!!claymoreHeavy.noReposition; entry.consumeClaymorePosture=true; }
       break;
+    case "tir":
+      if(!cCanShoot(f,sd)){ notif("Cette arme ne permet pas de tirer.","err"); return false; }
+      entry.kind="attack"; entry.value=dmg; entry.label="Tir ("+dmg+")"; entry.epCost=4; break;
     case "pugilat":
       entry.kind="attack"; entry.value=pugDmg; entry.label=entry.label||("👊 Pugilat ("+pugDmg+")"); entry.epCost=6; break;
     case "esquive":
@@ -10819,13 +10858,15 @@ function cDeclareAction(fi, action, opts){
         entry.blockPct=25;
       } else {
         entry.label=entry.label||"🤜 Parer −25%";
-        entry.epCost=0;
+        entry.epCost=2;
       }
       break;
     case "subit":
       entry.kind="defense"; entry.value=0; entry.label=entry.label||"🩸 Subit"; entry.epCost=0; break;
     case "deplacer":
-      entry.kind="utility"; entry.value=0; entry.label=entry.label||"🏃 Déplacement"; entry.epCost=10; break;
+      if(!Number.isInteger(opts.zone)){ notif("Choisis la zone de destination.","err"); return false; }
+      entry.kind="utility"; entry.value=0; entry.zone=opts.zone;
+      entry.label="Déplacement vers "+NPCombatRange.label(entry); entry.epCost=10; break;
     case "capacite":
       entry.kind=opts.kind||((opts.value||opts.hits||opts.aoe)?"attack":"utility");
       entry.label=entry.label||("✨ "+(opts.palNom||"Capacité"));
@@ -10868,7 +10909,15 @@ function cDeclareAction(fi, action, opts){
     case "frappe_dechainees":
       entry.kind="attack"; entry.label=entry.label||("⚔💚 Frappe Déchaînée ("+(opts.value||dmg)+")"); entry.emCost=opts.emCost||0; entry.value=opts.value||dmg; entry.healAmt=opts.healAmt||0; entry.healTarget=opts.healTarget; break;
     case "passer":
-      entry.kind="utility"; entry.label=entry.label||"⏭ Passer"; entry.epCost=0; break;
+      entry.kind="utility"; entry.label="Passer"; entry.epCost=0; break;
+    default: return false;
+  }
+  if(opts.rangeType) entry.rangeType=opts.rangeType;
+  if(entry.aoe){
+    const aim=Number.isInteger(opts.zone) ? opts.zone : Number(csGet('zone',fi)||cTurnPlan(fi).zone);
+    if(![0,1,2].includes(aim)) return false;
+    entry.zone=aim;
+    entry.label+=' · zone '+NPCombatRange.label(entry);
   }
 
   var forced=cGetForcedTargetInfo(fi);
@@ -10881,12 +10930,12 @@ function cDeclareAction(fi, action, opts){
     }
   }
   if(action==="passer"){
-    var toFill=left;
-    for(var i=0;i<toFill;i++) _cs.decl[fi].push({action:"passer",label:"—",value:0,epCost:0,consumeActions:1,kind:"utility"});
+    entry.consumeActions=left;
   } else {
-    _cs.decl[fi].push(entry);
+    const plan=cTurnPlan(fi,entry);
+    if(plan.error){ notif(plan.error,"err"); return false; }
   }
-
+  _cs.decl[fi].push(entry);
   var newLeft=cActionsLeft(fi);
   if(newLeft<=0||action==="passer"){
     _cs.turn++;
@@ -10899,7 +10948,7 @@ function cDeclareAction(fi, action, opts){
 // Retirer la dernière déclaration du combattant actuel
 function cUndoLastDecl(fi){
   if(!can('manage_players')) return false;
-  if(!_cs.decl||!_cs.decl[fi]||!_cs.decl[fi].length) return;
+  if(_cs.phase!=="declaration" || _cs.order[_cs.turn]!==fi || !cDecl(fi).length) return;
   _cs.decl[fi].pop();
   rCombat("p-combat-mj-c");
 }
@@ -10910,7 +10959,7 @@ function cEditDecl(fi){
   if(_cs.phase!=="declaration"&&_cs.phase!=="resolution") return;
   // Vider les déclarations de tous les combattants APRÈS fi dans l'ordre
   var pos=_cs.order.indexOf(fi);
-  if(pos<0) return;
+  if(pos<0 || pos>_cs.turn || _cs.fighters[fi].pvCur<=0) return;
   combatSnapshot();
   for(var i=pos;i<_cs.order.length;i++){
     var f2=_cs.order[i];
@@ -10945,7 +10994,7 @@ function cAddOrRefreshStatut(target, sid, tours){
   if(!sid||!target) return;
   target.statuts=target.statuts||[];
   var ex=target.statuts.find(function(s){ return s.id===sid; });
-  if(ex) ex.tours=Math.max(ex.tours||0,tours||2);
+  if(ex){ ex.tours=Math.max(ex.tours||0,tours||2); delete ex.fromSheet; }
   else target.statuts.push({id:sid,tours:tours||2});
   var def=STATUT_EFFECTS[sid]||{label:sid};
   cLog("⚠ "+target.name+" : "+def.label+" ("+(tours||2)+"T)", (sid==="saignement"||sid==="empoisonne"||sid==="brulure")?"damage":"info");
@@ -10984,18 +11033,30 @@ function cApplyElementalLogic(attacker, atk, target, baseDmg){
   return {dmg:dmg};
 }
 function cGetAttackTargets(fi, attacker, atk){
-  if(atk.aoe){
-    return _cs.fighters.map(function(t,ti){ return {target:t,ti:ti}; }).filter(function(x){
-      if(!x.target||x.target.pvCur<=0||x.ti===fi) return false;
-      if(atk.aoeIncludesAllies) return true;
-      return x.target.type!==attacker.type;
-    });
+  return NPCombatRange.targets(_cs.fighters,fi,atk);
+}
+function cPayCombatCost(f,action,extra=0){
+  const failed=NPCombatTurn.funds(f,action,extra);
+  if(failed){
+    if((action.epCost||0)+extra>f.epCur) f.epCur=0;
+    cLog(f.name+" — "+(action.label||action.action)+" annulé. "+failed,"info");
+    return false;
   }
-  var ti=atk.target;
-  if(ti===undefined||ti===null||ti===""||isNaN(parseInt(ti,10))) return [];
-  ti=parseInt(ti,10);
-  var target=_cs.fighters[ti];
-  return target?[{target:target,ti:ti}]:[];
+  f.epCur-=(action.epCost||0)+extra;
+  f.emCur=(f.emCur||0)-(action.emCost||0);
+  if(f.epCur===0) cLog(f.name+" épuise ses EP avec cette action.","info");
+  return true;
+}
+function cResolveMove(f,action){
+  action._attempted=true;
+  if(f.noFreeRepositionRound===_cs.round || !NPCombatRange.move({...f},action.zone)){
+    cLog(f.name+" reste en zone "+NPCombatRange.label(f)+". Déplacement impossible.","info");
+    return;
+  }
+  if(!cPayCombatCost(f,action)) return;
+  NPCombatRange.move(f,action.zone);
+  combatQueueFx({kind:'dodge',fromCid:cEnsureFighterCid(f),toCid:cEnsureFighterCid(f),text:'DÉPLACEMENT'});
+  cLog(f.name+" rejoint la zone "+NPCombatRange.label(f)+".","info");
 }
 function cResolveAttackInstance(attacker, fi, atk){
   var targets=cGetAttackTargets(fi, attacker, atk);
@@ -11013,25 +11074,14 @@ function cResolveAttackInstance(attacker, fi, atk){
     var elem=cApplyElementalLogic(attacker, atk, target, dmg); dmg=elem.dmg;
     var defDesc="";
     if(!atk.undefendable){
-      var tgtDefenses=((_cs.decl||{})[ti]||[]).filter(function(d){ return d.action==="esquive"||d.action==="bloquer"||d.action==="parer"; });
-      var usedDefs=_cs._usedDefs=_cs._usedDefs||{};
-      var defKey=ti+"_def";
-      if(!usedDefs[defKey]) usedDefs[defKey]=0;
-      var def=null, defIdx=-1;
-      for(var di=usedDefs[defKey]; di<tgtDefenses.length; di++){
-        var cand=tgtDefenses[di];
-        if(atk.onlyDodge && cand.action!=="esquive") continue;
-        def=cand; defIdx=di; break;
-      }
-      if(def){
-        usedDefs[defKey]=defIdx+1;
-        var extraDefEp=(atk.defenseExtraEp||0)+(target.defenseTaxNext||0);
-        if(extraDefEp>0){
-          var oldDefEp=target.epCur||0;
-          target.epCur=Math.max(0,oldDefEp-extraDefEp);
-          target.defenseTaxNext=0;
-          cLog("⚡ "+target.name+" paie +"+extraDefEp+" EP pour défendre "+(atk.palNom||atk.label||"l'attaque"),"info");
-        }
+      var def=cDecl(ti).find(d=>NPCombatTurn.reaction(d) && !d._attempted &&
+        (!atk.onlyDodge || d.action==="esquive" || d.action==="subit"));
+      if(def) def._attempted=true;
+      var extraDefEp=(atk.defenseExtraEp||0)+(target.defenseTaxNext||0);
+      if(def && def.action==="subit") defDesc=" (subit)";
+      else if(def && cPayCombatCost(target,def,extraDefEp)){
+        target.defenseTaxNext=0;
+        if(extraDefEp>0) cLog(target.name+" paie "+extraDefEp+" EP supplémentaires pour se défendre.","info");
         if(def.action==="esquive"){
           if(atk.defenseChipPct){
             dmg=Math.ceil(rawDmg*(atk.defenseChipPct/100));
@@ -11063,9 +11113,6 @@ function cResolveAttackInstance(attacker, fi, atk){
             dmg=Math.ceil(dmg*0.75); defDesc=" (paré −25%)";
           }
         }
-        else if(def.action==="subit"){
-          defDesc=" (subit)";
-        }
         if(atk.guardBonusDmg){ dmg+=atk.guardBonusDmg; defDesc+=" + brise-garde"; }
         if(atk.defenseChipPct) dmg=Math.max(dmg,Math.ceil(rawDmg*(atk.defenseChipPct/100)));
         if(atk.noReposition){ target.noFreeRepositionRound=_cs.round+1; cLog("↔ "+target.name+" ne peut pas se déplacer au prochain round.","info"); }
@@ -11079,7 +11126,7 @@ function cResolveAttackInstance(attacker, fi, atk){
     if(atk.epDrain){ var oldEp=target.epCur; target.epCur=Math.max(0,(target.epCur||0)-atk.epDrain); cLog("⚡ "+target.name+" perd "+(oldEp-target.epCur)+" EP","info"); }
     if(atk.selfEpGain){ var oldSEp=attacker.epCur; attacker.epCur=Math.min(attacker.epMax||999,(attacker.epCur||0)+atk.selfEpGain); cLog("⚡ "+attacker.name+" regagne +"+(attacker.epCur-oldSEp)+" EP","heal"); }
     if(atk.briseArmure && !atk.elementKey){ target.briseArmureBonus=atk.briseArmure; cLog("💔 "+target.name+" est fragilisé : prochain coup +"+atk.briseArmure+" dégâts","info"); }
-    if(atk.repulse) cLog("↔ "+target.name+" est repoussé par "+attacker.name,"info");
+    if(atk.repulse && NPCombatRange.push(attacker,target)) cLog(target.name+" est repoussé en zone "+NPCombatRange.label(target)+".","info");
     if(atk.disarm) cLog("🪓 "+attacker.name+" a lancé son arme — à récupérer ou réinvoquer IRP","info");
     if(atk.selfPvMaxBonus){ attacker.pvMaxBonus=(attacker.pvMaxBonus||0)+atk.selfPvMaxBonus; attacker.pvMax+=atk.selfPvMaxBonus; attacker.pvCur=Math.min(attacker.pvCur+atk.selfPvMaxBonus, attacker.pvMax); cLog("🛡 "+attacker.name+" gagne +"+atk.selfPvMaxBonus+" PV max","heal"); }
     if(res.ko&&target.type==="beast") setTimeout(function(){openDropModal(target,ti);},1400);
@@ -11104,43 +11151,42 @@ function combatResolve(){
   combatSnapshot();
   cLog("— Résolution Round "+_cs.round+" —","round");
 
-  var decl=_cs.decl||{};
-  var order=_cs.order||[];
-
+  // Revalider aussi les tours chargés depuis une ancienne sauvegarde.
+  const decl={}, order=_cs.order.slice();
   order.forEach(function(fi){
-    var f=_cs.fighters[fi]; if(!f||f.pvCur<=0) return;
-    var actions=decl[fi]||[];
-    var epSpent=0, emSpent=0;
-    actions.forEach(function(a){ epSpent+=(a.epCost||0); emSpent+=(a.emCost||0); });
-    if(epSpent>f.epCur){
-      cLog("⚡ "+f.name+" : EP insuffisant ("+f.epCur+" dispo, "+epSpent+" requis) — actions réduites","info");
-      epSpent=f.epCur;
-    }
-    if(emSpent>f.emCur){
-      cLog("⚡ "+f.name+" : EM insuffisante ("+f.emCur+" dispo, "+emSpent+" requis) — capacités annulées","info");
-      var emAcc=0;
-      actions.forEach(function(a){
-        if((a.emCost||0)>0){ emAcc+=(a.emCost||0); if(emAcc>f.emCur){ a.action="annule"; a.label="[Annulé — EM]"; } }
-      });
-    }
-    f.epCur=Math.max(0,f.epCur-epSpent);
-    f.emCur=Math.max(0,f.emCur-emSpent);
+    const f=_cs.fighters[fi];
+    if(!f || f.pvCur<=0) return;
+    const plan=NPCombatTurn.plan(_cs.fighters,fi,cDecl(fi),_cs.round,true);
+    decl[fi]=plan.accepted;
+    if(plan.error) cLog(f.name+" — fin de série ignorée. "+plan.error,"info");
   });
+  _cs.decl=decl;
 
+  // Chaque dépense est contrôlée au moment de son effet. Une défense est
+  // résolue lors de l'impact, quelle que soit l'initiative du défenseur.
   order.forEach(function(fi){
-    var attacker=_cs.fighters[fi]; if(!attacker||attacker.pvCur<=0) return;
-    (decl[fi]||[]).forEach(function(atk){
-      if(atk.action==="annule") return;
-      if(!(atk.kind==="attack" || atk.action==="frappe" || atk.action==="pugilat" || atk.action==="frappe_dechainees" || (atk.action==="capacite" && ((atk.value||0)>0 || atk.hits || atk.aoe)))) return;
-      var hits=Math.max(1, atk.hits||1);
-      for(var h=0; h<hits; h++) cResolveAttackInstance(attacker, fi, atk);
-    });
-  });
-
-  order.forEach(function(fi){
-    var f=_cs.fighters[fi]; if(!f||f.pvCur<=0) return;
+    const f=_cs.fighters[fi];
+    if(!f || f.pvCur<=0) return;
     (decl[fi]||[]).forEach(function(a){
-      if(a.action==="annule") return;
+      if(f.pvCur<=0 || a._attempted || a.action==="passer" || NPCombatTurn.reaction(a)) return;
+      if(a.action==="deplacer") return cResolveMove(f,a);
+      if(NPCombatTurn.attack(a) && !cGetAttackTargets(fi,f,a).length){
+        cLog(f.name+" — "+a.label+" sans cible vivante à portée.","info");
+        return;
+      }
+      if(!cPayCombatCost(f,a)) return;
+      if(NPCombatTurn.attack(a)){
+        // Un déplacement déclaré en première action peut faire sortir de
+        // la zone avant l'impact. Il n'est ni rejoué ni facturé deux fois.
+        if(a.aoe && a.zone!=null){
+          for(const {target,ti} of cGetAttackTargets(fi,f,a)){
+            const first=cDecl(ti)[0];
+            if(first?.action==="deplacer" && !first._attempted && first.zone!==a.zone) cResolveMove(target,first);
+          }
+        }
+        for(let hit=0;hit<Math.max(1,a.hits||1);hit++) cResolveAttackInstance(f,fi,a);
+        return;
+      }
       if((a.action==="soin" || (a.action==="capacite"&&a.healAmt>0))&&a.healAmt>0){
         var healIdx=(a.healTarget!==undefined&&a.healTarget!==null&&a.healTarget!=="")?parseInt(a.healTarget,10):fi;
         var ht2=_cs.fighters[healIdx];
@@ -11161,18 +11207,17 @@ function combatResolve(){
       if(a.action==="capacite"&&a.kind==="summon"&&a.summon){
         var sum=a.summon;
         if(cActiveSummonForOwner(sum.ownerPid) || cHasUsedSummon(sum.ownerPid, sum.name)) return;
-        _cs.fighters.push({type:f.type,isSummon:true,ownerPid:sum.ownerPid,pid:sum.ownerPid,name:f.name+" · "+sum.name,classe:f.classe+" — Invocation",level:f.level||1,pvCur:sum.pv,pvMax:sum.pv,epCur:999,epMax:999,emCur:0,emMax:0,dmgBase:sum.dmg,statuts:[],actionsMax:2,autoInterpose:!!sum.autoInterpose,rangeType:sum.rangeType||"cac",img:""});
+        _cs.order.push(_cs.fighters.length);
+        _cs.fighters.push({type:f.type,zone:NPCombatRange.position(f),isSummon:true,ownerPid:sum.ownerPid,pid:sum.ownerPid,name:f.name+" · "+sum.name,classe:f.classe+" — Invocation",level:f.level||1,pvCur:sum.pv,pvMax:sum.pv,epCur:999,epMax:999,emCur:0,emMax:0,dmgBase:sum.dmg,statuts:[],actionsMax:2,autoInterpose:!!sum.autoInterpose,rangeType:sum.rangeType||"cac",img:""});
         combatQueueFx({kind:'heal',fromCid:cEnsureFighterCid(f),toCid:cEnsureFighterCid(_cs.fighters[_cs.fighters.length-1]),text:'INVOCATION'});
         cLog("🌀 "+f.name+" invoque "+sum.name+" ["+sum.ownerPid+":"+sum.name+"]","summon");
       }
       if(a.action==="capacite") cLog("✨ "+f.name+" : "+(a.palNom||a.label||"Capacité")+(a.emCost?" (−"+a.emCost+" EM)":""),"spell");
-      if(a.action==="deplacer"){ combatQueueFx({kind:'dodge',fromCid:cEnsureFighterCid(f),toCid:cEnsureFighterCid(f),text:'DÉPLACEMENT'}); cLog("🏃 "+f.name+" se déplace","info"); }
     });
   });
 
   order.forEach(function(fi){ var f=_cs.fighters[fi]; if(!f||f.pvCur<=0) return; cTickStatuts(f,fi); });
 
-  _cs._usedDefs={};
   _cs.decl={};
   _cs.round++;
   cTickShieldCallTaunts();
@@ -11209,7 +11254,7 @@ async function combatEnd(){
     var realPvMax=f.pvMax-(f.pvMaxBonus||0);
     p.pvMax=realPvMax; p.pvCur=Math.min(f.pvCur,realPvMax);
     p.epCur=f.epCur; p.emCur=f.emCur;
-    if(f.statuts&&f.statuts.length){ p.statuts=p.statuts||[]; f.statuts.forEach(function(st){ if(!p.statuts.find(function(s){return s.id===st.id;})) p.statuts.push({id:st.id,desc:"",posedBy:CU?CU.name:"MJ",posedAt:Date.now()}); }); }
+    if(f.statuts&&f.statuts.length){ p.statuts=p.statuts||[]; f.statuts.forEach(function(st){ if(st.fromSheet) return; if(!p.statuts.find(function(s){return s.id===st.id;})) p.statuts.push({id:st.id,desc:"",posedBy:CU?CU.name:"MJ",posedAt:Date.now()}); }); }
     p.history=p.history||[];
     p.history.push({ts:Date.now(),type:"combat",text:"⚔ "+_cs.name+" — "+_cs.round+"R · PV:"+f.pvCur+"/"+f.pvMax+" EP:"+f.epCur+"/"+f.epMax,by:"MJ "+(CU?CU.name:"Staff"),combatId:_cs.id});
 
@@ -11278,15 +11323,23 @@ function combatAddBeast(id){
   rCombat("p-combat-mj-c");
 }
 
+function cRestartDeclarations(){
+  _cs._iv={}; _cs.decl={}; _cs.turn=0;
+  if(!_cs.active) return;
+  if(!_cs.fighters.length){ _cs.active=false; _cs.phase="idle"; return; }
+  _cs.phase="declaration";
+  cLog("Formation modifiée. Reprise des déclarations du tour.","info");
+  _nextDeclarant();
+}
+
 function combatRemoveFighter(fi){
-  if(!can('manage_players')) return false;
+  if(!can('manage_players') || !_cs.fighters[fi]) return false;
   combatSnapshot();
   _cs.fighters.splice(fi,1);
-  _cs._iv={}; _cs.decl={};
-  if(_cs.active){
-    _cs.order=_cs.fighters.map(function(_,i){return i;});
-    if(_cs.turn>=_cs.fighters.length) _cs.turn=0;
-  }
+  _cs.order=_cs.order.filter(i=>i!==fi).map(i=>i>fi?i-1:i);
+  if(_cs.initiative===fi) _cs.initiative=0;
+  else if(_cs.initiative>fi) _cs.initiative--;
+  cRestartDeclarations();
   rCombat("p-combat-mj-c");
 }
 
@@ -11302,12 +11355,9 @@ function combatMovePos(fi,newPos){
   var o=_cs.order, cur=o.indexOf(fi); if(cur<0) return;
   newPos=Math.max(0,Math.min(o.length-1,newPos-1));
   if(newPos===cur) return;
+  combatSnapshot();
   o.splice(cur,1); o.splice(newPos,0,fi);
-  var ct=_cs.turn;
-  if(ct===cur) _cs.turn=newPos;
-  else if(cur<ct&&newPos>=ct) _cs.turn=ct-1;
-  else if(cur>ct&&newPos<=ct) _cs.turn=ct+1;
-  _cs._iv={}; _cs.decl={};
+  cRestartDeclarations();
   var f=_cs.fighters[fi]; if(f) cLog("↕ "+f.name+" → pos "+(newPos+1),"info");
   rCombat("p-combat-mj-c");
 }
@@ -11340,7 +11390,7 @@ function combatAddStatut(fi){
   var tours=toursEl?Math.max(1,parseInt(toursEl.value)||2):2;
   f.statuts=f.statuts||[];
   var ex=f.statuts.find(function(s){return s.id===sel.value;});
-  if(ex) ex.tours=tours; else f.statuts.push({id:sel.value,tours:tours});
+  if(ex){ ex.tours=tours; delete ex.fromSheet; } else f.statuts.push({id:sel.value,tours:tours});
   cLog("⚠ "+f.name+" : "+(STATUT_EFFECTS[sel.value]||{}).label+" ("+tours+"T)",(sel.value==="saignement"||sel.value==="empoisonne")?"damage":"info");
   rCombat("p-combat-mj-c");
 }
@@ -11379,6 +11429,7 @@ function cAdj(fi,stat,delta){
   } else {
     f[stat+"Cur"]=Math.max(0,Math.min(f[stat+"Max"]||999,(f[stat+"Cur"]||0)+delta));
   }
+  if(f.pvCur<=0 && _cs.phase==="declaration" && _cs.order[_cs.turn]===fi) _nextDeclarant();
   rCombat("p-combat-mj-c");
 }
 
@@ -12051,6 +12102,68 @@ function addNotifToPlayer(pid,text,by){
 }
 
 // ── rCombat — RENDU v2 (Déclaration / Résolution) ────────────────────────────
+function cZoneOptions(selected){
+  return ['A','B','C'].map((name,zone)=>'<option value="'+zone+'"'+(zone===selected?' selected':'')+'>Zone '+name+'</option>').join('');
+}
+function cCombatPositionUI(fi,f,active){
+  if(active || !can('manage_players')) return '<div class="sim-position">Zone '+NPCombatRange.label(f)+'</div>';
+  let html='<label class="sim-position">Départ<select id="sim-zone-'+fi+'" onchange="cSetZone('+fi+',this.value)">'+
+    cZoneOptions(NPCombatRange.position(f))+'</select></label>';
+  if(f.type==="player" && f.pid && !f.isSummon) html+=NPCombatStatus.render(f,fi,gpid(f.pid),STATUT_EFFECTS);
+  return html;
+}
+function cTurnBudgetUI(plan){
+  const count=plan.left, normal=Math.max(0,plan.base-plan.used);
+  let html='<div class="sim-turn-budget" role="status"><strong>'+count+' action'+(count>1?'s':'')+
+    ' · zone '+NPCombatRange.label(plan)+'</strong><span>Disponibles après réservation</span><b>'+
+    plan.epCur+' EP · '+plan.emCur+' EM</b>';
+  if(plan.error) html+='<span>'+esc(plan.error)+'</span>';
+  else if(plan.epCur===0) html+='<span>Épuisement physique. Passe le tour.</span>';
+  else if(count>normal){
+    const names=Array.from(plan.bonusTargets).filter(([,gap])=>gap>plan.used-plan.base)
+      .map(([ti])=>esc(_cs.fighters[ti].name));
+    html+='<span>'+normal+' libre'+(normal===1?'':'s')+' · '+(count-normal)+' bonus contre '+names.join(', ')+'</span>';
+  }
+  return html+'</div>';
+}
+function cRefreshCombatTarget(fi){
+  const select=ge("decl-tgt-"+fi);
+  if(!select) return;
+  const panel=select.closest(".sim-declare-panel");
+  const hint=ge("sim-target-hint-"+fi);
+  const target=select.value==="" ? undefined : Number(select.value);
+  const errors=new Set();
+  const budget=cTurnPlan(fi);
+  for(const button of panel.querySelectorAll("button[data-ep],button[data-opts]")){
+    const entry=button.hasAttribute("data-opts") ? JSON.parse(button.dataset.opts) :
+      {action:button.dataset.combatAction,epCost:Number(button.dataset.ep)};
+    const needsTarget=NPCombatTurn.attack(entry) && !entry.aoe;
+    if(needsTarget) entry.target=target;
+    const error=cTurnPlan(fi,entry).error;
+    button.disabled=!!error;
+    button.setAttribute("aria-disabled",String(!!error));
+    button.title=error;
+    if(error && needsTarget && target!==undefined && !NPCombatTurn.funds(budget,entry)) errors.add(error);
+  }
+  hint.textContent=Array.from(errors).join(" ");
+  hint.hidden=!hint.textContent;
+}
+function cMovementUI(fi,plan,area){
+  let html='<div class="sim-movement">';
+  const f=_cs.fighters[fi];
+  for(const zone of [0,1,2]){
+    if(Math.abs(zone-plan.zone)!==1) continue;
+    const locked=plan.used>=plan.base || plan.epCur<10 || f.noFreeRepositionRound===_cs.round;
+    html+='<button type="button" data-combat-move="'+zone+'"'+(locked?' disabled':'')+
+      ' onclick="cDeclareAction('+fi+',\'deplacer\',{zone:'+zone+'})">Aller en '+NPCombatRange.label({zone})+' · 10 EP</button>';
+  }
+  html+='</div>';
+  if(area){
+    const selected=Number(csGet('zone',fi)||plan.zone);
+    html+='<label class="sim-position">Zone visée<select id="sim-aim-'+fi+'" onchange="csSet(\'zone\','+fi+',this.value)">'+cZoneOptions(selected)+'</select></label>';
+  }
+  return html;
+}
 function rCombat(tid){
   if(!CU||CU.type!=="staff"){ return; }
   var el=ge(tid); if(!el) return;
@@ -12540,8 +12653,8 @@ body .nav-group-menu .nav-section-header{
   var koCount=Math.max(0,_cs.fighters.length-aliveCount);
   var playerCount=_cs.fighters.filter(function(f){return f.type==="player";}).length;
   var enemyCount=Math.max(0,_cs.fighters.length-playerCount);
-  var declaredCount=active?_cs.fighters.filter(function(_,fi){ return (((_cs.decl||{})[fi]||[]).length >= cActionsMax(fi)); }).length:0;
-  var hud4=active ? (phase==="declaration" ? declaredCount+" / "+_cs.fighters.length : "PRÊT") : (_cs.fighters.length?"SÉLECTION OK":"EN ATTENTE");
+  var declaredCount=active?_cs.fighters.filter(function(f,fi){ return f.pvCur>0 && cActionsLeft(fi)===0; }).length:0;
+  var hud4=active ? (phase==="declaration" ? declaredCount+" / "+aliveCount : "PRÊT") : (_cs.fighters.length?"SÉLECTION OK":"EN ATTENTE");
   h+='<div class="sim-hud-strip">';
   h+='<div class="sim-hud-cell"><div class="sim-hud-k">COMBATTANTS</div><div class="sim-hud-v">'+_cs.fighters.length+'</div><div class="sim-hud-sub">'+playerCount+' joueurs · '+enemyCount+' adversaires</div></div>';
   h+='<div class="sim-hud-cell"><div class="sim-hud-k">STATUT</div><div class="sim-hud-v">'+aliveCount+'</div><div class="sim-hud-sub">'+koCount+' KO sur le terrain</div></div>';
@@ -12633,10 +12746,10 @@ body .nav-group-menu .nav-section-header{
       var pvC=pvPct>60?"var(--green)":pvPct>30?"var(--gold)":"var(--red)";
       var decls=((_cs.decl||{})[fi]||[]).filter(function(d){return d.action!=="passer";});
       var maxActs=cActionsMax(fi);
-      var declared=(_cs.decl||{})[fi]?(_cs.decl[fi]||[]).length:0;
+      var declared=cDeclCount(fi);
       var done=declared>=maxActs;
 
-      h+='<div onclick="'+(isCurDecl||done?"":"cEditDecl("+fi+")")+'" title="'+esc(f.name)+'" style="flex-shrink:0;width:84px;cursor:'+(isCurDecl?"default":"pointer")+';transition:transform .15s;opacity:'+(ko?".35":"1")+';transform:'+(isCurDecl?"scale(1.05)":"scale(1)")+'" onmouseover="if(!'+isCurDecl+'&&!'+ko+') this.style.transform=\'scale(1.02)\'" onmouseout="this.style.transform=\''+(isCurDecl?"scale(1.05)":"scale(1)")+'\'">';
+      h+='<div onclick="'+(pos>=_cs.turn||ko?"":"cEditDecl("+fi+")")+'" title="'+esc(f.name)+'" style="flex-shrink:0;width:84px;cursor:'+(pos>=_cs.turn||ko?"default":"pointer")+';transition:transform .15s;opacity:'+(ko?".35":"1")+';transform:'+(isCurDecl?"scale(1.05)":"scale(1)")+'" onmouseover="if(!'+isCurDecl+'&&!'+ko+') this.style.transform=\'scale(1.02)\'" onmouseout="this.style.transform=\''+(isCurDecl?"scale(1.05)":"scale(1)")+'\'">';
       h+='<div style="background:'+(isCurDecl?accentRaw+",0.1)":"linear-gradient(160deg,#0f1022,#0d0e18)")+';border:1px solid '+(isCurDecl?accent:(done?accentRaw+",0.3)":"rgba(255,255,255,0.07)"))+';padding:7px 5px;text-align:center;position:relative;">';
       if(isCurDecl) h+='<div style="position:absolute;top:0;left:0;right:0;height:2px;background:'+accent+';"></div>';
       if(done&&!ko) h+='<div style="position:absolute;top:0;left:0;right:0;height:2px;background:rgba(90,170,122,0.6);"></div>';
@@ -12649,7 +12762,7 @@ body .nav-group-menu .nav-section-header{
       // Déclarations faites (petits points)
       h+='<div style="display:flex;justify-content:center;gap:2px;margin-top:4px;">';
       for(var aa=0;aa<maxActs;aa++){
-        var fil=aa<((_cs.decl||{})[fi]||[]).length;
+        var fil=aa<declared;
         h+='<div style="width:5px;height:5px;border-radius:50%;background:'+(fil?(done?"rgba(90,170,122,0.7)":accent):"rgba(255,255,255,0.08)")+';transition:background .2s;"></div>';
       }
       h+='</div>';
@@ -12667,7 +12780,7 @@ body .nav-group-menu .nav-section-header{
     h+='<div class="sim-fighter-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px;margin-bottom:18px;">';
     _cs.fighters.forEach(function(f,fi){
       var isCurDecl=active&&phase==="declaration"&&_cs.order[_cs.turn]===fi;
-      var isDone=active&&((_cs.decl||{})[fi]||[]).length>=cActionsMax(fi);
+      var isDone=active&&cActionsLeft(fi)===0;
       var isJ=f.type==="player";
       var isDead=f.pvCur<=0;
       var pvPct=Math.max(0,Math.min(100,Math.round(f.pvCur/f.pvMax*100)));
@@ -12686,7 +12799,7 @@ body .nav-group-menu .nav-section-header{
       var shieldFillPct=Math.round(shieldCur/totalMax*100);
       var decls=(_cs.decl||{})[fi]||[];
       var maxActs=active?cActionsMax(fi):3;
-      var actLeft=Math.max(0,maxActs-decls.length);
+      var actLeft=active?cActionsLeft(fi):maxActs;
       var borderStyle=isCurDecl?accent:(isDone&&active?"rgba(90,170,122,0.4)":(isDead?"rgba(201,74,74,0.3)":"rgba(255,255,255,0.07)"));
       var leftBorder=isCurDecl?accent:(isJ?"rgba(126,184,212,0.2)":"rgba(201,74,74,0.2)");
       var incomingTaunt=cGetForcedTargetInfo(fi);
@@ -12710,7 +12823,7 @@ body .nav-group-menu .nav-section-header{
       else h+='<div style="width:42px;height:42px;flex-shrink:0;border:1px solid '+(isCurDecl?accent:accentBorder)+';display:flex;align-items:center;justify-content:center;font-size:'+(isJ?15:20)+'px;">'+(isJ?'<span style="font-family:var(--fd);color:'+accent+';font-size:13px;">'+f.name[0]+'</span>':'👾')+'</div>';
       h+='<div>';
       h+='<div style="font-family:var(--fd);font-size:12px;letter-spacing:1.5px;color:'+(isCurDecl?accent:"var(--text)")+';">'+esc(f.name)+'</div>';
-      h+='<div style="font-size:10px;color:rgba(255,255,255,0.25);margin-top:1px;">'+(isJ?f.classe+" · Niv. "+f.level:"Créature · Niv. "+f.level)+(canM&&active&&!isCurDecl&&!isDone?'<span onclick="cEditDecl('+fi+')" style="cursor:pointer;color:rgba(126,184,212,0.4);margin-left:6px;">✏ Modifier</span>':'')+'</div>';
+      h+='<div style="font-size:10px;color:rgba(255,255,255,0.25);margin-top:1px;">'+(isJ?f.classe+" · Niv. "+f.level:"Créature · Niv. "+f.level)+(canM&&active&&!isCurDecl&&isDone&&!isDead?'<span onclick="cEditDecl('+fi+')" style="cursor:pointer;color:rgba(126,184,212,0.4);margin-left:6px;">✏ Modifier</span>':'')+'</div>';
       if(!isJ&&f.beh) h+='<div style="margin-top:5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">'+bTag(f.beh,'full')+'</div>';
       if(incomingTaunt){
         h+='<div style="margin-top:5px;display:inline-flex;align-items:center;gap:5px;padding:3px 6px;background:rgba(201,74,74,0.08);border:1px solid rgba(201,74,74,0.18);font-family:var(--fd);font-size:7px;letter-spacing:1px;color:rgba(201,74,74,0.85);">🎯 '+esc(incomingTaunt.source.name)+' · '+(incomingTaunt.permanent?'verrou permanent':'bloqué 1 tour')+'</div>';
@@ -12723,6 +12836,7 @@ body .nav-group-menu .nav-section-header{
       }
       h+='</div></div>';
 
+      h+=cCombatPositionUI(fi,f,active);
       // Barres PV
       h+='<div style="margin-bottom:5px;">';
       h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">';
@@ -12800,8 +12914,9 @@ body .nav-group-menu .nav-section-header{
       // ── PANNEAU DÉCLARATION (si c'est le tour de ce combattant) ──
       if(isCurDecl&&!isDead){
         h+='<div class="sim-declare-panel" style="border-top:1px solid '+accent.replace("var","rgba").replace(")",",0.2)")+';padding-top:10px;margin-top:4px;">';
-        h+='<div style="font-family:var(--fd);font-size:7px;letter-spacing:4px;color:'+accent+';margin-bottom:8px;opacity:.7;">DÉCLARER LES ACTIONS — '+actLeft+' restante'+(actLeft>1?"s":"")+'</div>';
-
+        var plan=cTurnPlan(fi);
+        h+=cTurnBudgetUI(plan);
+        var projected=cProjectedFighters(fi);
         var sd=isJ?(getAllSD()[f.classe]||null):null;
         var dmgBase=sd?sd.dmg:(f.dmgBase||6);
         var dmg=dmgBase+(f.level||1);
@@ -12821,38 +12936,37 @@ body .nav-group-menu .nav-section-header{
         h+='<div style="margin-bottom:7px;">';
         h+='<div style="font-family:var(--fd);font-size:7px;letter-spacing:2px;color:rgba(255,255,255,0.2);margin-bottom:4px;">CIBLE</div>';
         if(forcedEnemyInfo) h+='<div style="margin-bottom:5px;padding:5px 6px;background:rgba(201,74,74,0.08);border:1px solid rgba(201,74,74,0.18);font-family:var(--fd);font-size:7px;letter-spacing:1px;color:rgba(201,74,74,0.85);">🎯 Cible forcée : '+esc(forcedEnemyInfo.source.name)+' · '+(forcedEnemyInfo.permanent?'appui permanent':'blocage 1 tour')+'</div>';
-        h+='<select id="decl-tgt-'+fi+'" '+(forcedEnemyInfo?'disabled':'')+' onchange="csSet(\'t\','+fi+',this.value)" style="width:100%;font-size:11px;padding:4px 6px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.1);color:var(--dim);margin-bottom:2px;">';
+        h+='<select aria-label="Cible de l’attaque" id="decl-tgt-'+fi+'" '+(forcedEnemyInfo?'disabled':'')+' aria-describedby="sim-target-hint-'+fi+'" onchange="csSet(\'t\','+fi+',this.value);cRefreshCombatTarget('+fi+')" style="width:100%;font-size:11px;padding:4px 6px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.1);color:var(--dim);margin-bottom:2px;">';
         h+='<option value="">— Sélectionner —</option>';
         _cs.fighters.forEach(function(t,ti){
-          var isSelf=ti===fi;
-          var label=t.name+(t.pvCur<=0?" [KO]":"")+(isSelf?" (moi-même)":t.type===f.type?" (allié)":"");
-          h+='<option value="'+ti+'"'+(prevTgt===String(ti)?" selected":"")+'>'+label+'</option>';
+          if(ti===fi || t.pvCur<=0) return;
+          var label=t.name+' · zone '+NPCombatRange.label(projected[ti])+(t.type===f.type?" (allié)":"");
+          h+='<option value="'+ti+'"'+(prevTgt===String(ti)?" selected":"")+'>'+esc(label)+'</option>';
         });
-        h+='</select></div>';
+        h+='</select><div class="sim-target-hint" role="status" id="sim-target-hint-'+fi+'" hidden></div></div>';
+        var areaOptions=isJ&&sd?cGetAbilityOptions(fi,actLeft):(!isJ&&f.comp?cGetMobAbilityOptions(fi,actLeft):[]);
+        h+=cMovementUI(fi,plan,areaOptions.some(op=>op.aoe));
 
         // Grille actions
         h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">';
         var declBtns=[
-          {a:"frappe",   l:claymoreHeavy?"🗡 Frappe Haute":"⚔ Frappe",    sub:claymoreHeavy?(dmg+" dmg · "+(claymoreHeavy.epCost||10)+" EP"):(dmg+" dmg"),   col:"rgba(201,74,74"},
+          {a:"frappe", l:claymoreHeavy?"Frappe haute":"Frappe", sub:dmg+" dégâts", ep:claymoreHeavy?(claymoreHeavy.epCost||10):6, col:"rgba(201,74,74"}
         ];
-        if(isJ){
-          declBtns.push({a:"pugilat",  l:"👊 Pugilat",   sub:pugDmg+" dmg",col:"rgba(201,74,74"});
-        }
+        if(isJ) declBtns.push({a:"pugilat", l:"Pugilat", sub:pugDmg+" dégâts", ep:6, col:"rgba(201,74,74"});
+        if(cCanShoot(f,sd)) declBtns.push({a:"tir", l:"Tir", sub:dmg+" dégâts", ep:4, col:"rgba(201,74,74"});
         declBtns.push(
-          {a:"esquive",  l:"🛡 Esquive",   sub:"annule",      col:"rgba(126,184,212"},
-          {a:"subit",    l:"🩸 Subit",     sub:"0%",          col:"rgba(255,255,255"},
-          {a:"bloquer",  l:"🛡 Bloquer",   sub:(f.type==="beast"?"corps −25%":"−50%"), col:"rgba(126,184,212"},
+          {a:"esquive", l:"Esquive", sub:"Éviter", ep:8, col:"rgba(126,184,212"},
+          {a:"subit", l:"Subir", sub:"Encaisser", ep:0, col:"rgba(255,255,255"},
+          {a:"bloquer", l:"Bloquer", sub:f.type==="beast"?"−25%":"−50%", ep:f.type==="beast"?2:5, col:"rgba(126,184,212"}
         );
-        if(f.type!=="beast"){
-          declBtns.push({a:"parer",    l:"🤜 Parer",     sub:"−25%",        col:"rgba(126,184,212"});
-        }
-        declBtns.push(
-          {a:"deplacer", l:"🏃 Déplacement",sub:(f.noFreeRepositionRound===_cs.round?"bloqué":""), col:"rgba(255,255,255", disabled:f.noFreeRepositionRound===_cs.round, disabledReason:"Déplacement bloqué par Posture Haute"},
-        );
+        if(f.type!=="beast") declBtns.push({a:"parer", l:"Parer", sub:"−25%", ep:2, col:"rgba(126,184,212"});
         declBtns.forEach(function(btn){
-          var needsTgt=btn.a==="frappe"||btn.a==="pugilat";
-          var val=btn.a==="frappe"?dmg:btn.a==="pugilat"?pugDmg:0;
-          var isDisabled=!!btn.disabled;
+          var needsTgt=["frappe","pugilat","tir"].includes(btn.a);
+          var val=btn.a==="pugilat"?pugDmg:needsTgt?dmg:0;
+          btn.sub+=" · "+btn.ep+" EP";
+          if(plan.epCur<btn.ep) btn.disabledReason="Énergie physique insuffisante";
+          else if(!needsTgt && plan.used>=plan.base) btn.disabledReason="Bonus réservé aux attaques sur la cible de niveau inférieur";
+          var isDisabled=!!btn.disabledReason;
           var baseBg=isDisabled?"rgba(255,255,255,0.025)":(btn.col+",0.07)");
           var hoverBg=isDisabled?"rgba(255,255,255,0.025)":(btn.col+",0.14)");
           var borderCol=isDisabled?"rgba(255,255,255,0.08)":(btn.col+",0.2)");
@@ -12863,7 +12977,7 @@ body .nav-group-menu .nav-section-header{
             :needsTgt
             ?"var _t=parseInt(document.getElementById('decl-tgt-"+fi+"').value);if(isNaN(_t)){var _s=document.getElementById('decl-tgt-"+fi+"');_s.style.borderColor='var(--red)';_s.style.boxShadow='0 0 0 2px rgba(201,74,74,0.4)';setTimeout(function(){_s.style.borderColor='';_s.style.boxShadow='';},1500);return;}cDeclareAction("+fi+",'"+(btn.a)+"',{target:_t,value:"+val+"})"
             :"cDeclareAction("+fi+",'"+(btn.a)+"',{target:undefined,value:"+val+"})";
-          h+='<button '+(isDisabled?'disabled aria-disabled="true" title="'+esc(btn.disabledReason||'Action indisponible')+'" ':'')+'onclick="'+onclickCode+'" style="padding:7px 4px;background:'+baseBg+';border:1px solid '+borderCol+';cursor:'+(isDisabled?'not-allowed':'pointer')+';text-align:center;transition:all .15s;opacity:'+(isDisabled?'.55':'1')+';" onmouseover="this.style.background=\''+jsesc(hoverBg)+'\'" onmouseout="this.style.background=\''+jsesc(baseBg)+'\'">'
+          h+='<button data-combat-action="'+btn.a+'" '+(needsTgt?'data-ep="'+btn.ep+'" ':'')+(isDisabled?'disabled aria-disabled="true" title="'+esc(btn.disabledReason||'Action indisponible')+'" ':'')+'onclick="'+onclickCode+'" style="padding:7px 4px;background:'+baseBg+';border:1px solid '+borderCol+';cursor:'+(isDisabled?'not-allowed':'pointer')+';text-align:center;transition:all .15s;opacity:'+(isDisabled?'.55':'1')+';" onmouseover="this.style.background=\''+jsesc(hoverBg)+'\'" onmouseout="this.style.background=\''+jsesc(baseBg)+'\'">'
             +'<div style="font-size:11px;color:'+textCol+';">'+btn.l+'</div>'
             +(btn.sub?'<div style="font-family:var(--fm);font-size:8px;color:'+subCol+';margin-top:1px;">'+btn.sub+'</div>':"")
             +'</button>';
@@ -12893,7 +13007,7 @@ body .nav-group-menu .nav-section-header{
               if(op.targetType==='enemy') guard="var _s=document.getElementById('decl-tgt-"+fi+"');var _t=parseInt(((_s&&_s.value)||csGet('t',"+fi+")||-1),10);if(isNaN(_t)||_t<0){if(_s){_s.style.borderColor='var(--red)';_s.style.boxShadow='0 0 0 2px rgba(201,74,74,0.4)';setTimeout(function(){_s.style.borderColor='';_s.style.boxShadow='';},1500);}return;}window.__cDeclTarget=_t;";
               if(op.targetType==='ally') guard="var _hs=document.getElementById('decl-htgt-"+fi+"');var _ht=parseInt(((_hs&&_hs.value)||csGet('h',"+fi+")||-1),10);if(isNaN(_ht)||_ht<0){if(_hs){_hs.style.borderColor='var(--green)';_hs.style.boxShadow='0 0 0 2px rgba(90,170,122,0.35)';setTimeout(function(){_hs.style.borderColor='';_hs.style.boxShadow='';},1500);}return;}window.__cDeclHealTarget=_ht;";
               var onclick=guard+"var _o=JSON.parse(this.getAttribute('data-opts'));if(window.__cDeclTarget!==undefined){_o.target=window.__cDeclTarget;window.__cDeclTarget=undefined;}if(window.__cDeclHealTarget!==undefined){_o.healTarget=window.__cDeclHealTarget;window.__cDeclHealTarget=undefined;}cDeclareAction("+fi+",_o.action||'capacite',_o);";
-              h+='<button data-opts=\''+jsesc(payload)+'\' onclick="'+onclick+'" style="width:100%;padding:8px;background:rgba(201,74,74,0.06);border:1px solid rgba(201,74,74,0.2);cursor:pointer;text-align:left;transition:all .15s;margin-bottom:6px;" onmouseover="this.style.background=\'rgba(201,74,74,0.12)\'" onmouseout="this.style.background=\'rgba(201,74,74,0.06)\'">';
+              h+='<button data-opts=\''+payload+'\' onclick="'+onclick+'" style="width:100%;padding:8px;background:rgba(201,74,74,0.06);border:1px solid rgba(201,74,74,0.2);cursor:pointer;text-align:left;transition:all .15s;margin-bottom:6px;" onmouseover="this.style.background=\'rgba(201,74,74,0.12)\'" onmouseout="this.style.background=\'rgba(201,74,74,0.06)\'">';
               h+='<div style="font-size:10px;color:var(--red);display:flex;justify-content:space-between;gap:8px;align-items:flex-start;"><span>'+esc(op.label||'⚡ Compétence')+'</span>'+(op.value?'<span style="color:var(--text);">'+op.value+' dmg</span>':(op.healAmt?'<span style="color:var(--green);">+'+op.healAmt+' PV</span>':''))+'</div>';
               if(op.descText) h+='<div style="font-size:9px;color:rgba(255,255,255,0.45);margin-top:3px;line-height:1.45;">'+esc(op.descText)+'</div>';
               h+='<div style="font-family:var(--fm);font-size:7px;color:rgba(255,255,255,0.22);margin-top:3px;">'+esc(sub.join(' · '))+'</div>';
@@ -12903,7 +13017,7 @@ body .nav-group-menu .nav-section-header{
           }
         }
         h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">';
-        h+='<button onclick="cDeclareAction('+fi+',\'passer\')" style="padding:5px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.07);color:rgba(255,255,255,0.25);cursor:pointer;font-family:var(--fd);font-size:8px;letter-spacing:1px;transition:all .15s;" onmouseover="this.style.borderColor=\'rgba(255,255,255,0.15)\'" onmouseout="this.style.borderColor=\'rgba(255,255,255,0.07)\'">⏭ PASSER</button>';
+        h+='<button data-combat-action="passer" onclick="cDeclareAction('+fi+',\'passer\')" style="padding:5px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.07);color:rgba(255,255,255,0.25);cursor:pointer;font-family:var(--fd);font-size:8px;letter-spacing:1px;transition:all .15s;" onmouseover="this.style.borderColor=\'rgba(255,255,255,0.15)\'" onmouseout="this.style.borderColor=\'rgba(255,255,255,0.07)\'">⏭ PASSER</button>';
         h+='<button onclick="cUndoLastDecl('+fi+')" style="padding:5px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.07);color:rgba(255,255,255,0.25);cursor:pointer;font-family:var(--fd);font-size:8px;letter-spacing:1px;transition:all .15s;" onmouseover="this.style.borderColor=\'rgba(255,255,255,0.15)\'" onmouseout="this.style.borderColor=\'rgba(255,255,255,0.07)\'">↩ ANNULER</button>';
         h+='</div>';
         h+='</div>'; // fin panneau déclaration
@@ -12919,12 +13033,12 @@ body .nav-group-menu .nav-section-header{
           var tgtName=d.target!==undefined&&d.target!==null&&!isNaN(parseInt(d.target))?(_cs.fighters[parseInt(d.target)]?(" → "+_cs.fighters[parseInt(d.target)].name):""):"";
           h+='<div style="display:flex;align-items:center;gap:6px;padding:3px 6px;background:rgba(255,255,255,0.02);border-left:2px solid '+dc+';">';
           h+='<span style="font-family:var(--fm);font-size:8px;color:rgba(255,255,255,0.2);min-width:12px;">'+(di+1)+'</span>';
-          h+='<span style="font-size:11px;color:'+dc+';">'+d.label+'</span>';
-          if(tgtName) h+='<span style="font-size:10px;color:rgba(255,255,255,0.2);">'+tgtName+'</span>';
+          h+='<span style="font-size:13px;color:#e3edf6;">'+esc(d.label)+'</span>';
+          if(tgtName) h+='<span style="font-size:13px;color:#bed3e3;">'+esc(tgtName)+'</span>';
           h+='</div>';
         });
         h+='</div>';
-        if(!isDone&&isCurDecl===false) h+='<button onclick="cEditDecl('+fi+')" style="margin-top:5px;font-size:8px;padding:2px 8px;background:transparent;border:1px solid rgba(255,255,255,0.08);color:rgba(255,255,255,0.2);cursor:pointer;font-family:var(--fd);letter-spacing:1px;transition:all .15s;" onmouseover="this.style.borderColor=\'rgba(255,255,255,0.2)\'" onmouseout="this.style.borderColor=\'rgba(255,255,255,0.08)\'">✏ Modifier</button>';
+        if(!isCurDecl&&!isDead) h+='<button onclick="cEditDecl('+fi+')" style="margin-top:5px;font-size:8px;padding:2px 8px;background:transparent;border:1px solid rgba(255,255,255,0.08);color:rgba(255,255,255,0.2);cursor:pointer;font-family:var(--fd);letter-spacing:1px;transition:all .15s;" onmouseover="this.style.borderColor=\'rgba(255,255,255,0.2)\'" onmouseout="this.style.borderColor=\'rgba(255,255,255,0.08)\'">✏ Modifier</button>';
         h+='</div>';
       }
 
@@ -13049,6 +13163,7 @@ body .nav-group-menu .nav-section-header{
 
   h+='</div>';
   el.innerHTML=h;
+  if(active && phase==="declaration") cRefreshCombatTarget(_cs.order[_cs.turn]);
   if(typeof renderArcFiltered==="function") renderArcFiltered();
   var clog=ge("clog-inner"); if(clog) clog.scrollTop=0;
 }

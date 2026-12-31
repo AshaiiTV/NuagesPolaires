@@ -125,6 +125,18 @@ test('Finishing a combat persists the owner stats once and excludes its invocati
   assert.equal(f.notices.filter(notice => notice.type === 'ok').length, 1);
 });
 
+test('Ending a combat never restores a sheet status healed after import', async () => {
+  const f = await fixture();
+  f.context._cs.fighters[0].statuts = [
+    { id:'entrave', tours:2, fromSheet:true },
+    { id:'saignement', tours:1 }
+  ];
+  assert.equal(await f.context.combatEnd(), true);
+  const player = (await app.read('players')).value.find(p => p.id === 'p_alice');
+  assert.ok(!player.statuts.some(s => s.id === 'entrave'));
+  assert.equal(player.statuts.filter(s => s.id === 'saignement').length, 1);
+});
+
 test('A refreshed journal cannot be erased when combat archiving finishes later', async () => {
   const f = await fixture(), archive = f.holdArchive();
   const ending = f.context.combatEnd();

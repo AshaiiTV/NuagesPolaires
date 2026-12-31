@@ -9,6 +9,9 @@
     "./assets/js/cartes.js",
     "./assets/js/inventory-art.js",
     "./assets/js/inventory.js",
+    "./assets/js/combat-range.js",
+    "./assets/js/combat-status.js",
+    "./assets/js/combat-turn.js",
     "./assets/js/main.js",
     "./assets/js/first-steps.js",
     "./assets/js/adventure-archives.js",
@@ -72,6 +75,7 @@
     "./assets/css/polar-reading.css",
     "./assets/css/polar-navigation.css",
     "./assets/css/polar-icons.css",
-    "./assets/css/inventory.css"
+    "./assets/css/inventory.css",
+    "./assets/css/combat-turn.css"
   ]
 }

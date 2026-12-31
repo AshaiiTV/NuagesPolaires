@@ -1,0 +1,109 @@
+/* Simulateur du MJ */
+#p-combat-mj-c .sim-formation { flex-wrap: wrap !important; }
+#p-combat-mj-c .sim-formation select { max-width: 100%; }
+#p-combat-mj-c .sim-fighter-card { min-width: 0; overflow-wrap: anywhere; }
+#p-combat-mj-c :is(.sim-position, .sim-import-status, .sim-turn-budget, .sim-movement) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+  min-width: 0;
+  color: #b6d2e0;
+  font: 500 13px/1.45 var(--font-body, system-ui);
+}
+#p-combat-mj-c .sim-position { justify-content: space-between; }
+#p-combat-mj-c .sim-position select { width: auto; }
+#p-combat-mj-c .sim-import-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px;
+  padding: 10px;
+  background: #102331;
+  border-radius: 9px;
+}
+#p-combat-mj-c .sim-import-status label { display: grid; min-width: 0; gap: 5px; }
+#p-combat-mj-c .sim-import-status button { grid-column: 1 / -1; }
+#p-combat-mj-c :is(.sim-import-status,.sim-position,.sim-movement) :is(select,input,button),
+#p-combat-mj-c .sim-declare-panel select,
+#p-combat-mj-c .sim-fighter-card button[data-combat-action="passer"] {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  background: #122a3a !important;
+  color: #e6f4fb !important;
+  border: 1px solid #41627a !important;
+  border-radius: 8px;
+  padding: 6px 10px !important;
+  font: 500 14px/1.35 var(--font-body, system-ui) !important;
+  letter-spacing: normal !important;
+}
+#p-combat-mj-c .sim-turn-budget {
+  display: grid;
+  gap: 2px;
+  border-left: 3px solid #8ad2dc;
+  background: #102331;
+  padding: 10px 12px;
+  border-radius: 0 8px 8px 0;
+}
+#p-combat-mj-c .sim-turn-budget strong { font-size: 15px; color: #f0fbff; }
+#p-combat-mj-c .sim-turn-budget b { color: #a7e8df; }
+#p-combat-mj-c .sim-movement button { flex: 1 1 120px; }
+#p-combat-mj-c .sim-fighter-card button[data-combat-action] {
+  border-radius: 8px;
+  min-height: 52px;
+  white-space: normal;
+}
+#p-combat-mj-c .sim-fighter-card button[data-combat-action] div {
+  color: #c3d7e3 !important;
+  font: 500 12px/1.4 var(--font-body, system-ui) !important;
+}
+#p-combat-mj-c .sim-fighter-card button[data-combat-action] div:first-child {
+  font-size: 14px !important;
+  font-weight: 650 !important;
+  color: #edf7ff !important;
+}
+#p-combat-mj-c :is(.sim-import-status,.sim-movement,.sim-declare-panel) button:enabled { cursor: pointer; }
+#p-combat-mj-c :is(.sim-import-status,.sim-movement,.sim-declare-panel) button:enabled:hover {
+  border-color: #83b9cc !important;
+}
+#p-combat-mj-c .sim-fighter-card :is(select,button,input):focus-visible {
+  outline: 2px solid #9de4ee;
+  outline-offset: 2px;
+}
+#p-combat-mj-c .sim-fighter-card :is(button[data-combat-action],button[data-combat-move]):disabled {
+  cursor: not-allowed;
+  opacity: .56 !important;
+}
+@media (max-width: 620px) {
+  #p-combat-mj-c .sim-fighter-card :is(.sim-position,.sim-import-status,.sim-declare-panel) :is(input,select) {
+    font-size: 16px !important;
+  }
+}
+
+#p-combat-mj-c .sim-target-hint {
+  font-size: 13px;
+  color: #ffdda9;
+  line-height: 1.45;
+  padding: 3px 0;
+}
+#p-combat-mj-c .sim-declare-panel button[data-opts]:disabled {
+  opacity: .56 !important;
+  cursor: not-allowed !important;
+}
+#p-combat-mj-c .sim-declare-panel button[data-opts] {
+  text-transform: none !important;
+  white-space: normal;
+  line-height: 1.45;
+}
+#p-combat-mj-c .sim-declare-panel button[data-opts] > div {
+  font-size: 13px !important;
+  color: #c4d9e7 !important;
+  letter-spacing: normal !important;
+}
+#p-combat-mj-c .sim-declare-panel button[data-opts] > div:first-child {
+  font-size: 14px !important;
+  font-weight: 650 !important;
+  color: #f0fbff !important;
+  flex-wrap: wrap;
+}
