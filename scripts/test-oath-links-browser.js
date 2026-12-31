@@ -37,6 +37,9 @@ async function checkLibrary(page){
   await page.locator('#bestiaire .beast-notes summary').click();
   assert.match(await page.locator('#bestiaire .beast-notes[open]').innerText(),/territoire/);
   await search(page,'Système de jeu');
+  const showIndex=page.locator('#combat.active .np-contents-btn');
+  if(await showIndex.isVisible()) await showIndex.click();
+  await page.locator('#combat.active .np-read-all').click();
   const tables=page.locator('#combat.active table.rtbl');
   await tables.first().waitFor();
   const effect=tables.locator('td .rule-label').filter({hasText:/^Effet$/}).first();
@@ -68,11 +71,12 @@ async function checkCatalogue(context,origin){
 
   const toolbar=page.locator('#serm-toolbar'),toggle=page.locator('.serm-toggle');
   assert.deepEqual(await toolbar.locator('[aria-pressed=true]').allTextContents(),['Tous','Tous']);
-  for(const [width,height,compact] of [[1440,900,false],[390,844,false],[320,640,true],[640,450,true],[568,320,true]]){
+  for(const [width,height] of [[1440,900],[390,844],[320,640],[640,450],[568,320]]){
     await page.setViewportSize({width,height});
     const label=width+' × '+height;
-    assert.equal(await toolbar.isVisible(),!compact,label+' · filtres à l’ouverture');
-    assert.equal(await toggle.isVisible(),compact,label+' · accès aux filtres');
+    assert.equal(await toolbar.isVisible(),false,label+' · filtres à l’ouverture');
+    assert.equal(await toggle.isVisible(),true,label+' · accès aux filtres');
+    assert.ok(await page.locator('#serm-query').isVisible(),label+' · recherche directe');
     const title=cards.first().locator('.snm');
     assert.equal(await title.innerText(),'Duelliste');
     const visible=await title.evaluate(el=>{
@@ -120,12 +124,12 @@ async function run(){
     await p.locator(card+':focus').waitFor();
     await p.locator(detail+' > summary').first().tap();
     await p.waitForURL(/branche=/);
-    assert.ok(await p.locator(card+' [open] [data-copy-branch]').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=14));
+    assert.ok(await p.locator(card+' [data-branch][open] [data-copy-branch]').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=14));
     const url=p.url();
     assert.match(decodeURIComponent(url),/Arcaniste.*Domaine/);
     const openBranch=detail+'[open] > summary';
     if(engine===chromium){
-      await p.locator(card+' [open] [data-copy-branch]').tap();
+      await p.locator(card+' [data-branch][open] [data-copy-branch]').tap();
       await p.waitForFunction(async ref=>await navigator.clipboard.readText()===ref,url);
     }
     const q=await c.newPage();
@@ -144,6 +148,7 @@ async function run(){
     assert.ok(Math.abs((await q.evaluate(()=>scrollY))-before)<4,'position conservée');
     await search(q,'domaine etoile');
     await q.locator(openBranch+':focus').waitFor();
+    await q.locator('.serm-toggle').tap();
     await q.locator('#serm-level-filter [data-level=corrupted]').tap();
     assert.equal(await q.locator('#serments-grid article:visible').count(),0);
     assert.match(await q.locator('#serm-count').innerText(),/Aucun Serment/);

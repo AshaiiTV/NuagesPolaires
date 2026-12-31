@@ -33,29 +33,30 @@ const {createLocalApp} = require('./helpers/local-app');
       mj:team, designer:['bestiaire-admin'], alice:[], bob:[]
     };
     const primary = p => p.locator('#main-tabs button:visible');
-    const drawer = p => p.getByRole('dialog',{name:'Menu',exact:true});
+    const drawer = (p,staff=false) => p.getByRole('dialog',{name:staff?'Équipe':'Univers',exact:true});
     const menuButton = '#burger-btn';
     const item = id => '[data-drawer-page="'+id+'"]';
     const selected = async (p,selector) => {
-      await p.locator('#main-tabs [aria-current=page]:visible').waitFor();
-      assert.equal(await p.locator('#main-tabs [aria-current=page]').count(),1);
-      assert.equal(await p.locator('#main-tabs '+selector).getAttribute('aria-current'),'page');
+      const current=p.locator('#main-tabs [aria-current=page],#team-btn[aria-current=page],#hdr-profile[aria-current=page]');
+      await current.waitFor();
+      assert.equal(await current.count(),1);
+      assert.equal(await p.locator(selector).getAttribute('aria-current'),'page');
+      assert.equal(await p.locator('.tab-popup-close:visible').count(),0);
     };
-    async function checkLayout(p,role) {
-      const linked = role === 'admin' || role === 'alice';
-      const labels = await primary(p).evaluateAll(btns => btns.map(b=>b.querySelector('span').textContent.trim()));
-      assert.deepEqual(labels,linked ? ['Accueil','Ma fiche','Carte','Agenda','Menu'] : ['Accueil','Carte','Agenda','Menu'],role);
-      const menu = drawer(p);
+    async function checkLayout(p,role,staff=false) {
+      const linked=role==='admin'||role==='alice';
+      const labels=await primary(p).evaluateAll(btns=>btns.map(b=>b.querySelector('span').textContent.trim()));
+      assert.deepEqual(labels,linked?['Accueil','Ma fiche','Carte','Agenda','Univers']:['Accueil','Carte','Agenda','Univers'],role);
+      const menu=drawer(p,staff);
       await menu.waitFor();
-      assert.equal(await p.locator(menuButton).getAttribute('aria-expanded'),'true');
-      const routes = await menu.locator('[data-drawer-page]:visible').evaluateAll(bs=>bs.map(b=>b.dataset.drawerPage));
-      assert.deepEqual(routes,[
-        ...(linked ? ['inventory','journal'] : []),
-        ...(linked || role === 'mj' ? ['archives'] : []),
-        'synopsis','serments','bestiaire','premiers-pas','combat','reglement',
-        ...roles[role],'profil','reload','logout'
-      ],role);
-      assert.equal(await menu.locator('#drawer-staff-section [data-drawer-page]').count(), roles[role].length);
+      assert.equal(await p.locator(staff?'#team-btn':menuButton).getAttribute('aria-expanded'),'true');
+      const routes=await menu.locator('[data-drawer-page]:visible').evaluateAll(bs=>bs.map(b=>b.dataset.drawerPage));
+      const tools=roles[role].slice();
+      if (tools.includes('panel-mj')) tools.splice(4,0,'archives');
+      assert.deepEqual(routes,staff?tools:['synopsis','serments','bestiaire','premiers-pas','combat','reglement'],role);
+      assert.equal(await menu.locator('#drawer-staff-section [data-drawer-page]').count(),tools.length);
+      assert.equal(await menu.locator('button[data-drawer-page]:visible .np-link-copy small').count(),routes.length);
+      assert.equal(await p.locator('#team-btn').isVisible(),Boolean(tools.length));
       assert.deepEqual(await menu.evaluate(root=>{
         const bounds=root.getBoundingClientRect();
         const problems=[];
@@ -75,29 +76,26 @@ const {createLocalApp} = require('./helpers/local-app');
 
     const desktop = await visit('admin',1280,760,'panel-mj');
     const key = name => desktop.keyboard.press(name);
-    await selected(desktop,menuButton);
-    await desktop.locator(menuButton).press('ArrowRight');
-    await checkLayout(desktop,'admin');
-    await desktop.locator(item('inventory')+':focus').waitFor();
+    await selected(desktop,'#team-btn');
+    await desktop.locator('#team-btn').click();
+    await checkLayout(desktop,'admin',true);
     assert.equal(await desktop.locator(item('panel-mj')).getAttribute('aria-current'),'page');
-    await key('ArrowRight');
-    await desktop.locator(item('journal')+':focus').waitFor();
+    await key('Tab');
+    await desktop.locator(item('panel-mj')+':focus').waitFor();
     await key('ArrowDown');
-    await desktop.locator(item('serments')+':focus').waitFor();
-    await key('b');
-    await desktop.locator(item('bestiaire')+':focus').waitFor();
+    await desktop.locator(item('joueurs')+':focus').waitFor();
     await key('Home');
     await key('Shift+Tab');
-    await desktop.locator(item('logout')+':focus').waitFor();
+    await desktop.locator(item('database')+':focus').waitFor();
     await key('Tab');
     await desktop.locator('.np-menu-head button:focus').waitFor();
     await desktop.setViewportSize({width:390,height:844});
-    await checkLayout(desktop,'admin');
+    await checkLayout(desktop,'admin',true);
     await key('Escape');
-    await desktop.locator(menuButton+':focus').waitFor();
-    await drawer(desktop).waitFor({state:'hidden'});
+    await desktop.locator('#team-btn:focus').waitFor();
+    await drawer(desktop,true).waitFor({state:'hidden'});
     await desktop.locator('#panel-mj.active').waitFor();
-    assert.equal(await desktop.locator(menuButton).getAttribute('aria-expanded'),'false');
+    assert.equal(await desktop.locator('#team-btn').getAttribute('aria-expanded'),'false');
     assert.equal(await desktop.locator('.mj-header').evaluate(header=>{
       const a=header.querySelector('.mj-horibot').getBoundingClientRect();
       return Array.from(header.querySelectorAll('button')).every(b=>{
@@ -105,6 +103,7 @@ const {createLocalApp} = require('./helpers/local-app');
         return r.bottom<=a.top+1 || r.right<=a.left+1 || a.right<=r.left+1 || a.bottom<=r.top+1;
       });
     }),true);
+    await desktop.locator(menuButton).focus();
     await key('ArrowLeft');
     await desktop.locator('[data-app-tab=evenements]:focus').waitFor();
     await key('Enter');
@@ -132,27 +131,34 @@ const {createLocalApp} = require('./helpers/local-app');
       await checkLayout(p,role);
       await p.setViewportSize({width:390,height:844});
       await checkLayout(p,role);
+      await p.keyboard.press('Escape');
+      if(roles[role].length){
+        await p.locator('#team-btn').click();
+        await checkLayout(p,role,true);
+        await p.mouse.click(2,2);
+        await drawer(p,true).waitFor({state:'hidden'});
+      }
       if (role==='alice') {
-        for(const [route,chapter] of [['inventory','np-sheet-inventory'],['journal','np-sheet-stories']]){
-          await p.locator(item(route)).click();
-          await p.locator('#fiche.active #'+chapter+':focus').waitFor();
-          await selected(p,'[data-app-tab=fiche]');
-          assert.equal(await p.locator('#p-inv-c [onclick*="playerConsume"]').count(),0);
-          await p.locator(menuButton).click();
-          await drawer(p).locator(item(route)+'[aria-current=page]').waitFor();
-        }
+        await p.locator('[data-au-route=inventory]').click();
+        await p.locator('#fiche.active #np-sheet-inventory:focus').waitFor();
+        await selected(p,'[data-app-tab=fiche]');
+        assert.equal(await p.locator('#p-inv-c [onclick*="playerConsume"]').count(),0);
+        await p.locator('.np-sheet-nav [aria-controls=np-sheet-stories]').click();
+        await p.locator('#fiche.active #np-sheet-stories:visible').waitFor();
+        assert.equal(await p.locator('[data-sheet-pane]:visible').count(),1);
+        await p.locator(menuButton).click();
         await p.locator(item('synopsis')).click();
         await p.locator('#synopsis.active').waitFor();
         await selected(p,menuButton);
+        await p.locator('#hdr-back').click();
+        await p.locator('#fiche.active #np-sheet-stories:visible').waitFor();
         await p.locator('[data-app-tab=cartes]').click();
         await p.locator('#cartes.active').waitFor();
         await selected(p,'[data-app-tab=cartes]');
         await p.locator('#hdr-profile').click();
         await p.locator('#profil.active').waitFor();
-        await selected(p,menuButton);
-      } else {
-        await p.mouse.click(2,2);
-        await drawer(p).waitFor({state:'hidden'});
+        await selected(p,'#hdr-profile');
+        await p.locator('#profil.active button[onclick="logout(true)"]').waitFor();
       }
       await p.close();
     }

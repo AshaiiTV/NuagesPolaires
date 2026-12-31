@@ -64,18 +64,21 @@ async function slowLandscape(browser,app,errors){
     await p.locator('#evenements.active').waitFor();
     assert.ok(requested);
     await p.locator('#burger-btn').tap();
-    const menu=p.getByRole('dialog',{name:'Menu',exact:true});
+    const menu=p.getByRole('dialog',{name:'Univers',exact:true});
     const close=menu.getByRole('button',{name:'Fermer le menu'});
     await close.waitFor();
+    assert.ok(await close.evaluate(el=>document.activeElement===el));
+    assert.deepEqual(await menu.locator('[data-drawer-page]:visible').evaluateAll(nodes=>nodes.map(el=>el.dataset.drawerPage)),
+      ['synopsis','serments','bestiaire','premiers-pas','combat','reglement']);
     await p.keyboard.press('Shift+Tab');
-    await menu.locator('[data-drawer-page=logout]:focus').waitFor();
+    await menu.locator('[data-drawer-page=reglement]:focus').waitFor();
     await p.keyboard.press('Tab');
     assert.equal(await close.evaluate(el=>document.activeElement===el),true);
     await p.keyboard.press('Escape');
     await p.locator('#burger-btn:focus').waitFor();
     await p.locator('#evenements.active').waitFor();
     await p.locator('#burger-btn').tap();
-    await menu.getByRole('button',{name:'Bestiaire',exact:true}).tap();
+    await menu.locator('[data-drawer-page=bestiaire]').and(menu.getByRole('button',{name:/^Bestiaire/})).tap();
     await p.locator('#bestiaire.active').waitFor();
     assert.equal(await p.evaluate(()=>document.readyState),'interactive');
   }finally{release();}
@@ -112,7 +115,9 @@ async function historyCheck(browser,app,errors){
   await p.reload();
   await open(p);
   assert.equal(await length(),initial+2);
-  await p.locator('#evenements.active > .tab-popup-close').click();
+  await p.locator('#evenements.active').waitFor();
+  assert.equal(await p.locator('#evenements > .tab-popup-close').count(),0);
+  await p.locator('#hdr-back').click();
   await p.locator('#accueil.active').waitFor();
   assert.equal(await p.isVisible('#hdr-back'),false);
   await p.close();
@@ -188,25 +193,26 @@ async function returnHome(browser,app,errors){
   // pour toujours éprouver le retour après un défilement important.
   await p.setViewportSize({width:320,height:390});
   await open(p,app.origin);
-  const tile=p.locator('#accueil .au-tile[data-au-route="archives"]');
+  const tile=p.locator('#accueil [data-au-route=journal]');
   await tile.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
   const y=await p.evaluate(()=>window.scrollY);
   assert.ok(y>250);
   await tile.tap();
-  await p.locator('#archives.active').waitFor();
-  for(const button of ['#hdr-back','#archives .tab-popup-close']){
-    await p.locator(button).tap();
-    await p.locator('#accueil.active .au-tile[data-au-route="archives"]:focus').waitFor();
+  await p.locator('#fiche.active #np-sheet-stories:focus').waitFor();
+  for(const action of ['bouton','navigateur']){
+    if(action==='bouton') await p.locator('#hdr-back').tap();
+    else await p.goBack();
+    await p.locator('#accueil.active [data-au-route=journal]:focus').waitFor();
     await p.waitForTimeout(300);
     assert.ok(Math.abs((await p.evaluate(()=>window.scrollY))-y)<4);
-    if(button==='#hdr-back'){
+    if(action==='bouton'){
       await shot(p,'retour-tableau');
       await p.goForward();
-      await p.locator('#archives.active').waitFor();
+      await p.locator('#fiche.active #np-sheet-stories:focus').waitFor();
     }
   }
   await p.close();
-  console.log('Retour au même défilement et à la même carte du tableau de bord');
+  console.log('Retour au même défilement et au raccourci Journal de l’accueil');
 }
 
 (async()=>{

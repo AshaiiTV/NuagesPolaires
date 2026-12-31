@@ -336,3 +336,56 @@ body[data-theme-active="light"] #p-mj-panel { --mj-accent:#155b79; }
 @media (prefers-reduced-motion:reduce) {
   #p-mj-panel .mj-button { transition:none; }
 }
+
+/* Les outils de contexte du MJ restent séparés de l’action de publication. */
+#s-app #app-root #panel-mj #p-mj-panel .mj-header {
+  display:grid; grid-template-columns:minmax(0,1fr) max-content; margin:0;
+  align-items:center; gap:14px 8px; text-align:left;
+}
+#s-app #app-root #panel-mj #p-mj-panel .mj-header h1 {
+  margin:0; width:auto; float:none; font-size:clamp(30px,4vw,48px)!important;
+}
+#s-app #app-root #panel-mj #p-mj-panel .mj-header > .mj-button {
+  display:inline-flex; align-items:center; justify-content:center;
+  gap:6px; min-height:44px; padding:8px 14px!important;
+}
+#s-app #app-root #panel-mj #p-mj-panel .mj-shortcuts {
+  grid-column:1/-1; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
+  gap:8px; margin-bottom:12px;
+}
+#s-app #app-root #panel-mj #p-mj-panel .mj-shortcuts .mj-button {
+  display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap;
+  padding:12px 6px!important; margin:0; box-sizing:border-box; min-height:48px;
+  min-width:0; border-radius:14px!important; border:1px solid var(--tm-border)!important;
+  color:var(--tm-text)!important; font:600 15px/1.35 var(--au-sans)!important;
+  letter-spacing:0!important; text-transform:none!important; text-decoration:none;
+  text-align:center; text-wrap:balance;
+}
+#s-app #app-root #panel-mj #p-mj-panel .mj-shortcuts .mj-button[hidden] { display:none!important; }
+#s-app #app-root #panel-mj #p-mj-panel .mj-shortcuts svg {
+  color:var(--tm-link); width:21px; height:21px; flex:none; margin:0;
+}
+#s-app #app-root #panel-mj #p-mj-panel .mj-shortcuts small {
+  color:var(--tm-text-soft); font:500 13px/1.35 var(--au-sans);
+}
+#s-app #app-root #panel-mj #p-mj-panel .mj-welcome { grid-template-columns:minmax(0,1fr) max-content; gap:12px 18px; }
+#s-app #app-root #panel-mj #p-mj-panel .mj-welcome h2 {
+  font:600 clamp(27px,2.4vw,36px)/1.12 var(--au-serif); text-wrap:balance;
+}
+#s-app #app-root #panel-mj #p-mj-panel .mj-welcome p { margin:0; font-size:16px; }
+#s-app #app-root #panel-mj #p-mj-panel .mj-sample h3 {
+  margin:0 0 4px; font:650 16px/1.45 var(--au-sans); color:var(--tm-link);
+}
+#s-app #app-root #panel-mj #p-mj-panel .mj-config { margin-top:16px; }
+#s-app #app-root #panel-mj #p-mj-panel .mj-config summary { min-height:44px; padding:10px 0; font:600 14px/1.5 var(--au-sans); }
+@media (max-width:760px) {
+  #s-app #app-root #panel-mj #p-mj-panel .mj-shortcuts { gap:5px; }
+  #s-app #app-root #panel-mj #p-mj-panel .mj-shortcuts .mj-button {
+    flex-direction:column; gap:3px; padding:10px 2px!important; font-size:14px!important;
+  }
+  #s-app #app-root #panel-mj #p-mj-panel .mj-welcome { grid-template-columns:minmax(0,1fr); padding:16px; }
+}
+@media (max-width:365px) {
+  #s-app #app-root #panel-mj #p-mj-panel .mj-shortcuts .mj-button { font-size:13px!important; }
+  #s-app #app-root #panel-mj #p-mj-panel .mj-shortcuts small { font-size:12px; }
+}

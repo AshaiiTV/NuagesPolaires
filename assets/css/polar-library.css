@@ -90,15 +90,13 @@ html[data-np-design] #s-app #app-root #p-regles-c .rsec {min-width:0;max-width:1
 html[data-np-design] #s-app #app-root #p-regles-c .rsec :is(table,td,th) {max-width:100%;white-space:normal;overflow-wrap:anywhere}
 html[data-np-design] #s-app #app-root .np-book .np-reader {
   display:flex; align-items:center; gap:10px; isolation:isolate; position:sticky; top:max(6px,env(safe-area-inset-top));
-  z-index:12; width:calc(100% - 58px)!important; max-width:1100px; min-width:0; min-height:50px;
+  z-index:12; width:100%!important; max-width:1100px; min-width:0; min-height:50px;
   margin:0 auto 16px 0; padding:2px 6px; border:1px solid var(--tm-border-strong);
   border-radius:15px; background:var(--tm-bg2); color:var(--tm-text); box-shadow:0 6px 20px #00000014;
 }
-.np-reader .np-chapters,.np-reader .np-type-tools {
+.np-reader .np-type-tools {
   display:flex; align-items:center; min-width:0; gap:8px;
 }
-.np-reader .np-chapters {flex:1; padding-left:9px}
-.np-reader .np-chapters svg {color:var(--tm-link);width:22px;flex-shrink:0}
 .np-reader .np-chapter-index {white-space:nowrap; font:500 13px var(--au-sans); font-variant-numeric:tabular-nums; color:var(--tm-text-muted)}
 .np-reader .np-chapter-index b {color:var(--tm-link)}
 html[data-np-design] #s-app #app-root .np-book .np-reader :is(button,select) {
@@ -107,11 +105,6 @@ html[data-np-design] #s-app #app-root .np-book .np-reader :is(button,select) {
   cursor:pointer; padding:0 6px!important; border:0!important; border-radius:10px!important;
   background:transparent!important; min-height:44px!important; box-shadow:none!important;
 }
-html[data-np-design] #s-app #app-root .np-book .np-reader select {
-  min-width:0!important; width:min(100%,36ch)!important; appearance:auto!important;
-  text-overflow:ellipsis; font-size:16px!important;
-}
-.np-reader .np-chapters option {color:var(--tm-text);background:var(--tm-bg2)}
 .np-reader .np-type-tools {margin-left:auto;gap:0;flex-shrink:0}
 .np-reader .np-type-tools output {color:var(--tm-text-soft);font:600 13px var(--au-sans);font-variant-numeric:tabular-nums;text-align:center;min-width:5ch}
 html[data-np-design] #s-app #app-root .np-book .np-reader button {min-width:44px!important}
@@ -145,18 +138,17 @@ html[data-np-design] #s-app #app-root .np-book .synopsis-manuscript .synopsis-be
   font:600 calc(var(--np-reader-size,1rem) * 1.65)/1.12 var(--au-serif)!important;
   letter-spacing:-.02em!important;text-transform:none!important;
 }
-html[data-np-design] #s-app #app-root .np-book .np-reader {margin-inline-start:max(0px, calc(50% - 614px))}
+html[data-np-design] #s-app #app-root .np-book .np-reader {margin:0 auto}
 @media(max-width:690px) {
   html[data-np-design] #s-app #app-root .np-book .np-reader {gap:0;padding:1px 3px;margin-bottom:12px}
-  .np-reader .np-chapters {padding-left:0;gap:2px}
-  .np-reader .np-chapter-index,.np-reader .np-type-tools output,.np-reader .np-chapters svg {display:none}
+  .np-reader .np-type-tools output {display:none}
 }
 @media(max-height:400px) {
   html[data-np-design] #s-app #app-root .np-book .np-reader {position:relative;top:auto}
 }
 
 /* Recherche de voie, contrôles et retours au clavier. */
-#serments .np-oath-search {position:relative;display:flex;align-items:center;width:100%;flex:0 0 100%;grid-column:1/-1}
+#serments .np-oath-search {position:relative;display:flex;align-items:center;width:100%;flex:0 0 100%;min-width:0;grid-column:1}
 html[data-np-design] #s-app #app-root #serments #serm-toolbar {flex-wrap:wrap}
 #serments .np-oath-search svg {position:absolute;left:16px;width:20px;pointer-events:none;color:var(--tm-link)}
 html[data-np-design] #s-app #app-root #serments #serm-query {
@@ -202,4 +194,127 @@ html[data-np-design] body #cmdk #cmdk-list .cmdk-item.active {
 }
 @media(prefers-reduced-motion:reduce) {
   html[data-np-design] body #cmdk #cmdk-list .cmdk-item {transition:none!important}
+}
+
+/* Un seul chapitre affiché à la fois, avec lecture intégrale au choix. */
+html[data-np-design] body #s-app #app-root .np-book [hidden] {display:none!important}
+#s-app #app-root .np-book {scroll-margin-top:12px}
+#s-app #app-root .np-book .np-reader {scroll-margin-top:10px}
+#s-app #app-root .np-book :is(h2,h3,.synopsis-beat) {scroll-margin-top:78px}
+html[data-np-design] #s-app #app-root .np-book .np-reader .np-contents-btn {
+  display:flex;align-items:center;gap:8px;
+  color:var(--tm-link)!important;font-size:15px!important;padding-inline:10px!important;
+}
+.np-reader .np-contents-btn svg {width:19px;height:19px;flex-shrink:0}
+.np-reader .np-chapter-index {padding:0 6px;font-weight:600;letter-spacing:normal}
+#s-app #app-root .np-book :is(.np-contents,.np-turn-page) {
+  width:100%;max-width:1100px;margin:0 auto;min-width:0;
+}
+#s-app #app-root .np-book .np-contents {
+  display:grid;gap:14px;padding:var(--book-space);background:var(--tm-bg2);
+  border:1px solid var(--tm-border-strong);border-radius:16px;
+}
+#s-app #app-root .np-book .np-contents h2 {margin:0;font:600 clamp(26px,3vw,34px)/1.15 var(--au-serif)}
+#s-app #app-root .np-book .np-contents input {
+  font:500 16px/1.5 var(--au-sans);color:var(--tm-text);width:100%;min-width:0;
+  background:var(--tm-input-bg);border-radius:12px;padding:10px 12px;border:1px solid var(--tm-border-strong);
+}
+#s-app #app-root .np-book .np-contents [role=status] {margin:0;color:var(--tm-text-soft)}
+#s-app #app-root .np-book .np-contents [role=status]:empty {display:none}
+#s-app #app-root .np-book .np-contents-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));column-gap:20px}
+html[data-np-design] #s-app #app-root .np-book :is(.np-contents,.np-turn-page) button {
+  display:flex;align-items:center;gap:12px;min-height:44px;min-width:0;padding:10px 8px;
+  font:600 1rem/1.4 var(--au-sans)!important;letter-spacing:normal!important;text-transform:none!important;
+  color:var(--tm-text);background:transparent;border:0;text-align:left;overflow-wrap:anywhere;cursor:pointer;
+}
+#s-app #app-root .np-contents-list button span {font:600 13px var(--au-sans);color:var(--tm-link)}
+html[data-np-design] #s-app #app-root .np-contents-list button {border-bottom:1px solid var(--tm-border);border-radius:0}
+html[data-np-design] #s-app #app-root .np-book :is(.np-contents,.np-turn-page) button:is([aria-current],:hover,:focus-visible) {
+  color:var(--tm-link);background:var(--tm-control-bg-hover);
+}
+#s-app #app-root .np-book .np-turn-page {display:flex;justify-content:space-between;align-items:start;gap:8px}
+html[data-np-design] #s-app #app-root .np-book :is(.np-contents .np-read-all,.np-turn-page button:last-child) {
+  color:var(--tm-link);border:1px solid var(--tm-border-strong);border-radius:12px;
+  margin-left:auto;text-align:right;padding-inline:12px;
+}
+html[data-np-design] #s-app #app-root #p-combat-c.np-book .rsec .rule-behavior span {
+  font:500 var(--np-reader-size,1rem)/1.6 var(--au-sans)!important;letter-spacing:normal!important;text-transform:none;
+  color:var(--tm-text)!important;
+}
+html[data-np-design] #s-app #app-root #p-combat-c.np-book .rsec .rule-behavior span:first-child {font-weight:750!important}
+@media (max-width:520px) {
+  #s-app #app-root .np-book .np-turn-page {flex-direction:column}
+  #s-app #app-root .np-book .np-turn-page button {width:100%}
+  #s-app #app-root .np-book .np-turn-page button:last-child {justify-content:flex-end}
+}
+@media (max-width:360px) {
+  .np-reader .np-contents-btn svg {display:none}
+  .np-reader .np-chapter-index {padding:0 2px}
+  html[data-np-design] #s-app #app-root .np-book .np-reader .np-contents-btn {padding-inline:6px!important}
+}
+
+/* Sur grand écran, le sommaire et le texte partagent un même feuillet. */
+@media(min-width:1250px) {
+  html[data-np-design] body #s-app #app-root > :is(#combat,#reglement,#synopsis).tab-content.tab-popup-active {
+    padding:clamp(20px,1.8vw,32px) clamp(20px,1.8vw,32px)!important;
+    background:color-mix(in srgb,var(--tm-bg) 86%,transparent)!important;
+    border:0!important;box-shadow:none!important;
+  }
+  html[data-np-design] body #s-app #app-root :is(#p-regles-c,#p-combat-c,#p-synopsis-c).np-book {
+    display:grid!important;
+    grid-template-columns:clamp(294px,23vw,355px) minmax(0,calc(43 * var(--np-reader-size,1rem)))!important;
+    grid-template-areas:'index tools' 'index text' 'index pages' 'index .';
+    grid-template-rows:auto auto auto 1fr;
+    column-gap:clamp(32px,3.8vw,72px)!important;row-gap:16px!important;
+    justify-content:center;align-items:start;
+  }
+  html[data-np-design] body #s-app #app-root .np-book .np-contents {
+    grid-area:index;position:sticky;top:14px;max-height:calc(100dvh - 28px);width:100%;
+    overflow:auto;scrollbar-width:thin;scrollbar-color:var(--tm-border-strong) transparent;
+    border:none;border-right:1px solid var(--tm-border);border-radius:0;background:transparent;
+    padding:3px clamp(18px,1.9vw,34px) 8px 0;gap:12px;
+  }
+  #s-app #app-root .np-book .np-contents h2 {font:600 32px/1.35 var(--au-serif);letter-spacing:-.02em}
+  #s-app #app-root .np-book .np-contents-list {grid-template-columns:1fr}
+  html[data-np-design] body #s-app #app-root .np-book .np-contents-list button {
+    min-height:40px;padding:8px 10px;gap:11px;font:550 15px/1.38 var(--au-sans)!important;
+    border:0!important;border-radius:9px!important;
+  }
+  html[data-np-design] body #s-app #app-root .np-book .np-contents-list button[aria-current] {
+    color:var(--tm-link)!important;font-weight:700!important;background:var(--tm-control-bg-hover)!important;
+  }
+  #s-app #app-root .np-book .np-contents-list button span {width:2.1ch;opacity:.88;font-variant-numeric:tabular-nums}
+  html[data-np-design] body #s-app #app-root .np-book .np-contents .np-read-all {
+    margin:0;padding:10px;font-size:15px!important;justify-content:center;
+  }
+  html[data-np-design] body #s-app #app-root .np-book .np-reader {
+    grid-area:tools;display:flex;position:sticky;top:0;gap:14px;
+    background:var(--tm-bg2);border:none;box-shadow:none;
+    padding:0 10px 0 16px;min-height:50px;border-radius:12px;
+  }
+  #s-app #app-root .np-book .np-reader .np-book-title {
+    color:var(--tm-text);font:650 16px/1.45 var(--au-sans);letter-spacing:normal;
+  }
+  #s-app #app-root .np-book .np-chapter-index {
+    color:var(--tm-text-soft);border-left:1px solid var(--tm-border-strong);
+    padding-left:14px;font-size:14px;
+  }
+  html[data-np-design] body #s-app #app-root .np-book :is(.premium-doc,.synopsis-shell) {
+    grid-area:text;width:100%!important;min-width:0!important;max-width:none!important;
+    gap:0!important;padding:0!important;margin:0!important;
+  }
+  html[data-np-design] body #s-app #app-root :is(#p-regles-c,#p-combat-c,#p-synopsis-c).np-book :is(.rsec,.synopsis-manuscript) {
+    background:transparent!important;box-shadow:none!important;border:none!important;
+    border-radius:0!important;padding:8px 0!important;margin:0!important;
+    max-width:none!important;width:100%!important;
+  }
+  html[data-np-design] body #s-app #app-root :is(#p-regles-c,#p-combat-c).np-book .rsec:not([hidden]) ~ .rsec:not([hidden]) {
+    border-top:1px solid var(--tm-border)!important;margin-top:24px!important;padding-top:24px!important;
+  }
+  html[data-np-design] body #s-app #app-root :is(#p-regles-c,#p-combat-c,#p-synopsis-c).np-book :is(.rsec p,.rsec li,.rsec .hlbox,.synopsis-manuscript p:not(.synopsis-line)) {
+    max-width:65ch!important;font-size:calc(var(--np-reader-size,1rem) * 1.07)!important;line-height:1.75!important;
+  }
+  html[data-np-design] body #s-app #app-root .np-book .np-turn-page {
+    grid-area:pages;padding-top:16px;border-top:1px solid var(--tm-border);
+  }
 }

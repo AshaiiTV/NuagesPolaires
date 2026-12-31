@@ -51,6 +51,7 @@ const { createLocalApp } = require('./helpers/local-app');
       assert.equal(await visible.count(),1,q);
       assert.equal(await visible.first().getAttribute('data-oath'),'Duelliste');
     }
+    await p.locator('.serm-toggle').click();
     await p.locator('#serm-filter [data-c=magie]').click();
     assert.equal(await visible.count(),0);
     await p.locator('#serm-reset').click();
@@ -70,8 +71,16 @@ const { createLocalApp } = require('./helpers/local-app');
         const text = panel.locator('.rsec p,.synopsis-manuscript p').first();
         const size = () => text.evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
         const start = await size();
-        const bar = await reader.boundingBox(), close = await panel.locator('.tab-popup-close').boundingBox();
-        assert.ok(bar.x+bar.width<=close.x+1 || bar.y>=close.y+close.height,route+' chevauchement '+width);
+        const bar=await reader.boundingBox();
+        assert.ok(bar.x>=0 && bar.x+bar.width<=width+1,route+' barre de lecture '+width);
+        const desktop=width>=1250;
+        assert.equal(await panel.locator('.np-contents:visible').count(),desktop?1:0);
+        assert.equal(await reader.locator('.np-contents-btn').isVisible(),!desktop);
+        if(desktop) {
+          const left=await panel.locator('.np-contents').boundingBox();
+          const right=await panel.locator('.premium-doc,.synopsis-shell').boundingBox();
+          assert.ok(left.x+left.width<right.x && right.width>465,route+' deux colonnes à '+width);
+        }
         const larger = reader.getByRole('button',{name:'Agrandir le texte'});
         for(let i=0;i<3;i++) await larger.click();
         await settle();
@@ -81,13 +90,33 @@ const { createLocalApp } = require('./helpers/local-app');
         const smaller = reader.getByRole('button',{name:'Réduire le texte'});
         for(let i=0;i<3;i++) await smaller.click();
         if(route==='combat' && width===1366) await capture('lecture');
-        await reader.locator('select').selectOption({index:1});
+        if(!desktop) await reader.locator('.np-contents-btn').click();
+        const index=panel.locator('.np-contents');
+        const choices=index.locator('.np-contents-list button');
+        assert.equal(await choices.count(),({combat:12,reglement:8,synopsis:3})[route]);
+        const search=index.locator('input');
+        await search.fill('qwertyxyz');
+        assert.equal(await index.locator('.np-contents-list button:visible').count(),0);
+        if(desktop){
+          await search.press('Escape');
+          assert.equal(await search.inputValue(),'');
+          assert.equal(await search.evaluate(el=>document.activeElement===el),true);
+          await search.fill((await choices.nth(1).innerText()).replace(/^\s*\d+\s*/,''));
+          await search.press('Enter');
+        } else {
+          await search.fill('');
+          await choices.nth(1).click();
+        }
         await settle();
         const state = await p.evaluate(()=>({
-          y:window.scrollY,top:document.querySelector('.active .np-reader').getBoundingClientRect().top,
-          focus:document.activeElement.getBoundingClientRect().top
+          focus:document.activeElement.getBoundingClientRect().top,
+          label:document.querySelector('.tab-content.active .np-reader .np-chapter-index').textContent
         }));
-        assert.ok(state.y>0 && state.top>=-1 && state.top<30 && state.focus>50,route+' ancrage '+width+' '+JSON.stringify(state));
+        assert.ok(state.label.startsWith('2 /') && state.focus>50,route+' chapitre '+width+' '+JSON.stringify(state));
+        if(route!=='synopsis') assert.equal(await panel.locator('.rsec:visible').count(),1);
+        if(!desktop) await reader.locator('.np-contents-btn').click();
+        await index.locator('.np-read-all').click();
+        if(route!=='synopsis') assert.equal(await panel.locator('.rsec:visible').count(),await choices.count());
       }
     }
     await go('accueil');

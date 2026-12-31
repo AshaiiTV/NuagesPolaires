@@ -24,20 +24,24 @@ async function checkCompanionNavigation(page,output){
  assert.equal(new URL(page.url()).hash,'#accueil');
  await page.setViewportSize({width:390,height:844});
  await page.locator('#burger-btn').click();
- const drawer=page.locator('#mobile-drawer');
+ const drawer=page.getByRole('dialog',{name:'Univers',exact:true});
+ await drawer.waitFor();
  await page.screenshot({path:path.join(output,'drawer-mobile.png'),animations:'disabled'});
  assert.equal(await drawer.locator('[data-drawer-page=evenements]').count(),0);
  await drawer.getByRole('button',{name:'Fermer le menu'}).click();
  await page.locator('#main-tabs [data-app-tab=evenements]').click();
  await page.locator('#evenements.active #p-events-c').waitFor();
- await page.locator('#evenements > .tab-popup-close').click();
+ assert.equal(await page.locator('#evenements > .tab-popup-close').count(),0);
+ await page.locator('#main-tabs [data-app-tab=accueil]').click();
+ await page.locator('#accueil.active').waitFor();
  await page.locator('#burger-btn').click();
  await drawer.getByRole('button',{name:'Premiers pas'}).click();
  await page.locator('#premiers-pas.active #p-first-steps-c h1').waitFor();
  assert.equal(await page.getByText(/\bRPG\b/i).count(),0);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await page.screenshot({path:path.join(output,'first-steps-mobile.png'),animations:'disabled'});
- await page.locator('#premiers-pas > .tab-popup-close').click();
+ assert.equal(await page.locator('#premiers-pas > .tab-popup-close').count(),0);
+ await page.locator('#main-tabs [data-app-tab=accueil]').click();
  await page.setViewportSize({width:1440,height:1000});
  await page.locator('#accueil.active').waitFor();
 }
@@ -78,6 +82,8 @@ async function checkCompanionNavigation(page,output){
   await checkCompanionNavigation(page,output);
   observations.push('Former prototype URL falls back to the companion, events open on desktop and mobile, and the guide remains available');
   await page.evaluate(async()=>{await forceOpenOwnProfile();renderJournalFiche(gpid('p_alice'));});
+  await page.locator('.np-sheet-nav [aria-controls=np-sheet-stories]').click();
+  await page.locator('#p-journal-fiche-content .np-journal-reading').waitFor();
   assert.equal(await page.locator('#p-journal-fiche-content .np-journal-reading').textContent(),'Journal alice');
   assert.equal(await page.locator('#journal-fiche-text').count(),0);
   assert.equal(await page.evaluate(()=>saveJournalFiche('p_alice')),false);
@@ -87,6 +93,7 @@ async function checkCompanionNavigation(page,output){
   await staffPage.goto(app.origin);await staffPage.waitForFunction(()=>window.CU&&CU.role==='admin');
   await staffPage.locator('#accueil.active').waitFor();
   await staffPage.evaluate(()=>{loadPlayer('p_alice');window.__testNotices=[];const previous=window.notif;window.notif=function(message,type){window.__testNotices.push({message,type});return previous.apply(this,arguments);};});
+  await staffPage.locator('.np-sheet-nav [aria-controls=np-sheet-stories]').click();
   await staffPage.locator('#journal-privacy').filter({hasText:'journal de Alice'}).waitFor();
   await staffPage.evaluate(async()=>{document.getElementById('journal-fiche-text').value='Journal navigateur conservé';await saveJournalFiche('p_alice');});
   assert.equal((await app.read('players')).value.find(p=>p.id==='p_alice').journal,'Journal navigateur conservé');
@@ -110,6 +117,8 @@ async function checkCompanionNavigation(page,output){
   assert.equal((await app.read('combat_arc_Alice')).value.length,50);
   await page.reload();await page.waitForFunction(()=>window.CU&&CU.role==='joueur');
   await page.evaluate(async()=>{await forceOpenOwnProfile();renderJournalFiche(gpid('p_alice'));});
+  await page.locator('.np-sheet-nav [aria-controls=np-sheet-stories]').click();
+  await page.locator('#p-journal-fiche-content .np-journal-reading').waitFor();
   assert.equal(await page.locator('#p-journal-fiche-content .np-journal-reading').textContent(),'Journal navigateur conservé');
   const oldDetail=await page.evaluate(async()=>{const list=getCombatArchives();const meta=list.find(a=>a.id==='archive-0');return combatArchiveFetchRecord('Alice','archive-0',meta);});
   assert.equal(oldDetail.id,'archive-0');assert.deepEqual(oldDetail.log,['detail-0']);
@@ -138,7 +147,7 @@ async function checkCompanionNavigation(page,output){
   await adminPage.waitForFunction(()=>__importNotices.some(n=>n.message.startsWith('Import enregistré')));
   assert.deepEqual((await app.read('accounts')).value.map(a=>({id:a.id,pass:a.pass,role:a.role})),originalAccounts);
   observations.push('Real import keeps existing passwords and roles even when file contains accounts');
-  await adminPage.locator('#burger-btn').click();
+  await adminPage.locator('#team-btn').click();
   await adminPage.locator('#drawer-staff-section [data-drawer-page=database]').click();
   await adminPage.locator('#np-admin-dashboard-overview').waitFor({state:'visible'});
   await adminPage.waitForTimeout(1200);

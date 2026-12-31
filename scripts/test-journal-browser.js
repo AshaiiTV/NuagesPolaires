@@ -10,7 +10,7 @@ const db = '**/.netlify/functions/db';
 const field = '#journal-fiche-text';
 const save = '#p-journal-fiche-btns button';
 const status = '#journal-status';
-const journalButton = '#fiche button[onclick*="np-sheet-stories"]';
+const journalButton = '.np-sheet-nav [aria-controls=np-sheet-stories]';
 const patches = app => app.requests.filter(r => r.action === 'patch_own_player');
 async function shot(page, key){
   // Allow the native smooth chapter jump and the page transition to settle.
@@ -18,13 +18,20 @@ async function shot(page, key){
   const role = await page.evaluate(() => CU.role);
   await page.screenshot({path: path.join(output, role + '-' + key + '.png'), animations:'disabled'});
 }
-async function menuChapter(page,route){
-  await page.locator('#burger-btn').click();
-  await page.locator('#mobile-drawer [data-drawer-page="'+route+'"]').click();
+async function checkChapter(page,chapter){
+  const id = 'np-sheet-' + chapter;
+  await page.locator('#'+id).waitFor();
+  assert.deepEqual(await page.locator('#fiche [data-sheet-pane]:visible').evaluateAll(nodes=>nodes.map(el=>el.dataset.sheetPane)),[id]);
+  assert.equal(await page.locator('.np-sheet-nav [aria-pressed=true]').getAttribute('aria-controls'),id);
+}
+async function ownChapter(page,chapter){
+  await page.locator('#main-tabs [data-app-tab=fiche]').click();
+  await page.locator('.np-sheet-nav [aria-controls=np-sheet-'+chapter+']').click();
+  await checkChapter(page,chapter);
 }
 async function journal(page){
   await page.locator('#main-tabs [data-app-tab=accueil]').click();
-  await menuChapter(page,'journal');
+  await ownChapter(page,'stories');
   await page.locator('#np-sheet-stories:focus').waitFor();
 }
 async function ready(page){
@@ -61,6 +68,8 @@ async function run(){
     assert.equal(await page.locator('#fiche > .tab-popup-close').count(),0);
     assert.equal(await page.locator('#hdr-back').getAttribute('aria-label'),'Page précédente');
     await resources.waitFor();
+    assert.deepEqual(await page.locator('.np-sheet-nav button:visible').allTextContents(),['État','Inventaire','Journal','Serment']);
+    await checkChapter(page,'resources');
     const box = await resources.boundingBox();
     assert.ok(box.y >= 0 && box.y + box.height < 762);
     assert.match(await resources.innerText(), /32\s*\/\s*48[\s\S]*42\s*\/\s*68[\s\S]*19\s*\/\s*26/);
@@ -69,7 +78,13 @@ async function run(){
 
     const reading = page.locator('#p-journal-fiche-content .np-journal-reading');
     const initial = await app.read('players');
-    await journal(page);
+    await page.locator('.np-sheet-nav [aria-controls=np-sheet-oath]').press('Enter');
+    await checkChapter(page,'oath');
+    await page.locator('#np-sheet-oath:focus').waitFor();
+    await page.locator('#main-tabs [data-app-tab=accueil]').click();
+    await page.locator('#accueil.active [data-au-route=journal]').tap();
+    await page.locator('#np-sheet-stories:focus').waitFor();
+    await checkChapter(page,'stories');
     assert.equal(await reading.innerText(), alice.journal);
     assert.equal(await page.locator(field + ', ' + save).count(), 0);
     await page.locator(journalButton).tap();
@@ -78,7 +93,8 @@ async function run(){
     assert.equal(await reading.innerText(), alice.journal);
     await shot(page, 'journal');
     await page.click('#main-tabs [data-app-tab=accueil]');
-    await page.click('.au-tile[data-au-route=inventory]');
+    await page.click('#accueil.active [data-au-route=inventory]');
+    await checkChapter(page,'inventory');
     await page.locator('#np-sheet-inventory:focus').waitFor();
     assert.equal(await page.innerText('#p-inv-c .iiqty'), '×2');
     assert.equal(await page.locator('#p-csel, #p-cnote, [onclick="playerConsume()"]').count(), 0);
@@ -94,6 +110,8 @@ async function run(){
     const draft = 'Nous avons franchi le col au crépuscule.\nLa tempête a effacé les traces du groupe.';
     await page.fill(field, draft);
     const original = await page.locator(field).elementHandle();
+    await page.locator('.np-sheet-nav [aria-controls=np-sheet-inventory]').tap();
+    await checkChapter(page,'inventory');
     await page.locator(journalButton).tap();
     await page.locator(journalButton).tap();
     await page.locator('#np-sheet-stories:focus').waitFor();
@@ -114,7 +132,7 @@ async function run(){
     console.log('07 · Double appui, changement de page, actualisation, abandon.');
 
     await page.click('#main-tabs [data-app-tab=accueil]');
-    await menuChapter(page,'inventory');
+    await ownChapter(page,'inventory');
     await page.locator('#np-sheet-inventory:focus').waitFor();
     const select = page.locator('#p-csel');
     const reason = page.locator('#p-cnote');
@@ -143,7 +161,7 @@ async function run(){
     assert.equal((await player()).inventory[0].qty,1);
     await page.reload();
     await page.click('#main-tabs [data-app-tab=accueil]');
-    await menuChapter(page,'inventory');
+    await ownChapter(page,'inventory');
     await page.locator('#np-sheet-inventory:focus').waitFor();
     assert.equal(await page.locator('#p-hist .hent').filter({hasText:'Une pause au camp'}).count(),1);
     assert.equal(await page.innerText('#p-inv-c .iiqty'),'×1');

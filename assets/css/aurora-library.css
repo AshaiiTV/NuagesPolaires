@@ -314,7 +314,7 @@ html[data-np-design] #s-app #app-root :is(#p-combat-c,#p-regles-c) :is(.hlbox,.q
 html[data-np-design] #s-app #app-root .synopsis-shell {margin-inline:auto}
 
 /* Les colonnes de chaque règle deviennent des lignes sous le nom de l’action. */
-#p-combat-c .premium-doc-system {container:systeme / inline-size}
+#p-combat-c .premium-doc-system {container:systeme / inline-size;font-size:var(--np-reader-size,1rem)!important}
 #p-combat-c .rule-label {display:none}
 #p-combat-c .rule-behavior {
   display:flex;align-items:flex-start;gap:16px;padding:12px 16px;
@@ -327,7 +327,12 @@ html[data-np-design] #s-app #app-root #p-combat-c .rtbl :is(th,td) {
   min-width:0;font:500 14px/1.55 var(--au-sans);padding:11px 12px;white-space:normal;
 }
 html[data-np-design] #s-app #app-root #p-combat-c .rtbl th {font-size:13px;font-weight:700}
-@container systeme (max-width:780px) {
+@container systeme (width > 35em) {
+  html[data-np-design] #s-app #app-root #p-combat-c .rtbl :is(th,td) {
+    padding:9px 8px;overflow-wrap:normal!important;word-break:normal!important;
+  }
+}
+@container systeme (max-width:35em) {
   #p-combat-c .rule-behavior {flex-direction:column;gap:5px}
   html[data-np-design] #s-app #app-root #p-combat-c .rtbl {
     display:block;position:relative;background:transparent!important;border:0!important;overflow:visible;
@@ -357,3 +362,82 @@ html[data-np-design] #s-app #app-root #p-combat-c .rtbl th {font-size:13px;font-
     display:inline-block;margin-right:10px;font:650 12px/1.5 var(--au-sans);color:var(--tm-link);
   }
 }
+
+/* Recherche d’abord, réglages à la demande. */
+html[data-np-design] #s-app #app-root :is(#serments,#bestiaire) .np-catalogue-search {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;
+  grid-column:1/-1;min-width:0;margin:6px 0;
+}
+html[data-np-design] #s-app #app-root :is(#serments,#bestiaire) .np-catalogue-search input {
+  min-width:0!important;min-height:46px!important;font:500 16px/1.35 var(--au-sans)!important;
+  border-radius:14px!important;
+}
+html[data-np-design] #s-app #app-root :is(#serments,#bestiaire) .np-catalogue-search button {
+  display:flex!important;align-items:center;justify-content:center;gap:8px;
+  min-height:46px!important;padding:8px 13px!important;font:650 15px/1.3 var(--au-sans)!important;
+  letter-spacing:normal!important;text-transform:none!important;color:var(--tm-link)!important;
+  border:1px solid var(--tm-border-strong)!important;border-radius:14px!important;
+  background:var(--tm-bg2)!important;cursor:pointer;white-space:nowrap;
+}
+#bestiaire .np-filter-beasts::after {
+  content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+  transform:translateY(-2px) rotate(45deg);
+}
+#bestiaire .np-filter-beasts[aria-expanded=true]::after {transform:translateY(2px) rotate(225deg)}
+html[data-np-design] #s-app #app-root #serments .np-catalogue-search:has([aria-expanded=false]) + #serm-toolbar,
+html[data-np-design] #s-app #app-root #bestiaire .np-catalogue-search:has([aria-expanded=false]) + #beast-filters {
+  display:none!important;
+}
+html[data-np-design] #s-app #app-root #serments-grid {align-items:start;gap:14px!important}
+html[data-np-design] #s-app #app-root #serments-grid .scrd {
+  align-self:start;height:auto!important;min-height:0!important;padding-bottom:0!important;
+}
+html[data-np-design] #s-app #app-root #serments-grid .serm-head {
+  min-height:110px;margin-bottom:0!important;
+}
+html[data-np-design] #s-app #app-root .np-oath-info,
+html[data-np-design] #s-app #app-root .np-beast-info {min-width:0;max-width:100%;margin:0;border:0;padding:0}
+html[data-np-design] #s-app #app-root .np-oath-info[open] {padding-bottom:var(--serm-space)}
+html[data-np-design] #s-app #app-root :is(.np-oath-info,.np-beast-info)>summary {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;padding:10px 0;
+  cursor:pointer;color:var(--tm-link)!important;font:650 15px/1.45 var(--au-sans)!important;
+  text-transform:none!important;letter-spacing:normal!important;min-height:46px;
+}
+#s-app #app-root :is(.np-oath-info,.np-beast-info)>summary::-webkit-details-marker {display:none}
+#s-app #app-root .np-oath-info[open]>summary>span:first-child,
+#s-app #app-root .np-oath-info:not([open])>summary>span:last-child {display:none}
+#s-app #app-root :is(.np-oath-info,.np-beast-info)>summary::after {
+  content:"";width:8px;height:8px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+  transform:translateY(-2px) rotate(45deg);margin-right:5px;
+}
+#s-app #app-root :is(.np-oath-info,.np-beast-info)[open]>summary::after {transform:translateY(2px) rotate(225deg)}
+html[data-np-design] #s-app #app-root .np-book .np-contents-list button {
+  background:transparent!important;border-radius:0!important;
+  border-bottom:1px solid var(--tm-border)!important;
+}
+html[data-np-design] #s-app #app-root .np-book .np-contents-list button:is([aria-current],:hover,:focus-visible) {
+  color:var(--tm-link)!important;background:var(--tm-control-bg-hover)!important;
+}
+#s-app #app-root .np-contents-list button span {flex-shrink:0;white-space:nowrap}
+@media(max-width:480px) {
+  #s-app #app-root .np-oath-search svg {display:none}
+  html[data-np-design] #s-app #app-root #serments .np-catalogue-search #serm-query,
+  html[data-np-design] #s-app #app-root #bestiaire #beast-search-input {padding-inline:10px!important}
+}
+@media(max-height:415px) and (min-width:485px) {
+  html[data-np-design] #s-app #app-root #serments .serm-shell > .np-catalogue-search {grid-column:1; margin:0}
+  html[data-np-design] #s-app #app-root #serments .serm-shell .np-catalogue-search:has([aria-expanded=false]) ~ .serm-results {grid-column:2}
+  html[data-np-design] #s-app #app-root #serments .serm-shell>.serm-ranks:not([open]) {padding-right:0}
+}
+
+#s-app #serments-grid .np-oath-values {
+  margin:10px 0 16px;font:500 15px/1.5 var(--au-sans);color:var(--tm-text-soft);
+}
+#s-app #serments-grid .np-oath-values div {
+  padding:7px 0;display:grid;grid-template-columns:1fr auto;gap:12px;border-top:1px solid var(--tm-border);
+}
+#s-app #serments-grid .np-oath-values dd {
+  margin:0;color:var(--tm-link);font-weight:700;font-variant-numeric:tabular-nums;
+}
+#s-app #app-root #p-bgrd .beast-values dt {line-height:1.35;overflow-wrap:normal}
+#s-app #app-root #p-bgrd .beast-values {grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr))}

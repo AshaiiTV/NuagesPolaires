@@ -345,3 +345,59 @@ html[data-np-design] body[data-theme-tone="light"] #s-app #p-accueil-c .au-row {
   html[data-np-design] body[data-theme-tone="light"] #s-app.screen:has(#accueil.active)::before {height:250px}
   body[data-theme-tone="light"] #p-accueil-c .au-hero {min-height:180px}
 }
+
+/* Lire chaque ressource sans connaître les abréviations du jeu. */
+html[data-np-design] #s-app #p-accueil-c .au-vitals {
+  max-width:min(100%,505px);gap:clamp(10px,1.35vw,22px);margin-top:8px;
+}
+html[data-np-design] #s-app #p-accueil-c .au-vital {
+  display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:1fr auto;
+  align-items:center;align-content:stretch;gap:3px 6px;
+  padding-bottom:12px;font:650 clamp(14px,1.1vw,17px)/1.35 var(--au-sans);
+}
+#s-app #p-accueil-c .au-gauge-label {grid-column:2;font-weight:650;line-height:1.28}
+#s-app #p-accueil-c .au-gauge-value {
+  grid-column:1/-1;align-self:end;font-size:1.1em;color:white;font-variant-numeric:tabular-nums;
+}
+#s-app #p-accueil-c .au-gauge-value b {font-weight:750}
+#s-app #p-accueil-c .au-gauge-value small {font-size:.87em;color:#e1ebff}
+html[data-np-design] #s-app #p-accueil-c .au-intro>.au-kicker,
+html[data-np-design] #s-app #p-accueil-c .au-spot .au-kicker {
+  letter-spacing:.025em!important;text-transform:none!important;
+  font:650 clamp(14px,1vw,16px)/1.35 var(--au-sans)!important;
+}
+html[data-np-design] #s-app #p-accueil-c .au-intro>p {
+  font:500 clamp(16px,1.17vw,20px)/1.5 var(--au-sans);max-width:38ch;text-shadow:0 1px 5px #000b
+}
+#s-app #p-accueil-c .au-overview {margin-bottom:20px}
+html[data-np-design] #s-app #p-accueil-c .au-row .au-tile strong {
+  font:700 clamp(16px,1.26vw,22px)/1.25 var(--au-sans);letter-spacing:-.02em;
+}
+html[data-np-design] #s-app #p-accueil-c .au-row .au-tile .au-meta {
+  color:#e4edf9!important;font-weight:500;
+}
+@media (max-width:1020px) {
+  #s-app #p-accueil-c .au-tile .au-engraving {padding-bottom:61px}
+  html[data-np-design] #s-app #p-accueil-c .au-row .au-tile strong {font-size:clamp(14px,1.77vw,17px)}
+}
+@media (max-width:900px) {
+  html[data-np-design] #s-app #p-accueil-c .au-vital svg {display:none}
+  #s-app #p-accueil-c .au-gauge-label {grid-column:1/-1;font-size:14px}
+  #s-app #p-accueil-c .au-gauge-value {font-size:16px}
+}
+@media (max-width:620px) {
+  html[data-np-design] #s-app #p-accueil-c .au-overview {margin-bottom:16px}
+  html[data-np-design] #s-app #p-accueil-c .au-hero .au-spot {grid-template-columns:21% minmax(0,1fr) 32px}
+  html[data-np-design] #s-app #p-accueil-c .au-spot .au-kicker {font-size:13px!important}
+  #s-app #p-accueil-c .au-row .au-tile .au-meta {font-size:13px}
+}
+@media (max-width:369px){
+  #s-app #p-accueil-c .au-tile .au-engraving {padding:5px}
+  html[data-np-design] #s-app #p-accueil-c .au-row .au-tile strong {font-size:16px}
+}
+@media (min-width:370px) and (max-width:620px) {
+  html[data-np-design] #s-app #p-accueil-c .au-row .au-tile strong {font-size:clamp(14px,3.8vw,16px)}
+}
+@media(max-height:460px) and (orientation:landscape) {
+  html[data-np-design] #s-app #p-accueil-c .au-intro>p {font-size:15px;line-height:1.36;margin-block:8px}
+}

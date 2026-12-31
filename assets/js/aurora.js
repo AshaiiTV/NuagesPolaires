@@ -92,7 +92,7 @@
         if (!(max>0 && Number.isFinite(max) && Number.isFinite(value))) return '';
         return '<span class="au-vital au-vital-'+key+'" title="'+label+'">' +
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+path+'"/></svg>'+
-          '<abbr title="'+label+'">'+key.toUpperCase()+'</abbr> <b>'+value+'</b><small>/ '+max+'</small>'+
+          '<span class="au-gauge-label">'+label+'</span><span class="au-gauge-value"><b>'+value+'</b> <small>/ '+max+'</small></span>'+
           '<i aria-hidden="true" style="--fill:'+pct(value,max)+'"></i></span>';
       }).join('') + '</div>';
   }
@@ -122,7 +122,7 @@
       action = ['panel-mj','Panel MJ'];
       const count = pendingCount ? pendingCount + (pendingCount > 1 ? ' comptes à lier' : ' compte à lier')
         : playerCount + (playerCount > 1 ? ' fiches' : ' fiche');
-      shortcuts = shelf('Maîtriser une partie',[
+      shortcuts = shelf('Préparer une partie',[
         ['joueurs','Personnages',count],
         ['apparitions','Apparitions','Rencontres'],
         ['combat-mj','Simulation','Combat']
@@ -135,14 +135,14 @@
         ['collection','Collection','Thèmes']
       ]);
     } else if (character) {
-      action = ['fiche','Ma fiche'];
+      action = ['fiche','Voir ma fiche'];
       shortcuts = shelf('Mon aventure',[
-        ['inventory','Inventaire','Équipement'],
-        ['journal','Journal','Mes notes'],
-        ['archives','Archives','Combats']
+        ['inventory','Inventaire','Objets et tenue'],
+        ['journal','Journal','Mes aventures'],
+        ['archives','Archives','Mes combats']
       ]);
     } else {
-      action = ['premiers-pas','Comprendre la liaison'];
+      action = ['premiers-pas','Comment lier ma fiche ?'];
       shortcuts = shelf('Premiers repères',[
         ['profil','Mon compte','Mes accès'],
         ['serments','Serments','Héritages'],
@@ -151,10 +151,10 @@
     }
     const intro = character ?
       '<div class="au-kicker">'+(character.name===name ? 'Nuages Polaires' : hello)+'</div><h1>'+esc(character.name || name || 'Mon personnage')+'</h1>'+
-      '<div class="au-overview"><span>'+esc(character.classe || 'Serment à définir')+' · Niv. '+esc(String(character.level || 1))+'</span>'+
+      '<div class="au-overview"><span>'+esc(character.classe || 'Serment à définir')+' · Niveau '+esc(String(character.level || 1))+'</span>'+
       '<span class="au-condition" role="status" hidden></span></div>'+vitals(character) :
       '<div class="au-kicker">'+hello+'</div><h1>Nuages <br>Polaires</h1><p>'+
-      (staff ? 'On prépare la prochaine partie ?' : CU.pid ? 'Ta fiche est momentanément indisponible.' :
+      (staff ? (lead ? 'Retrouve les scènes en cours et les dossiers des personnages.' : 'Prépare les créatures des prochaines rencontres.') : CU.pid ? 'Ta fiche est momentanément indisponible.' :
         'Pour relier ta fiche, transmets ton pseudo à un administrateur sur Discord.') + '</p>';
     const icon = character ? monogram(character) : '<span class="au-ball">'+arrow+'</span>';
     return '<section class="au-hero"><div class="au-intro'+(character?' au-personal':'')+'">'+intro+

@@ -55,14 +55,20 @@ async function check(browser, app, width) {
     document.dispatchEvent(new Event('visibilitychange'));
   }, hidden);
   const read = () => page.waitForResponse(r => isStatus(r.request()));
+  const chapter = async name => {
+    const [response] = await Promise.all([read(),page.locator('.np-sheet-nav [aria-controls=np-sheet-' + name + ']').click()]);
+    await response.finished();
+    await page.locator('#np-sheet-' + name + ':focus').waitFor();
+  };
   const checkViewer = async () => {
     assert.match(await page.locator('#p-inv-c').innerText(),/Baume du nord/);
-    assert.equal(await page.locator('#p-csel:visible, #p-cnote:visible, [onclick="playerConsume()"]:visible, #p-statuts-admin button:visible').count(),0);
-    assert.equal(await page.locator('#p-statuts-content button:visible, #p-inv-statuts button:visible').count(),0);
+    assert.equal(await page.locator('#p-csel, #p-cnote, [onclick="playerConsume()"], #p-statuts-admin button').count(),0);
+    assert.equal(await page.locator('#p-statuts-content button, #p-inv-statuts button').count(),0);
   };
   try {
     await Promise.all([read(),page.goto(app.origin + '/#fiche')]);
     await sheet.getByText('Aucun statut actif.').waitFor();
+    await chapter('inventory');
     await inventory.getByText('Aucun statut actif.').waitFor();
     const version = await page.evaluate(() => _dbVersions.players);
     await checkViewer();
@@ -74,15 +80,18 @@ async function check(browser, app, width) {
     assert(interval >= 11000 && interval < 17000, 'Intervalle de lecture : ' + interval);
     assert.equal(response.status(), 200);
     assert.notEqual((await response.json()).version, version);
-    await sheet.getByText('Blessé',{exact:true}).waitFor();
     await inventory.getByText('Blessé',{exact:true}).waitFor();
+    await sheet.getByText('Blessé',{exact:true}).waitFor({state:'attached'});
+    await picture(page, '#np-sheet-inventory', 'inventaire');
+    await chapter('resources');
+    await sheet.getByText('Blessé',{exact:true}).waitFor();
     await sheet.getByText('MJ Discord',{exact:true}).waitFor();
     await sheet.getByText('RP',{exact:true}).waitFor();
     assert.match(await page.locator('#p-statuts-live[role=status]').textContent(), /Blessé.*Inspiré/);
     assert.equal(await page.evaluate(() => _dbVersions.players), version);
     await checkViewer();
     await picture(page, '#p-statuts-card', 'fiche');
-    await picture(page, '#np-sheet-inventory', 'inventaire');
+    await chapter('inventory');
     await visibility(true);
     const count = reads.length;
     await trigger('online');
@@ -103,6 +112,8 @@ async function check(browser, app, width) {
     await seed([]);
     await Promise.all([read(),ctx.setOffline(false)]);
     await inventory.getByText('Aucun statut actif.').waitFor();
+    await sheet.getByText('Aucun statut actif.').waitFor({state:'attached'});
+    await chapter('resources');
     await sheet.getByText('Aucun statut actif.').waitFor();
     await checkViewer();
     assert.equal(await page.evaluate(() => _dbVersions.players), version);

@@ -20,9 +20,10 @@ async function checkCookie(page,remember){
   else assert.ok(cookie.expires<=0);
 }
 async function openAccount(page){
-  await page.locator('#burger-btn').click();
-  await page.locator('#mobile-drawer [data-drawer-page=profil]').click();
-  await page.getByRole('button',{name:'Mon compte',exact:true}).click();
+  await page.locator('#hdr-profile').click();
+  const account=page.locator('#profil.active');
+  await account.getByRole('heading',{name:'Mon compte',exact:true}).waitFor();
+  await account.getByRole('button',{name:'Se déconnecter',exact:true}).waitFor();
   await page.locator('#tog-session').waitFor();
 }
 async function main(){

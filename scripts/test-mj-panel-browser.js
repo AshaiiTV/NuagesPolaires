@@ -227,14 +227,14 @@ async function checkWaiting(page, requests, waiting, account) {
       });
       await page.goto(account === 'admin' ? app.origin : app.origin + '/?brouillon=1410000000000000000#panel-mj');
       if (account === 'mj') {
-        await page.getByRole('button', {name:'Espace joueur'}).click();
+        await page.getByRole('button', {name:'Se connecter à l’espace joueur',exact:true}).click();
         await page.locator('#login-id').fill('Maitre');
         await page.locator('#login-pass').fill('Maitre-audit-123!');
         await page.locator('#login-submit').click();
       }
       await page.waitForFunction(() => window.CU && document.querySelector('#s-app.active'));
       if (account === 'admin') {
-        await page.locator('#burger-btn').click();
+        await page.locator('#team-btn').click();
         await page.locator('#drawer-staff-section').getByRole('button', {name:'Panel MJ'}).click();
       }
       if (account === 'alice' || account === 'designer') {

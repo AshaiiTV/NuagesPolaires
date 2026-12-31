@@ -98,7 +98,7 @@
   function navigation(root) {
     if (!root) return;
     const controls = {
-      'burger-btn':'menu', 'au-search-btn':'search', 'notif-bell':'bell'
+      'burger-btn':'univers', 'team-btn':'outils', 'au-search-btn':'search', 'notif-bell':'bell'
     };
     for (const [id, key] of Object.entries(controls)) mark(root.getElementById(id), key, true);
     for (const item of root.querySelectorAll('.au-nav-btn[data-app-tab], .drawer-item[data-drawer-page]')) {
@@ -140,7 +140,7 @@
     for (const [selector,key] of [
       ['.np-sheet-back','accueil'], ['#p-statuts-card .card-title','blesse'],
       ['.np-sheet-equipment-card .card-title','armor'],
-      ['.np-sheet-status-grid .card:has(#p-gems) .card-title','collection'],
+      ['.np-sheet-gems .card-title','collection'],
       ['#np-sheet-inventory .card-title','inventory']
     ]) mark(sheet.querySelector(selector), key);
     for (const key of ['pv','ep','em']) {

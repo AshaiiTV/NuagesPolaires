@@ -73,10 +73,6 @@ html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn[aria-expanded=tr
     width:auto!important;flex:1 1 0;
   }
 }
-html[data-np-design] body #s-app #main-tabs #nav-pending-badge {
-  top:12%;right:17%;width:9px;height:9px;background:#ffb6ad;
-  color:transparent;font-size:0;border:1px solid #081f35;border-radius:50%;
-}
 html[data-np-design] body #s-app #dd-joueurs-pending-badge {
   font:700 11px/19px var(--au-sans);margin-left:auto;border-radius:9px;background:var(--tm-control-bg-hover);color:var(--tm-link);padding-inline:6px;
 }
@@ -132,103 +128,118 @@ html[data-np-design] body #s-app #mobile-drawer .np-menu-head button {
   border:1px solid var(--tm-border);border-radius:50%!important;
   background:none;color:var(--tm-text);cursor:pointer;
 }
-html[data-np-design] body #s-app #mobile-drawer .np-menu-body {padding:19px 22px}
-#mobile-drawer .np-menu-groups {display:grid;align-content:start;gap:16px}
+/* Sommaires de l’univers et de l’équipe. Leur contenu ne se mélange jamais. */
+html[data-np-design] body #s-app #mobile-drawer .np-menu-body {padding:8px 20px 20px}
+#mobile-drawer .np-menu-groups {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+#mobile-drawer .np-menu-groups:has(> section:only-child) {grid-template-columns:1fr}
+html[data-np-design] body #s-app #mobile-drawer:not([inert]){
+  width:min(770px,95vw)!important;
+  box-shadow:0 12px 50px #01081780!important;
+}
+html[data-np-design] body #s-app #mobile-drawer #drawer-staff-section {
+  margin:0!important;padding:0!important;border:none!important
+}
 html[data-np-design] body #s-app #mobile-drawer h3 {
-  display:flex;align-items:center;gap:14px;color:var(--tm-link)!important;
-  font:750 13px/1.4 var(--au-sans)!important;letter-spacing:.015em!important;
-  padding:0;margin:0 0 6px;text-transform:none!important;
+  color:var(--tm-link)!important;font:700 15px/1.4 var(--au-sans)!important;
+  margin:10px 6px 6px;letter-spacing:0!important;text-transform:none!important;
 }
-#mobile-drawer .np-menu-items {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
-#mobile-drawer .np-menu-tools {display:grid;gap:3px}
 html[data-np-design] body #s-app #mobile-drawer .drawer-item {
-  display:flex!important;align-items:center;justify-content:flex-start;
-  min-height:44px;min-width:0;width:100%;margin:0;
-  gap:10px!important;padding:9px 10px!important;
+  position:relative;display:flex!important;align-items:center;justify-content:flex-start;
+  box-sizing:border-box;min-height:68px!important;min-width:0;width:100%;margin:0;
+  gap:15px!important;padding:12px 10px!important;
   text-align:left;text-transform:none!important;color:var(--tm-text)!important;
-  background:none!important;border:0!important;border-radius:12px!important;
-  font:600 14px/1.32 var(--au-sans)!important;letter-spacing:0!important;
-  box-shadow:none!important;cursor:pointer;text-wrap:balance;
+  background:none!important;border:0!important;border-bottom:1px solid var(--tm-border)!important;
+  border-radius:0!important;white-space:normal!important;letter-spacing:0!important;
+  box-shadow:none!important;cursor:pointer;
 }
-html[data-np-design] body #s-app #mobile-drawer .np-menu-items .drawer-item {
-  flex-direction:column;justify-content:center;text-align:center;gap:8px!important;
-  padding:11px 5px!important;min-height:84px!important;
-  background:color-mix(in srgb,var(--tm-link) 6%,var(--tm-bg2))!important;
+html[data-np-design] body #s-app #mobile-drawer .drawer-item:last-child {border-bottom-color:transparent!important}
+#mobile-drawer .np-link-copy {min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+html[data-np-design] body #s-app #mobile-drawer .np-link-copy strong {
+  font:700 1rem/1.35 var(--au-sans)!important;letter-spacing:0!important;color:var(--tm-text)!important
 }
-html[data-np-design] body #s-app #mobile-drawer .np-menu-items:not(:has(button:not([hidden]) ~ button:not([hidden]))) .drawer-item {
-  grid-column:1/-1;flex-direction:row;min-height:48px!important;
+html[data-np-design] body #s-app #mobile-drawer .np-link-copy small {
+  font:500 .9rem/1.45 var(--au-sans)!important;color:var(--tm-text-soft)!important;letter-spacing:0!important
 }
 html[data-np-design] body #s-app #mobile-drawer .drawer-item .au-icon {
-  width:21px;height:21px;flex-shrink:0;
+  width:25px;height:25px;flex-shrink:0;
   color:var(--tm-link);stroke-width:1.55;
 }
-html[data-np-design] body #s-app #mobile-drawer .np-menu-items .au-icon {
-  width:25px;height:25px;
-}
 html[data-np-design] body #s-app #mobile-drawer :is(.drawer-item[aria-current=page],button:hover) {
-  background:var(--tm-control-bg-hover)!important;
+  background:var(--tm-control-bg-hover)!important;border-radius:12px!important
 }
 html[data-np-design] body #s-app #mobile-drawer .drawer-item[aria-current=page] {
-  box-shadow:inset 0 0 0 1px var(--tm-link)!important;
-  color:var(--tm-link)!important;
+  box-shadow:inset 3px 0 var(--tm-link)!important;
 }
 html[data-np-design] body #s-app #mobile-drawer button:focus-visible {
   outline:2px solid var(--tm-link)!important;outline-offset:-3px!important;
 }
-html[data-np-design] body #s-app #mobile-drawer .np-menu-feet {
-  border-top:1px solid var(--tm-border);justify-content:flex-start;
-  padding:10px 15px;
-}
-html[data-np-design] body #s-app #mobile-drawer .np-menu-feet .drawer-item {
-  width:auto;font-size:13px!important;white-space:nowrap;
-}
-html[data-np-design] body #s-app #mobile-drawer [data-drawer-page=reload] {
-  margin-left:auto;justify-content:center;min-width:44px;
-}
-html[data-np-design] body #s-app #mobile-drawer [data-drawer-page=logout] {
-  color:var(--tm-text-soft)!important;
-}
-@media(min-width:761px){
-  html[data-np-design] body #s-app #mobile-drawer:has(#drawer-staff-section){
-    width:min(740px,96vw)!important;
-  }
-  #mobile-drawer .np-menu-body:has(#drawer-staff-section) {
-    display:grid;grid-template-columns:1.6fr 1fr;gap:24px;
-  }
-  html[data-np-design] body #s-app #mobile-drawer #drawer-staff-section {
-    padding-left:22px;border-top:0!important;border-left:1px solid var(--tm-border);
-  }
-}
-@media(max-width:760px){
-  html[data-np-design] body #s-app #mobile-drawer {
-    width:min(480px,calc(100vw - 20px))!important;
+@media(max-width:680px){
+  html[data-np-design] body #s-app #mobile-drawer:not([inert]) {
+    width:min(460px,calc(100vw - 20px))!important;
     max-height:calc(100dvh - 22px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;
     scroll-padding-top:62px;
   }
-  html[data-np-design] body #s-app #mobile-drawer .np-menu-head {padding:9px 16px}
-  html[data-np-design] body #s-app #mobile-drawer .np-menu-body {padding:14px 13px}
-  #mobile-drawer .np-menu-groups {gap:11px}
-  html[data-np-design] body #s-app #mobile-drawer .drawer-item {font-size:13px!important}
-  html[data-np-design] body #s-app #mobile-drawer .np-menu-items .drawer-item {
-    padding:9px 3px!important;min-height:68px!important;gap:5px!important;
-  }
-  html[data-np-design] body #s-app #mobile-drawer #drawer-staff-section {
-    margin-top:14px;border:0!important;
-  }
-  #mobile-drawer .np-menu-tools {grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 6px}
-  html[data-np-design] body #s-app #mobile-drawer .np-menu-tools .drawer-item {
-    gap:6px!important;padding-inline:4px!important;
-  }
-  html[data-np-design] body #s-app #mobile-drawer .np-menu-feet {padding:6px;gap:0}
-  html[data-np-design] body #s-app #mobile-drawer .np-menu-feet .drawer-item {
-    padding-inline:7px!important;gap:5px!important;
+  html[data-np-design] body #s-app #mobile-drawer .np-menu-head {padding:10px 18px}
+  html[data-np-design] body #s-app #mobile-drawer .np-menu-body {padding:0 14px 14px}
+  #mobile-drawer .np-menu-groups {grid-template-columns:1fr;gap:2px}
+  html[data-np-design] body #s-app #mobile-drawer .drawer-item {
+    padding:9px 5px!important;min-height:62px!important;gap:12px!important;
   }
 }
-@media(max-width:365px){
-  html[data-np-design] body #s-app #mobile-drawer .drawer-item,
-  html[data-np-design] body #s-app #mobile-drawer .np-menu-feet .drawer-item {font-size:12px!important}
-  html[data-np-design] body #s-app #mobile-drawer .np-menu-body {padding:10px}
-  html[data-np-design] body #s-app #mobile-drawer [data-drawer-page=logout] svg {display:none}
+@media(min-width:681px) and (max-height:510px){
+  html[data-np-design] body #s-app #mobile-drawer .np-menu-head {padding-block:6px}
+  html[data-np-design] body #s-app #mobile-drawer .drawer-item {padding-block:6px!important}
+}
+
+/* Un seul retour sur les pages, les fermetures restent réservées aux dialogues. */
+html[data-np-design] body #s-app .app-header #team-btn[hidden]{display:none!important}
+html[data-np-design] body #s-app .app-header #team-btn:not([hidden]){
+  position:relative;display:flex!important;align-items:center;gap:8px;
+  color:var(--au-photo)!important;background:#142b45bd!important;cursor:pointer;
+  font:650 15px/1.2 var(--au-sans)!important;letter-spacing:0!important;text-transform:none!important;
+  padding:0 16px!important;min-height:46px;white-space:nowrap;box-shadow:none!important;
+  border:1px solid var(--au-edge)!important;border-radius:30px!important;
+}
+#team-btn .au-icon {width:20px;height:20px}
+html[data-np-design] body #s-app .app-header :is(#team-btn:not([hidden]),#hdr-profile):is(:hover,[aria-expanded=true],[aria-current=page],:focus-visible) {
+  outline:2px solid var(--tm-link,#adf8fa)!important;outline-offset:2px
+}
+#team-btn #nav-pending-badge{position:absolute;top:-3px;right:0;width:10px;height:10px;border-radius:50%;background:#ff9999;color:transparent;font-size:0}
+html[data-np-design] body #s-app .app-header #hdr-back:not([style*="display: none"]):not([style*="display:none"]){
+  display:inline-flex!important;flex-shrink:0;width:auto!important;min-width:44px!important;height:44px!important;
+  padding-inline:12px 16px!important;align-items:center;gap:7px;
+}
+html[data-np-design] body #s-app .app-header #hdr-back::after{
+  content:"Retour";font:650 15px/1.3 var(--au-sans);letter-spacing:0;text-transform:none;
+}
+html[data-np-design] body #s-app .app-header .hdr-l #hdr-back:not([style*="display: none"]):not([style*="display:none"]) ~ :is(#hdr-logo-svg,.np-app-wordmark) {display:none!important}
+@media(max-width:385px){
+  html[data-np-design] body #s-app.is-staff .app-header .hdr-l #hdr-back::after{display:none!important}
+  html[data-np-design] body #s-app.is-staff .app-header .hdr-l #hdr-back:not([style*="display: none"]):not([style*="display:none"]){padding:0!important;width:44px!important}
+}
+html[data-np-design] body #s-app .app-header .hdr-r {flex-shrink:0}
+html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn {font-weight:650!important}
+@media(min-width:761px) and (max-width:1090px){
+  html[data-np-design] body #s-app .app-header #au-search-btn {width:46px!important;justify-content:center!important;padding:0!important}
+  html[data-np-design] body #s-app .app-header #au-search-btn span {display:none}
+}
+@media(max-width:760px){
+  html[data-np-design] body #s-app .app-header {gap:7px!important}
+  html[data-np-design] body #s-app .app-header .hdr-r{gap:6px!important}
+  html[data-np-design] body #s-app .app-header #team-btn:not([hidden]){min-height:42px;padding:0 12px!important;font-size:14px!important}
+  html[data-np-design] body #s-app .app-header #team-btn svg {display:none}
+  html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn{font-size:clamp(11px,3.2vw,13px)!important}
+}
+@media(max-width:525px){
+  html[data-np-design] body #s-app.is-staff .app-header #hdr-back:not([style*="display: none"]):not([style*="display:none"]) ~ .np-app-wordmark,
+  html[data-np-design] body #s-app.is-staff .app-header .hdr-l .np-app-wordmark {display:none!important}
+  html[data-np-design] body #s-app.is-staff .app-header .hdr-r{gap:clamp(4px,1.55vw,8px)!important}
+}
+@media(max-width:370px){
+  html[data-np-design] body #s-app .app-header #team-btn:not([hidden]){padding-inline:7px!important;font-size:13px!important}
+  html[data-np-design] body #s-app .app-header .hdr-l{gap:4px!important}
+  html[data-np-design] body #s-app #main-tabs.hdr-nav{inset-inline:6px!important;padding-inline:3px!important}
+  html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn{padding-inline:1px!important}
 }
 @media (prefers-reduced-motion:reduce) {
   html[data-np-design] body #s-app #mobile-drawer:not([inert]),
@@ -243,4 +254,70 @@ html[data-np-design] body #s-app #mobile-drawer [data-drawer-page=logout] {
   }
   /* Une légende ne doit pas intercepter le toucher d’un point voisin. */
   [data-atlas] [data-place] span {pointer-events:none}
+}
+
+.np-account-label{display:none}
+/* Sur un écran de bureau les textes sont placés à côté des icônes. */
+@media(min-width:1180px){
+  html[data-np-design] body #s-app {
+    --np-nav-width:clamp(174px,13.2vw,224px);
+    --au-left:calc(var(--np-nav-width) + clamp(48px,4.4vw,86px));
+    --au-head:clamp(90px,6.6vw,124px);
+  }
+  html[data-np-design] body #s-app #main-tabs.hdr-nav {
+    left:max(1.35vw,calc((100vw - 2020px)/2 + 22px))!important;
+    width:var(--np-nav-width)!important;border-radius:24px!important;
+    padding:9px!important;gap:6px!important;
+    background:linear-gradient(145deg,#2c4765ab,#11233aac),#071725e0!important;
+  }
+  html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn,
+  html[data-np-design] body #s-app #main-tabs.hdr-nav #burger-btn {
+    flex-direction:row!important;justify-content:flex-start!important;
+    gap:clamp(11px,1vw,18px)!important;
+    padding:0 clamp(12px,1.14vw,20px)!important;
+    height:clamp(52px,7.3svh,78px)!important;letter-spacing:0!important;
+    font:600 clamp(16px,1.08vw,19px)/1.35 var(--au-sans)!important;
+    border-radius:15px!important;white-space:nowrap;box-sizing:border-box;
+  }
+  html[data-np-design] body #s-app #main-tabs button svg.au-icon{
+    width:clamp(23px,1.56vw,29px);flex-shrink:0;stroke-width:1.55
+  }
+  html[data-np-design] body #s-app #main-tabs.hdr-nav #burger-btn::before{left:10%;right:10%}
+  html[data-np-design] body #s-app .app-header #hdr-profile {
+    display:inline-flex!important;gap:10px;width:auto!important;height:52px!important;min-width:max-content!important;max-width:none!important;
+    padding:4px 18px 4px 4px!important;border-radius:32px!important;box-sizing:border-box;
+  }
+  html[data-np-design] body #s-app .app-header #hdr-profile #hdr-av {
+    width:42px!important;height:42px!important;min-width:0!important;font-size:23px!important;
+  }
+  html[data-np-design] body #s-app .app-header #hdr-profile .np-account-label {
+    display:inline!important;color:var(--au-ink,#f3f8ff);font:650 15px/1.3 var(--au-sans);text-transform:none;letter-spacing:0;white-space:nowrap;
+  }
+  html[data-np-design] body #s-app .app-header :is(#team-btn:not([hidden]),#au-search-btn,#notif-bell) {
+    font:600 16px/1.4 var(--au-sans)!important;height:52px!important
+  }
+  html[data-np-design] body #s-app .app-header #notif-bell {width:52px!important}
+  html[data-np-design] body #s-app .app-header #au-search-btn {width:clamp(245px,23vw,375px)}
+  html[data-np-design] body #s-app #notif-panel {right:-60px!important;width:365px!important}
+  html[data-np-design] body #s-app #app-root > :is(#joueurs,#panel-mj,#bestiaire,#profil,#database,#archives,#evenements).tab-popup-active {
+    max-width:1260px!important;margin-inline:auto!important
+  }
+  html[data-np-design] body #s-app #app-root > #database.tab-popup-active{
+    max-width:1140px!important;
+  }
+  html[data-np-design] body #s-app #app-root > :is(#combat,#reglement,#synopsis,#database).tab-popup-active {
+    padding:0!important;background:transparent!important;box-shadow:none!important;border:0!important
+  }
+  html[data-np-design] body #s-app #app-root > #serments.tab-popup-active {max-width:1460px!important;margin-inline:auto!important}
+  #s-app #app-root .np-events :is(.np-events-empty p,.np-events-section-heading p) {font-size:16px!important;line-height:1.55!important}
+}
+@media(min-width:1180px) and (max-height:430px) {
+  html[data-np-design] body #s-app #main-tabs.hdr-nav {overflow:auto!important}
+}
+@media(min-width:761px) and (max-width:1179px) {
+  html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn{font-size:13px!important}
+}
+@media(min-width:1850px) {
+  html[data-np-design] body #s-app #app-root .np-menu-groups {font-size:18px}
+  html[data-np-design] body #s-app #main-tabs.hdr-nav {left:max(24px,calc((100vw - 2020px)/2 + 24px))!important}
 }

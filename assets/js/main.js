@@ -2871,6 +2871,10 @@ function resolveOwnProfilePid(){
 
 async function forceOpenOwnProfile(){
   if(!CU) return false;
+  // Le bouton « Ma fiche » ramène à l’état. Le retour navigateur garde son chapitre.
+  if(_navCurrent==='fiche' && history.state?.sheet){
+    history.replaceState({...history.state,sheet:{chapter:'np-sheet-resources'}},'');
+  }
   _restorePrivateShell("fiche");
   var ownPid=resolveOwnProfilePid();
   try{ showScreen("s-app"); }catch(e){}
@@ -2929,65 +2933,69 @@ function renderProfil(){
   var avInner='<span class="np-account-initial" aria-hidden="true">'+esc(NPAurora.avatarInitial(p2))+'</span>';
   if(avatarUrl) avInner+='<img src="'+_imageAttr(avatarUrl)+'" alt="" width="88" height="100" onerror="this.remove()">';
 
+  var switching=el.contains(document.activeElement) || document.activeElement===ge('hdr-profile');
   var h='<div class="np-account-view '+(isCollectionTab?'profile-collection-shell':'np-account-shell')+'">';
-  h+='<div class="np-account-heading"><p class="np-account-eyebrow">Espace personnel <span aria-hidden="true">/</span> '+(isCollectionTab?'Collection':'Compte')+'</p>';
-  h+='<h1>'+(isCollectionTab?'Les couleurs du voyage.':'Un espace à toi.')+'</h1>';
-  h+='<p>'+(isCollectionTab?'Retrouve tes thèmes et choisis l’atmosphère qui accompagne tes récits.':'Ton identité, ton accès au compagnon et les réglages de ta session.')+'</p></div>';
-  h+='<nav class="settings-tabs np-account-tabs" aria-label="Rubriques de ton espace">';
-  h+='<button type="button" class="settings-tab'+(!isCollectionTab?' active':'')+'" aria-pressed="'+(!isCollectionTab)+'" onclick="switchSettingsTab(\'compte\')">Mon compte</button>';
-  h+='<button type="button" class="settings-tab'+(isCollectionTab?' active':'')+'" aria-pressed="'+isCollectionTab+'" onclick="switchSettingsTab(\'collection\')">Ma collection</button></nav>';
-
-  h+='<div class="np-account-top'+((!isCollectionTab&&hasPerso&&p2)?'':' np-account-top-solo')+'">';
+  if(isCollectionTab){
+    h+='<div class="np-account-heading np-account-collection-heading"><h1>Apparence</h1><p>Essaie un thème, puis choisis « Appliquer » pour le garder.</p>';
+  }else{
+    h+='<div class="np-account-heading"><h1 tabindex="-1">Mon compte</h1>';
+    h+='<button type="button" class="btn np-account-secondary" onclick="logout(true)">Se déconnecter</button>';
+  }
+  h+='</div><div class="np-account-top">';
   h+='<section class="np-account-identity" aria-label="Identité du compte">';
   if(hasPerso && isStaffRole(CU)){
     h+='<button type="button" class="np-account-avatar" onclick="openAvatarCrop()" title="Importer ou recadrer l’avatar"><span class="sr-only">Importer ou recadrer l’avatar</span>'+avInner+'<span class="av-overlay" aria-hidden="true">✎</span></button>';
   }else{
     h+='<div class="np-account-avatar np-account-avatar-static">'+avInner+'</div>';
   }
-  h+='<div class="np-account-identity-copy"><p class="np-account-eyebrow">Ton compte</p><h2 class="np-account-name">'+esc(name)+'</h2>';
+  h+='<div class="np-account-identity-copy"><h2 class="np-account-name">'+esc(name)+'</h2>';
   h+='<span class="np-account-role" style="--account-role-color:'+col+';">'+esc(roleLabels[role]||role)+'</span>';
-  if(p2) h+='<p class="np-account-character">'+(role==='joueur'?'Personnage lié':'Fiche consultée')+' <span aria-hidden="true">·</span> <strong>'+esc(p2.name||'Personnage')+'</strong></p>';
-  else if(role==='joueur') h+='<p class="np-account-character">'+(hasPerso?'Ta fiche est indisponible pour le moment.':'Ton compte attend sa liaison à un personnage par un administrateur.')+'</p>';
-  if(hasPerso && isStaffRole(CU)) h+='<button type="button" class="np-account-text-action" onclick="openAvatarCrop()">Modifier l’avatar <span aria-hidden="true">↗</span></button>';
-  h+='</div></section>';
+  if(p2) h+='<p class="np-account-character">'+(role==='joueur'?'Personnage':'Fiche consultée')+' <span aria-hidden="true">·</span> <strong>'+esc(p2.name||'Personnage')+'</strong></p>';
+  else if(role==='joueur') h+='<p class="np-account-character">'+(hasPerso?'Ta fiche est indisponible pour le moment.':'Un administrateur doit encore relier ton compte à un personnage.')+'</p>';
+  if(hasPerso && isStaffRole(CU)) h+='<button type="button" class="np-account-text-action" onclick="openAvatarCrop()">Modifier l’avatar</button>';
+  h+='</div>';
+  if(!isCollectionTab && p2){
+    h+='<button type="button" class="btn np-account-secondary np-account-pdf" onclick="exportFichePDF()">Télécharger la fiche PDF <span aria-hidden="true">↓</span></button>';
+  }
+  h+='</section>';
 
-  if(!isCollectionTab&&hasPerso&&p2){
-    h+='<section class="np-account-export" aria-labelledby="np-account-export-title"><div><h2 id="np-account-export-title">Fiche de personnage</h2><p>Une copie de ta fiche complète au format PDF.</p></div>';
-    h+='<button type="button" class="btn np-account-secondary" onclick="exportFichePDF()"><span>Télécharger le PDF</span><span aria-hidden="true">↓</span></button></section>';
+  if(!isCollectionTab){
+    var theme=getThemeById(getConfirmedThemeForCurrentUser());
+    h+='<section class="np-account-panel np-account-appearance" aria-labelledby="np-account-appearance-title"><div><h2 id="np-account-appearance-title">Apparence</h2>';
+    if(theme) h+='<p><span class="np-account-palette" aria-hidden="true"></span>Thème · '+esc(theme.name)+'</p>';
+    h+='</div><button type="button" class="btn np-account-primary" onclick="switchSettingsTab(\'collection\')">Ma collection <span aria-hidden="true">→</span></button></section>';
   }
   h+='</div>';
 
   if(!isCollectionTab){
-    h+='<nav class="np-account-jumps" aria-label="Accès et session"><button type="button" onclick="focusAccountSection(\'password\')">Mot de passe ↓</button><button type="button" onclick="focusAccountSection(\'session\')">Session ↓</button></nav>';
-    h+='<div class="np-account-settings-grid"><section class="np-account-panel np-account-password-card" aria-labelledby="np-account-password-title">';
-    h+='<div class="np-account-section-head"><span class="np-account-section-number" aria-hidden="true">01</span><h2 id="np-account-password-title" tabindex="-1">Mot de passe</h2></div>';
-    h+='<p class="np-account-description">Pour modifier ton mot de passe, confirme d’abord celui que tu utilises actuellement.</p>';
-    h+='<div class="np-account-password-grid">';
-    h+='<div class="frow"><label class="flbl" for="mp-old">Mot de passe actuel</label><input type="password" id="mp-old" autocomplete="current-password" placeholder="Ton mot de passe actuel"></div>';
-    h+='<div class="frow"><label class="flbl" for="mp-new">Nouveau mot de passe</label><input type="password" id="mp-new" autocomplete="new-password" placeholder="Ton nouveau mot de passe"></div>';
-    h+='<div class="frow"><label class="flbl" for="mp-new2">Confirmer le nouveau mot de passe</label><input type="password" id="mp-new2" autocomplete="new-password" placeholder="Une seconde fois" onkeydown="if(event.key===\'Enter\')saveMyPass()"></div></div>';
-    h+='<div class="np-account-password-footer"><p class="errmsg" id="mp-err" role="status"></p><button type="button" class="btn np-account-primary" onclick="saveMyPass()"><span>Enregistrer le mot de passe</span><span aria-hidden="true">↗</span></button></div></section>';
-
     var hasSession=window._npRemember===true;
-    h+='<section class="np-account-panel np-account-session-card" aria-labelledby="np-account-session-title"><div class="np-account-section-head"><span class="np-account-section-number" aria-hidden="true">02</span><h2 id="np-account-session-title" tabindex="-1">Session</h2></div>';
-    h+='<div class="np-account-session-row"><div><h3 id="np-session-label">Rester connecté</h3><p>Se souvenir de moi pendant 30 jours sur ce navigateur.</p></div><label class="toggle-sw" id="tog-session"><input type="checkbox" aria-labelledby="np-session-label" '+(hasSession?'checked':'')+' onchange="toggleSession(this)"><div class="toggle-track"></div><div class="toggle-knob"></div></label></div>';
-    h+='<div class="np-account-session-footer"><p>Tu peux fermer ta session à tout moment.</p><button type="button" class="btn np-account-secondary" onclick="logout(true)"><span>Se déconnecter</span><span aria-hidden="true">↗</span></button></div></section></div>';
+    h+='<section class="np-account-panel np-account-session-card" aria-labelledby="np-account-session-title">';
+    h+='<div class="np-account-section-head"><h2 id="np-account-session-title" tabindex="-1">Connexion</h2><button type="button" class="np-account-text-action" onclick="location.reload()"><span aria-hidden="true">↻</span> Actualiser la page</button></div>';
+    h+='<div class="np-account-session-row"><div><label id="np-session-label" for="np-session-remember">Rester connecté pendant 30 jours</label><p id="np-session-help">Sur ce navigateur uniquement. À éviter sur un appareil partagé.</p></div><label class="toggle-sw" id="tog-session"><input id="np-session-remember" type="checkbox" aria-labelledby="np-session-label" aria-describedby="np-session-help" '+(hasSession?'checked':'')+' onchange="toggleSession(this)"><span class="toggle-track"></span><span class="toggle-knob"></span></label></div>';
+    h+='<details class="np-account-password-card"><summary id="np-account-password-title">Changer mon mot de passe</summary>';
+    h+='<div class="np-account-password-grid">';
+    h+='<div class="frow"><label class="flbl" for="mp-old">Mot de passe actuel</label><input type="password" id="mp-old" autocomplete="current-password"></div>';
+    h+='<div class="frow"><label class="flbl" for="mp-new">Nouveau mot de passe (4 caractères minimum)</label><input type="password" id="mp-new" autocomplete="new-password"></div>';
+    h+='<div class="frow"><label class="flbl" for="mp-new2">Confirmer le nouveau mot de passe</label><input type="password" id="mp-new2" autocomplete="new-password" onkeydown="if(event.key===\'Enter\')saveMyPass()"></div></div>';
+    h+='<div class="np-account-password-footer"><p class="errmsg" id="mp-err" role="status"></p><button type="button" class="btn np-account-primary" onclick="saveMyPass()">Enregistrer le mot de passe</button></div></details></section>';
 
-    h+='<section class="np-account-danger-card" aria-labelledby="np-account-danger-title"><div class="np-account-danger-intro"><p class="np-account-eyebrow">Suppression du compte</p><h2 id="np-account-danger-title">Une décision définitive.</h2>';
+    h+='<section class="np-account-danger-card" aria-label="Suppression du compte">';
     if(isAdminRole(CU)){
-      h+='<p>Le compte administrateur ne peut pas être supprimé.</p></div>';
+      h+='<p>Le compte administrateur ne peut pas être supprimé.</p>';
     }else{
-      h+='<p>La suppression de ton compte est irréversible. Ton personnage lié et tout ton historique seront définitivement perdus.</p></div>';
-      h+='<button type="button" class="btn np-account-danger-action" id="del-account-open" onclick="toggleDeleteAccount()"><span>Supprimer mon compte</span></button>';
-      h+='<div id="del-account-form" class="np-account-delete-form" style="display:none;"><label class="flbl" for="del-account-pass">Ton mot de passe pour confirmer</label><input type="password" id="del-account-pass" autocomplete="current-password" placeholder="Mot de passe" onkeydown="if(event.key===\'Enter\')deleteMyAccount()"><p class="errmsg" id="del-account-err" role="status"></p><button type="button" class="btn np-account-danger-confirm" onclick="deleteMyAccount()"><span>Confirmer la suppression définitive</span></button></div>';
+      var deletesCharacter=role==='joueur' && hasPerso;
+      h+='<p id="np-account-delete-warning">'+(deletesCharacter?'Ton compte, ton personnage et son historique seront supprimés définitivement.':'La suppression de ton compte est définitive.')+'</p>';
+      h+='<button type="button" class="btn np-account-danger-action" id="del-account-open" aria-expanded="false" aria-controls="del-account-form" aria-describedby="np-account-delete-warning" onclick="toggleDeleteAccount();this.setAttribute(\'aria-expanded\',this.dataset.open===\'1\')">Supprimer mon compte</button>';
+      h+='<div id="del-account-form" class="np-account-delete-form" style="display:none;"><label class="flbl" for="del-account-pass">Mot de passe actuel</label><input type="password" id="del-account-pass" autocomplete="current-password" aria-describedby="np-account-delete-warning" onkeydown="if(event.key===\'Enter\')deleteMyAccount()"><p class="errmsg" id="del-account-err" role="status"></p><button type="button" class="btn np-account-danger-confirm" onclick="deleteMyAccount()">Confirmer la suppression définitive</button></div>';
     }
     h+='</section>';
   }else{
-    h+='<section class="np-account-collection" aria-labelledby="np-account-collection-title"><div class="np-account-collection-heading"><div><p class="np-account-eyebrow">Ta galerie</p><h2 id="np-account-collection-title">Choisis ton atmosphère.</h2></div><p>Essaie une palette, puis applique-la pour retrouver cette ambiance à ta prochaine connexion.</p></div><div id="appearance-section"></div></section>';
+    h+='<section class="np-account-collection" aria-labelledby="np-account-collection-title"><div class="np-account-gallery-bar"><button type="button" class="btn np-account-secondary" onclick="switchSettingsTab(\'compte\')"><span aria-hidden="true">←</span> Mon compte</button><h2 id="np-account-collection-title" tabindex="-1">Ma collection</h2></div><div id="appearance-section"></div></section>';
   }
   h+='</div>';
   el.innerHTML=h;
   if(isCollectionTab) renderAppearanceSection();
+  if(switching) el.querySelector(isCollectionTab?'#np-account-collection-title':'h1').focus({preventScroll:true});
 }
 function saveMyPass(){
   if(!CU){ return; }
@@ -3700,12 +3708,8 @@ function renderAdminThemes(targetId){
     return "Classique";
   }
   function adminSwatch(c){ return '<span class="theme-swatch" style="background:'+esc(c)+';"></span>'; }
-  var h = "<div class='card-title'>Gestion des thèmes</div>";
-  h += "<div style='font-size:13px;color:var(--dim);line-height:1.7;margin:0 0 18px;'>Même bibliothèque visuelle que la Collection : tu pilotes ici la visibilité et la distribution, sans changer la DA côté joueurs.</div>";
-  h += "<div style='display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;align-items:center;'>";
-  h += "<button class='btn btn-sm btn-grn' onclick='openCreateTheme()'><span>+ Créer un thème</span></button>";
-  h += "<span class='collection-counter'>"+playerAccounts.length+" joueur"+(playerAccounts.length>1?"s":"")+" ciblable"+(playerAccounts.length>1?"s":"")+"</span>";
-  h += "</div>";
+  var h = '<div class="db-line"><h2>Thèmes</h2><button class="btn btn-sm btn-grn" onclick="openCreateTheme()"><span>Créer un thème</span></button></div>';
+  h += '<p class="db-hint">Ouvre un thème pour le modifier, le montrer aux joueurs ou l’attribuer.</p>';
   if(!allThemes.length){
     h += "<div class='empty-state'><div class='empty-state-icon'>🎨</div><div class='empty-state-title'>Aucun thème</div></div>";
   } else {
@@ -3727,37 +3731,20 @@ function renderAdminThemes(targetId){
         var owns = Array.isArray(acc.unlockedThemes) && acc.unlockedThemes.map(normalizeThemeId).indexOf(normalizeThemeId(t.id))>=0;
         options += '<option value="'+escAttr(acc.id)+'">'+esc(acc.pseudo)+(owns?' • déjà débloqué':'')+'</option>';
       });
-      h += "<article class='theme-card-premium collection-card np-theme-vault-card db-theme-admin-item"+(isVisibleForPlayers?"":" th-locked")+"' data-theme-admin-card='"+safeThemeId+"' data-theme-id='"+esc(t.id)+"' data-theme-rarity='"+esc(rarity)+"' data-theme-category='"+esc(category)+"' data-theme-state='"+esc(state)+"' style='--card-bg:"+esc(bg1)+";--card-a:"+esc(bg2)+";--card-b:"+esc(bg3)+";'>";
-      h += "<div class='theme-topline' data-theme-eyebrow='"+esc(rarity)+"'><span class='theme-card-state' data-theme-admin-visibility-label='"+safeThemeId+"'>"+(isAlways?"Toujours visible":(isVisibleForPlayers?"Visible":"Masqué"))+"</span></div>";
-      h += "<div data-theme-admin-preview='"+safeThemeId+"' class='theme-preview-mini "+esc(t.id)+"' data-preview-theme='"+esc(t.id)+"' style='opacity:"+(isVisibleForPlayers?"1":".58")+";transition:opacity .18s ease,border-color .18s ease,box-shadow .18s ease;'>";
-      h += "<div class='theme-preview-head'></div><div class='theme-preview-cards'><span></span><span></span><span></span></div><div class='theme-preview-bar'></div>";
-      h += "</div>";
-      h += "<div class='theme-card-body'>";
-      h += "<div data-theme-admin-name='"+safeThemeId+"' class='theme-title' style='opacity:"+(isVisibleForPlayers?"1":".72")+";transition:opacity .18s ease;'>"+esc(t.name)+"</div>";
-      h += "<div class='tagline'>"+esc(t.desc||"Aucune description.")+"</div>";
-      h += "</div>";
-      h += "<div class='theme-meta-row'>";
-      h += "<span class='theme-palette'>"+adminSwatch(bg1)+adminSwatch(bg2)+adminSwatch(bg3)+"</span>";
-      if(autoGrant) h += "<span class='theme-meta-pill'>Auto tous</span>";
-      h += "</div>";
-      h += "<div class='db-theme-admin-controls'>";
-      h += "<button class='btn btn-sm' onclick=\"openEditTheme('"+safeThemeId+"')\"><span>Modifier</span></button>";
-      h += "<div class='db-theme-admin-field'>";
-      h += "<span>Don manuel</span>";
-      h += "<select id='"+selectId+"'>"+options+"</select>";
-      h += "<button class='btn btn-sm' onclick=\"(function(){var sel=ge('"+selectId+"'); if(!sel||!sel.value){notif('Choisis un joueur.','err'); return;} grantThemeToAccount(sel.value,'"+safeThemeId+"');})();\"><span>Donner</span></button>";
-      h += "</div>";
-      h += "<div class='db-theme-admin-field' data-theme-admin-visibility-box='"+safeThemeId+"'>";
-      h += "<span data-theme-admin-visibility-text='"+safeThemeId+"'>"+(isAlways?"Attribué à tout le monde.":(isVisibleForPlayers?"Visible dans la collection joueur.":"Masqué côté joueurs."))+"</span>";
-      h += "<button type='button' class='theme-vis-btn "+(isVisibleForPlayers?"is-on":"")+"' data-action='theme-visibility-toggle' data-theme-id='"+safeThemeId+"' "+(isAlways?"disabled aria-disabled='true'":"")+"></button>";
-      h += "</div>";
-      if(isAlways){
-        h += '<button class="theme-card-action" disabled>Attribué à tout le monde</button>';
-      }else{
-        h += "<button class='theme-card-action' onclick=\"grantThemeToAllPlayers('"+safeThemeId+"')\">Donner à tous</button>";
-      }
-      h += "</div>";
-      h += "</article>";
+      h += "<details class='db-theme-admin-item db-disclosure"+(isVisibleForPlayers?"":" th-locked")+"' data-theme-admin-card='"+escAttr(t.id)+"' data-theme-id='"+escAttr(t.id)+"' data-theme-rarity='"+escAttr(rarity)+"' data-theme-category='"+escAttr(category)+"' data-theme-state='"+state+"'>";
+      h += "<summary><span class='theme-palette' data-theme-admin-preview='"+escAttr(t.id)+"' aria-hidden='true'>"+adminSwatch(bg1)+adminSwatch(bg2)+adminSwatch(bg3)+"</span>";
+      h += "<strong data-theme-admin-name='"+escAttr(t.id)+"'>"+esc(t.name)+"</strong>";
+      h += "<span class='db-meta' data-theme-admin-visibility-label='"+escAttr(t.id)+"'>"+(isAlways?"Toujours visible":(isVisibleForPlayers?"Visible":"Masqué"))+"</span></summary>";
+      h += "<div class='db-body'><p>"+esc(category)+(category!==rarity?" · "+esc(rarity):"")+(autoGrant?" · Attribution automatique":"")+"</p>";
+      if(t.desc) h += "<p>"+esc(t.desc)+"</p>";
+      h += "<div class='db-line' data-theme-admin-visibility-box='"+escAttr(t.id)+"'>";
+      h += "<span data-theme-admin-visibility-text='"+escAttr(t.id)+"'>"+(isAlways?"Attribué à tous les joueurs.":(isVisibleForPlayers?"Visible dans la collection des joueurs.":"Masqué pour les joueurs."))+"</span>";
+      h += "<button type='button' class='theme-vis-btn "+(isVisibleForPlayers?"is-on":"")+"' aria-label='Afficher "+escAttr(t.name)+" dans la collection des joueurs' aria-pressed='"+isVisibleForPlayers+"' data-action='theme-visibility-toggle' data-theme-id='"+escAttr(t.id)+"' "+(isAlways?"disabled aria-disabled='true'":"")+"></button></div>";
+      h += "<div class='db-actions'><label for='"+selectId+"'>Joueur</label><select id='"+selectId+"'>"+options+"</select>";
+      h += "<button class='btn btn-sm' onclick=\"(function(){var sel=ge('"+selectId+"'); if(!sel||!sel.value){notif('Choisis un joueur.','err'); return;} grantThemeToAccount(sel.value,'"+safeThemeId+"');})();\"><span>Donner à ce joueur</span></button></div>";
+      h += "<div class='db-line'><button class='btn btn-sm' onclick=\"openEditTheme('"+safeThemeId+"')\"><span>Modifier le thème</span></button>";
+      if(!isAlways) h += "<button class='btn btn-sm' onclick=\"grantThemeToAllPlayers('"+safeThemeId+"')\"><span>Donner à tous les joueurs</span></button>";
+      h += "</div></div></details>";
     });
     h += "</div>";
   }
@@ -4271,7 +4258,7 @@ function updatePendingBadge(){
   // Badge header
   var badge=ge("pending-badge");
   if(badge){ badge.textContent=n; badge.style.display=n>0?"inline-block":"none"; }
-  // Signal discret sur Menu, puis compteur dans Personnages.
+  // Signaler les comptes à lier dans Équipe, puis dans Personnages.
   var navBadge=ge("nav-pending-badge");
   if(navBadge){ navBadge.textContent=n; navBadge.style.display=n>0?"inline-flex":"none"; }
   var itemBadge=ge("dd-joueurs-pending-badge");
@@ -4445,14 +4432,12 @@ function _themeNameForDb(themeId){
 }
 function _renderOwnedThemesDb(account){
   var ids = Array.isArray(account && account.unlockedThemes) ? account.unlockedThemes.filter(Boolean) : [];
-  if(!ids.length) return '<span style="color:var(--faint);">—</span>';
+  if(!ids.length) return '<p>Aucun thème débloqué.</p>';
   return ids.map(function(themeId){
-    var selected = normalizeThemeId(account && account.selectedTheme) === normalizeThemeId(themeId);
+    var selected = normalizeThemeId(account.selectedTheme) === normalizeThemeId(themeId);
     var label = _themeNameForDb(themeId);
-    return '<span style="display:inline-flex;align-items:center;gap:6px;margin:2px;padding:4px 8px;border:1px solid '+(selected?'var(--glacier)':'var(--border2)')+';background:'+(selected?'rgba(126,184,212,.12)':'var(--bg3)')+';border-radius:999px;font-size:11px;color:'+(selected?'var(--text)':'var(--dim)')+';">'
-      + '<span>'+esc(label)+'</span>'
-      + '<button type="button" onclick="adminRevokeThemeFromAccount(\''+jsesc(account.id)+'\',\''+jsesc(themeId)+'\')" title="Retirer ce thème" style="border:none;background:transparent;color:var(--red);cursor:pointer;font-size:11px;line-height:1;padding:0;">✕</button>'
-      + '</span>';
+    return '<div class="db-line"><span>'+esc(label)+(selected?' (actif)':'')+'</span>'
+      +'<button type="button" class="btn btn-sm" aria-label="Retirer '+escAttr(label)+'" onclick="adminRevokeThemeFromAccount(\''+jsesc(account.id)+'\',\''+jsesc(themeId)+'\')"><span>Retirer</span></button></div>';
   }).join('');
 }
 
@@ -4484,44 +4469,36 @@ function adminRevokeThemeFromAccount(accountId, themeId){
 function renderDatabase(){
   var el=ge("t-database-c"); if(!el) return;
   if(!isAdminRole(CU)){ el.innerHTML=""; return; }
-  // Les comptes sont désormais rechargés via session_bundle si nécessaire.
   var accounts=getAccounts();
   var players=gp();
-  var roleCols={admin:"var(--red)",mj:"var(--gold)",designer:"var(--purple)",joueur:"var(--glacier)"};
   var roleLabels={admin:"Admin",mj:"MJ",designer:"Designer",joueur:"Joueur"};
   var roles=["joueur","mj","designer","admin"];
   var _tab=window._dbTab||"dashboard";
-
-  // --- Onglets internes ---
   if(_tab === "audit") _tab = window._dbTab = "historiques";
-  var tabs=[{k:"dashboard",l:"Vue d'ensemble"},{k:"comptes",l:"Comptes"},{k:"demandes",l:"Demandes"},{k:"themes",l:"Thèmes"},{k:"historiques",l:"Log"}];
-  var html='<div class="warnbox" style="margin-bottom:16px;">⚠ Données confidentielles — Accès administrateur uniquement.</div>';
-  html+='<div style="display:flex;gap:4px;margin-bottom:20px;border-bottom:1px solid var(--border2);padding-bottom:0;">';
+  var focus=el.contains(document.activeElement)?document.activeElement:null;
+  var selection=focus&&focus.id==="db-search"?[focus.selectionStart,focus.selectionEnd]:null;
+  var tabs=[{k:"dashboard",l:"Vue d’ensemble"},{k:"comptes",l:"Comptes"},{k:"demandes",l:"Demandes"},{k:"themes",l:"Thèmes"},{k:"historiques",l:"Journal"}];
+  var html='<header class="db-heading"><h1>Administration</h1><p>Données confidentielles réservées aux administrateurs.</p></header>';
+  html+='<div class="np-db-admin-tabbar" role="group" aria-label="Rubriques de l’administration">';
   tabs.forEach(function(t){
     var active=_tab===t.k;
-    html+='<button onclick="openDatabaseInnerTab(\''+jsesc(t.k)+'\')" style="font-family:var(--fd);font-size:11px;letter-spacing:2px;text-transform:uppercase;padding:10px 18px;border:none;background:transparent;cursor:pointer;color:'+(active?'var(--glacier)':'var(--dim)')+';border-bottom:2px solid '+(active?'var(--glacier)':'transparent')+';transition:all .2s;">'+t.l+'</button>';
+    html+='<button type="button" id="db-tab-'+t.k+'" class="'+(active?'np-active':'')+'" aria-pressed="'+active+'" onclick="openDatabaseInnerTab(\''+jsesc(t.k)+'\')">'+t.l+'</button>';
   });
   html+='</div>';
 
-  // ================================================================
   if(_tab==="dashboard"){
     html+='<div id="p-admin-dashboard-c"></div>';
   }
-
   else if(_tab==="demandes"){
-    html+='<section id="np-help-inbox" class="card"><h2 class="card-title">Invitations et accès</h2>'
-      +'<p>Réponds sur Discord. Les coordonnées sont déclaratives. Vérifie l’identité par un moyen déjà connu avant de modifier un accès. Les demandes expirent après 7 jours.</p>'
-      +'<button type="button" class="btn btn-sm" data-refresh><span>Actualiser</span></button>'
+    html+='<section id="np-help-inbox"><div class="db-line"><h2>Invitations et accès</h2>'
+      +'<button type="button" class="btn btn-sm" data-refresh><span>Actualiser</span></button></div>'
+      +'<p class="db-hint">Réponds sur Discord. Les demandes expirent après 7 jours. Les coordonnées ne sont pas vérifiées. Avant de modifier un accès, confirme l’identité par un moyen déjà connu.</p>'
       +'<p role="status"></p><div data-requests></div></section>';
   }
-
-  // ================================================================
   else if(_tab==="comptes"){
-    html+='<div class="card">';
-    html+='<div class="card-title">Tous les comptes ('+accounts.length+')</div>';
+    html+='<section><h2>Comptes</h2>';
     if(!accounts.length){ html+='<p class="iempty">Aucun compte.</p>'; }
     else{
-      
     // Filtres DB
     var _dbSort=window._dbSort||{col:"",dir:1};
     var _dbFilter=window._dbFilter||"";
@@ -4545,68 +4522,46 @@ function renderDatabase(){
       });
     }
 
-    function thSort(col,label){
-      var isActive=_dbSort.col===col;
-      var arrow=isActive?(_dbSort.dir>0?" ↑":" ↓"):"";
-      return '<th style="cursor:pointer;user-select:none;'+(isActive?'color:var(--glacier);':'')+'white-space:nowrap;" onclick="window._dbSort={col:\''+jsesc(col)+'\',dir:'+(isActive?'(_dbSort.dir*-1)':'1')+'};renderDatabase()">'+label+arrow+'</th>';
-    }
-
-    html+='<div style="display:flex;gap:8px;margin-bottom:12px;align-items:center;">';
-    html+='<input type="text" placeholder="Rechercher (pseudo, rôle, perso)..." value="'+(_dbFilter||"")+'" oninput="window._dbFilter=this.value;renderDatabase()" style="flex:1;padding:6px 10px;font-size:13px;background:var(--bg3);border:1px solid var(--border2);color:var(--text);">';
-    if(_dbFilter) html+='<button class="btn btn-sm" onclick="window._dbFilter=\'\';renderDatabase()" style="border-color:var(--faint);color:var(--faint);"><span>✕</span></button>';
-    html+='<span style="font-family:var(--fm);font-size:11px;color:var(--faint);">'+accFiltered.length+' / '+accounts.length+'</span>';
+    html+='<div class="db-controls"><label>Rechercher un compte<input type="search" id="db-search" placeholder="Pseudo, rôle ou personnage" value="'+escAttr(_dbFilter)+'" oninput="window._dbFilter=this.value;renderDatabase()"></label>'
+      +'<label>Trier par<select id="db-sort" onchange="window._dbSort={col:this.value.split(\':\')[0],dir:Number(this.value.split(\':\')[1])};renderDatabase()">';
+    [[':1','Ordre initial'],['pseudo:1','Pseudo (A à Z)'],['pseudo:-1','Pseudo (Z à A)'],['role:1','Rôle (A à Z)'],['role:-1','Rôle (Z à A)'],['lastSeen:1','Activité récente'],['lastSeen:-1','Activité ancienne'],['createdAt:1','Inscription récente'],['createdAt:-1','Inscription ancienne']].forEach(function(opt){
+      html+='<option value="'+opt[0]+'"'+(_dbSort.col+':'+_dbSort.dir===opt[0]?' selected':'')+'>'+opt[1]+'</option>';
+    });
+    html+='</select></label></div><div class="db-line"><span role="status">'+(accFiltered.length?accFiltered.length+' compte'+(accFiltered.length>1?'s':''):'Aucun compte trouvé')+'</span>';
+    if(_dbFilter) html+='<button type="button" id="db-clear" class="btn btn-sm" onclick="window._dbFilter=\'\';renderDatabase()"><span>Effacer la recherche</span></button>';
+    html+='</div><div class="db-list">';
+    var admins=accounts.filter(function(x){return x.role==="admin";}).length;
+    var opened=Array.from(el.querySelectorAll('details[data-db-account][open]'),function(d){return d.dataset.dbAccount;});
+    accFiltered.forEach(function(a){
+      var role=a.role||"joueur";
+      var p=a.pid?players.find(function(x){return x.id===a.pid;}):null;
+      var date=new Date(a.createdAt).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"});
+      var isLastAdmin=role==="admin"&&admins<=1;
+      var id=jsesc(a.id);
+      html+='<details class="db-disclosure db-account" data-db-account="'+escAttr(a.id)+'"'+(opened.includes(String(a.id))?' open':'')+'>'
+        +'<summary><strong>'+esc(a.pseudo)+'</strong><span>'+esc(roleLabels[role]||role)+'</span><span class="db-meta">'+(p?esc(p.name):'Sans personnage')+'</span>'
+        +'<span class="db-meta">'+(a.lastSeen?'Actif le '+fdt(a.lastSeen):'Jamais connecté')+'</span></summary>'
+        +'<div class="db-body"><div class="db-controls"><label>Rôle<select id="db-role-'+escAttr(a.id)+'" onchange="dbSetRole(\''+id+'\',this.value)"'+(isLastAdmin?' disabled':'')+'>';
+      roles.forEach(function(r){html+='<option value="'+r+'"'+(role===r?' selected':'')+'>'+roleLabels[r]+'</option>';});
+      html+='</select></label><label>Personnage lié<select id="db-link-'+escAttr(a.id)+'" onchange="setAccountPid(\''+id+'\',this.value)"><option value="" disabled'+(!p?' selected':'')+'>Choisir un personnage</option>';
+      players.forEach(function(pl){ html+='<option value="'+escAttr(pl.id)+'"'+(a.pid===pl.id?' selected':'')+'>'+esc(pl.name)+'</option>'; });
+      html+='</select></label></div>';
+      if(isLastAdmin) html+='<p>Ce compte est le dernier administrateur. Il doit garder ce rôle.</p>';
+      if(a.pid) html+='<div class="db-actions"><button class="btn btn-sm" onclick="loadPlayer(\''+jsesc(a.pid)+'\');switchTab(\'fiche\',null);"><span>Voir la fiche</span></button>'
+        +'<button class="btn btn-sm" onclick="unlinkAccount(\''+id+'\')"><span>Délier le personnage</span></button></div>';
+      html+='<h3>Mot de passe'+(a.forcePasswordReset?' · changement requis':'')+'</h3><div class="db-actions">'
+        +'<button class="btn btn-sm" onclick="openEditPassSafe(\''+id+'\',\''+jsesc(encodeURIComponent(a.pseudo||''))+'\')"><span>Changer le mot de passe</span></button>'
+        +'<button class="btn btn-sm" onclick="resetAccountPass(\''+id+'\')"><span>Créer un mot de passe temporaire (1 h)</span></button></div>';
+      if(role==="joueur") html+='<h3>Thèmes</h3>'+_renderOwnedThemesDb(a);
+      html+='<div class="db-line db-end"><span>Compte créé le '+esc(date)+'</span>'
+        +(!isLastAdmin?'<button class="btn btn-sm btn-red" onclick="deleteAccount(\''+id+'\')"><span>Supprimer le compte</span></button>':'')
+        +'</div></div></details>';
+    });
     html+='</div>';
-
-    html+='<table class="rtbl"><thead><tr>'+thSort("pseudo","Pseudo")+'<th>Mot de passe</th>'+thSort("role","Rôle")+'<th>Personnage lié</th><th>Thèmes</th>'+thSort("lastSeen","Dernière activité")+thSort("createdAt","Créé le")+'<th></th></tr></thead><tbody>';
-      accFiltered.forEach(function(a){
-        var role=a.role||"joueur";
-        var col=roleCols[role]||"var(--dim)";
-        var p=a.pid?players.find(function(x){return x.id===a.pid;}):null;
-        var date=new Date(a.createdAt).toLocaleDateString("fr-FR")+' — '+new Date(a.createdAt).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
-        var isLastAdmin=role==="admin"&&accounts.filter(function(x){return x.role==="admin";}).length<=1;
-        var roleSel='<select onchange="dbSetRole(\''+jsesc(a.id)+'\',this.value)" style="font-size:14px;padding:3px 6px;border:1px solid '+col+';color:'+col+';background:var(--bg3);"'+(isLastAdmin?' disabled':'')+' >';
-        roles.forEach(function(r){ roleSel+='<option value="'+r+'"'+(role===r?' selected':'')+'>'+roleLabels[r]+'</option>'; });
-        roleSel+='</select>';
-        var relink='<select onchange="setAccountPid(\''+jsesc(a.id)+'\',this.value)" style="font-size:14px;padding:3px 6px;max-width:120px;"><option value="">— Aucun —</option>';
-        players.forEach(function(pl){ relink+='<option value="'+escAttr(pl.id)+'"'+(a.pid===pl.id?' selected':'')+'>'+esc(pl.name)+'</option>'; });
-        relink+='</select>';
-        var ts=a.lastSeen;
-        var activite;
-        if(!ts){
-          activite='<span style="color:var(--faint);font-style:italic;font-size:13px;">Jamais connecté</span>';
-        } else {
-          var diff=Date.now()-ts;
-          var mins=Math.floor(diff/60000);
-          var hrs=Math.floor(mins/60);
-          var days=Math.floor(hrs/24);
-          var ago=days>0?days+"j":(hrs>0?hrs+"h":(mins>0?mins+" min":"À l'instant"));
-          var dateStr=new Date(ts).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit",year:"2-digit"});
-          activite='<span style="font-family:var(--fm);font-size:13px;color:var(--glacier);">'+ago+'</span> <span style="font-size:12px;color:var(--faint);">— '+dateStr+'</span>';
-        }
-        html+='<tr>'
-          +'<td style="font-family:var(--fd);font-size:12px;">'+esc(a.pseudo)+'</td>'
-          +'<td>'
-          +(a.forcePasswordReset
-            ?'<span style="font-family:var(--fd);font-size:9px;letter-spacing:1px;color:var(--gold);padding:2px 6px;border:1px solid rgba(201,160,76,.4);">⚠ RÉINITIALISÉ</span>'
-            :'<span style="font-family:var(--fm);color:var(--faint);letter-spacing:2px;">••••••••</span>'
-          )
-          +' <button class="btn btn-sm" style="margin-left:4px;border-color:var(--glacier-dim);color:var(--glacier-dim);" onclick="openEditPassSafe(\''+jsesc(a.id)+'\',\''+encodeURIComponent(a.pseudo||'')+'\')" title="Changer le mot de passe"><span>✎</span></button>'
-          +' <button class="btn btn-sm" style="margin-left:2px;border-color:rgba(201,160,76,.5);color:var(--gold);font-size:10px;" onclick="resetAccountPass(\''+jsesc(a.id)+'\')" title="Générer un mot de passe temporaire unique valable une heure"><span>🔑 Reset</span></button>'
-          +'</td>'
-          +'<td>'+roleSel+'</td>'
-          +'<td>'+relink+(a.pid?'<button class="btn btn-sm" style="margin-left:4px;border-color:var(--faint);color:var(--faint);" onclick="unlinkAccount(\''+jsesc(a.id)+'\')"><span>✕</span></button>':'')+(a.pid?'<button class="btn btn-sm" style="margin-left:4px;border-color:var(--glacier-dim);color:var(--glacier);" onclick="loadPlayer(\''+jsesc(a.pid)+'\');switchTab(\'fiche\',null);" title="Aller à la fiche"><span>→</span></button>':'')+'</td>'
-          +'<td style="max-width:340px;">'+(role==="joueur"?_renderOwnedThemesDb(a):'<span style="color:var(--faint);">—</span>')+'</td>'
-          +'<td>'+activite+'</td>'
-          +'<td style="color:var(--dim);">'+date+'</td>'
-          +'<td>'+(!isLastAdmin?'<button class="btn btn-sm btn-red" onclick="deleteAccount(\''+jsesc(a.id)+'\')"><span>Suppr.</span></button>':'')+'</td>'
-        +'</tr>';
-      });
-      html+='</tbody></table>';
     }
-    html+='</div>';
+    html+='</section>';
   }
 
-  // ================================================================
   else if(_tab==="themes"){
     html+='<div id="p-admin-themes-db-c"></div>';
   }
@@ -4617,7 +4572,7 @@ function renderDatabase(){
     // — Entrées history des personnages (stat changes, gems, etc.)
     players.forEach(function(p){
       (p.history||[]).forEach(function(h,i){
-        allEntries.push({ts:h.ts||0,action:h.type||"stat",detail:h.text||h.msg||"",actor:h.by||"?",target:p.name+" ("+esc(p.classe)+")",pid:p.id,hidx:i,src:"history"});
+        allEntries.push({ts:h.ts||0,action:h.type||"stat",detail:h.text||h.msg||"",actor:h.by||"?",target:p.name+" ("+p.classe+")",pid:p.id,hidx:i,src:"history"});
       });
     });
     // — Log système global
@@ -4626,65 +4581,45 @@ function renderDatabase(){
     });
     allEntries.sort(function(a,b){return b.ts-a.ts;});
 
-    // Archives
     var archives=getSysLogArchive();
-
-    html+='<div class="card">';
-    // Header
-    html+='<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:16px;">';
-    html+='<div style="font-family:var(--fd);font-size:10px;letter-spacing:3px;color:var(--glacier);">LOG SYSTÈME</div>';
-    html+='<div style="display:flex;gap:6px;flex-wrap:wrap;">';
-    html+='<button class="btn btn-sm" onclick="_logPage=0;_logShowArchive=null;renderDatabase()" style="border-color:var(--glacier-dim);color:var(--glacier-dim);"><span>En cours ('+allEntries.length+')</span></button>';
-    if(archives.length) html+='<button class="btn btn-sm" onclick="_logPage=0;_logShowArchive=\'list\';renderDatabase()" style="border-color:var(--purple);color:var(--purple);"><span>Archives ('+archives.length+')</span></button>';
-    html+='<button class="btn btn-sm btn-gold" onclick="archiveSysLog()" title="Archiver les logs actifs et repartir à zéro"><span>📦 Archiver</span></button>';
-    if(allEntries.length) html+='<button class="btn btn-sm btn-red" onclick="clearAllHistory()"><span>Tout vider</span></button>';
+    var arc=typeof _logShowArchive==="number"?archives[_logShowArchive]:null;
+    html+='<section><div class="db-line"><h2>Journal</h2><div class="db-actions">';
+    if(_logShowArchive!==null) html+='<button class="btn btn-sm" onclick="_logPage=0;_logShowArchive=null;renderDatabase()"><span>Journal actuel ('+allEntries.length+')</span></button>';
+    if(archives.length && _logShowArchive!=="list") html+='<button class="btn btn-sm" onclick="_logPage=0;_logShowArchive=\'list\';renderDatabase()"><span>Archives ('+archives.length+')</span></button>';
     html+='</div></div>';
-
-    // Vue archives
-    if(_logShowArchive==="list"){
-      if(!archives.length){ html+='<p class="iempty">Aucune archive.</p>'; }
-      else{
-        html+='<div style="display:flex;flex-direction:column;gap:6px;">';
-        archives.forEach(function(a,ai){
-          html+='<div style="background:var(--bg4);border:1px solid var(--border);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">';
-          // Infos
-          html+='<div style="flex:1;min-width:0;">';
-          html+='<div style="font-family:var(--fd);font-size:12px;color:var(--glacier);margin-bottom:3px;">'+a.label+'</div>';
-          html+='<div style="font-size:11px;color:var(--faint);">'+a.entries.length+' entrée'+(a.entries.length>1?'s':'')+(a.filename?' · '+a.filename+'.txt':'')+'</div>';
-          html+='</div>';
-          // Actions
-          html+='<div style="display:flex;gap:6px;flex-shrink:0;">';
-          html+='<button class="btn btn-sm" style="border-color:var(--glacier-dim);color:var(--glacier-dim);" onclick="_logPage=0;_logShowArchive='+ai+';renderDatabase()"><span>👁 Voir</span></button>';
-          html+='<button class="btn btn-sm btn-gold" onclick="downloadArchive('+ai+')" title="Télécharger en .txt"><span>⬇ DL</span></button>';
-          html+='<button class="btn btn-sm btn-red" onclick="deleteArchive('+ai+')" title="Supprimer cette archive"><span>✕</span></button>';
-          html+='</div>';
-          html+='</div>';
-        });
-        html+='</div>';
-      }
-    } else if(typeof _logShowArchive==="number"){
-      var arc=archives[_logShowArchive];
-      if(arc){
-        html+='<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;">';
-        html+='<button class="btn btn-sm" onclick="_logPage=0;_logShowArchive=\'list\';renderDatabase()"><span>← Archives</span></button>';
-        html+='<span style="font-family:var(--fd);font-size:11px;color:var(--glacier);flex:1;">'+arc.label+' — '+arc.entries.length+' entrée'+(arc.entries.length>1?'s':'')+'</span>';
-        html+='<button class="btn btn-sm btn-gold" onclick="downloadArchive('+_logShowArchive+')" title="Télécharger"><span>⬇ Télécharger</span></button>';
-        html+='<button class="btn btn-sm btn-red" onclick="deleteArchive('+_logShowArchive+')" title="Supprimer"><span>✕ Supprimer</span></button>';
-        html+='</div>';
-        html+=_renderLogEntries(arc.entries,false);
-      }
-    } else {
-      // Vue principale
-      if(!allEntries.length){
-        html+='<p class="iempty">Aucune entrée dans le log.</p>';
-      } else {
-        html+=_renderLogEntries(allEntries,true);
-      }
+    function archiveHeader(a,ai){
+      return '<div class="db-line db-archive"><div><strong>'+esc(a.label)+'</strong><p>'+a.entries.length+' entrée'+(a.entries.length>1?'s':'')+(a.filename?' · '+esc(a.filename)+'.txt':'')+'</p></div>'
+        +'<div class="db-actions">'+(!arc?'<button class="btn btn-sm" onclick="_logPage=0;_logShowArchive='+ai+';renderDatabase()"><span>Ouvrir</span></button>':'')
+        +'<button class="btn btn-sm" onclick="downloadArchive('+ai+')"><span>Télécharger (.txt)</span></button>'
+        +'<button class="btn btn-sm btn-red" onclick="deleteArchive('+ai+')"><span>Supprimer l’archive</span></button></div></div>';
     }
-    html+='</div>';
+    if(_logShowArchive==="list"){
+      html+='<h3>Archives</h3>';
+      if(!archives.length) html+='<p>Aucune archive.</p>';
+      archives.forEach(function(a,ai){html+=archiveHeader(a,ai);});
+    } else if(arc){
+      html+=archiveHeader(arc,_logShowArchive)+_renderLogEntries(arc.entries,false);
+    } else if(!allEntries.length){
+      html+='<p>Aucune entrée dans le journal actuel.</p>';
+    } else {
+      html+='<details class="db-disclosure db-maintenance"><summary>Archiver ou effacer des entrées</summary><div class="db-body">'
+        +'<p>L’archivage conserve les événements du site et les historiques des personnages, puis vide le journal actuel.</p>'
+        +'<div class="db-actions"><button class="btn btn-sm" onclick="archiveSysLog()"><span>Archiver et vider le journal</span></button>'
+        +'<button class="btn btn-sm btn-red" onclick="clearAllHistory()"><span>Effacer uniquement les historiques des personnages</span></button></div></div></details>';
+      html+=_renderLogEntries(allEntries,true);
+    }
+    html+='</section>';
   }
 
   el.innerHTML=html;
+  // La recherche et les changements de rubrique reconstruisent le contenu.
+  if(focus && focus.id){
+    var next=ge(focus.id==='db-clear'?'db-search':focus.id);
+    if(next && el.contains(next)){
+      next.focus({preventScroll:true});
+      if(selection) next.setSelectionRange(selection[0],selection[1]);
+    }
+  }
   if(_tab==="demandes"){
     var inbox=ge('np-help-inbox');
     if(window.renderAccessRequests) window.renderAccessRequests(inbox);
@@ -4813,48 +4748,29 @@ function _renderLogEntries(entries,canDelete){
   }
 
   var h='';
-  // Pagination header
   if(totalPages>1){
-    h+='<div style="display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:wrap;">';
-    h+='<span style="font-family:var(--fm);font-size:12px;color:var(--dim);">Page '+((_logPage+1))+' / '+totalPages+' ('+total+' entrées)</span>';
-    h+='<div style="display:flex;gap:4px;margin-left:auto;">';
-    if(_logPage>0) h+='<button class="btn btn-sm" onclick="_logPage=0;renderDatabase()"><span>«</span></button><button class="btn btn-sm" onclick="_logPage--;renderDatabase()"><span>‹</span></button>';
-    if(_logPage<totalPages-1) h+='<button class="btn btn-sm" onclick="_logPage++;renderDatabase()"><span>›</span></button><button class="btn btn-sm" onclick="_logPage='+( totalPages-1)+';renderDatabase()"><span>»</span></button>';
+    h+='<div class="db-line"><span>Page '+(_logPage+1)+' sur '+totalPages+'</span><div class="db-actions">';
+    if(_logPage>0) h+='<button class="btn btn-sm" onclick="_logPage=0;renderDatabase()"><span>Première</span></button><button class="btn btn-sm" onclick="_logPage--;renderDatabase()"><span>Précédente</span></button>';
+    if(_logPage<totalPages-1) h+='<button class="btn btn-sm" onclick="_logPage++;renderDatabase()"><span>Suivante</span></button><button class="btn btn-sm" onclick="_logPage='+(totalPages-1)+';renderDatabase()"><span>Dernière</span></button>';
     h+='</div></div>';
   }
-
-  h+='<div style="display:flex;flex-direction:column;gap:4px;">';
+  h+='<ol class="db-log">';
   page.forEach(function(e){
     var meta=getMeta(e.action||e.type);
-    h+='<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;background:var(--bg3);border-left:2px solid '+meta.col+';margin-bottom:1px;">';
-    h+='<span style="font-size:14px;flex-shrink:0;margin-top:1px;">'+meta.icon+'</span>';
-    h+='<div style="flex:1;min-width:0;">';
-    // Ligne principale
-    var mainText=e.detail||e.text||"";
-    h+='<div style="font-size:13px;color:var(--text);line-height:1.5;">'+mainText+'</div>';
-    // Meta
-    h+='<div style="display:flex;gap:10px;margin-top:3px;flex-wrap:wrap;">';
-    h+='<span style="font-family:var(--fm);font-size:10px;color:var(--glacier-dim);">'+fdt(e.ts)+'</span>';
-    if(e.actor) h+='<span style="font-size:10px;color:var(--dim);">par <strong style="color:var(--text);">'+e.actor+'</strong></span>';
-    if(e.target||e.pname) h+='<span style="font-size:10px;color:var(--faint);">→ '+(e.target||e.pname+(e.pclasse?' ('+e.pclasse+')':''))+'</span>';
-    if(e.action&&e.action!=="stat") h+='<span style="font-family:var(--fd);font-size:8px;letter-spacing:1px;padding:1px 6px;border:0.5px solid '+meta.col+';color:'+meta.col+';opacity:.7;">'+e.action.toUpperCase()+'</span>';
-    h+='</div>';
-    h+='</div>';
-    // Bouton supprimer (uniquement log actif + historiques perso)
+    var target=e.target||(e.pname?e.pname+(e.pclasse?' ('+e.pclasse+')':''):'');
+    var action=String(e.action||e.type||"").replace(/_/g,' ');
+    h+='<li class="db-line" style="border-left-color:'+meta.col+'"><div><strong>'+esc(e.detail||e.text||action)+'</strong>'
+      +'<p>'+fdt(e.ts)+(e.actor?' · '+esc(e.actor):'')+(target?' → '+esc(target):'')+'</p></div>';
     if(canDelete&&e.src==="history"&&e.pid!=null){
-      h+='<button onclick="deleteHistoryEntry(\''+jsesc(e.pid)+'\','+e.hidx+')" style="background:none;border:none;color:var(--faint);cursor:pointer;font-size:13px;padding:0 4px;flex-shrink:0;opacity:.4;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.4" title="Supprimer">✕</button>';
+      h+='<button class="btn btn-sm btn-red" onclick="deleteHistoryEntry(\''+jsesc(e.pid)+'\','+e.hidx+')" aria-label="Supprimer l’entrée du '+escAttr(fdt(e.ts))+' pour '+escAttr(target)+'"><span>Supprimer</span></button>';
     }
-    h+='</div>';
+    h+='</li>';
   });
-  h+='</div>';
-
-  // Pagination footer
+  h+='</ol>';
   if(totalPages>1){
-    h+='<div style="display:flex;justify-content:center;gap:4px;margin-top:10px;">';
-    var pStart=Math.max(0,_logPage-3); var pEnd=Math.min(totalPages-1,_logPage+3);
-    for(var pi=pStart;pi<=pEnd;pi++){
-      var isActive=pi===_logPage;
-      h+='<button class="btn btn-sm'+(isActive?' btn-gold':'')+'" onclick="_logPage='+pi+';renderDatabase()"><span>'+(pi+1)+'</span></button>';
+    h+='<div class="db-actions" role="group" aria-label="Pages du journal">';
+    for(var pi=Math.max(0,_logPage-3);pi<=Math.min(totalPages-1,_logPage+3);pi++){
+      h+='<button class="btn btn-sm"'+(pi===_logPage?' aria-current="page"':'')+' onclick="_logPage='+pi+';renderDatabase()"><span>'+(pi+1)+'</span></button>';
     }
     h+='</div>';
   }
@@ -5182,7 +5098,7 @@ var _navCurrent = null;
 
 function _updateBackBtn(){
   var btn = ge("hdr-back");
-  if(btn) btn.style.display = history.state?.npDepth>0 ? "inline-block" : "none";
+  if(btn) btn.style.display = _navCurrent!=='accueil' && history.state?.npDepth>0 ? "inline-block" : "none";
 }
 
 function historyBack(){
@@ -5216,7 +5132,6 @@ function _recordAppTab(id,replacing){
 }
 
 var TAB_POPUP_IDS=['synopsis','cartes','serments','bestiaire','bestiaire-admin','serments-admin','combat','reglement','profil','fiche','joueurs','combat-mj','apparitions','panel-mj','evenements','carte','database','premiers-pas','archives'];
-var _popupReturnTab='accueil';
 var _activePopupTab=null;
 function _isTabPopup(id){ return !!id && TAB_POPUP_IDS.indexOf(id)>=0; }
 function _ensureTabPopupBackdrop(){
@@ -5241,20 +5156,9 @@ function _ensureTabPopupBackdrop(){
   document.body.appendChild(bg);
   return bg;
 }
-function _closeActiveTabPopup(targetId){
-  if(!_activePopupTab) return;
-  var target=targetId||_popupReturnTab||'accueil';
-  if(!target || _isTabPopup(target) || target===_activePopupTab) target='accueil';
-  if(target==='accueil' && history.state?.npHomeDistance>0){
-    history.go(-history.state.npHomeDistance);
-    return;
-  }
-  switchTab(target, null, true);
-}
 function _applyTabPopupState(id, prevId){
   var usePopup=_isTabPopup(id);
   var bg=_ensureTabPopupBackdrop();
-  if(usePopup && prevId && !_isTabPopup(prevId)) _popupReturnTab=prevId;
   _activePopupTab=usePopup?id:null;
   document.body.classList.toggle('tab-popup-open', usePopup);
   if(bg) bg.classList.toggle('open', usePopup);
@@ -5262,35 +5166,22 @@ function _applyTabPopupState(id, prevId){
   var el=ge(id);
   if(usePopup && el){
     el.classList.add('tab-popup-active');
-    // The sheet already has a labelled control for returning to the dashboard.
-    if(id!=='fiche') _ensurePopupCloseButton(el);
     try{ el.scrollTop=0; }catch(_e){}
     try{ window.scrollTo({top:0,left:0,behavior:'auto'}); }catch(_e){ try{ window.scrollTo(0,0); }catch(__e){} }
   }
   try{ _reconcileScrollLocks(); }catch(_e){}
 }
-function _ensurePopupCloseButton(el){
-  if(!el) return;
-  var btn=el.querySelector(':scope > .tab-popup-close');
-  if(!btn){
-    btn=document.createElement('button');
-    btn.type='button';
-    btn.className='tab-popup-close';
-    btn.setAttribute('aria-label','Fermer');
-    btn.innerHTML='✕';
-    btn.addEventListener('click', function(ev){ ev.preventDefault(); ev.stopPropagation(); _closeActiveTabPopup(); });
-    el.insertBefore(btn, el.firstChild);
-  }
-}
 if(!window.__npPopupEscBound){
   window.__npPopupEscBound=true;
   document.addEventListener('keydown', function(e){
     if(e.key!=='Escape') return;
-    if(document.body.classList.contains('cmdk-open')||ge('burger-btn')?.getAttribute('aria-expanded')==='true') return;
+    if(document.body.classList.contains('cmdk-open')||ge('mobile-drawer')?.inert===false) return;
     if(_notifPanelOpen){e.preventDefault();closeNotifPanel(true);return;}
     var openModalEl=document.querySelector('.moverlay.open');
     if(openModalEl){ closeModal(openModalEl.id); return; }
-    if(_activePopupTab) _closeActiveTabPopup();
+    if(_activePopupTab && !e.defaultPrevented && !e.target.closest?.('input,textarea,select,[contenteditable=true]')){
+      if(history.state?.npDepth>0) historyBack(); else switchTab('accueil',null,true);
+    }
   });
 }
 
@@ -5338,14 +5229,18 @@ function switchTab(id, btn, _isBack){
   var prevActiveEl=document.querySelector('.tab-content.active');
   var prevActiveId=prevActiveEl?prevActiveEl.id:null;
   if(ge('mobile-drawer') && !ge('mobile-drawer').inert) closeMobileDrawer();
-  var mainLink=ge('main-tabs').querySelector('[data-app-tab="'+CSS.escape(id)+'"]');
-  document.querySelectorAll('#main-tabs .au-nav-btn').forEach(function(t){
-    var active=mainLink ? t===mainLink : t.id==='burger-btn';
-    t.classList.toggle('active',active);
-    if(active) t.setAttribute('aria-current','page'); else t.removeAttribute('aria-current');
+  var selected=ge('main-tabs').querySelector('[data-app-tab="'+CSS.escape(id)+'"]');
+  if(id==='profil') selected=ge('hdr-profile');
+  else if(!selected && ge('drawer-world-section')?.querySelector('[data-drawer-page="'+CSS.escape(id)+'"]')) selected=ge('burger-btn');
+  else if(!selected && ge('drawer-staff-section')?.querySelector('[data-drawer-page="'+CSS.escape(id)+'"]')) selected=ge('team-btn');
+  else if(id==='archives') selected=ge('main-tabs').querySelector('[data-app-tab="fiche"]');
+  document.querySelectorAll('#main-tabs .au-nav-btn,#team-btn,#hdr-profile').forEach(function(t){
+    t.classList.toggle('active',t===selected);
+    if(t===selected) t.setAttribute('aria-current','page'); else t.removeAttribute('aria-current');
   });
   var heading=document.querySelector('#s-app .np-app-wordmark');
-  if(heading) heading.textContent=id==='accueil' ? 'Le Compagnon' : _runtimeViewLabel(id);
+  if(heading) heading.textContent='Le Compagnon';
+  ge('s-app').dataset.page=id;
   document.querySelectorAll(".tab-content").forEach(function(t){
     t.classList.remove("active");
     t.style.display="";
@@ -5470,6 +5365,7 @@ window.addEventListener("popstate", function(e){
 // ==========================================
 
 function renderFicheState(title,msg){
+  _showSheetChapter('np-sheet-oath');
   if(ge("p-av")) ge("p-av").innerHTML='<div class="savph">'+esc((title||'?').slice(0,1))+'</div>';
   if(ge("p-nom")) ge("p-nom").textContent=title||"Ma fiche";
   if(ge("p-cls")) ge("p-cls").textContent="";
@@ -5516,37 +5412,63 @@ function _sheetChapter(id){
   var section=ge(id);
   return section && ge('fiche').contains(section) ? section : null;
 }
+function _showSheetChapter(id){
+  // Conserver les nœuds du journal et du sac pour ne perdre ni brouillons ni mises à jour.
+  var sheet=ge('fiche');
+  var key=id==='np-sheet-equipment'?'np-sheet-inventory':id;
+  if(!_sheetChapter(key)) key='np-sheet-resources';
+  sheet.querySelectorAll('[data-sheet-pane]').forEach(function(panel){
+    panel.hidden=panel.dataset.sheetPane!==key;
+  });
+  sheet.querySelectorAll('.np-sheet-nav button').forEach(function(btn){
+    btn.setAttribute('aria-pressed',String(btn.getAttribute('aria-controls')===key));
+  });
+}
 function _rememberSheetPosition(){
   if(history.state?.tab!=='fiche') return;
   var sheet=ge('fiche');
-  var chapters=sheet.querySelectorAll('#np-sheet-resources,.np-sheet-chapter,#np-sheet-inventory');
-  var current=Array.from(chapters).find(function(element){
-    var rect=element.getBoundingClientRect();
-    return rect.top<=innerHeight*.45 && rect.bottom>innerHeight*.25;
-  });
-  var position={y:scrollY,panel:sheet.scrollTop,width:innerWidth,chapter:current?.id};
+  var active=sheet.querySelector('[data-sheet-pane]:not([hidden])');
+  var selected=history.state.sheet?.chapter;
+  var current=active?.contains(_sheetChapter(selected)) ? selected : active?.dataset.sheetPane;
+  var position={y:scrollY,panel:sheet.scrollTop,width:innerWidth,chapter:current};
   history.replaceState({...history.state,sheet:position},'');
 }
 function _restoreSheetPosition(position){
+  // Le retour peut finir après un premier appui sur un autre chapitre.
+  if(history.state?.sheet?.chapter!==position.chapter) return;
+  _showSheetChapter(position.chapter);
   var section=_sheetChapter(position.chapter);
   if(section) section.focus({preventScroll:true});
-  if(section && (!Number.isFinite(position.y) || position.width!==innerWidth)){
-    section.scrollIntoView({block:'start',behavior:'instant'});
-  }else if(Number.isFinite(position.y)){
+  if(Number.isFinite(position.y) && position.width===innerWidth){
     ge('fiche').scrollTop=position.panel||0;
     window.scrollTo({top:position.y,behavior:'instant'});
+  }else if(section){
+    _frameSheetChapter(section);
   }
-
+}
+function _frameSheetChapter(section){
+  // Sur téléphone, garder le nom et les quatre accès en vue après un changement.
+  if(section.id==='np-sheet-equipment'){
+    section.scrollIntoView({block:'start',behavior:'instant'});
+  }else{
+    ge('fiche').scrollTop=0;
+    window.scrollTo({top:0,behavior:'instant'});
+    var nav=ge('fiche').querySelector('.np-sheet-nav');
+    if(nav.getBoundingClientRect().bottom>innerHeight*.55){
+      nav.scrollIntoView({block:'start',behavior:'instant'});
+    }
+  }
 }
 function scrollFicheSection(id){
-  var section=ge(id),fiche=ge('fiche');
-  if(!section||!fiche||!fiche.classList.contains('active')||!fiche.contains(section)) return;
-  if(id==='np-sheet-inventory') _playerStatusSync.refresh();
-  if(history.state?.tab==='fiche' && _sheetChapter(id)){
+  var section=_sheetChapter(id), fiche=ge('fiche');
+  if(!section||!fiche.classList.contains('active')) return;
+  _showSheetChapter(id);
+  if(id==='np-sheet-inventory'||id==='np-sheet-resources') _playerStatusSync.refresh();
+  if(history.state?.tab==='fiche'){
     history.replaceState({...history.state,sheet:{chapter:id}},'');
   }
   section.focus({preventScroll:true});
-  section.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+  _frameSheetChapter(section);
 }
 function renderView(){
   try{
@@ -5567,6 +5489,8 @@ function renderView(){
       return;
     }
     if(!ge("p-av")||!ge("p-nom")) return;
+    _showSheetChapter(history.state?.tab==='fiche' ? history.state.sheet?.chapter : null);
+    ge('np-sheet-archives').hidden=!_canUseTabNow('archives');
     updateHdrProfile();
     var av=ge("p-av");
     var avContent='<span class="np-sheet-avatar-frame" role="img" aria-label="Portrait de '+escAttr(p.name)+'"><span class="savph" aria-hidden="true">'+esc(NPAurora.avatarInitial(p))+'</span>'+(p.avatar?'<img src="'+_imageAttr(p.avatar)+'" class="sav" alt="" onerror="this.style.display=\'none\'">':'')+'</span>';
@@ -5578,8 +5502,9 @@ function renderView(){
     var sermBundle=getPlayerSermentBundle(p);
     if(ge("p-nom")) ge("p-nom").textContent=p.name;
     ge("p-cls").textContent=p.classe;
-    ge("p-wpn").textContent=sermBundle.weapon||p.arme||"Arme non renseignée.";
-    ge("p-br").textContent=sermBundle.branch?sermBundle.branch.nom:(p.branch&&p.branch!=="Aucune"?p.branch:"Aucune branche choisie.");
+    ge("p-wpn").textContent=sermBundle.weapon||p.arme||"Non renseignée";
+    var branch=sermBundle.branch?.nom || p.branch;
+    ge("p-br").textContent=branch && !['Aucune','Aucun'].includes(branch) ? "Branche · "+branch : "Aucune branche choisie.";
     var sCol=_sermColor(p.classe);
     var sheroEl=document.querySelector(".shero");
     if(sheroEl){
@@ -5615,6 +5540,7 @@ function renderView(){
     ge("em-b").style.width=pct(p.emCur,p.emMax);
     ge("p-niv").textContent="Niveau "+p.level;
     ge("xp-v").textContent=p.xp+" / "+p.xpMax+" XP";
+    ge("xp-v").title="Points d’expérience";
     ge("xp-b").style.width=pct(p.xp,p.xpMax);
     var gems=(p.inventory||[]).filter(function(i){return i.category==="Gemme"&&i.qty>0;});
     var gd=ge("p-gems");
@@ -6175,9 +6101,10 @@ function renderAllSerments(tid){
   html+='<p>Ton Serment grandit avec toi. Tes capacités progressent avec ton niveau et ton expérience commune.</p>';
   html+='<p>Tu commences avec un Serment <strong>Basique</strong>. Le premier rang d’évolution, <strong>Aguerri</strong>, est en cours de révision et reste hors du catalogue. Certaines voies atteignent ensuite le rang <strong>Émérite</strong>.</p>';
   html+='<p>Les voies <strong>Singulières</strong> peuvent évoluer vers le rang <strong>Transcendé</strong> ou <strong>Corrompu</strong>.</p></details>';
-  html+='<button type="button" class="serm-toggle" aria-expanded="false" aria-controls="serm-toolbar">Filtrer par type et rang</button>';
+  html+='<div class="np-catalogue-search">';
+  html+='<label class="np-oath-search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="7"/><path stroke-linecap="round" d="m15 15 6 6"/></svg><input id="serm-query" type="search" placeholder="Rechercher…" title="Nom, arme ou branche" aria-label="Rechercher parmi les Serments" autocomplete="off"></label>';
+  html+='<button type="button" class="serm-toggle" aria-expanded="false" aria-controls="serm-toolbar">Filtres</button></div>';
   html+='<div class="serm-toolbar" id="serm-toolbar">';
-  html+='<label class="np-oath-search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="7"/><path stroke-linecap="round" d="m15 15 6 6"/></svg><input id="serm-query" type="search" placeholder="Nom, arme ou branche…" aria-label="Rechercher parmi les Serments" autocomplete="off"></label>';
   html+='<div class="serm-filter-block"><span>Type</span><div class="serm-filter" id="serm-filter" role="group" aria-label="Type">';
   html+='<button class="btn btn-sm active" onclick="filterSerments(null,this)"><span>Tous</span></button>';
   ["melee","distance","magie","soutien"].forEach(function(c){
@@ -6534,13 +6461,13 @@ function renderSermCard(nom,s){
   h+=NPLibrary.oathHeader(nom,'<h2 class="snm">'+esc(name)+'</h2><div class="swp">'+esc(s.arme)+'</div>'+
     renderSermLineage(nom,s,false)+'<div class="serm-badges"><span class="serm-level-pill '+escAttr(getSermLevelClass(nom,s))+'">'+esc(sermLevel)+'</span>'+
     '<span class="serm-cat">'+esc(getSermCatLabel(cat))+'</span>'+(isCustom?'<span class="serm-badge-new">Nouveau</span>':'')+'</div>');
+  h+='<details class="np-oath-info"><summary><span>Voir les capacités</span><span>Réduire la fiche</span></summary>';
   h+=NPLibrary.story(s.lore);
-  h+='<div class="serm-stats">';
-  h+='<div class="sst"><div class="sstv">'+s.pvN+'</div><div class="sstl">PV/niv</div></div>';
-  h+='<div class="sst"><div class="sstv">'+s.epN+'</div><div class="sstl">EP/niv</div></div>';
-  h+='<div class="sst"><div class="sstv">'+s.emN+'</div><div class="sstl">EM/niv</div></div>';
-  h+='<div class="sst"><div class="sstv">'+s.dmg+'</div><div class="sstl">Dmg</div></div>';
-  h+='</div>';
+  h+='<dl class="np-oath-values">';
+  [['Points de vie par niveau',s.pvN],['Énergie physique par niveau',s.epN],['Énergie magique par niveau',s.emN],['Dégâts',s.dmg]].forEach(function(pair){
+    h+='<div><dt>'+pair[0]+'</dt><dd>'+esc(String(pair[1]??'—'))+'</dd></div>';
+  });
+  h+='</dl>';
   if(branches.length>0){
     h+='<div class="serm-branch-list">';
     branches.forEach(function(br,bi){
@@ -6589,7 +6516,7 @@ function renderSermCard(nom,s){
   } else {
     h+='<p style="color:var(--faint);font-style:italic;font-size:13px;">Aucune branche définie.</p>';
   }
-  h+='</article>';
+  h+='</details></article>';
   return h;
 }
 
@@ -6629,7 +6556,11 @@ function applySermentFilters(){
   var reset=ge('serm-reset');
   if(reset) reset.hidden=!!visible && !_sermFilter && !_sermLevelFilter && !words.length;
   var toggle=document.querySelector('#serments .serm-toggle');
-  if(toggle) toggle.textContent=[words.length?'Recherche':'',_sermFilter&&getSermCatLabel(_sermFilter),_sermLevelFilter&&SERM_LEVELS[_sermLevelFilter]].filter(Boolean).join(' · ') || 'Rechercher et filtrer';
+  if(toggle) toggle.textContent='Filtres'+((_sermFilter||_sermLevelFilter)?' ('+(Number(!!_sermFilter)+Number(!!_sermLevelFilter))+')':'');
+  if(visible===1 && words.length){
+    var match=document.querySelector('#serments-grid article:not([style*="display: none"]) .np-oath-info');
+    if(match) match.open=true;
+  }
   document.querySelectorAll('.serm-filter .btn').forEach(function(b){
     b.setAttribute('aria-pressed',String(b.classList.contains('active')));
   });
@@ -7093,8 +7024,10 @@ function renderSerm(p){
   html+='<div style="font-size:28px;width:48px;height:48px;background:var(--bg4);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;flex-shrink:0;">'+(bundle.icon||WEAPON_ICONS[p.classe]||"✦")+'</div>';
   html+='<div><div class="snm">'+esc(p.classe)+'</div><div class="swp">'+esc(bundle.weapon||s.arme||p.arme||"")+'</div>'+renderSermLineage(p.classe,s,false)+'<div class="serm-level-pill '+escAttr(getSermLevelClass(p.classe,s))+'">'+esc(bundle.sermLevel||getSermLevelLabel(p.classe,s))+'</div></div>';
   html+='</div>';
-  // Stats
-  html+='<div class="sstats"><div class="sst"><div class="sstv">'+s.pvN+'</div><div class="sstl">PV/niv</div></div><div class="sst"><div class="sstv">'+s.epN+'</div><div class="sstl">EP/niv</div></div><div class="sst"><div class="sstv">'+s.emN+'</div><div class="sstl">EM/niv</div></div><div class="sst"><div class="sstv">'+s.dmg+'</div><div class="sstl">Dmg frappe</div></div></div>';
+  var gains=[[s.pvN,'Points de vie par niveau'],[s.epN,'Énergie physique par niveau'],[s.emN,'Énergie magique par niveau'],[s.dmg,'Dégâts de frappe']];
+  html+='<div class="sstats">'+gains.map(function(pair){
+    return '<div class="sst"><div class="sstv">'+esc(String(pair[0]??'—'))+'</div><div class="sstl">'+pair[1]+'</div></div>';
+  }).join('')+'</div>';
   // Lore
   html+='<p style="font-style:italic;color:var(--dim);font-size:14px;line-height:1.7;margin-bottom:16px;border-left:2px solid var(--glacier-dim);padding-left:12px;">'+esc(s.lore)+'</p>';
   html+='<div class="dv"></div>';
@@ -8386,16 +8319,6 @@ function renderCombat(tid){
 // ==========================================
 // STAFF — LISTE JOUEURS (onglet Joueurs)
 // ==========================================
-var _pendingOpen=true;
-function togglePendingList(){
-  _pendingOpen=!_pendingOpen;
-  var list=ge("pending-accounts-list");
-  var icon=ge("pending-toggle-icon");
-  if(!list) return;
-  list.style.maxHeight=_pendingOpen?(list.scrollHeight+200)+"px":"0px";
-  if(icon) icon.style.transform=_pendingOpen?"rotate(0deg)":"rotate(-90deg)";
-}
-
 function renderPendingAccounts(){
   if(!isAdminRole(CU)){ return; }
   var section=ge("pending-accounts-section");
@@ -8404,19 +8327,13 @@ function renderPendingAccounts(){
   if(!can("manage_mjs")){ section.style.display="none"; return; }
   var accounts=getAccounts();
   var pending=accounts.filter(function(a){ return (a.role==="joueur"||!a.role)&&!a.pid; });
-  if(!pending.length){ section.style.display="none"; return; }
+  if(!pending.length){ section.style.display="none"; delete section.dataset.prepared; return; }
   section.style.display="block";
 
-  // Replier par défaut si plus de 2
-  if(pending.length>2) _pendingOpen=false;
-  else _pendingOpen=true;
-
-  var icon=ge("pending-toggle-icon");
-  if(icon) icon.style.transform=_pendingOpen?"rotate(0deg)":"rotate(-90deg)";
-
-  // Titre avec compteur
-  var titleTxt=ge("pending-title-txt");
-  if(titleTxt) titleTxt.textContent="Comptes en attente de liaison ("+pending.length+")";
+  if(!section.dataset.prepared){
+    section.open=pending.length<=2;
+    section.dataset.prepared='true';
+  }
 
   var players=gp();
   var availablePlayers=players.filter(function(p){
@@ -8433,32 +8350,31 @@ function renderPendingAccounts(){
         +'<div style="font-family:var(--fd);font-size:13px;letter-spacing:1px;flex:1;">'+esc(a.pseudo)+'</div>'
         +'<div style="font-size:14px;color:var(--dim);font-style:italic;">'+date+'</div>'
       +'</div>'
-      +'<select id="link-sel-'+escAttr(a.id)+'" style="width:100%;margin-bottom:10px;font-size:14px;padding:10px 13px;">'+opts+'</select>'
+      +'<select id="roster-link-sel-'+escAttr(a.id)+'" aria-label="Personnage à lier au compte '+escAttr(a.pseudo)+'" style="width:100%;margin-bottom:10px;font-size:16px;padding:10px;">'+opts+'</select>'
       +'<div style="display:flex;gap:8px;">'
-        +'<button class="btn btn-grn" style="flex:2;padding:10px;" onclick="linkAccount(\''+jsesc(a.id)+'\')"><span>Lier ce compte</span></button>'
+        +'<button class="btn btn-grn" style="flex:2;padding:10px;" onclick="linkAccount(\''+jsesc(a.id)+'\',true)"><span>Lier ce compte</span></button>'
         +'<button class="btn btn-red" style="flex:1;padding:10px;" onclick="deleteAccount(\''+jsesc(a.id)+'\')"><span>Refuser</span></button>'
       +'</div>'
     +'</div>';
   }).join("");
-
-  // Appliquer l'état replié/déplié
-  list.style.maxHeight=_pendingOpen?(list.scrollHeight+200)+"px":"0px";
-  list.style.overflow="hidden";
 }
 
 function goToPending(){
-  switchDropTab("joueurs",null,"dd-staff");
+  switchDropTab("joueurs");
   renderSPList();
   renderPendingAccounts();
   var sec=ge("pending-accounts-section");
-  if(sec) sec.scrollIntoView({behavior:"smooth",block:"start"});
+  if(sec){
+    sec.open=true;
+    sec.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});
+  }
 }
 
-function linkAccount(accountId){
+function linkAccount(accountId,fromRoster){
   if(!isAdminRole(CU)){ return; }
   var account=getAccounts().find(function(a){ return a.id===accountId; });
   if(!account){ notif("Compte introuvable.","err"); return; }
-  var sel=ge("link-sel-"+accountId);
+  var sel=ge((fromRoster===true?"roster-link-sel-":"link-sel-")+accountId);
   if(!sel||!sel.value){ notif("Choisis un personnage.","err"); return; }
   _authCall({action:"admin_link_account", accountId:accountId, pid:sel.value}).then(function(r){
     if(!r||!r.ok){ notif((r&&r.error)||"Impossible de lier ce compte.","err"); return; }
@@ -8517,48 +8433,25 @@ function deleteAccount(accountId){
 
 
 
-function _togglePending(){
-  var l=ge("pending-accounts-list");
-  var ic=ge("pending-toggle-icon");
-  if(!l) return;
-  var open=l.style.display!=="none";
-  l.style.display=open?"none":"";
-  if(ic) ic.style.transform=open?"rotate(-90deg)":"";
-}
-
 // Construit la structure HTML de l'onglet Joueurs si elle n'existe pas encore
 function _buildJoueursTab(){
   var root = ge("p-joueurs-c"); if(!root) return;
   if(ge("s-plist")) return;
   var h = "";
   h += "<div id='joueurs-toolbar' class='players-hero'>";
-  h += "  <div class='players-hero-copy'>";
-  h += "    <div class='players-kicker'>Registre staff</div>";
-  h += "    <div class='players-title'>Joueurs</div>";
-  h += "  </div>";
-  h += "  <div id='players-hero-stats' class='players-hero-stats'></div>";
-  h += "  <button class='btn btn-sm btn-grn players-add-btn' onclick=\"openModal('m-addp');setTimeout(renderNewPlayerAvatarDraft,0)\"><span>+ Nouveau joueur</span></button>";
+  h += "  <h1 class='players-title'>Personnages</h1>";
+  h += "  <button type='button' class='btn btn-sm btn-grn players-add-btn' aria-label='Créer un personnage' onclick=\"openModal('m-addp');setTimeout(renderNewPlayerAvatarDraft,0)\"><span>+ Créer</span></button>";
   h += "</div>";
   h += "<div class='players-searchbar'>";
-  h += "  <div class='players-search-field'>";
-  h += "    <span>⌕</span>";
-  h += "    <input id='players-search-input' type='search' placeholder='Rechercher un profil, un serment, un compte ou un rôle...' oninput='setPlayersSearch(this.value)' autocomplete='off'>";
-  h += "  </div>";
-  h += "  <button id='players-search-clear' class='btn btn-sm' style='display:none;' onclick='setPlayersSearch(\"\")'><span>Effacer</span></button>";
-  h += "  <div id='players-search-meta' class='players-search-meta'></div>";
+  h += "  <label class='players-search-field'>";
+  h += "    <svg aria-hidden='true' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7'><circle cx='10' cy='10' r='7'/><path d='M15 15l6 6'/></svg>";
+  h += "    <input id='players-search-input' type='search' aria-label='Chercher un personnage, un serment, un compte ou un rôle' placeholder='Nom, serment ou compte' oninput='setPlayersSearch(this.value)' autocomplete='off'>";
+  h += "  </label>";
+  h += "  <button type='button' id='players-search-clear' class='btn btn-sm' style='display:none;' onclick='setPlayersSearch(\"\")'><span>Effacer</span></button>";
+  h += "  <div id='players-search-meta' class='players-search-meta' role='status'></div>";
   h += "</div>";
-  h += "<div id='pending-accounts-section' style='display:none;margin-bottom:16px;'>";
-  h += "  <div class='card' style='border-color:var(--gold);background:rgba(201,168,76,.03);'>";
-  h += "    <div style='display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:2px 0;' onclick='_togglePending()'>";
-  h += "      <div style='display:flex;align-items:center;gap:10px;'>";
-  h += "        <span style='font-family:var(--fd);font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--gold);'>&#x23F3; <span id='pending-title-txt'>Comptes en attente</span></span>";
-  h += "        <span id='pending-badge' style='display:none;background:var(--red);color:#fff;font-size:9px;min-width:18px;height:18px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;font-family:var(--fd);padding:0 4px;'></span>";
-  h += "      </div>";
-  h += "      <span id='pending-toggle-icon' style='color:var(--dim);font-size:12px;transition:transform .2s;'>&#9662;</span>";
-  h += "    </div>";
-  h += "    <div id='pending-accounts-list' style='margin-top:12px;'></div>";
-  h += "  </div>";
-  h += "</div>";
+  h += "<details id='pending-accounts-section' style='display:none'><summary>Comptes à lier <span id='pending-badge'></span></summary><div id='pending-accounts-list'></div></details>";
+  h += "<details class='players-summary'><summary><span id='players-count'></span> · Bilan du groupe</summary><div id='players-hero-stats' class='players-hero-stats'></div></details>";
   h += "<div id='s-plist' class='s-plist'></div>";
   root.innerHTML = h;
 }
@@ -8578,11 +8471,12 @@ function _renderPlayersHeroStats(players,accounts){
   var linked=(accounts||[]).filter(function(a){return a&&a.pid;}).length;
   var staff=(accounts||[]).filter(function(a){return a&&a.role&&a.role!=="joueur";}).length;
   var avg=players.length?Math.round(players.reduce(function(sum,p){return sum+(p.level||1);},0)/players.length):0;
+  ge("players-count").textContent=players.length+(players.length===1?" personnage":" personnages");
   el.innerHTML=''
     +'<span><strong>'+players.length+'</strong> personnages</span>'
     +'<span><strong>'+linked+'</strong> comptes liés</span>'
-    +'<span><strong>'+staff+'</strong> staff</span>'
-    +'<span><strong>'+avg+'</strong> niv. moyen</span>';
+    +'<span><strong>'+staff+'</strong> équipe</span>'
+    +'<span><strong>'+avg+'</strong> niveau moyen</span>';
 }
 
 function _renderPlayersSearchMeta(total,shown){
@@ -8610,7 +8504,7 @@ function _playerAccountAdminBlock(p,accounts){
   var isLastAdmin=linked&&role==="admin"&&admins.length<=1;
   var choices=accounts.filter(function(a){return a&&(!a.pid||a.pid===p.id);});
   choices.sort(function(a,b){return String(a.pseudo||"").localeCompare(String(b.pseudo||""),"fr");});
-  var sel='<select class="player-account-select" onchange="setPlayerAccountLink(\''+jsesc(p.id)+'\',this.value)">';
+  var sel='<select class="player-account-select" aria-label="Compte lié à '+escAttr(p.name)+'" onchange="setPlayerAccountLink(\''+jsesc(p.id)+'\',this.value)">';
   sel+='<option value="">'+(linked?'— Délier le compte —':'— Lier un compte —')+'</option>';
   choices.forEach(function(a){
     sel+='<option value="'+escAttr(a.id)+'"'+(linked&&linked.id===a.id?' selected':'')+'>'+esc(a.pseudo||"Compte")+(a.role&&a.role!=="joueur"?" · "+esc(ROLE_LABELS[a.role]||a.role):"")+'</option>';
@@ -8626,13 +8520,19 @@ function _playerAccountAdminBlock(p,accounts){
           return '<button type="button" class="player-role-chip role-'+r+(active?' active':'')+'" aria-pressed="'+(active?'true':'false')+'" onclick="setPlayerAccountRole(\''+jsesc(p.id)+'\',\''+jsesc(r)+'\')" style="--role-col:'+rc+';">'+rLabel+'</button>';
         }).join(""))
     : '<span style="font-size:11px;color:var(--faint);font-style:italic;">Aucun compte lié</span>';
-  return '<div class="player-account-tools">'
-    +'<span class="player-tool-label">Compte</span>'
-    +(linked?'<span class="player-account-name">'+esc(linked.pseudo||"Compte")+'</span>':'')
+  return '<details class="player-account"><summary>Compte et rôle · '+esc(linked ? linked.pseudo : "Aucun compte lié")+'</summary>'
+    +'<div class="player-account-tools"><span class="player-tool-label">Compte</span>'
     +sel
     +'<span class="player-tool-label player-tool-role">Rôle</span>'
     +'<div class="player-role-row">'+roleSwitches+'</div>'
-  +'</div>';
+  +'</div></details>';
+}
+
+function togglePlayerTools(trigger){
+  var controls=ge(trigger.getAttribute("aria-controls"));
+  if(!controls) return;
+  controls.hidden=!controls.hidden;
+  trigger.setAttribute("aria-expanded",String(!controls.hidden));
 }
 
 function renderSPList(){
@@ -8669,40 +8569,41 @@ function renderSPList(){
       :'<div class="empty-state"><div class="empty-state-icon">⚔</div><div class="empty-state-title">Aucun joueur</div><div class="empty-state-sub">Les personnages apparaîtront ici une fois créés.</div></div>';
     return;
   }
+  // Un rafraîchissement du registre ne replie pas les commandes en cours de lecture.
+  var opened=new Set(Array.from(plistEl.querySelectorAll('.player-manage[aria-expanded=true]'),function(el){return el.getAttribute('aria-controls');}));
   plistEl.innerHTML=players.map(function(p){
-    var av=p.avatar?'<img src="'+_imageAttr(p.avatar)+'" class="pav" onerror="this.style.display=\'none\'">'
-      :'<div class="pavph">'+esc(p.name[0])+'</div>';
-    var isCurrent=CU&&CU.pid===p.id;
+    var av=p.avatar?'<img alt="" src="'+_imageAttr(p.avatar)+'" class="pav" onerror="this.style.display=\'none\'">'
+      :'<span class="pavph">'+esc(p.name[0])+'</span>';
+    var isCurrent=(_viewPid||CU.pid)===p.id;
+    var pid=jsesc(p.id), title=escAttr(p.name);
+    var controls='player-tools-'+p.id, id=escAttr(controls);
     var btns='';
-    if(canItems) btns+='<button class="btn btn-sm btn-grn" onclick="oAI(\''+jsesc(p.id)+'\')"><span>+Item</span></button><button class="btn btn-sm btn-red" onclick="oRI(\''+jsesc(p.id)+'\')"><span>−Item</span></button>';
-    if(canStats) btns+='<button class="btn btn-sm btn-gold" onclick="oES(\''+jsesc(p.id)+'\')"><span>Stats</span></button>';
-    if(canXP) btns+='<button class="btn btn-sm" onclick="openProgPanel(\''+jsesc(p.id)+'\')"><span>XP</span></button>';
-    btns+='<button class="btn btn-sm" style="border-color:var(--glacier-dim);color:var(--glacier-dim);" onclick="loadPlayer(\''+jsesc(p.id)+'\')"><span>Accéder</span></button>';
-    if(canDel) btns+='<button class="btn btn-sm btn-red" onclick="delP(\''+jsesc(p.id)+'\')"><span>Sup.</span></button>';
+    if(canItems) btns+='<button type="button" class="btn btn-sm btn-grn" onclick="oAI(\''+pid+'\')"><span>Ajouter un objet</span></button><button type="button" class="btn btn-sm" onclick="oRI(\''+pid+'\')"><span>Retirer un objet</span></button>';
+    if(canStats) btns+='<button type="button" class="btn btn-sm" onclick="oES(\''+pid+'\')"><span>Statistiques</span></button>';
+    if(canXP) btns+='<button type="button" class="btn btn-sm" onclick="openProgPanel(\''+pid+'\')"><span>Progression</span></button>';
+    var account=_playerAccountAdminBlock(p,accounts);
+    var deleting=canDel?'<button type="button" class="btn btn-sm btn-red player-delete" onclick="delP(\''+pid+'\')"><span>Supprimer le personnage</span></button>':'';
     var linked=_accountForPlayer(p.id,accounts);
-    var role=linked?(linked.role||"joueur"):"";
-    var roleLabel=role?(ROLE_LABELS[role]||role):"Non lié";
-    var roleClass=role||"unlinked";
-    return'<div class="prow player-card'+(isCurrent?" sel":"")+'" id="pr-'+escAttr(p.id)+'">'
-      +'<div class="player-avatar-wrap">'+av+'</div>'
-      +'<div class="player-main">'
-        +'<div class="player-card-top">'
-          +'<div>'
-            +'<div class="pname">'+esc(p.name)+(isCurrent?' <span class="tag tgl player-active-tag">Affiché</span>':'')+'</div>'
-            +'<div class="pcls">'+esc(p.classe)+' — Niveau '+p.level+(p.createdAt?' <span class="player-date">· '+new Date(p.createdAt).toLocaleDateString("fr-FR")+'</span>':'')+'</div>'
-          +'</div>'
-          +'<div class="player-mini-badges"><span class="plvl">Niv. '+p.level+'</span><span class="player-role-badge role-'+esc(roleClass)+'">'+esc(roleLabel)+'</span></div>'
-        +'</div>'
+    var extra=(p.createdAt?'Création le '+new Date(p.createdAt).toLocaleDateString("fr-FR"):'');
+    if(linked) extra+=(extra?' · ':'')+'Rôle du compte — '+esc(ROLE_LABELS[linked.role||"joueur"]||linked.role);
+    var managing=opened.has(controls);
+    return '<div class="prow player-card'+(isCurrent?" sel":"")+'" id="pr-'+escAttr(p.id)+'">'
+      +'<div class="player-avatar-wrap" aria-hidden="true">'+av+'</div>'
+      +'<div class="player-main"><h2 class="pname">'+esc(p.name)+'</h2>'
+        +'<div class="pcls">'+esc(p.classe||'Serment à définir')+' · Niveau '+p.level+'</div></div>'
+      +'<button type="button" class="btn player-view" aria-label="Voir la fiche · '+title+'" onclick="loadPlayer(\''+pid+'\')"><span>Voir la fiche</span></button>'
+      +'<button type="button" class="btn player-manage" aria-label="Gérer '+title+'" aria-expanded="'+managing+'" aria-controls="'+id+'" onclick="togglePlayerTools(this)"><span>Gérer</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6l5 5 5-5"/></svg></button>'
+      +'<div class="player-tools" id="'+id+'"'+(managing?'':' hidden')+'>'
         +'<div class="player-vitals">'
-          +'<span><b>'+p.pvCur+'/'+p.pvMax+'</b> PV</span>'
-          +'<span><b>'+p.epCur+'/'+p.epMax+'</b> EP</span>'
-          +'<span><b>'+p.emCur+'/'+p.emMax+'</b> EM</span>'
-          +'<span><b>'+p.xp+'/'+p.xpMax+'</b> XP</span>'
+          +'<span>Vie <b>'+p.pvCur+'/'+p.pvMax+'</b></span>'
+          +'<span>Énergie physique <b>'+p.epCur+'/'+p.epMax+'</b></span>'
+          +'<span>Énergie magique <b>'+p.emCur+'/'+p.emMax+'</b></span>'
+          +'<span>Expérience <b>'+p.xp+'/'+p.xpMax+'</b></span>'
         +'</div>'
-        +'<div class="player-actions">'+btns+'</div>'
-      +'</div>'
-      +_playerAccountAdminBlock(p,accounts)
-    +'</div>';
+        +(btns?'<div class="player-actions">'+btns+'</div>':'')
+        +(extra?'<p class="player-history">'+extra+'</p>':'')
+        +account+deleting
+      +'</div></div>';
   }).join("");
 }
 
@@ -9813,530 +9714,60 @@ function renderStats(tid){
     .sort(function(a,b){return b.lastSeen-a.lastSeen;})
     .slice(0,8);
 
-  var SERM_COLORS=["#7eb8d4","#c9a84c","#6db88a","#c94a4a","#c084d4","#4a9fd4","#d4a44a","#7ab88a","#d47eb8","#84d4c0"];
-
-  var h='<div style="max-width:980px;">';
-
-  // Titre
-  h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:10px;">';
-  h+='<div>';
-  h+='<div style="font-family:var(--fd);font-size:10px;letter-spacing:4px;color:var(--glacier-dim);margin-bottom:6px;">NUAGES POLAIRES</div>';
-  h+='<div style="font-family:var(--fd);font-size:22px;letter-spacing:3px;color:var(--text);">Tableau de Bord</div>';
-  h+='</div>';
-  h+='<div style="display:flex;gap:8px;">';
-  h+='<button class="btn btn-sm btn-grn" onclick="exportDB()"><span>⬇ Export JSON partiel</span></button>';
-  h+='<label class="btn btn-sm" style="cursor:pointer;"><span>⬆ Import JSON</span><input type="file" accept=".json" onchange="importDB(this)" style="display:none;"></label>';
-  h+='</div></div>';
-
-  // KPIs
+  // Les totaux restent lisibles avant d’ouvrir les répartitions détaillées.
   var liee=accounts.filter(function(a){return a.role==="joueur"&&a.pid;}).length;
   var attente=accounts.filter(function(a){return (a.role==="joueur"||!a.role)&&!a.pid;}).length;
+  var staff=accounts.filter(function(a){return a.role&&a.role!=="joueur";}).length;
   var semaine=Date.now()-7*24*3600*1000;
   var actifs=accounts.filter(function(a){return a.lastSeen&&a.lastSeen>semaine;}).length;
-  var kpis=[
-    {v:totalJ,       l:"Aventuriers",    sub:"personnages actifs",  col:"var(--glacier)"},
-    {v:avgLevel,     l:"Niveau moyen",   sub:"progression globale", col:"var(--gold)"},
-    {v:actifs,       l:"Actifs / 7j",    sub:"connexions récentes", col:"var(--green)"},
-    {v:totalCombats, l:"Combats",        sub:"archivés",            col:"var(--red)"},
-    {v:totalGemmes,  l:"Gemmes",         sub:"distribuées",         col:"var(--purple)"},
-    {v:accounts.length, l:"Comptes",     sub:"membres inscrits",    col:"var(--glacier-dim)"},
-  ];
-  h+='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:20px;">';
-  kpis.forEach(function(k,i){
-    h+='<div class="card" style="text-align:center;padding:20px 10px;border-color:'+k.col+';position:relative;overflow:hidden;">';
-    h+='<div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 110%,'+k.col+'18,transparent 70%);pointer-events:none;"></div>';
-    h+='<div id="kpi-val-'+i+'" style="font-family:var(--fm);font-size:36px;font-weight:700;color:'+k.col+';line-height:1;">0</div>';
-    h+='<div style="font-family:var(--fd);font-size:9px;letter-spacing:2px;color:var(--text);margin-top:6px;">'+k.l+'</div>';
-    h+='<div style="font-size:10px;color:var(--faint);margin-top:2px;">'+esc(k.sub)+'</div>';
-    h+='</div>';
+
+  function stat(label,value){
+    return '<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>';
+  }
+  function distribution(title,keys,counts,label,empty){
+    var max=Math.max.apply(null,keys.map(function(key){return counts[key];}).concat(1));
+    return '<section><h3>'+esc(title)+'</h3>'+(keys.length?'<dl class="db-stats">'+keys.map(function(key){
+      return '<div style="--db-share:'+Math.round(100*counts[key]/max)+'%"><dt>'+esc(label(key))+'</dt><dd>'+counts[key]+'</dd></div>';
+    }).join('')+'</dl>':'<p>'+empty+'</p>')+'</section>';
+  }
+  var h='<dl class="db-totals">'+stat('Comptes',accounts.length)+stat('Actifs sur 7 jours',actifs)
+    +stat('Personnages',totalJ)+stat('Joueurs sans personnage',attente)+'</dl>';
+  h+='<div class="db-list"><details class="db-disclosure"><summary>Dernières connexions</summary><div class="db-body">';
+  if(!connRecentes.length) h+='<p>Aucune connexion enregistrée.</p>';
+  connRecentes.forEach(function(a){
+    var p=a.pid?players.find(function(x){return x.id===a.pid;}):null;
+    h+='<div class="db-line"><span><strong>'+esc(a.pseudo)+'</strong> · '+esc(a.role||'joueur')+(p?' · '+esc(p.name)+' ('+esc(p.classe)+')':'')+'</span><span>'+fdt(a.lastSeen)+'</span></div>';
   });
-  h+='</div>';
-
-  // Ligne 1 : Serments + Distribution niveaux
-  h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">';
-  h+='<div class="card">';
-  h+='<div class="card-title" style="font-size:9px;margin-bottom:16px;">SERMENTS LES PLUS JOUÉS</div>';
-  if(sermentsArr.length){
-    h+='<canvas id="chart-serments" width="360" height="220" style="width:100%;"></canvas>';
-  } else {
-    h+='<p style="color:var(--faint);font-style:italic;font-size:13px;">Aucun joueur.</p>';
-  }
-  h+='</div>';
-  h+='<div class="card">';
-  h+='<div class="card-title" style="font-size:9px;margin-bottom:16px;">DISTRIBUTION DES NIVEAUX</div>';
-  if(Object.keys(lvlDist).length){
-    h+='<canvas id="chart-levels" width="360" height="220" style="width:100%;"></canvas>';
-  } else {
-    h+='<p style="color:var(--faint);font-style:italic;font-size:13px;">Aucun joueur.</p>';
-  }
-  h+='</div>';
-  h+='</div>';
-
-  // Ligne 2 : Branches + Créatures affrontées
-  h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">';
-  h+='<div class="card">';
-  h+='<div class="card-title" style="font-size:9px;margin-bottom:16px;">BRANCHES</div>';
-  h+='<canvas id="chart-branches" width="360" height="180" style="width:100%;"></canvas>';
-  h+='</div>';
-  h+='<div class="card">';
-  h+='<div class="card-title" style="font-size:9px;margin-bottom:12px;">CRÉATURES LES PLUS AFFRONTÉES</div>';
-  if(beastArr.length){
-    var maxHits=Math.max.apply(null,beastArr.map(function(n){return beastHits[n];}));
-    h+='<div style="display:flex;flex-direction:column;gap:8px;">';
-    beastArr.forEach(function(nom,i){
-      var v=beastHits[nom];
-      var pct=Math.round(v/maxHits*100);
-      var beast=beasts.find(function(b){return b.nom===nom;});
-      var beh=beast?BHL[beast.beh]||"":"";
-      var behCol=beast?BHC[beast.beh]||"var(--faint)":"var(--faint)";
-      h+='<div>';
-      h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">';
-      h+='<span style="font-family:var(--fd);font-size:10px;letter-spacing:1px;color:var(--text);">'+esc(nom)+'</span>';
-      h+='<div style="display:flex;align-items:center;gap:8px;">';
-      if(beh) h+=bTag(beh,'compact');
-      h+='<span style="font-family:var(--fm);font-size:11px;color:var(--red);">'+v+'×</span>';
-      h+='</div></div>';
-      h+='<div style="height:4px;background:var(--bg4);border-radius:2px;overflow:hidden;">';
-      h+='<div class="stat-bar-anim" style="height:100%;width:0%;background:var(--red);opacity:.7;border-radius:2px;transition:width .8s ease;max-width:'+pct+'%"></div>';
-      h+='</div></div>';
+  h+='</div></details><details class="db-disclosure"><summary>Statistiques de jeu</summary><div class="db-body db-columns">';
+  h+='<section><h3>Progression</h3><dl class="db-stats">'+stat('Niveau moyen',avgLevel.toLocaleString('fr-FR'))
+    +stat('Expérience cumulée',totalXP+' XP')+stat('Gemmes distribuées',totalGemmes)+stat('Combats archivés',totalCombats)
+    +stat('Joueurs avec un personnage',liee)+stat('Membres de l’équipe',staff)+'</dl></section>';
+  if(players.length){
+    h+='<section><h3>Plus hauts niveaux</h3><dl class="db-stats">';
+    players.slice().sort(function(a,b){return (b.level||1)-(a.level||1);}).slice(0,5).forEach(function(p){
+      h+=stat(p.name+' · '+p.classe,'Niv. '+(p.level||1));
     });
-    h+='</div>';
-    if(allArcs.length>0) h+='<div style="font-size:10px;color:var(--faint);margin-top:10px;">Sur '+allArcs.length+' combat'+(allArcs.length>1?'s':'')+' archivé'+(allArcs.length>1?'s':'')+'</div>';
-  } else {
-    h+='<p style="color:var(--faint);font-style:italic;font-size:13px;">Aucun combat archivé.</p>';
+    h+='</dl></section>';
   }
-  h+='</div>';
-  h+='</div>';
-
-  // Ligne 3 : Progression + Dernières connexions
-  h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">';
-
-  // Progression moyenne par joueur
-  h+='<div class="card">';
-  h+='<div class="card-title" style="font-size:9px;margin-bottom:14px;">PROGRESSION SERVEUR</div>';
-  var liee2=accounts.filter(function(a){return a.role==="joueur"&&a.pid;}).length;
-  var staff2=accounts.filter(function(a){return a.role&&a.role!=="joueur";}).length;
-  [
-    {l:"Niveau moyen",       v:avgLevel,     max:10,           col:"var(--gold)",    fmt:function(v){return v;}},
-    {l:"XP total cumulé",    v:totalXP,      max:Math.max(totalXP,1), col:"var(--glacier)", fmt:function(v){return v+" XP";}},
-    {l:"Gemmes distribuées", v:totalGemmes,  max:Math.max(totalGemmes,1), col:"var(--purple)", fmt:function(v){return v;}},
-    {l:"Joueurs liés",       v:liee2,        max:Math.max(accounts.length,1), col:"var(--green)",  fmt:function(v){return v+"/"+accounts.length;}},
-    {l:"En attente",         v:attente,      max:Math.max(attente,1), col:"var(--gold)",   fmt:function(v){return v;}},
-    {l:"Staff",              v:staff2,       max:Math.max(staff2,1),  col:"var(--red)",    fmt:function(v){return v;}},
-  ].forEach(function(row){
-    var pct=Math.min(100,Math.round(row.v/row.max*100));
-    h+='<div style="margin-bottom:10px;">';
-    h+='<div style="display:flex;justify-content:space-between;margin-bottom:3px;">';
-    h+='<span style="font-size:12px;color:var(--dim);">'+row.l+'</span>';
-    h+='<span style="font-family:var(--fm);font-size:12px;color:'+row.col+';">'+row.fmt(row.v)+'</span>';
-    h+='</div>';
-    h+='<div style="height:4px;background:var(--bg4);border-radius:2px;overflow:hidden;">';
-    h+='<div class="stat-bar-anim" style="height:100%;width:0%;background:'+row.col+';border-radius:2px;transition:width .8s ease;max-width:'+pct+'%"></div>';
-    h+='</div></div>';
-  });
-  // Top joueurs par niveau
-  var topJ=players.slice().sort(function(a,b){return (b.level||1)-(a.level||1);}).slice(0,5);
-  if(topJ.length){
-    h+='<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">';
-    h+='<div style="font-family:var(--fd);font-size:8px;letter-spacing:2px;color:var(--faint);margin-bottom:8px;">TOP NIVEAUX</div>';
-    topJ.forEach(function(p,i){
-      var medals=["🥇","🥈","🥉","",""];
-      h+='<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;">';
-      h+='<span style="font-size:14px;width:20px;text-align:center;">'+medals[i]+'</span>';
-      h+='<span style="font-family:var(--fd);font-size:10px;letter-spacing:1px;color:var(--text);flex:1;">'+esc(p.name)+'</span>';
-      h+='<span style="font-size:10px;color:var(--faint);">'+esc(p.classe)+'</span>';
-      h+='<span style="font-family:var(--fm);font-size:11px;color:var(--gold);">Niv.'+p.level+'</span>';
-      h+='</div>';
-    });
-    h+='</div>';
-  }
-  h+='</div>';
-
-  // Dernières connexions
-  h+='<div class="card">';
-  h+='<div class="card-title" style="font-size:9px;margin-bottom:14px;">DERNIÈRES CONNEXIONS</div>';
-  if(connRecentes.length){
-    h+='<div style="display:flex;flex-direction:column;gap:4px;">';
-    connRecentes.forEach(function(a){
-      var p=a.pid?players.find(function(x){return x.id===a.pid;}):null;
-      var diff=Date.now()-a.lastSeen;
-      var mins=Math.floor(diff/60000);
-      var hrs=Math.floor(mins/60);
-      var days=Math.floor(hrs/24);
-      var ago=days>0?days+"j":hrs>0?hrs+"h":mins>0?mins+" min":"À l'instant";
-      var isRecent=diff<3600000;
-      var rolCol={"admin":"var(--red)","mj":"var(--gold)","designer":"var(--purple)","joueur":"var(--glacier-dim)"}[a.role||"joueur"]||"var(--faint)";
-      h+='<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;background:var(--bg3);border:1px solid var(--border2);">';
-      // Pastille online
-      h+='<div style="width:6px;height:6px;border-radius:50%;flex-shrink:0;background:'+(isRecent?"var(--green)":"rgba(255,255,255,0.12)")+';"></div>';
-      h+='<div style="flex:1;min-width:0;">';
-      h+='<div style="font-family:var(--fd);font-size:10px;letter-spacing:1px;color:var(--text);">'+esc(a.pseudo)+'</div>';
-      if(p) h+='<div style="font-size:10px;color:var(--faint);">'+esc(p.name)+' · '+esc(p.classe)+'</div>';
-      h+='</div>';
-      h+='<div style="text-align:right;flex-shrink:0;">';
-      h+='<div style="font-family:var(--fm);font-size:10px;color:'+(isRecent?"var(--green)":"var(--faint)")+';">'+ago+'</div>';
-      h+='<div style="font-family:var(--fd);font-size:7px;letter-spacing:1px;color:'+rolCol+';">'+((a.role||"joueur").toUpperCase())+'</div>';
-      h+='</div></div>';
-    });
-    h+='</div>';
-  } else {
-    h+='<p style="color:var(--faint);font-style:italic;font-size:13px;">Aucune connexion enregistrée.</p>';
-  }
-  h+='</div>';
-
-  h+='</div>'; // fin ligne 3
-  h+='</div>';
+  h+=distribution('Personnages par serment',sermentsArr,sermentsCount,function(n){return n;},'Aucun personnage.');
+  h+=distribution('Personnages par niveau',Object.keys(lvlDist),lvlDist,function(n){return 'Niveau '+n;},'Aucun personnage.');
+  h+=distribution('Branches',['A','B','aucune'],branchCount,function(n){return n==='aucune'?'Sans branche':'Branche '+n;});
+  h+=distribution('Créatures les plus affrontées',beastArr,beastHits,function(n){
+    var beast=beasts.find(function(b){return b.nom===n;});
+    return n+(beast&&BHL[beast.beh]?' · '+BHL[beast.beh]:'');
+  },'Aucune rencontre archivée.');
+  h+='</div></details>';
+  // La console existante actualise ce point de montage sans refermer le volet.
+  h+='<details class="db-disclosure"><summary>Diagnostics du site</summary>'
+    +'<div class="db-body"><p>Vérifie le serveur, la base de données (DB) et la connexion (Auth). La mention « unknown » indique un état encore inconnu. Ces tests ne modifient pas les données.</p>'
+    +'<section id="np-dashboard-console" class="np-dashboard-console"></section></div></details>';
+  h+='<details class="db-disclosure"><summary>Exporter ou importer des données</summary><div class="db-body">'
+    +'<p>L’export partiel contient les personnages, le bestiaire, les serments et des informations sur les comptes. Il ne remplace pas une sauvegarde.</p>'
+    +'<p>L’import remplace les collections présentes dans le fichier. Les comptes restent inchangés.</p>'
+    +'<div class="db-actions"><button class="btn btn-sm" onclick="exportDB()"><span>Exporter en JSON</span></button>'
+    +'<button class="btn btn-sm" onclick="ge(\'db-import\').click()"><span>Importer un fichier JSON</span></button>'
+    +'<input id="db-import" type="file" accept=".json" onchange="importDB(this)" hidden></div></div></details></div>';
   el.innerHTML=h;
-
-  // === Animations KPI ===
-  kpis.forEach(function(k,i){
-    var target=parseFloat(k.v)||0;
-    var el2=ge("kpi-val-"+i); if(!el2) return;
-    var start=0, dur=900, startTime=null;
-    function animate(ts){
-      if(!startTime) startTime=ts;
-      var p=Math.min((ts-startTime)/dur,1);
-      var ease=1-Math.pow(1-p,3);
-      var cur=start+ease*(target-start);
-      el2.textContent=Number.isInteger(target)?Math.round(cur):(Math.round(cur*10)/10);
-      if(p<1) requestAnimationFrame(animate);
-    }
-    requestAnimationFrame(animate);
-  });
-
-  // === Barres animées ===
-  setTimeout(function(){
-    document.querySelectorAll(".stat-bar-anim").forEach(function(bar){
-      bar.style.width=bar.style.maxWidth;
-    });
-  },100);
-
-  // === Canvas Serments ===
-  if(sermentsArr.length){
-    setTimeout(function(){
-      var cv=ge("chart-serments"); if(!cv) return;
-      var ctx=cv.getContext("2d");
-      var W=cv.getBoundingClientRect().width*window.devicePixelRatio||360;
-      if(W<10) W=360;
-      var H=220*window.devicePixelRatio||220;
-      cv.width=W; cv.height=H;
-      var dpr=window.devicePixelRatio||1;
-      var barH=Math.min(28,Math.floor((220-40)/sermentsArr.length)-6);
-      var maxVal=Math.max.apply(null,sermentsArr.map(function(n){return sermentsCount[n];}));
-      var labelW=110*dpr, padR=40*dpr, padT=10*dpr;
-      var barW=(W-labelW-padR);
-      var startT=null;
-      function draw(ts){
-        if(!startT) startT=ts;
-        var p=Math.min((ts-startT)/700,1);
-        var ease=1-Math.pow(1-p,2);
-        ctx.clearRect(0,0,W,H);
-        sermentsArr.forEach(function(nom,i){
-          var count=sermentsCount[nom];
-          var pct=count/maxVal;
-          var y=(padT+i*(barH*dpr+(6*dpr)));
-          var bw=Math.round(barW*pct*ease);
-          var col=SERM_COLORS[i%SERM_COLORS.length];
-          ctx.fillStyle="rgba(255,255,255,0.04)";
-          ctx.fillRect(labelW,y,barW,barH*dpr);
-          var grad=ctx.createLinearGradient(labelW,0,labelW+barW,0);
-          grad.addColorStop(0,col); grad.addColorStop(1,col+"60");
-          ctx.fillStyle=grad;
-          ctx.fillRect(labelW,y,bw,barH*dpr);
-          ctx.fillStyle="#a0a4c0";
-          ctx.font=(11*dpr)+"px 'Cinzel',serif";
-          ctx.textAlign="right"; ctx.textBaseline="middle";
-          ctx.fillText(nom.length>12?nom.slice(0,11)+"…":nom,labelW-8*dpr,y+barH*dpr/2);
-          if(p>0.5){
-            ctx.fillStyle=col;
-            ctx.font="bold "+(11*dpr)+"px 'JetBrains Mono',monospace";
-            ctx.textAlign="left";
-            ctx.fillText(count+" joueur"+(count>1?"s":""),labelW+bw+6*dpr,y+barH*dpr/2);
-          }
-        });
-        if(p<1) requestAnimationFrame(draw);
-      }
-      requestAnimationFrame(draw);
-    },200);
-  }
-
-  // === Canvas Niveaux ===
-  if(Object.keys(lvlDist).length){
-    setTimeout(function(){
-      var cv=ge("chart-levels"); if(!cv) return;
-      var ctx=cv.getContext("2d");
-      var dpr=window.devicePixelRatio||1;
-      var w=cv.getBoundingClientRect().width||360;
-      if(w<10) w=360;
-      var h2=220;
-      cv.width=w*dpr; cv.height=h2*dpr;
-      var lvls=Object.keys(lvlDist).map(Number).sort(function(a,b){return a-b;});
-      var maxC=Math.max.apply(null,lvls.map(function(l){return lvlDist[l];}));
-      var padB=24*dpr,padT=16*dpr,padL=8*dpr,padR=8*dpr;
-      var chartW=w*dpr-padL-padR;
-      var chartH=h2*dpr-padB-padT;
-      var barW=Math.floor(chartW/lvls.length*0.7);
-      var gap=chartW/lvls.length;
-      var startT=null;
-      function draw(ts){
-        if(!startT) startT=ts;
-        var p=Math.min((ts-startT)/800,1);
-        var ease=1-Math.pow(1-p,3);
-        ctx.clearRect(0,0,w*dpr,h2*dpr);
-        ctx.strokeStyle="rgba(255,255,255,0.08)";ctx.lineWidth=1;
-        ctx.beginPath();ctx.moveTo(padL,padT+chartH);ctx.lineTo(padL+chartW,padT+chartH);ctx.stroke();
-        lvls.forEach(function(l,i){
-          var count=lvlDist[l];
-          var pct=count/maxC;
-          var bh=Math.round(chartH*pct*ease);
-          var x=padL+i*gap+(gap-barW)/2;
-          var y=padT+chartH-bh;
-          var t=i/Math.max(lvls.length-1,1);
-          var r=Math.round(126+t*(201-126));
-          var g=Math.round(184+t*(74-184));
-          var b=Math.round(212+t*(74-212));
-          var col="rgb("+r+","+g+","+b+")";
-          var grad=ctx.createLinearGradient(0,y,0,padT+chartH);
-          grad.addColorStop(0,col);grad.addColorStop(1,"rgba("+r+","+g+","+b+",0.15)");
-          ctx.fillStyle=grad;
-          ctx.beginPath();
-          ctx.roundRect?ctx.roundRect(x,y,barW,bh,2):ctx.rect(x,y,barW,bh);
-          ctx.fill();
-          ctx.fillStyle="rgba(255,255,255,0.5)";
-          ctx.font=(11*dpr)+"px 'JetBrains Mono',monospace";
-          ctx.textAlign="center";
-          ctx.fillText(l,x+barW/2,padT+chartH+15*dpr);
-          if(p>0.6&&bh>12*dpr){
-            ctx.fillStyle=col;
-            ctx.font="bold "+(10*dpr)+"px 'JetBrains Mono',monospace";
-            ctx.fillText(count,x+barW/2,y-4*dpr);
-          }
-        });
-        if(p<1) requestAnimationFrame(draw);
-      }
-      requestAnimationFrame(draw);
-    },200);
-  }
-
-  // === Animations KPI counter ===
-  kpis.forEach(function(k,i){
-    var target=parseFloat(k.v)||0;
-    var el2=ge("kpi-val-"+i); if(!el2) return;
-    var start=0, dur=900, startTime=null;
-    function animate(ts){
-      if(!startTime) startTime=ts;
-      var p=Math.min((ts-startTime)/dur,1);
-      var ease=1-Math.pow(1-p,3);
-      var cur=start+ease*(target-start);
-      el2.textContent=Number.isInteger(target)?Math.round(cur):(Math.round(cur*10)/10);
-      if(p<1) requestAnimationFrame(animate);
-    }
-    requestAnimationFrame(animate);
-  });
-
-  // === Barres santé animées ===
-  setTimeout(function(){
-    document.querySelectorAll(".stat-bar-anim").forEach(function(bar){
-      bar.style.width=bar.style.maxWidth;
-    });
-  },100);
-
-  // === Canvas Serments — barres horizontales ===
-  if(sermentsArr.length){
-    setTimeout(function(){
-      var cv=ge("chart-serments"); if(!cv) return;
-      var ctx=cv.getContext("2d");
-      var W=cv.getBoundingClientRect().width*window.devicePixelRatio||360;
-      if(W<10) W=360;
-      var H=220*window.devicePixelRatio||220;
-      cv.width=W; cv.height=H;
-      var dpr=window.devicePixelRatio||1;
-      var w=cv.offsetWidth||360, h2=220;
-      var barH=Math.min(28,Math.floor((h2-40)/sermentsArr.length)-6);
-      var maxVal=Math.max.apply(null,sermentsArr.map(function(n){return sermentsCount[n];}));
-      var labelW=110*dpr, padR=40*dpr, padT=10*dpr;
-      var barW=(W-labelW-padR);
-      var progress={v:0};
-      var startT=null;
-      function draw(ts){
-        if(!startT) startT=ts;
-        var p=Math.min((ts-startT)/700,1);
-        var ease=1-Math.pow(1-p,2);
-        ctx.clearRect(0,0,W,H*dpr);
-        sermentsArr.forEach(function(nom,i){
-          var count=sermentsCount[nom];
-          var pct=count/maxVal;
-          var y=(padT+i*(barH*dpr+(6*dpr)));
-          var bw=Math.round(barW*pct*ease);
-          var col=SERM_COLORS[i%SERM_COLORS.length];
-          // Fond barre
-          ctx.fillStyle="rgba(255,255,255,0.04)";
-          ctx.fillRect(labelW,y,barW,barH*dpr);
-          // Barre colorée avec dégradé
-          var grad=ctx.createLinearGradient(labelW,0,labelW+barW,0);
-          grad.addColorStop(0,col);
-          grad.addColorStop(1,col+"60");
-          ctx.fillStyle=grad;
-          ctx.fillRect(labelW,y,bw,barH*dpr);
-          // Label nom
-          ctx.fillStyle="#a0a4c0";
-          ctx.font=(11*dpr)+"px 'Cinzel',serif";
-          ctx.textAlign="right";
-          ctx.textBaseline="middle";
-          ctx.fillText(nom.length>12?nom.slice(0,11)+"…":nom,labelW-8*dpr,y+barH*dpr/2);
-          // Valeur
-          if(p>0.5){
-            ctx.fillStyle=col;
-            ctx.font="bold "+(11*dpr)+"px 'JetBrains Mono',monospace";
-            ctx.textAlign="left";
-            ctx.fillText(count,labelW+bw+6*dpr,y+barH*dpr/2);
-          }
-        });
-        if(p<1) requestAnimationFrame(draw);
-      }
-      requestAnimationFrame(draw);
-    },200);
-  }
-
-  // === Canvas Niveaux — histogramme animé ===
-  if(Object.keys(lvlDist).length){
-    setTimeout(function(){
-      var cv=ge("chart-levels"); if(!cv) return;
-      var ctx=cv.getContext("2d");
-      var dpr=window.devicePixelRatio||1;
-      var w=cv.getBoundingClientRect().width||cv.offsetWidth||360;
-      var h2=220;
-      if(w<10) w=360; // fallback si pas encore rendu
-      cv.width=w*dpr; cv.height=h2*dpr;
-      var lvls=Object.keys(lvlDist).map(Number).sort(function(a,b){return a-b;});
-      var maxC=Math.max.apply(null,lvls.map(function(l){return lvlDist[l];}));
-      var padB=24*dpr, padT=16*dpr, padL=8*dpr, padR=8*dpr;
-      var chartW=w*dpr-padL-padR;
-      var chartH=h2*dpr-padB-padT;
-      var barW=Math.floor(chartW/lvls.length*0.7);
-      var gap=chartW/lvls.length;
-      var startT=null;
-      function draw(ts){
-        if(!startT) startT=ts;
-        var p=Math.min((ts-startT)/800,1);
-        var ease=1-Math.pow(1-p,3);
-        ctx.clearRect(0,0,w*dpr,h2*dpr);
-        // Ligne de base
-        ctx.strokeStyle="rgba(255,255,255,0.08)";
-        ctx.lineWidth=1;
-        ctx.beginPath();
-        ctx.moveTo(padL,padT+chartH);
-        ctx.lineTo(padL+chartW,padT+chartH);
-        ctx.stroke();
-        lvls.forEach(function(l,i){
-          var count=lvlDist[l];
-          var pct=count/maxC;
-          var bh=Math.round(chartH*pct*ease);
-          var x=padL+i*gap+(gap-barW)/2;
-          var y=padT+chartH-bh;
-          // Couleur dégradée selon niveau
-          var t=i/Math.max(lvls.length-1,1);
-          var r=Math.round(126+t*(201-126));
-          var g=Math.round(184+t*(74-184));
-          var b=Math.round(212+t*(74-212));
-          var col="rgb("+r+","+g+","+b+")";
-          var grad=ctx.createLinearGradient(0,y,0,padT+chartH);
-          grad.addColorStop(0,col);
-          grad.addColorStop(1,"rgba("+r+","+g+","+b+",0.15)");
-          ctx.fillStyle=grad;
-          ctx.beginPath();
-          ctx.roundRect?ctx.roundRect(x,y,barW,bh,2):ctx.rect(x,y,barW,bh);
-          ctx.fill();
-          // Label niveau
-          ctx.fillStyle="rgba(255,255,255,0.5)";
-          ctx.font=(11*dpr)+"px 'JetBrains Mono',monospace";
-          ctx.textAlign="center";
-          ctx.fillText(l,x+barW/2,padT+chartH+15*dpr);
-          // Valeur si animé
-          if(p>0.6&&bh>12*dpr){
-            ctx.fillStyle=col;
-            ctx.font="bold "+(10*dpr)+"px 'JetBrains Mono',monospace";
-            ctx.fillText(count,x+barW/2,y-4*dpr);
-          }
-        });
-        if(p<1) requestAnimationFrame(draw);
-      }
-      requestAnimationFrame(draw);
-    },200);
-  }
-
-  // === Canvas Branches — donut animé ===
-  setTimeout(function(){
-    var cv=ge("chart-branches"); if(!cv) return;
-    var ctx=cv.getContext("2d");
-    var dpr=window.devicePixelRatio||1;
-    var w=cv.offsetWidth||360, h2=180;
-    cv.width=w*dpr; cv.height=h2*dpr;
-    var cx=w*dpr/2, cy=h2*dpr/2, r=Math.min(cx,cy)-20*dpr, ri=r*0.55;
-    var data=[
-      {l:"Branche A",v:branchCount.A,col:"#7eb8d4"},
-      {l:"Branche B",v:branchCount.B,col:"#c9a84c"},
-      {l:"Aucune",v:branchCount.aucune,col:"#3a3a58"},
-    ].filter(function(d){return d.v>0;});
-    var tot=data.reduce(function(a,d){return a+d.v;},0)||1;
-    var startT=null;
-    function draw(ts){
-      if(!startT) startT=ts;
-      var p=Math.min((ts-startT)/900,1);
-      var ease=1-Math.pow(1-p,2);
-      ctx.clearRect(0,0,w*dpr,h2*dpr);
-      var angle=-Math.PI/2;
-      data.forEach(function(d){
-        var sweep=d.v/tot*Math.PI*2*ease;
-        ctx.beginPath();
-        ctx.moveTo(cx,cy);
-        ctx.arc(cx,cy,r,angle,angle+sweep);
-        ctx.closePath();
-        ctx.fillStyle=d.col;
-        ctx.fill();
-        // Trou donut
-        ctx.beginPath();
-        ctx.arc(cx,cy,ri,0,Math.PI*2);
-        ctx.fillStyle=getComputedStyle(document.body).getPropertyValue("--bg3").trim()||"#111120";
-        ctx.fill();
-        // Labels
-        if(p>0.8&&d.v>0){
-          var mid=angle+sweep/2;
-          var lx=cx+Math.cos(mid)*(r*0.72);
-          var ly=cy+Math.sin(mid)*(r*0.72);
-          ctx.fillStyle="#fff";
-          ctx.font="bold "+(11*dpr)+"px 'JetBrains Mono',monospace";
-          ctx.textAlign="center";
-          ctx.textBaseline="middle";
-          ctx.fillText(d.v,lx,ly);
-        }
-        angle+=sweep;
-      });
-      // Centre
-      if(p>0.5){
-        ctx.fillStyle="#a0a4c0";
-        ctx.font=(10*dpr)+"px 'Cinzel',serif";
-        ctx.textAlign="center";
-        ctx.textBaseline="middle";
-        ctx.fillText("BRANCHES",cx,cy-7*dpr);
-        ctx.fillStyle="#7eb8d4";
-        ctx.font="bold "+(16*dpr)+"px 'JetBrains Mono',monospace";
-        ctx.fillText(tot,cx,cy+10*dpr);
-      }
-      if(p<1) requestAnimationFrame(draw);
-    }
-    requestAnimationFrame(draw);
-    // Légende textuelle sous le donut
-    var leg=document.createElement("div");
-    leg.style.cssText="display:flex;justify-content:center;gap:16px;margin-top:8px;flex-wrap:wrap;";
-    data.forEach(function(d){
-      var span=document.createElement("span");
-      span.style.cssText="font-family:var(--fd);font-size:9px;letter-spacing:1px;color:var(--dim);display:flex;align-items:center;gap:5px;";
-      span.innerHTML='<span style="width:10px;height:10px;border-radius:50%;background:'+d.col+';display:inline-block;flex-shrink:0;"></span>'+d.l;
-      leg.appendChild(span);
-    });
-    cv.parentNode.appendChild(leg);
-  },200);
 }
 
 function exportDB(){
@@ -14823,7 +14254,7 @@ function renderEvents(tid,confirmation){
 
   var h='<div class="np-events">';
   h+='<div class="np-events-intro">';
-  h+='<div class="np-events-intro-copy"><h1>Les rendez-vous <em>du monde.</em></h1></div>';
+  h+='<div class="np-events-intro-copy"><h1>Agenda</h1></div>';
   if(isStaff) h+='<button'+_eventStaffButtonAttrs()+' class="btn btn-sm btn-grn np-agenda-primary" onclick="openEventModal()"><span>+ Nouvel événement</span></button>';
   h+='</div>';
 
@@ -14834,12 +14265,12 @@ function renderEvents(tid,confirmation){
     upcoming.forEach(function(ev){ h+=renderEventCard(ev,canEdit,isStaff,false); });
     h+='</div>';
   } else {
-    h+='<div class="np-events-empty"><span class="np-events-empty-mark" aria-hidden="true">✧</span><div><h3>Un horizon encore ouvert.</h3><p>Aucun événement à venir pour le moment. Les prochains rendez-vous apparaîtront ici.</p>';
+    h+='<div class="np-events-empty"><span class="np-events-empty-mark" aria-hidden="true">✧</span><div><h3>Aucun événement prévu</h3><p>Les prochaines dates apparaîtront ici dès que l’équipe les publiera.</p>';
     h+='</div></div>';
   }
   h+='</section>';
   if(past.length){
-    h+='<section class="np-events-section np-events-past" aria-label="Événements passés"><div class="np-events-section-heading"><div><span class="np-events-eyebrow">Les traces du voyage</span><h2>Passés <span>'+past.length+'</span></h2></div><p>'+(past.length>8?'Les 8 derniers rendez-vous.':'Les rendez-vous précédents.')+'</p></div>';
+    h+='<section class="np-events-section np-events-past" aria-label="Événements passés"><div class="np-events-section-heading"><div><h2>Événements passés <span>'+past.length+'</span></h2></div><p>'+(past.length>8?'Les 8 derniers rendez-vous.':'Les rendez-vous précédents.')+'</p></div>';
     h+='<div class="np-events-list">';
     past.slice().reverse().slice(0,8).forEach(function(ev){ h+=renderEventCard(ev,canEdit,isStaff,true); });
     h+='</div></section>';
@@ -15697,13 +15128,15 @@ function initLoginParticles(){
 }
 
 
-function toggleMobileDrawer(){
-  var drawer=ge("mobile-drawer"), burger=ge("burger-btn");
+function toggleMobileDrawer(area){
+  var team=area==='team';
+  var drawer=ge("mobile-drawer"), burger=ge(team?'team-btn':'burger-btn');
   if(!drawer || !CU) return;
   if(!drawer.inert) return closeMobileDrawer();
   if(_notifPanelOpen) closeNotifPanel();
   window.refreshStaffNavigation?.();
-  window.NPMenu?.prepare(drawer);
+  if(team && (!ge('drawer-staff-section') || burger.hidden)) return;
+  window.NPMenu?.prepare(drawer,team);
   ge("mobile-drawer-overlay").hidden=false;
   drawer.inert=false;
   drawer.removeAttribute('aria-hidden');
@@ -15711,13 +15144,13 @@ function toggleMobileDrawer(){
   drawer.scrollTop=0;
   drawer.querySelector('button').focus({preventScroll:true});
   // En paysage, rendre visible la destination même si la liste est plus haute que l'écran.
-  var current=drawer.querySelector('[aria-current="page"]');
+  var current=drawer.querySelector('.np-menu-groups:not([hidden]) [aria-current="page"]');
   if(current && current.getBoundingClientRect().bottom > drawer.getBoundingClientRect().bottom){
     drawer.scrollTop=current.offsetTop - drawer.clientHeight / 2;
   }
 }
 function closeMobileDrawer(){
-  var drawer=ge('mobile-drawer'), burger=ge('burger-btn');
+  var drawer=ge('mobile-drawer'), burger=ge(drawer?.dataset.area==='team'?'team-btn':'burger-btn');
   if(drawer && burger && drawer.contains(document.activeElement)) burger.focus({preventScroll:true});
   if(drawer){
     drawer.inert=true;
@@ -16152,13 +15585,13 @@ function _runtimeErrorText(input){
 function _runtimeViewLabel(id){
   var map={
     "accueil":"Accueil",
-    "synopsis":"Synopsis",
+    "synopsis":"Histoire du monde",
     "serments":"Serments",
     "serments-admin":"Atelier serments",
     "bestiaire":"Bestiaire",
     "bestiaire-admin":"Atelier bestiaire",
     "evenements":"Agenda",
-    "reglement":"Règlement HRP",
+    "reglement":"Règlement du serveur",
     "profil":"Mon compte",
     "fiche":"Ma fiche",
     "joueurs":"Personnages",
@@ -16412,14 +15845,14 @@ function getCommandItems(){
   page('accueil','Tableau de bord','retour');
   page('premiers-pas','Guide de démarrage','aide liaison débuter',()=>openFirstSteps());
   if(CU.pid || isStaffRole(CU)) page('archives','Archives de combat','historique récits');
-  page('synopsis','Histoire du monde','univers contexte');
+  page('synopsis','Les origines du monde','univers contexte synopsis histoire récit');
   page('cartes','Régions, lieux et itinéraires','cartes atlas position localisation où suis-je');
   page('serments','Voies et héritages','univers classes branches');
   page('bestiaire','Créatures du monde','univers monstres ennemis');
-  page('reglement','Règles du serveur','hors roleplay hors rp');
+  page('reglement','Les règles hors jeu','hors roleplay hors rp hrp règlement discord');
   page('combat','Règles de combat','mécaniques');
   page('evenements','Événements et participants','calendrier sessions dates');
-  page('profil','Profil et préférences','paramètres réglages connexion',()=>openSettings('compte'));
+  page('profil','Profil et préférences','paramètres réglages connexion déconnexion mot de passe apparence',()=>openSettings('compte'));
   add('collection','Ma collection','Thèmes et apparence','couleurs personnalisation',()=>openSettings('collection'));
   // Une fiche consultée par un MJ ne constitue pas sa liaison personnelle.
   if(CU.pid && (!isStaffRole(CU) || getAccountByPseudo(CU.pseudo||CU.name||'')?.pid===CU.pid)){
@@ -16510,9 +15943,9 @@ function commandResults(query){
 function openCommandPalette(trigger){
   var root=ge("cmdk"), input=ge("cmdk-input");
   if(!root||!input||document.querySelector('.moverlay.open')) return;
-  if(ge('burger-btn')?.getAttribute('aria-expanded')==='true'){
+  if(ge('mobile-drawer')?.inert===false){
+    trigger=ge(ge('mobile-drawer').dataset.area==='team'?'team-btn':'burger-btn');
     closeMobileDrawer();
-    trigger=ge('burger-btn');
   }
   _cmdkReturn=trigger||document.activeElement;
   document.body.classList.add("cmdk-open");

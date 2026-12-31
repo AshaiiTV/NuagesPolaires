@@ -153,6 +153,9 @@ window.NPPortal=(function(){
     screen.classList.add('active');
     document.title=screens[id]+' — Nuages Polaires';
     if(id==='s-hrp'){
+      const source=focusHistory.get(active-1)?.closest('.screen')?.id;
+      screen.querySelector('.hrp-actions .btn-out').textContent=source==='s-first-steps'
+        ? '← Retour au guide' : source==='s-home' || !active ? '← Retour à l’accueil' : '← Retour';
       const panel=byId('hrp-content');
       if(!panel.querySelector('.rsec')){
         renderRegles('hrp-content');

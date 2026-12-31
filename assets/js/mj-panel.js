@@ -501,6 +501,7 @@
     p.stale = false;
     p.refresh.hidden = true;
     p.dossiers.hidden = true;
+    p.studio?.setAttribute('hidden','');
     p.config.hidden = true;
     p.trial.hidden = false;
     p.layout.hidden = false;
@@ -515,6 +516,7 @@
     p.sampleMemories = null;
     p.refresh.hidden = false;
     p.dossiers.hidden = false;
+    p.studio?.removeAttribute('hidden');
     p.config.hidden = false;
     p.trial.hidden = true;
     p.layout.classList.remove('mj-demo');
@@ -529,14 +531,13 @@
   function emptyView(p) {
     const incomplete = !p.configuration.discord || !p.configuration.ai;
     const welcome = create('section', null, 'mj-welcome');
+    welcome.append(create('h2', 'Aucun brouillon en attente'));
     if (!incomplete) {
-      welcome.append(create('h2', 'Commencer sur Discord'),
-        create('p', 'Lance /mj dans un salon de jeu. Tu recevras un lien privé vers la réponse à relire ici.'));
+      welcome.append(create('p', 'Lance /mj dans un salon de jeu. Ouvre ensuite le lien privé reçu sur Discord pour relire la réponse ici.'));
     }
     const sample = create('div', null, 'mj-sample');
-    sample.append(create('span', 'Salon fictif · #' + sampleChannel, 'mj-sample-channel'),
-      create('h2', 'La lanterne d’Iris'), create('p', sampleInstruction),
-      create('p', 'Tu peux modifier la réponse et simuler l’envoi. Aucun appel à l’IA ou à Discord.', 'mj-sample-note'));
+    sample.append(create('h3', 'S’entraîner sans publier'),
+      create('p', 'Modifie une réponse dans le salon fictif #' + sampleChannel + '. Cet essai reste sur ton écran.'));
     welcome.append(sample, button('Essayer une scène', () => startSample(p), 'mj-button mj-primary'));
     p.detail.replaceChildren(welcome);
   }
@@ -1046,7 +1047,7 @@
     p.configKey = key;
     p.config.replaceChildren();
     if (!admin) {
-      if (incomplete) p.config.append(create('p', 'Un administrateur doit terminer la connexion du panel pour préparer les scènes Discord.', 'mj-note'));
+      if (incomplete) p.config.append(create('p', 'Un administrateur doit connecter Discord et l’IA pour activer les scènes.', 'mj-note'));
       return;
     }
     const setup = create('details', null, 'mj-setup');
@@ -1104,13 +1105,33 @@
     const p = panel = {rows:[], selected, configuration:{}, sequence:0, past:false};
     const heading = create('header', null, 'mj-header');
     p.refresh = button('Actualiser', () => refresh(p));
-    p.dossiers = button('Dossiers des personnages', () => openDossier(p), 'mj-button mj-primary mj-open-dossiers');
-    heading.append(create('h1', 'Panel MJ'), p.refresh, button('Mémoire des personnages', () => memoryDialog(p), 'mj-button mj-open-memory'), p.dossiers);
+    // Les libellés accessibles distinguent les faits du dossier des souvenirs de narration.
+    const tools = create('div', null, 'mj-shortcuts');
+    tools.setAttribute('role','group');
+    tools.setAttribute('aria-label','Outils de la partie');
+    p.dossiers = button('Dossiers', () => openDossier(p), 'mj-button mj-open-dossiers');
+    p.dossiers.setAttribute('aria-label','Dossiers des personnages');
+    p.dossiers.title = 'Consulter les personnages et les faits de jeu';
+    const memories = button('Mémoire', () => memoryDialog(p), 'mj-button mj-open-memory');
+    memories.setAttribute('aria-label','Mémoire des personnages');
+    memories.title = 'Choisir les souvenirs utilisés dans les réponses du MJ';
+    p.dossiers.append(create('small','Faits de jeu'));
+    memories.append(create('small','Souvenirs'));
+    tools.append(p.dossiers, memories);
+    heading.append(create('h1', 'Panel MJ'), p.refresh, tools);
     if (roleKey(CU) === 'admin') {
-      const studio = link('NP · Annonces', './assets/annonces/index.html');
+      const studio = link('Annonces', './assets/annonces/index.html');
+      studio.setAttribute('aria-label', 'NP · Annonces');
       studio.title = 'Ouvrir le studio d’annonces Discord dans un nouvel onglet';
       studio.className = 'mj-button mj-horibot';
-      heading.append(studio);
+      const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      icon.setAttribute('viewBox','0 0 24 24');
+      icon.setAttribute('aria-hidden','true');
+      icon.innerHTML = '<path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M3 9h6l11-5v16L9 15H3z M9 9v6l2 6H7l-2-6"/>';
+      studio.prepend(icon);
+      studio.append(create('small','Discord'));
+      p.studio = studio;
+      tools.append(studio);
     }
     p.config = create('div', null, 'mj-config');
     p.trial = create('div', null, 'mj-trial');
@@ -1122,7 +1143,7 @@
     p.layout.hidden = true;
     p.detail = create('section', null, 'mj-detail');
     p.layout.append(sidebar(p), p.detail);
-    root.replaceChildren(heading, p.config, p.trial, p.status, p.layout);
+    root.replaceChildren(heading, p.trial, p.status, p.layout, p.config);
     refresh(p);
   };
 

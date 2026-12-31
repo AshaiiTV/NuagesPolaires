@@ -93,8 +93,13 @@ function bounded(promise, label) {
       await ready(pseudo);
       await spyNotices();
     }
+    async function chapter(name) {
+      await page.locator('.np-sheet-nav [aria-controls=np-sheet-' + name + ']').click();
+      await page.locator('#np-sheet-' + name + ':focus').waitFor();
+    }
     async function profile() {
       await page.evaluate(() => forceOpenOwnProfile());
+      await chapter('inventory');
       await page.locator('#p-csel').waitFor({ state: 'visible' });
       await page.locator('button[onclick="playerConsume()"]').scrollIntoViewIfNeeded();
     }
@@ -152,14 +157,17 @@ function bounded(promise, label) {
     await page.screenshot({ path: path.join(output, 'home-mobile-reload.png'), fullPage: true, animations: 'disabled' });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await page.locator('#burger-btn').click();
-    const menu = page.getByRole('dialog', { name: 'Menu' });
+    const menu = page.getByRole('dialog', { name: 'Univers', exact: true });
     await menu.waitFor();
     assert.ok(await menu.evaluate(el => {
       const box = el.getBoundingClientRect();
       return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
     }), 'Menu entièrement visible sur mobile');
     await page.screenshot({ path: path.join(output, 'home-mobile-menu.png'), fullPage: true, animations: 'disabled' });
-    await page.locator('#mobile-drawer [data-drawer-page=journal]').click();
+    assert.equal(await menu.locator('[data-drawer-page]:visible').count(),6);
+    await menu.getByRole('button',{name:'Fermer le menu',exact:true}).click();
+    await checkClosedMenu();
+    await page.locator('#accueil.active [data-au-route=journal]').click();
     await page.locator('#fiche.active #np-sheet-stories:focus').waitFor();
     await page.locator('#main-tabs [data-app-tab=evenements]').click();
     await page.locator('#p-events-c').waitFor({ state: 'visible' });
@@ -189,13 +197,15 @@ function bounded(promise, label) {
       assert.equal(await journal.locator('textarea,button,form,[contenteditable],em').count(), 0);
       assert.equal(await journal.locator('.np-journal-reading').evaluate(el => getComputedStyle(el).whiteSpace), 'pre-wrap');
       await capture('journal','#np-sheet-stories');
+      await chapter('resources');
       assert.match(await page.locator('#p-statuts-content').innerText(),/Blessé/);
+      await chapter('inventory');
       assert.match(await page.locator('#p-inv-statuts').innerText(),/Blessé/);
       assert.match(await page.locator('#p-inv-c').innerText(),/Potion boréale/);
       assert.match(await page.locator('#p-inv-c').innerText(),/×4/);
       assert.match(await page.locator('#p-equip').innerText(),/Casque de voyage/);
-      assert.equal(await page.locator('#fiche :is(input,textarea,select,form,[contenteditable]):visible, #p-csel, #p-cnote, #p-consume-card, #p-inv-staff, #fiche .np-sheet-avatar-edit, #fiche [onclick*="StatutFiche"]').count(),0);
-      assert.doesNotMatch(await page.locator('#fiche').innerText(),/déclarer une consommation|enregistrer le journal|modifier le portrait/i);
+      assert.equal(await page.locator('#fiche :is(input,textarea,select,form,[contenteditable]), #p-csel, #p-cnote, #p-consume-card, #p-inv-staff, #fiche .np-sheet-avatar-edit, #fiche [onclick*="StatutFiche"]').count(),0);
+      assert.doesNotMatch(await page.locator('#fiche').textContent(),/déclarer une consommation|enregistrer le journal|modifier le portrait/i);
       await page.locator('#p-hist-filters button').last().click();
       assert.equal(await page.locator('#p-hist-filters [aria-pressed=true]').count(),1);
       await page.locator('#p-hist-filters button').first().click();
@@ -223,11 +233,14 @@ function bounded(promise, label) {
       assert.equal(await page.locator('.np-archive-tools').count(),0);
       await page.evaluate(() => openFirstSteps());
       const guide = await page.locator('#p-first-steps-c').textContent();
-      assert.match(guide, /Les actions se jouent sur Discord/);
+      assert.match(guide, /Tu joues sur Discord/);
+      assert.match(guide, /Sur Discord, retrouve ton groupe et indique au maître du jeu ce que fait ton personnage/);
       assert.doesNotMatch(guide, /participer depuis|déclarer une consommation|inscription aux événements/);
-      await page.evaluate(() => openSettings('compte'));
+      await page.locator('#hdr-profile').click();
       await page.locator('#del-account-open').waitFor({state:'visible'});
-      assert.equal(await page.locator('.np-account-password-card input:visible').count()>0,true);
+      assert.equal(await page.locator('#mp-old').isVisible(),false);
+      await page.locator('#np-account-password-title').click();
+      assert.equal(await page.locator('.np-account-password-card input:visible').count(),3);
       assert.equal(await page.locator('.np-account-view [onclick*="AvatarCrop"],button.np-account-avatar').count(),0);
       await page.evaluate(() => openSettings('collection'));
       await page.locator('.profile-collection-shell').waitFor({state:'visible'});
@@ -274,13 +287,16 @@ function bounded(promise, label) {
     await page.evaluate(() => switchTab('combat-mj'));
     await page.locator('#combat-mj.active').waitFor({state:'visible'});
     await page.evaluate(() => loadPlayer('p_alice'));
+    await chapter('inventory');
     await page.locator('#p-inv-staff button').first().waitFor({state:'visible'});
     assert.equal(await page.locator('#journal-fiche-text').count(),0);
     observations.push('Outils MJ disponibles pour la gestion de l’agenda, la simulation et les objets.');
     await login('Admin');
-    await profile();
+    await page.locator('#main-tabs [data-app-tab=fiche]').click();
+    await chapter('stories');
     await page.locator('#journal-fiche-text').waitFor({state:'visible'});
     assert.equal(await page.locator('#p-av button.np-sheet-avatar-edit').count(),1);
+    await chapter('inventory');
     await page.locator('#p-cnote').fill('Après la chasse');
     await page.locator('#p-csel').selectOption('potion');
     let captured;
@@ -406,6 +422,7 @@ function bounded(promise, label) {
     assert.equal((await adminState()).inventory[0].qty, 2);
     await page.unroute(dbUrl, lateReply);
     await page.evaluate(() => forceOpenOwnProfile());
+    await chapter('stories');
     await page.locator('#p-journal-fiche-content .np-journal-reading').waitFor({state:'visible'});
     assert.equal(await page.locator('#p-csel,#p-cnote,#p-inv-staff,#journal-fiche-text,#p-statuts-admin button,#shero-admin-btns button').count(),0);
     assert.match(await page.locator('#p-inv-c').textContent(),/Potion de Bob/);

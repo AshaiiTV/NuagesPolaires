@@ -60,6 +60,7 @@ window.NPOathLinks = (function () {
       ge('serm-count').scrollIntoView({block:'center'});
       return;
     }
+    if(target) card.querySelector('.np-oath-info').open=true;
     if(detail) detail.open=true;
     history.replaceState({...history.state,tab:'serments',oath:saved?snapshot:null},'',snapshot.hash);
     if(target) target.focus({preventScroll:true});

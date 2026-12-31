@@ -22,9 +22,10 @@ const { createLocalApp } = require('./helpers/local-app');
     await page.route('https://**/*', route => route.abort());
     const find = selector => page.locator(selector);
     const burger = find('#burger-btn');
+    const search = page.getByRole('button',{ name: 'Rechercher dans le Compagnon', exact: true });
     async function checkLayout() {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
-      assert.equal(await find('#drawer-staff-section:visible, .staff-only:visible').count(), 0);
+      assert.equal(await find('#team-btn:visible, #drawer-staff-section:visible, .staff-only:visible').count(), 0);
       const buttons = await find('#s-app button:visible, #cmdk-list button:visible').allInnerTexts();
       assert.doesNotMatch(buttons.join('\n'), /Panel MJ|Atelier bestiaire|Administration|Simulation/);
     }
@@ -38,6 +39,7 @@ const { createLocalApp } = require('./helpers/local-app');
       assert.ok(box.y > 700 && box.y + box.height <= 845, 'Menu en bas de l’écran');
       await burger.click();
       await find('#mobile-drawer:not([inert])').waitFor();
+      await page.getByRole('dialog',{ name: 'Univers', exact: true }).waitFor();
       assert.equal(await burger.getAttribute('aria-expanded'), 'true');
       await checkLayout();
     }
@@ -69,8 +71,18 @@ const { createLocalApp } = require('./helpers/local-app');
       const chapter = find('#fiche [data-emblem="' + route + '"] svg');
       assert.equal(await chapter.innerHTML(), await tile.innerHTML(), 'Même dessin pour ' + route);
     }
-    await compareIcon('journal');
-    await compareIcon('inventory');
+    // Inventaire et Journal ont désormais des boutons de chapitre en texte seul.
+    const drawings = new Set();
+    for (const [route, chapter] of [['journal','stories'], ['inventory','inventory']]) {
+      const tile = find('.au-tile[data-au-route="' + route + '"]');
+      const symbol = tile.locator('.au-engraving[aria-hidden=true] svg');
+      await symbol.waitFor();
+      assert.ok(await symbol.locator('path').count() > 0);
+      drawings.add(await symbol.innerHTML());
+      const button = find('.np-sheet-nav [aria-controls="np-sheet-' + chapter + '"]');
+      assert.equal(await button.textContent(), await tile.locator('strong').innerText());
+    }
+    assert.equal(drawings.size, 2, 'Illustrations distinctes pour le journal et l’inventaire');
     for (const [width, height] of [[320,640], [390,844], [568,320], [667,320], [844,390], [1440,1000]]) {
       await page.setViewportSize({width,height});
       const bounds = await page.evaluate(async () => {
@@ -113,7 +125,7 @@ const { createLocalApp } = require('./helpers/local-app');
     assert.equal(await find('#p-inv-c .iiqty').innerText(), '×4');
     assert.match(await find('#p-inv-c').innerText(), /Potion boréale/);
     await home();
-    await find('.au-search').click();
+    await search.click();
     await find('#cmdk-list .cmdk-item.active').waitFor();
     await checkLayout();
     await find('#cmdk-input').fill('boss');
@@ -122,7 +134,7 @@ const { createLocalApp } = require('./helpers/local-app');
     await find('.cmdk-item.active').filter({ hasText: 'Duelliste' }).waitFor();
     await find('#cmdk-input').press('Enter');
     await find('#serments-grid [data-oath="Duelliste"]:focus').waitFor();
-    await find('.au-search').click();
+    await search.click();
     await find('#cmdk-input').fill('loup');
     await find('.cmdk-item.active').filter({ hasText: 'Loup' }).waitFor();
     await find('#cmdk-input').press('Enter');
@@ -132,7 +144,7 @@ const { createLocalApp } = require('./helpers/local-app');
     await find('#mobile-drawer:not([inert]) button:focus').waitFor();
     await page.keyboard.press('Escape');
     await find('#burger-btn:focus').waitFor();
-    await find('.au-search').click();
+    await search.click();
     await find('#cmdk-input').fill('inventaire');
     await find('.cmdk-item.active').filter({ hasText: 'Mon inventaire' }).waitFor();
     await find('#cmdk-input').press('Enter');
@@ -159,7 +171,7 @@ const { createLocalApp } = require('./helpers/local-app');
     await compareIcon('serments');
     assert.equal(await find('.au-has-sheet:visible, [data-au-route="journal"]:visible, [data-au-route="inventory"]:visible').count(), 0);
     await openDrawer();
-    await find('#mobile-drawer').getByRole('button', { name: 'Premiers pas', exact: true }).click();
+    await find('#mobile-drawer').getByRole('button', { name: /^Premiers pas/ }).click();
     await find('#premiers-pas.active #p-first-steps-c').waitFor();
     assert.deepEqual(errors, []);
     assert.deepEqual(app.errors, []);

@@ -97,7 +97,9 @@ const { createLocalApp } = require('./helpers/local-app');
     }
     async function assertPalier(niv, unlocked) {
       await openProfile();
+      await page.locator('.np-sheet-nav [aria-controls=np-sheet-oath]').click();
       const chosen = page.locator('#p-serm-c .np-sheet-branch.is-chosen');
+      await chosen.waitFor();
       assert.equal(await chosen.locator('.serm-mini-step.is-unlocked').count(), unlocked);
       assert.equal(await chosen.locator('.serm-mini-step.is-current .serm-mini-level').textContent(), 'Niv. ' + niv);
       const combat = await page.evaluate(() => {
@@ -155,7 +157,16 @@ const { createLocalApp } = require('./helpers/local-app');
     observations.push('Vrai PDF téléchargé avec une seule progression 105/120 XP et aucun niveau ou compteur XP Serment.');
 
     await login('Admin');
-    await page.evaluate(() => openProgPanel('p_alice'));
+    await page.locator('#team-btn').click();
+    await page.locator('#drawer-staff-section [data-drawer-page=joueurs]').click();
+    const aliceCard = page.locator('#pr-p_alice');
+    const manage = aliceCard.locator('.player-manage');
+    const progression = aliceCard.getByRole('button', { name: 'Progression', exact: true });
+    assert.equal(await manage.getAttribute('aria-expanded'), 'false');
+    assert.equal(await progression.isVisible(), false);
+    await manage.click();
+    assert.equal(await manage.getAttribute('aria-expanded'), 'true');
+    await progression.click();
     await page.locator('#m-prog').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#m-prog .prog-tab').filter({ hasText: /^Expérience$/ }).count(), 1);
     assert.doesNotMatch(await page.locator('#m-prog').innerText(), /XP Serment|XP Personnage|Niv\. Serment/);

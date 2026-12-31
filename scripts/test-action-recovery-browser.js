@@ -74,8 +74,8 @@ async function main(){
       assert.equal(await p.locator('#np-api-status-banner.show.bad, .np-api-toast').count(),0);
     }
     await p.goto(app.origin);
-    await p.locator('#burger-btn').tap();
-    await p.locator('#mobile-drawer [data-drawer-page=inventory]').tap();
+    await p.locator('#main-tabs [data-app-tab=fiche]').tap();
+    await p.locator('.np-sheet-nav [aria-controls=np-sheet-inventory]').tap();
     await p.locator('#np-sheet-inventory:focus').waitFor();
     await stock.selectOption('potion');
     await note.fill('Première étape');

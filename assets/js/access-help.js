@@ -19,9 +19,10 @@
     form.reset();
     field('title').textContent = access ? 'Retrouver mon accès' : 'Invitation Discord';
     field('explanation').textContent = access
-      ? 'Indique ton pseudo et ton nom Discord, jamais ton mot de passe. Après vérification, l’équipe pourra te donner un code temporaire à saisir à la place du mot de passe.'
-      : 'Le jeu se déroule sur invitation. Tu peux contacter l’équipe ici, même sans compte sur le Compagnon.';
-    field('close').textContent = access ? 'Retour à la connexion' : 'Retour';
+      ? 'Ne donne jamais ton mot de passe. Après vérification, l’équipe pourra te fournir un code temporaire. Utilise ce code à la place de ton mot de passe.'
+      : 'Demande à l’équipe de t’inviter sur le serveur. Tu peux le faire sans compte sur le Compagnon.';
+    const returns = {'s-login':'Retour à la connexion','s-first-steps':'Retour au guide','s-hrp':'Retour au règlement','s-home':'Retour à l’accueil'};
+    field('close').textContent = returns[trigger.closest('.screen')?.id] || 'Fermer';
     field('account').hidden = pseudo.disabled = !access;
     field('forgotten').open = false;
     pseudo.value = access ? document.getElementById('login-id').value.trim() : '';

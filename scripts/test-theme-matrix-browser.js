@@ -169,10 +169,7 @@ function inspectFamily(selector) {
       assert.deepEqual(ids.slice().sort(), THEMES.slice().sort(), 'La matrice couvre tous les thèmes du catalogue.');
 
       async function navigate(target) {
-        // Account/reference pages use an overlay; close it through its own UI
-        // before opening the global navigation, on both viewport sizes.
-        const close = page.locator('.tab-content.active > .tab-popup-close');
-        if (await close.isVisible()) await close.click();
+        assert.equal(await page.locator('.tab-content.active > .tab-popup-close').count(),0);
         if (['accueil','fiche','evenements'].includes(target)) {
           await page.locator('#main-tabs [data-app-tab="' + target + '"]').click();
         } else {
@@ -256,6 +253,11 @@ function inspectFamily(selector) {
         check(await page.evaluate(id => document.body.dataset.themeActive === id && document.documentElement.dataset.themeActive === id, theme), `${size}/${theme}: aucune réapplication différée d’une ancienne palette`);
         await page.locator('#np-sheet-resources-title').scrollIntoViewIfNeeded();
         await audit(theme, 'fiche', '#fiche');
+        for (const chapter of ['inventory', 'stories', 'oath']) {
+          await page.locator('.np-sheet-nav [aria-controls=np-sheet-' + chapter + ']').click();
+          await page.locator('#np-sheet-' + chapter + ':focus').waitFor();
+          await audit(theme, 'fiche-' + chapter, '#fiche');
+        }
 
         await navigate('accueil');
         await audit(theme, 'home', '#accueil');
@@ -267,9 +269,9 @@ function inspectFamily(selector) {
         await navigate('serments');
         await audit(theme, 'reference', '#serments');
         await navigate('accueil');
-        if (size === 'mobile') await navigate('profil');
-        else await page.locator('#hdr-profile').click();
-        await page.getByRole('button', { name: 'Mon compte', exact: true }).click();
+        await page.locator('#hdr-profile').click();
+        await page.locator('#profil.active').getByRole('heading', { name: 'Mon compte', exact: true }).waitFor();
+        await page.locator('#np-account-password-title').click();
         await page.locator('#mp-old').fill('brouillon-local');
         await audit(theme, 'compte', '#profil');
         await page.getByRole('button', { name: 'Ma collection', exact: true }).click();
@@ -302,7 +304,7 @@ function inspectFamily(selector) {
           return { reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, styles, meteors: document.querySelectorAll('.tm-galaxy-meteor').length };
         });
         check(motion.reduced && !motion.styles.length && motion.meteors === 0, `${size}/${theme}: décors animés désactivés en mouvement réduit`, motion);
-        console.log(`Matrice ${size} / ${theme} : 8 familles inspectées.`);
+        console.log(`Matrice ${size} / ${theme} : 11 vues inspectées.`);
       }
       await context.close();
       await staffContext.close();
@@ -401,7 +403,7 @@ function inspectFamily(selector) {
     };
     fs.writeFileSync(path.join(OUTPUT, 'results.json'), JSON.stringify(summary, null, 2));
     assert.equal(failures.length, 0, failures.map(failure => failure.message + (failure.details ? ' — ' + JSON.stringify(failure.details).slice(0, 350) : '')).join('\n') + '\nRapport : ' + path.join(OUTPUT, 'results.json'));
-    console.log(`Thèmes : ${THEMES.length} palettes × ${VIEWPORTS.length} formats × 8 familles ; ${summary.measuredContrasts} contrastes mesurés. Échantillons non calculables (images, gradients, opacité, icônes) : ${summary.unmeasuredContrasts}. Rapport : ${OUTPUT}`);
+    console.log(`Thèmes : ${THEMES.length} palettes × ${VIEWPORTS.length} formats × 11 vues. ${summary.measuredContrasts} contrastes mesurés. Échantillons non calculables (images, gradients, opacité, icônes) : ${summary.unmeasuredContrasts}. Rapport : ${OUTPUT}`);
   } catch (error) {
     fs.writeFileSync(path.join(OUTPUT, 'partial-results.json'), JSON.stringify({ failures, errors, rows }, null, 2));
     if (page && !page.isClosed()) await page.screenshot({ path: path.join(OUTPUT, 'failure.png'), animations: 'disabled' }).catch(() => {});

@@ -57,10 +57,9 @@ async function checkPlayer(browser,app,errors){
   await position(p,field);
   assert.equal(await p.innerText(field),text);
   assert.equal(app.requests.some(r=>r.action==='patch_own_player'),false);
-  await p.locator('#burger-btn').tap();
-  await p.locator('#mobile-drawer [data-drawer-page=profil]').tap();
-  await p.locator('#profil .settings-tab').filter({hasText:'Ma collection'}).tap();
-  const selected=p.locator('#profil.active .settings-tab[aria-pressed=true]').filter({hasText:'Ma collection'});
+  await p.locator('#hdr-profile').tap();
+  await p.locator('#profil.active').getByRole('button',{name:'Ma collection',exact:true}).tap();
+  const selected=p.locator('#profil.active .profile-collection-shell').getByRole('heading',{name:'Ma collection',exact:true});
   await selected.waitFor();
   await p.reload();
   await p.locator('#db-loader').waitFor({state:'detached'});
@@ -79,7 +78,7 @@ async function checkAdmin(browser,app,errors){
   }
   const p=await account(browser,app,errors,'admin');
   await p.setViewportSize({width:320,height:568});
-  await p.locator('#burger-btn').tap();
+  await p.locator('#team-btn').tap();
   await p.locator('#drawer-staff-section [data-drawer-page=database]').tap();
   await p.getByRole('button',{name:'Demandes',exact:true}).tap();
   const box=p.locator('#np-help-inbox');

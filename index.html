@@ -6482,7 +6482,8 @@ body.theme-aquaris .home-title{
     </a>
     <button type="button" class="np-nav-login" onclick="showScreen(window.CU ? 's-app' : 's-login')">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4.25"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>
-      Espace joueur
+      <span class="np-login-label">Se connecter<span class="sr-only"> à l’espace joueur</span></span>
+      <span class="np-session-label">Espace joueur</span>
     </button>
   </header>
   <nav class="np-public-nav" aria-label="Navigation de l’accueil">
@@ -6517,10 +6518,8 @@ body.theme-aquaris .home-title{
         <p class="np-hero-tagline">Le monde attend.<br>Votre histoire commence.</p>
         <div class="np-hero-actions">
           <button type="button" class="np-action np-action-primary" onclick="showScreen('s-hrp')">
-            <span class="np-arrow" aria-hidden="true"></span>Rejoindre l’aventure
-          </button>
-          <button type="button" class="np-action-quiet" data-public-section="np-univers" aria-label="Découvrir l’univers" title="Découvrir l’univers">
             <span class="np-arrow" aria-hidden="true"></span>
+            <span>Rejoindre l’aventure<small>Règlement et inscription</small></span>
           </button>
         </div>
       </div>
@@ -6532,9 +6531,8 @@ body.theme-aquaris .home-title{
             <use href="#np-rose" transform="translate(16 16) scale(.5)"/>
           </svg>
         </span>
-        <span class="np-eyebrow">Premiers pas</span>
-        <strong>Comment<br>commencer ?</strong>
-        <span class="np-eyebrow">Voir le guide</span>
+        <strong>Premiers pas</strong>
+        <span class="np-eyebrow">Ouvrir le guide</span>
         <span class="np-arrow" aria-hidden="true"></span>
       </button>
     </section>
@@ -6585,19 +6583,7 @@ body.theme-aquaris .home-title{
               <path d="M77 22Q72 18 78 14T78 5M24 28v12M18 34h12M98 17v7M95 20.5h6" opacity=".8"/>
             </svg>
           </span>
-          <strong>La communauté</strong><span class="np-eyebrow">Vie du serveur</span>
-          <span class="np-arrow" aria-hidden="true"></span>
-        </button>
-        <button type="button" onclick="showScreen('s-hrp')">
-          <span class="np-cover np-cover-rules" aria-hidden="true">
-            <svg class="np-engraving" viewBox="0 0 120 120" focusable="false">
-              <path d="M9 33V95Q35 91 60 104Q85 91 111 95V33" opacity=".74"/>
-              <path d="M60 32Q39 19 17 23V86Q39 83 60 96Q81 83 103 86V23Q81 19 60 32V96" fill="#102c3e" stroke-width="2"/>
-              <path d="M27 39q10 0 23 6M27 51q10 0 23 6M27 63q10 0 18 5M91 22V42L86 38 81 42V24" opacity=".85"/>
-              <path d="M81 46l3 12 11 3-11 3-3 13-3-13-11-3 11-3Z" fill="currentColor" fill-opacity=".26"/>
-            </svg>
-          </span>
-          <strong>Le règlement</strong><span class="np-eyebrow">Hors roleplay</span>
+          <strong>La communauté</strong><span class="np-eyebrow">Invitation Discord</span>
           <span class="np-arrow" aria-hidden="true"></span>
         </button>
       </div>
@@ -6643,13 +6629,13 @@ body.theme-aquaris .home-title{
 
     <section class="np-invitation np-section" aria-labelledby="np-invitation-title">
       <h2 id="np-invitation-title">Déjà sur le serveur&nbsp;?</h2>
-      <p>Lisez le règlement, puis créez votre compte sur le Compagnon. L’équipe pourra alors y associer votre personnage.</p>
+      <p>Créez votre compte après avoir lu le règlement. Sur Discord, donnez votre pseudo à un administrateur pour qu’il y associe votre personnage.</p>
       <button type="button" class="np-action np-action-primary" onclick="showScreen('s-hrp')"><span class="np-arrow" aria-hidden="true"></span>Lire le règlement et m’inscrire</button>
     </section>
     </div>
   </main>
 
-  <footer class="np-colophon"><span>NUAGES POLAIRES <small>Le compagnon d’un monde à écrire.</small></span><div><button type="button" onclick="showScreen('s-hrp')">Règlement</button></div></footer>
+  <footer class="np-colophon"><span>NUAGES POLAIRES <small>Le compagnon d’un monde à écrire.</small></span></footer>
 </div>
 
 <!-- RÈGLEMENT HRP — avant inscription -->
@@ -6657,9 +6643,8 @@ body.theme-aquaris .home-title{
   <div class="hrp-shell" role="main">
     <div class="login-logo hrp-logo-block">
       <svg class="login-emblem" viewBox="0 0 256 256" width="72" height="72" aria-hidden="true"><use href="#np-rose-compacte"/></svg>
-      <h1>Nuages Polaires</h1>
-      <p>Règlement du serveur</p>
-      <button type="button" class="np-help-link" data-np-help="invite" aria-haspopup="dialog">Discord sur invitation · Faire une demande</button>
+      <h1>Règlement</h1>
+      <button type="button" class="np-help-link" data-np-help="invite" aria-haspopup="dialog">Demander une invitation Discord</button>
     </div>
     <nav class="np-rules-nav" aria-label="Sommaire du règlement">
       <label for="hrp-section">Sommaire</label>
@@ -6671,8 +6656,8 @@ body.theme-aquaris .home-title{
       <!-- Contenu généré dynamiquement par renderRegles() -->
     </div>
     <div class="hrp-actions">
-      <button class="btn-out" onclick="NPPortal.back('s-home')">← Retour</button>
-      <button class="btn" onclick="showScreen('s-register')"><span>J’accepte et passe à l’inscription</span></button>
+      <button type="button" class="btn-out" onclick="NPPortal.back('s-home')">← Retour à l’accueil</button>
+      <button type="button" class="btn" onclick="showScreen('s-register')"><span>J’accepte et je m’inscris</span></button>
     </div>
   </div>
 </div>
@@ -6682,14 +6667,13 @@ body.theme-aquaris .home-title{
   <div class="login-wrap" style="margin:auto;position:relative;z-index:1;">
     <div class="login-logo">
       <svg class="login-emblem" viewBox="0 0 256 256" width="72" height="72" aria-hidden="true"><use href="#np-rose-compacte"/></svg>
-      <h1>Nuages Polaires</h1>
-      <p>Créer un compte joueur</p>
+      <h1>Créer un compte</h1>
     </div>
     <form class="login-card" id="reg-form" method="post" onsubmit="event.preventDefault(); register()" novalidate>
       <div class="frow">
         <label class="flbl" for="reg-pseudo">Pseudo</label>
-        <input type="text" id="reg-pseudo" name="pseudo" autocomplete="username" spellcheck="false" autocapitalize="none" placeholder="Ton pseudo" required aria-describedby="reg-format">
-        <p class="np-password-advice" id="reg-format">2 à 32 caractères. Lettres, chiffres, espaces, tirets et tirets bas (_).</p>
+        <input type="text" id="reg-pseudo" name="pseudo" autocomplete="username" spellcheck="false" autocapitalize="none" required aria-describedby="reg-format">
+        <p class="np-password-advice" id="reg-format">2 à 32 caractères. Lettres, chiffres, espaces, tirets (-) et tirets bas (_).</p>
       </div>
       <div class="frow">
         <label class="flbl" for="reg-pass">Mot de passe</label>
@@ -6697,6 +6681,7 @@ body.theme-aquaris .home-title{
           <input type="password" id="reg-pass" name="password" autocomplete="new-password" required aria-describedby="reg-advice">
           <button type="button" class="password-eye" aria-label="Afficher le mot de passe" title="Afficher le mot de passe" onclick="togglePasswordVisibility('reg-pass',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/><path class="np-eye-slash" d="M3 3l18 18"/></svg></button>
         </div>
+        <p class="np-password-advice" id="reg-advice">Au moins 4 caractères. Utilise un mot de passe unique pour ce compte.</p>
       </div>
       <div class="frow">
         <label class="flbl" for="reg-pass2">Confirmer le mot de passe</label>
@@ -6705,12 +6690,9 @@ body.theme-aquaris .home-title{
           <button type="button" class="password-eye" aria-label="Afficher le mot de passe" title="Afficher le mot de passe" onclick="togglePasswordVisibility('reg-pass2',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/><path class="np-eye-slash" d="M3 3l18 18"/></svg></button>
         </div>
       </div>
-      <div class="np-password-advice" id="reg-advice">
-        Choisis un mot de passe unique d’au moins 4 caractères, différent de ceux de tes autres comptes.
-      </div>
-      <button type="submit" class="btn btn-full" id="reg-btn" style="margin-top:20px;"><span>Créer mon compte</span></button>
+      <button type="submit" class="btn btn-full" id="reg-btn"><span>Créer mon compte</span></button>
       <p class="errmsg" role="alert" id="err-reg" style="margin-top:8px;"></p>
-      <button type="button" class="btn-out" id="reg-back" style="width:100%;margin-top:10px;" onclick="NPPortal.back('s-hrp')">← Revoir le règlement</button>
+      <button type="button" class="btn-out np-form-back" id="reg-back" onclick="NPPortal.back('s-hrp')">← Revoir le règlement</button>
     </form>
     <div class="login-card" id="reg-loading" hidden>
       <p id="reg-status" role="status" tabindex="-1"></p>
@@ -6726,13 +6708,12 @@ body.theme-aquaris .home-title{
   <div class="login-wrap" style="margin:auto;position:relative;z-index:1;">
     <div class="login-logo">
       <svg class="login-emblem" viewBox="0 0 256 256" width="72" height="72" aria-hidden="true"><use href="#np-rose-compacte"/></svg>
-      <h1>Nuages Polaires</h1>
-      <p>Connexion</p>
+      <h1>Connexion</h1>
     </div>
     <form class="login-card" id="login-form" method="post" onsubmit="event.preventDefault();loginUnified()" novalidate>
       <div class="frow">
-        <label class="flbl" for="login-id">Identifiant</label>
-        <input type="text" id="login-id" name="username" autocomplete="username" spellcheck="false" autocapitalize="none" enterkeyhint="next" placeholder="Ton pseudo" required>
+        <label class="flbl" for="login-id">Pseudo du Compagnon</label>
+        <input type="text" id="login-id" name="username" autocomplete="username" spellcheck="false" autocapitalize="none" enterkeyhint="next" required>
       </div>
       <div class="frow">
         <label class="flbl" for="login-pass">Mot de passe</label>
@@ -6745,15 +6726,13 @@ body.theme-aquaris .home-title{
         <span class="toggle-sw" id="tog-login"><input type="checkbox" id="login-remember" onchange="window.spawnToggleStars?.(this)"><span class="toggle-track"></span><span class="toggle-knob"></span></span>
         <span>Rester connecté 30 jours</span>
       </label>
-      <button id="login-submit" type="submit" class="btn btn-full" style="padding:14px;font-size:10px;letter-spacing:3px;"><span aria-live="polite">Se connecter</span></button>
+      <button id="login-submit" type="submit" class="btn btn-full"><span aria-live="polite">Se connecter</span></button>
       <p class="errmsg" role="alert" id="err-login" style="margin-top:10px;text-align:center;"></p>
-      <button type="button" class="np-help-link" id="login-help" data-np-help="access" aria-haspopup="dialog">Accès oublié ?</button>
+      <button type="button" class="np-help-link" id="login-help" data-np-help="access" aria-haspopup="dialog">Pseudo ou mot de passe oublié ?</button>
       <input type="hidden" id="pl-pseudo"><input type="hidden" id="pl-pass">
       <input type="hidden" id="mj-n"><input type="hidden" id="mj-p">
       <input type="hidden" id="err-p"><input type="hidden" id="err-s">
-      <div style="margin-top:20px;padding-top:16px;border-top:0.5px solid rgba(126,184,212,0.08);text-align:center;">
-        <button type="button" class="btn-out" style="font-size:9px;letter-spacing:2px;padding:10px 20px;" onclick="NPPortal.home()">← Retour à l'accueil</button>
-      </div>
+      <button type="button" class="btn-out np-form-back" onclick="NPPortal.home()">← Retour à l’accueil</button>
     </form>
     <div id="login-recovery" class="login-card" hidden>
       <p id="login-status" role="status" tabindex="-1"></p>
@@ -6832,13 +6811,13 @@ body.theme-aquaris .home-title{
       <button type="button" class="au-nav-btn au-has-sheet" data-app-tab="fiche" onclick="forceOpenOwnProfile()"><span>Ma fiche</span></button>
       <button type="button" class="au-nav-btn" data-app-tab="cartes" onclick="switchDropTab('cartes')"><span>Carte</span></button>
       <button type="button" class="au-nav-btn" data-app-tab="evenements" onclick="switchDropTab('evenements')"><span>Agenda</span></button>
-      <button type="button" class="au-nav-btn" id="burger-btn" onclick="toggleMobileDrawer()" aria-haspopup="dialog" aria-expanded="false" aria-controls="mobile-drawer"><span>Menu</span><span id="nav-pending-badge" aria-hidden="true" style="display:none"></span></button>
+      <button type="button" class="au-nav-btn" id="burger-btn" onclick="toggleMobileDrawer()" aria-haspopup="dialog" aria-expanded="false" aria-controls="mobile-drawer"><span>Univers</span></button>
     </nav>
   <header class="app-header">
     <!-- GAUCHE : logo + bouton retour -->
     <div class="hdr-l" style="gap:10px;">
       <button id="hdr-back" onclick="historyBack()" style="display:none;background:transparent;border:none;color:var(--glacier-dim);cursor:pointer;padding:4px 8px;font-size:20px;line-height:1;transition:color .2s;" title="Page précédente" aria-label="Page précédente">←</button>
-      <svg id="hdr-logo-svg" width="38" height="38" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;cursor:pointer;" role="button" tabindex="0" aria-label="Retour au tableau de bord" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();logoClick(this)}" onclick="logoClick(this)" title="Nuages Polaires">
+      <svg id="hdr-logo-svg" width="38" height="38" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;cursor:pointer;" role="button" tabindex="0" aria-label="Accueil du Compagnon" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();logoClick(this)}" onclick="logoClick(this)" title="Nuages Polaires">
         <g class="np-unified-compass-core"><use href="#np-rose-compacte"/></g>
       </svg>
       <span class="hdr-logo np-app-wordmark">Le Compagnon</span>
@@ -6849,7 +6828,8 @@ body.theme-aquaris .home-title{
 
     <!-- DROITE : avatar perso lié + nom + badge + déconnexion -->
     <div class="hdr-r">
-      <button type="button" class="au-search" id="au-search-btn" aria-label="Rechercher dans l’univers" aria-keyshortcuts="Control+k Meta+k" onclick="openCommandPalette(this)"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 7 7"/></svg><span>Rechercher dans l’univers…</span></button>
+      <button type="button" id="team-btn" hidden onclick="toggleMobileDrawer('team')" aria-controls="mobile-drawer" aria-expanded="false" aria-haspopup="dialog"><span>Équipe</span><span id="nav-pending-badge" aria-hidden="true" style="display:none"></span></button>
+      <button type="button" class="au-search" id="au-search-btn" aria-label="Rechercher dans le Compagnon" aria-keyshortcuts="Control+k Meta+k" onclick="openCommandPalette(this)"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 7 7"/></svg><span>Rechercher…</span></button>
       <!-- Cloche notifications joueurs -->
       <div style="position:relative;">
         <button class="hdr-settings player-only-tab" id="notif-bell" aria-controls="notif-panel" aria-expanded="false" onclick="toggleNotifPanel()" title="Notifications" style="position:relative;" aria-label="Notifications"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 20c1 2.3 3 2.3 4 0M5.5 10a6.5 6.5 0 0 1 13 0c0 3.5.5 5 2 7h-17c1.5-2 2-3.5 2-7ZM12 2v1.5"/></svg><span id="notif-count" style="display:none;position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;font-size:9px;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--fd);"></span></button>
@@ -6857,6 +6837,7 @@ body.theme-aquaris .home-title{
       </div>
       <button type="button" title="Mon compte et ma collection" class="hdr-profile" id="hdr-profile" onclick="handleProfileClick()" style="display:none;">
         <div class="hdr-av" id="hdr-av"><span id="hdr-av-txt">?</span></div>
+        <span class="np-account-label" aria-hidden="true">Mon compte</span>
         <div class="hdr-profile-info">
           <span class="hdr-user" id="hdr-user"></span>
           <span class="hdr-badge" id="hdr-badge">Joueur</span>
@@ -6871,54 +6852,49 @@ body.theme-aquaris .home-title{
     <div id="mobile-drawer-overlay" hidden onclick="closeMobileDrawer()"></div>
     <div id="mobile-drawer" role="dialog" aria-modal="true" aria-labelledby="np-menu-title" aria-hidden="true" inert>
       <header class="np-menu-head">
-        <h2 id="np-menu-title">Menu</h2>
+        <h2 id="np-menu-title">Univers</h2>
         <button type="button" aria-label="Fermer le menu" onclick="closeMobileDrawer()">×</button>
       </header>
       <div class="np-menu-body">
-        <div class="np-menu-groups">
-          <section aria-labelledby="np-menu-mine">
-            <h3 id="np-menu-mine">Mon aventure</h3>
+        <div class="np-menu-groups" id="drawer-world-section">
+          <section aria-label="Découvrir">
+            <h3>Découvrir</h3>
             <div class="np-menu-items">
-              <button type="button" class="drawer-item" data-drawer-page="inventory">Inventaire</button>
-              <button type="button" class="drawer-item" data-drawer-page="journal">Journal</button>
-              <button type="button" class="drawer-item" data-drawer-page="archives">Archives de combat</button>
+              <button type="button" class="drawer-item" data-drawer-page="synopsis"><span class="np-link-copy"><strong>Histoire du monde</strong><small>Le contexte de l’aventure</small></span></button>
+              <button type="button" class="drawer-item" data-drawer-page="serments"><span class="np-link-copy"><strong>Serments</strong><small>Les classes et leurs capacités</small></span></button>
+              <button type="button" class="drawer-item" data-drawer-page="bestiaire"><span class="np-link-copy"><strong>Bestiaire</strong><small>Les créatures et leurs forces</small></span></button>
             </div>
           </section>
-          <section aria-labelledby="np-menu-world">
-            <h3 id="np-menu-world">Univers</h3>
+          <section aria-label="Jouer">
+            <h3>Jouer</h3>
             <div class="np-menu-items">
-              <button type="button" class="drawer-item" data-drawer-page="synopsis">Synopsis</button>
-              <button type="button" class="drawer-item" data-drawer-page="serments">Serments</button>
-              <button type="button" class="drawer-item" data-drawer-page="bestiaire">Bestiaire</button>
-            </div>
-          </section>
-          <section aria-labelledby="np-menu-guide">
-            <h3 id="np-menu-guide">Règles et aide</h3>
-            <div class="np-menu-items">
-              <button type="button" class="drawer-item" data-drawer-page="premiers-pas">Premiers pas</button>
-              <button type="button" class="drawer-item" data-drawer-page="combat">Système de jeu</button>
-              <button type="button" class="drawer-item" data-drawer-page="reglement">Règlement HRP</button>
+              <button type="button" class="drawer-item" data-drawer-page="premiers-pas"><span class="np-link-copy"><strong>Premiers pas</strong><small>Créer son compte et lier sa fiche</small></span></button>
+              <button type="button" class="drawer-item" data-drawer-page="combat"><span class="np-link-copy"><strong>Système de jeu</strong><small>Statistiques, actions et combats</small></span></button>
+              <button type="button" class="drawer-item" data-drawer-page="reglement"><span class="np-link-copy"><strong>Règlement du serveur</strong><small>Les règles hors jeu sur Discord</small></span></button>
             </div>
           </section>
         </div>
-        <section id="drawer-staff-section" aria-labelledby="np-menu-team">
-          <h3 id="np-menu-team">Équipe</h3>
-          <div class="np-menu-tools">
-            <button type="button" class="drawer-item perm-mj" data-drawer-page="panel-mj">Panel MJ</button>
-            <button type="button" class="drawer-item perm-mj" data-drawer-page="joueurs">Personnages<span id="dd-joueurs-pending-badge" style="display:none"></span></button>
-            <button type="button" class="drawer-item perm-mj" data-drawer-page="apparitions">Apparitions</button>
-            <button type="button" class="drawer-item perm-mj" data-drawer-page="combat-mj">Simulation</button>
-            <button type="button" class="drawer-item perm-designer" data-drawer-page="bestiaire-admin">Atelier bestiaire</button>
-            <button type="button" class="drawer-item perm-admin" data-drawer-page="serments-admin">Atelier serments</button>
-            <button type="button" class="drawer-item perm-admin" data-drawer-page="database">Administration</button>
-          </div>
-        </section>
+        <div class="np-menu-groups" id="drawer-staff-section" hidden>
+          <section aria-label="Parties">
+            <h3>Parties</h3>
+            <div class="np-menu-items">
+              <button type="button" class="drawer-item perm-mj" data-drawer-page="panel-mj"><span class="np-link-copy"><strong>Panel MJ</strong><small>Scènes, dossiers et annonces</small></span></button>
+              <button type="button" class="drawer-item perm-mj" data-drawer-page="joueurs"><span class="np-link-copy"><strong>Personnages</strong><small>Fiches, comptes et progression</small></span><span id="dd-joueurs-pending-badge" style="display:none"></span></button>
+              <button type="button" class="drawer-item perm-mj" data-drawer-page="apparitions"><span class="np-link-copy"><strong>Apparitions</strong><small>Préparer les rencontres</small></span></button>
+              <button type="button" class="drawer-item perm-mj" data-drawer-page="combat-mj"><span class="np-link-copy"><strong>Simulation</strong><small>Tester un combat</small></span></button>
+              <button type="button" class="drawer-item perm-mj" data-drawer-page="archives"><span class="np-link-copy"><strong>Archives de combat</strong><small>Relire les combats passés</small></span></button>
+            </div>
+          </section>
+          <section aria-label="Gestion">
+            <h3>Gestion</h3>
+            <div class="np-menu-items">
+              <button type="button" class="drawer-item perm-designer" data-drawer-page="bestiaire-admin"><span class="np-link-copy"><strong>Atelier bestiaire</strong><small>Créer ou modifier une créature</small></span></button>
+              <button type="button" class="drawer-item perm-admin" data-drawer-page="serments-admin"><span class="np-link-copy"><strong>Atelier serments</strong><small>Modifier les classes et leurs branches</small></span></button>
+              <button type="button" class="drawer-item perm-admin" data-drawer-page="database"><span class="np-link-copy"><strong>Administration</strong><small>Accès, thèmes et état du serveur</small></span></button>
+            </div>
+          </section>
+        </div>
       </div>
-      <footer class="np-menu-feet">
-        <button type="button" class="drawer-item" data-drawer-page="profil">Mon compte</button>
-        <button type="button" class="drawer-item" data-drawer-page="reload" title="Rafraîchir" aria-label="Rafraîchir"></button>
-        <button type="button" class="drawer-item" data-drawer-page="logout">Déconnexion</button>
-      </footer>
     </div>
   </template>
   <div id="offline-banner" style="display:none;background:rgba(201,160,76,.07);border-bottom:0.5px solid rgba(201,160,76,.25);padding:8px 20px;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:52px;z-index:190;">
@@ -6948,27 +6924,37 @@ body.theme-aquaris .home-title{
     </div>
 
     <div id="fiche" class="tab-content active" data-private="true">
-      <button type="button" class="np-sheet-back" onclick="_closeActiveTabPopup('accueil')">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 3l9 7v11h-7v-7h-4v7H3z"/></svg>
-        Tableau de bord
-      </button>
       <div class="np-sheet-summary">
         <header class="shero np-sheet-hero" role="presentation">
           <div id="p-av"></div>
           <div class="sinfo">
             <div class="sheet-identity">
-              <div id="p-cls"></div>
+              <div class="np-sheet-level"><span id="p-cls"></span><span id="p-niv"></span></div>
               <h1 id="p-nom"></h1>
               <div class="np-sheet-experience">
-                <div class="np-sheet-label"><span id="p-niv"></span><span id="xp-v"></span></div>
+                <div class="np-sheet-label"><span>Expérience</span><span id="xp-v"></span></div>
                 <div class="bar" aria-hidden="true"><div class="bf bxp" id="xp-b"></div></div>
               </div>
             </div>
             <div id="shero-admin-btns" class="panel-admin sheet-admin-actions" style="display:none;"></div>
           </div>
         </header>
-        <section id="np-sheet-resources" tabindex="-1" aria-labelledby="np-sheet-resources-title">
-          <h2 id="np-sheet-resources-title">Ressources</h2>
+      </div>
+      <nav class="np-sheet-nav" aria-label="Sections de la fiche">
+        <button type="button" aria-controls="np-sheet-resources" aria-pressed="true" onclick="scrollFicheSection('np-sheet-resources')">État</button>
+        <button type="button" aria-controls="np-sheet-inventory" aria-pressed="false" class="np-sheet-link" onclick="scrollFicheSection('np-sheet-inventory')">Inventaire</button>
+        <button type="button" aria-controls="np-sheet-stories" aria-pressed="false" onclick="scrollFicheSection('np-sheet-stories')">Journal</button>
+        <button type="button" aria-controls="np-sheet-oath" aria-pressed="false" onclick="scrollFicheSection('np-sheet-oath')">Serment</button>
+      </nav>
+      <div id="p-statuts-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+      <div class="np-sheet-status-grid" data-sheet-pane="np-sheet-resources">
+        <section class="card" id="p-statuts-card" aria-labelledby="np-sheet-status-title">
+          <h2 class="card-title" id="np-sheet-status-title">État actuel</h2>
+          <div id="p-statuts-content"></div>
+          <div id="p-statuts-admin" class="panel-mj" style="display:none;"></div>
+        </section>
+        <section id="np-sheet-resources" class="np-sheet-bars" tabindex="-1" aria-labelledby="np-sheet-resources-title" aria-describedby="p-statuts-content">
+          <h2 id="np-sheet-resources-title">Vie et énergie</h2>
           <div class="np-sheet-label"><span>Points de vie <small>PV</small></span><span id="pv-v"></span></div>
           <div class="bar" aria-hidden="true"><div class="bf bpv" id="pv-b"></div></div>
           <div class="np-sheet-label"><span>Énergie physique <small>EP</small></span><span id="ep-v"></span></div>
@@ -6977,44 +6963,36 @@ body.theme-aquaris .home-title{
           <div class="bar" aria-hidden="true"><div class="bf bem" id="em-b"></div></div>
         </section>
       </div>
-      <nav class="np-sheet-nav" aria-label="Sections de la fiche">
+      <section class="np-sheet-chapter" data-sheet-pane="np-sheet-inventory" hidden aria-label="Inventaire et équipement">
+      <div class="g2 np-sheet-inventory-grid" id="np-sheet-inventory" tabindex="-1" role="group" aria-label="Inventaire et équipement">
         <div>
-          <button type="button" onclick="scrollFicheSection('np-sheet-equipment')">Équipement</button>
-          <div id="p-wpn"></div>
-          <button type="button" class="np-sheet-link" onclick="scrollFicheSection('np-sheet-inventory')">Voir l’inventaire</button>
+          <div class="card">
+            <h2 class="card-title">Inventaire</h2>
+            <div id="p-inv-statuts"></div>
+            <div id="p-inv-c"></div>
+          </div>
+          <template id="p-inv-controls">
+          <div class="card mt16" id="p-consume-card">
+            <div class="card-title">Déclarer une consommation</div>
+            <div class="frow"><label class="flbl" for="p-csel">Objet à consommer</label><select id="p-csel"></select></div>
+            <div class="frow"><label class="flbl" for="p-cnote">Contexte de la consommation</label><textarea id="p-cnote" placeholder="Décris quand et comment ton personnage utilise cet objet…"></textarea></div>
+            <p id="np-item-review" aria-live="polite" hidden></p>
+            <button class="btn btn-full" onclick="playerConsume()"><span>Confirmer la consommation</span></button>
+            <p class="errmsg" id="p-cerr"></p>
+          </div>
+          <div class="staff-panel panel-mj mt16" id="p-inv-staff">
+            <div class="staff-panel-title">⚙ MJ — Inventaire</div>
+            <div class="fx">
+              <button class="btn btn-sm btn-grn" onclick="oAI(getViewPid())"><span>+ Ajouter un objet</span></button>
+              <button class="btn btn-sm btn-red" onclick="oRI(getViewPid())"><span>− Retirer un objet</span></button>
+            </div>
+          </div>
+          </template>
         </div>
-        <div>
-          <button type="button" onclick="scrollFicheSection('np-sheet-stories')">Journal</button>
-          <p>Notes de voyage et comptes rendus de combat.</p>
-        </div>
-        <div>
-          <button type="button" onclick="scrollFicheSection('np-sheet-oath')">Serment</button>
-          <div id="p-br"></div>
-        </div>
-        <div>
-          <button type="button" onclick="scrollFicheSection('np-sheet-resources')">Ressources</button>
-          <p>Ton niveau fait progresser tes statistiques et les capacités de ton serment.</p>
-        </div>
-      </nav>
-      <div class="np-sheet-status-grid"><div class="card mt16"><div class="card-title">Gemmes de Sang</div><div class="fx" id="p-gems"></div></div>
-
-      <!-- STATUTS IRP -->
-      <div class="card mt16" id="p-statuts-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
-          <div class="card-title">Statuts</div>
-          <div id="p-statuts-admin" class="panel-mj" style="display:none;"></div>
-        </div>
-        <div id="p-statuts-content"></div>
-        <div id="p-statuts-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-      </div>
-      </div>
-      <section id="np-sheet-equipment" class="np-sheet-chapter" tabindex="-1" aria-labelledby="np-sheet-equipment-title">
-      <div class="np-sheet-section-heading">
-        <div><p class="np-eyebrow">Équipement</p><h2 id="np-sheet-equipment-title">Ce que tu emportes.</h2><p>Retrouve tes objets et leur historique.</p></div>
-        <span class="np-sheet-chapter-mark" data-emblem="inventory" aria-hidden="true"></span>
-      </div>
-      <div class="card mt16 np-sheet-equipment-card">
-        <div class="card-title">Équipement</div>
+        <div class="np-sheet-loadout-column">
+      <div id="np-sheet-equipment" class="card mt16 np-sheet-equipment-card" tabindex="-1" role="group" aria-labelledby="np-sheet-equipment-title">
+        <h3 id="np-sheet-equipment-title" class="card-title">Équipement</h3>
+        <p class="np-sheet-loadout">Arme · <span id="p-wpn"></span></p>
         <div class="ewrap">
           <div class="esil">
             <svg viewBox="0 0 120 260" xmlns="http://www.w3.org/2000/svg">
@@ -7036,43 +7014,17 @@ body.theme-aquaris .home-title{
           <div class="eslots" id="p-equip"></div>
         </div>
       </div>
-      <!-- INVENTAIRE (intégré) -->
-      <div class="dv mt16" style="margin-bottom:20px;"></div>
-      <div class="g2 np-sheet-inventory-grid" id="np-sheet-inventory" tabindex="-1" role="group" aria-label="Inventaire et historique">
-        <div>
-          <div class="card">
-            <div class="card-title">Inventaire</div>
-            <div id="p-inv-statuts"></div>
-            <div id="p-inv-c"></div>
-          </div>
-          <template id="p-inv-controls">
-          <div class="card mt16" id="p-consume-card">
-            <div class="card-title">Déclarer une consommation</div>
-            <div class="frow"><label class="flbl" for="p-csel">Objet à consommer</label><select id="p-csel"></select></div>
-            <div class="frow"><label class="flbl" for="p-cnote">Contexte de la consommation</label><textarea id="p-cnote" placeholder="Décris quand et comment ton personnage utilise cet objet…"></textarea></div>
-            <p id="np-item-review" aria-live="polite" hidden></p>
-            <button class="btn btn-full" onclick="playerConsume()"><span>Confirmer la consommation</span></button>
-            <p class="errmsg" id="p-cerr"></p>
-          </div>
-          <div class="staff-panel panel-mj mt16" id="p-inv-staff">
-            <div class="staff-panel-title">⚙ MJ — Inventaire</div>
-            <div class="fx">
-              <button class="btn btn-sm btn-grn" onclick="oAI(getViewPid())"><span>+ Ajouter un item</span></button>
-              <button class="btn btn-sm btn-red" onclick="oRI(getViewPid())"><span>− Retirer un item</span></button>
-            </div>
-          </div>
-          </template>
+          <div class="card np-sheet-gems"><h3 class="card-title">Gemmes de Sang</h3><div class="fx" id="p-gems"></div></div>
         </div>
-        <div class="card"><div class="card-title">Historique</div>
+        <div class="card np-sheet-history"><h3 class="card-title">Historique</h3>
           <div id="p-hist-filters" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px;"></div>
           <div class="hist" id="p-hist"></div></div>
       </div>
-
       </section>
-      <section id="np-sheet-stories" class="np-sheet-chapter" tabindex="-1" aria-labelledby="np-sheet-stories-title">
+      <section id="np-sheet-stories" class="np-sheet-chapter" data-sheet-pane="np-sheet-stories" hidden tabindex="-1" aria-labelledby="np-sheet-stories-title">
       <div class="np-sheet-section-heading">
-        <div><h2 id="np-sheet-stories-title">Journal de bord</h2><p>Notes de personnage et comptes rendus des combats.</p></div>
-        <span class="np-sheet-chapter-mark" data-emblem="journal" aria-hidden="true"></span>
+        <h2 id="np-sheet-stories-title">Journal de bord</h2>
+        <button id="np-sheet-archives" type="button" class="btn" onclick="switchDropTab('archives')">Archives de combat</button>
       </div>
       <div class="np-sheet-stories-grid">
       <!-- JOURNAL DE BORD (intégré à la fiche) -->
@@ -7087,12 +7039,12 @@ body.theme-aquaris .home-title{
       </div>
 
       </div></section>
-      <section id="np-sheet-oath" class="np-sheet-chapter" tabindex="-1" aria-labelledby="np-sheet-oath-title">
-      <div class="np-sheet-section-heading">
-        <div><p class="np-eyebrow">Serment</p><h2 id="np-sheet-oath-title">Le lien qui te définit.</h2><p>Ton serment, ses branches et les capacités débloquées par ton niveau.</p></div>
-        <span class="np-sheet-chapter-mark" data-emblem="serments" aria-hidden="true"></span>
-      </div>
-      <div id="p-serm-c"></div>
+      <section id="np-sheet-oath" class="np-sheet-chapter" data-sheet-pane="np-sheet-oath" hidden tabindex="-1" aria-labelledby="np-sheet-oath-title">
+        <div class="np-sheet-section-heading">
+          <div><h2 id="np-sheet-oath-title">Serment et capacités</h2><p id="p-br"></p></div>
+          <span class="np-sheet-chapter-mark" data-emblem="serments" aria-hidden="true"></span>
+        </div>
+        <div id="p-serm-c"></div>
       </section>
     </div>
 
@@ -7108,8 +7060,9 @@ body.theme-aquaris .home-title{
     <div id="bestiaire" class="tab-content">
       <div class="au-library-cover"><h1>Le bestiaire</h1></div>
       <!-- FILTRES COMPORTEMENT -->
-      <div style="margin-bottom:10px;">
-        <input type="search" id="beast-search-input" aria-label="Rechercher dans le bestiaire" placeholder="Nom, niveau, compétence…" oninput="beastSearch(this.value)" autocomplete="off" style="width:100%;background:var(--bg3);border:1px solid var(--border2);color:var(--text);font-family:var(--fb);font-size:13px;padding:8px 12px;outline:none;transition:border-color .2s;box-sizing:border-box;" onfocus="this.style.borderColor='var(--glacier-dim)'" onblur="this.style.borderColor='var(--border2)'">
+      <div class="np-catalogue-search">
+        <input type="search" id="beast-search-input" aria-label="Rechercher dans le bestiaire" placeholder="Rechercher…" title="Nom, niveau ou compétence" oninput="beastSearch(this.value)" autocomplete="off" style="width:100%;background:var(--bg3);border:1px solid var(--border2);color:var(--text);font-family:var(--fb);font-size:13px;padding:8px 12px;outline:none;transition:border-color .2s;box-sizing:border-box;" onfocus="this.style.borderColor='var(--glacier-dim)'" onblur="this.style.borderColor='var(--border2)'">
+        <button type="button" class="np-filter-beasts" aria-expanded="false" aria-controls="beast-filters" onclick="this.setAttribute('aria-expanded',String(this.getAttribute('aria-expanded')!=='true'))">Filtres</button>
       </div>
       <div id="beast-filters">
         <div class="beast-behaviors" role="group" aria-label="Comportement">

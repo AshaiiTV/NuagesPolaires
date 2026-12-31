@@ -71,6 +71,29 @@ async function layout(page, mobile) {
   }
 }
 
+async function registry(page, app, admin) {
+  await page.goto(app.origin + '/#joueurs');
+  const person=page.locator('#pr-p_alice');
+  const toggle=button(person, 'Gérer Alice');
+  await toggle.waitFor();
+  await page.locator('#players-search-input').fill('Alice');
+  assert.equal(await page.locator('#s-plist .player-card').count(),1);
+  assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+  assert.equal(await person.locator('.player-tools').isVisible(),false);
+  await toggle.press('Enter');
+  assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+  await button(person,'Ajouter un objet').waitFor();
+  assert.equal(await person.locator('.player-account').count(),admin?1:0);
+  if(admin){
+    await person.locator('.player-account summary').click();
+    await person.getByLabel('Compte lié à Alice').waitFor();
+  }
+  assert.ok(await person.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await toggle.click();
+  await button(person,'Voir la fiche · Alice').click();
+  await page.locator('#fiche.active #p-nom').filter({hasText:'Alice'}).waitFor();
+}
+
 async function inspect(page, app, mobile) {
   await page.goto(app.origin + '/#panel-mj');
   await page.getByLabel('Réponse du MJ').fill('Relecture en cours.');
@@ -271,6 +294,7 @@ async function settings(page, view) {
       page.setDefaultTimeout(10000);
       page.on('pageerror', err => app.errors.push(err.message));
       await page.route('**/*', route => route.request().url().startsWith(app.origin + '/') ? route.continue() : route.abort());
+      await registry(page,app,user==='admin');
       const view = await inspect(page, app, mobile);
       if (mobile) await notes(page, app, view);
       else await settings(page, view);

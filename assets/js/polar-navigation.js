@@ -4,48 +4,26 @@
   'use strict';
   const root = document.getElementById('mobile-drawer-root');
   if (!root) return;
-  const chapters = {inventory:'np-sheet-inventory', journal:'np-sheet-stories'};
   const visible = el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
   const choices = (scope, selector = 'button:enabled') => Array.from(scope.querySelectorAll(selector)).filter(visible);
-  function linked() {
-    const user = window.CU;
-    if (!user?.pid || !document.querySelector('#s-app.has-character')) return false;
-    return user.role === 'joueur' || window.getAccountByPseudo?.(user.pseudo || user.name)?.pid === user.pid;
-  }
-  function chapter() {
-    if (window._navCurrent !== 'fiche') return '';
-    const target = document.activeElement?.closest?.('#np-sheet-inventory,#np-sheet-stories')?.id;
-    const id = target || history.state?.sheet?.chapter;
-    return Object.keys(chapters).find(key=>chapters[key] === id) || '';
-  }
-  function prepare(drawer) {
-    const mine = linked();
-    const current = chapter() || window._navCurrent;
+  function prepare(drawer, team) {
+    const tools = drawer.querySelector('#drawer-staff-section');
+    drawer.dataset.area = team ? 'team' : 'world';
+    drawer.querySelector('#np-menu-title').textContent = team ? 'Équipe' : 'Univers';
+    drawer.querySelector('#drawer-world-section').hidden = team;
+    if (tools) tools.hidden = !team;
     for (const item of drawer.querySelectorAll('[data-drawer-page]')) {
-      const route = item.dataset.drawerPage;
-      if (Object.hasOwn(chapters,route)) item.hidden = !mine;
-      if (route === 'archives') item.hidden = !_canUseTabNow(route) || (!mine && roleKey(CU) === 'joueur');
-      if (route === current) item.setAttribute('aria-current','page');
+      if (item.dataset.drawerPage === window._navCurrent) item.setAttribute('aria-current','page');
       else item.removeAttribute('aria-current');
-    }
-    for (const section of drawer.querySelectorAll('.np-menu-groups section')) {
-      section.hidden = !section.querySelector('button:not([hidden])');
     }
   }
   window.NPMenu = Object.freeze({prepare});
   root.addEventListener('click', event => {
     const item = event.target.closest('button[data-drawer-page]');
-    if (!item || item.hidden || !window.CU || item.closest('[inert]')) return;
+    if (!item || item.closest('[hidden],[inert]') || !window.CU) return;
     const route = item.dataset.drawerPage;
     closeMobileDrawer();
-    if (route === 'logout') return logout(true);
-    if (route === 'reload') return location.reload();
-    if (route === 'profil') return openSettings('compte');
     if (route === 'premiers-pas') return openFirstSteps();
-    if (Object.hasOwn(chapters,route)) {
-      if (linked()) openOwnChapter(chapters[route]);
-      return;
-    }
     if (_canUseTabNow(route)) switchDropTab(route);
   });
 

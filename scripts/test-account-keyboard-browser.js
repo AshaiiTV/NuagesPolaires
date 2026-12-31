@@ -130,7 +130,7 @@ const { createLocalApp } = require('./helpers/local-app');
     await staff.locator('#c-name').focus();
     await staff.keyboard.press('Space');
     await staff.keyboard.press('Control+z');
-    await staff.locator('#combat-mj > .tab-popup-close').focus();
+    await staff.locator('#main-tabs [data-app-tab=accueil]').focus();
     await staff.keyboard.press('Shift+Enter');
     assert.deepEqual(await calls(), { pass: 1, next: 1, undo: 1 }, 'Inputs and buttons retain their own keyboard actions');
     await staff.evaluate(() => {

@@ -1,6 +1,6 @@
 # Activer le panel MJ de Nuages Polaires
 
-Dans **Menu → Équipe → Panel MJ**, les MJ et administrateurs suivent les personnages et préparent les réponses du Veilleur. Les dossiers peuvent recevoir les contributions RP des salons choisis, même sans `/mj`. Pour demander un brouillon, un administrateur lance `/mj` dans le salon. Discord lui répond en privé avec un lien de relecture. Seule la validation humaine déclenche la publication.
+Dans **Équipe → Panel MJ**, les MJ et administrateurs suivent les personnages et préparent les réponses du Veilleur. Les dossiers peuvent recevoir les contributions RP des salons choisis, même sans `/mj`. Pour demander un brouillon, un administrateur lance `/mj` dans le salon. Discord lui répond en privé avec un lien de relecture. Seule la validation humaine déclenche la publication.
 
 ## Essayer le panel
 
@@ -27,13 +27,13 @@ Quand le panel est vide, **Essayer une scène** ouvre une conversation fictive a
 
    `https://nuages-polaires.netlify.app/.netlify/functions/discord-mj`
 
-6. Connecte-toi au compagnon avec ton compte **admin**. Dans **Menu → Équipe → Panel MJ**, ouvre les réglages Discord et IA. Si la configuration est incomplète, le panel indique les variables à corriger. Une fois les réglages appliqués, clique sur **Enregistrer /mj sur Discord**. La commande est limitée au serveur configuré.
+6. Connecte-toi au compagnon avec ton compte **admin**. Dans **Équipe → Panel MJ**, ouvre les réglages Discord et IA. Si la configuration est incomplète, le panel indique les variables à corriger. Une fois les réglages appliqués, clique sur **Enregistrer /mj sur Discord**. La commande est limitée au serveur configuré.
 
 Si la commande était déjà installée, enregistre-la à nouveau après le déploiement pour afficher l’option `groupe`.
 
 ## Dossiers des personnages
 
-Ouvre **Menu → Équipe → Panel MJ → Dossiers des personnages** et choisis une fiche. Le portrait, le Serment, le rang, l’expérience et les capacités acquises suivent la fiche du Compagnon. La chronologie réunit les lieux de la campagne. Tu peux filtrer les entrées par rubrique, chercher un mot ou un lieu, puis ouvrir le message source sur Discord si tu as accès au salon. **Souvenirs validés** ouvre la mémoire des scènes publiées.
+Ouvre **Équipe → Panel MJ → Dossiers** et choisis une fiche. Le portrait, le Serment, le rang, l’expérience et les capacités acquises suivent la fiche du Compagnon. La chronologie réunit les lieux de la campagne. Tu peux filtrer les entrées par rubrique, chercher un mot ou un lieu, puis ouvrir le message source sur Discord si tu as accès au salon. **Souvenirs validés** ouvre la mémoire des scènes publiées.
 
 **Ajouter une note** permet de consigner une apparence, une capacité, une connaissance, une parole, une pensée, une émotion, une relation, une action ou un autre fait. Une tentative peut échouer et un personnage peut mentir. Indique uniquement ce que la fiction établit. Réserve les pensées et les émotions à ce que le joueur a explicitement écrit pour son personnage. Ne consigne aucune interprétation sur la personne réelle.
 
@@ -115,7 +115,7 @@ Le panel écarte les apartés entre `((` et `))` et les fins de ligne précédé
 
 Dans **Joueurs → Nouveau joueur**, choisis un Serment pour voir le profil avant la création. Le personnage commence au niveau 1, à 0 / 30 XP, sans branche. Le serveur construit le profil en même temps que la fiche. Cette opération fonctionne sans Discord et sans appel à l’IA.
 
-Dans **Panel MJ → Mémoire des personnages**, choisis une fiche pour consulter son rang de Serment, son niveau, son XP et ses capacités de branche, même avant sa première scène. Le profil suit la [progression commune](fusion-xp.md) et les personnalisations du catalogue. Pour une même capacité, seul le dernier palier atteint figure dans le profil. Une branche absente ou ambiguë ne donne aucune capacité.
+Dans **Panel MJ → Mémoire**, choisis une fiche pour consulter son rang de Serment, son niveau, son XP et ses capacités de branche, même avant sa première scène. Le profil suit la [progression commune](fusion-xp.md) et les personnalisations du catalogue. Pour une même capacité, seul le dernier palier atteint figure dans le profil. Une branche absente ou ambiguë ne donne aucune capacité.
 
 Un profil de Duelliste peut suggérer au Veilleur de prêter attention aux distances et au rythme. Le joueur reste libre du caractère, des réactions et du passé de son personnage. Seuls les événements joués peuvent créer des souvenirs.
 
@@ -129,7 +129,7 @@ Quand tu cliques sur **Valider et envoyer sur Discord**, Luna relit le texte ret
 
 Seule la confirmation de Discord déclenche l’enregistrement des souvenirs. Un brouillon archivé ou un envoi refusé ou incertain n’ajoute rien. Si Luna est indisponible pendant cette étape, le panel poursuit l’envoi. En cas de modification du brouillon, il peut alors conserver une courte citation de la version finale ou du dernier message du personnage. Sinon, il peut ne rien enregistrer.
 
-Dans **Menu → Équipe → Panel MJ → Mémoire des personnages**, les MJ et administrateurs peuvent choisir un personnage, ouvrir le message source sur Discord et retrouver les souvenirs plus anciens. **Corriger** conserve la citation d’origine. **Épingler** donne la priorité à trois souvenirs au maximum par personnage. **Oublier** retire le souvenir des prochains rappels, y compris des sources d’une variante. Relis le texte déjà écrit si le fait y apparaissait. Les échanges Discord et les passages rédigés restent intacts.
+Dans **Équipe → Panel MJ → Mémoire**, les MJ et administrateurs peuvent choisir un personnage, ouvrir le message source sur Discord et retrouver les souvenirs plus anciens. **Corriger** conserve la citation d’origine. **Épingler** donne la priorité à trois souvenirs au maximum par personnage. **Oublier** retire le souvenir des prochains rappels, y compris des sources d’une variante. Relis le texte déjà écrit si le fait y apparaissait. Les échanges Discord et les passages rédigés restent intacts.
 
 ## Contexte et consommation
 

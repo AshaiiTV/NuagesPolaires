@@ -8,6 +8,7 @@ async function fixture(app) {
   const players = app.players;
   const player = players.find(p => p.id === 'p_alice');
   player.classe = 'Duelliste';
+  player.journal = 'La neige a recouvert les traces du convoi. Nous rentrerons au premier jour.\n\n'.repeat(14);
   player.history = [{ts:Date.now(), type:'combat', text:'Combat sous la glace — 3 rounds, PV : 17/30, EP : 8/50', by:'MJ'}];
   player.statuts = [{ id:'blesse', desc:'Blessure légère', source:'mj', posedBy:'MJ', posedAt:Date.now() }];
   player.inventory = [
@@ -50,26 +51,61 @@ async function checkGeometry(page, selector) {
 async function player(page, origin, width) {
   await page.setViewportSize({width, height:width > 760 ? 960 : 844});
   await page.goto(origin + '/#fiche');
+  await page.locator('#db-loader').waitFor({state:'detached'});
+  await page.locator('#fiche.active').waitFor();
   const status = page.locator('#p-statuts-content').getByText('Blessé', {exact:true});
   await status.waitFor();
   await page.evaluate(() => document.fonts.ready);
+  const pane = async id => {
+    await page.locator('#np-sheet-'+id+':visible').waitFor();
+    assert.equal(await page.locator('#fiche [data-sheet-pane]:visible').count(),1);
+    assert.equal(await page.locator('#fiche .np-sheet-nav [aria-pressed=true]').getAttribute('aria-controls'),'np-sheet-'+id);
+    await checkGeometry(page,'.np-sheet-nav button, #fiche [data-sheet-pane]:visible');
+  };
+  await pane('resources');
   assert(await status.evaluate(el => {
     const rect = el.getBoundingClientRect();
-    return rect.bottom < innerHeight && rect.top < document.querySelector('.np-sheet-nav').getBoundingClientRect().top &&
+    return rect.bottom < innerHeight - (innerWidth <=760 ? 86 : 0) && rect.top >= 0 &&
       el.contains(document.elementFromPoint(rect.x + rect.width/2, rect.y + rect.height/2));
-  }), 'Blessure visible avant le sommaire à ' + width + ' px');
+  }), 'Blessure visible dès l’ouverture à ' + width + ' px');
+  await checkGeometry(page, '#p-statuts-card, #np-sheet-resources, .np-sheet-nav');
   await page.locator('.np-sheet-nav .np-sheet-link').click();
   await page.locator('#np-sheet-inventory:focus').waitFor();
   assert.equal(await page.locator('#p-inv-c .iiqty').count(), 3);
   assert.equal(await page.locator('#fiche :is(input,textarea,select,form,[contenteditable]):visible').count(), 0);
   assert.equal(await page.locator('#p-inv-statuts button,#p-statuts-content button,#p-consume-card').count(), 0);
-  await checkGeometry(page, '#p-statuts-card, #p-inv-c, .np-sheet-nav, #p-inv-c .iitm, #p-inv-c .iiqty, #p-combat-hist-content');
-  assert(await page.locator('#p-combat-hist-content span').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 13));
+  await pane('inventory');
+  await checkGeometry(page, '#np-sheet-equipment, #p-inv-c, #p-inv-c .iitm, #p-inv-c .iiqty, #p-hist');
+  await page.locator('#p-inv-statuts').getByText('Blessé',{exact:true}).waitFor();
   assert(await page.locator('#p-inv-c .iitm').evaluateAll(rows => rows.every(el => {
     const title = el.querySelector('.iiname').getBoundingClientRect();
     const qty = el.querySelector('.iiqty').getBoundingClientRect();
     return qty.left > title.right && getComputedStyle(el.querySelector('.iiqty')).fontSize !== '0px';
   })));
+  await page.locator('.np-sheet-nav [aria-controls="np-sheet-stories"]').press('Enter');
+  await page.locator('#np-sheet-stories:focus').waitFor();
+  await pane('stories');
+  await checkGeometry(page, '#p-combat-hist-content, #p-journal-fiche, #np-sheet-archives');
+  assert(await page.locator('#p-combat-hist-content span').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 13));
+  await page.evaluate(() => window.scrollTo({top:750, behavior:'instant'}));
+  assert(await page.locator('.np-sheet-nav button[aria-pressed=true]').evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(rect.x + rect.width/2, rect.y + rect.height/2));
+  }), 'Accès aux chapitres pendant la lecture du journal à ' + width + ' px');
+  await page.locator('#np-sheet-archives').click();
+  await page.locator('#archives.active').waitFor();
+  await page.goBack();
+  await pane('stories');
+  await page.locator('.np-sheet-nav [aria-controls="np-sheet-oath"]').click();
+  await pane('oath');
+  await checkGeometry(page, '#p-serm-c .sst, #p-serm-c .sstl');
+  await page.locator('#p-serm-c').getByText('Dégâts de frappe',{exact:true}).waitFor();
+  await page.locator('.np-sheet-nav [aria-controls="np-sheet-resources"]').click();
+  await pane('resources');
+  await status.waitFor();
+  await page.evaluate(()=>document.documentElement.style.setProperty('font-size','125%','important'));
+  await checkGeometry(page, '.np-sheet-nav button, #p-statuts-card, #np-sheet-resources, #p-nom');
+  await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
 }
 
 async function dossier(page, origin, width) {

@@ -81,13 +81,14 @@ window.NPLibrary = (function () {
       '<div class="bnm">'+esc(b.nom)+'</div><div class="bsub">'+esc(b.sub||'')+'</div>'+
       '<div class="beast-level">'+badge+'<span>Niv. '+esc(String(b.niv||1))+'</span></div>'+
       (lead ? '<p class="bdesc">'+esc(lead)+'</p>' : '')+
-      '<dl class="beast-values">'+value('PV',b.pv??0)+value('EP',b.ep??0)+value('Frappe',b.frappe||'—')+'</dl>'+
+      '<details class="np-beast-info"><summary>Caractéristiques et butin</summary>'+
+      '<dl class="beast-values">'+value('Points de vie',b.pv??0)+value('Énergie physique',b.ep??0)+value('Frappe',b.frappe||'—')+'</dl>'+
       (b.comp ? '<div class="bcomp"><span class="bclbl">Compétence</span>'+esc(b.comp)+'</div>' : '')+
       '<div class="bdrop"><span>Butin</span>'+esc(b.drops||'—')+'</div>'+
       '<div class="bdrop"><span>Gemme (D100)</span>'+esc(b.gem||'—')+'</div>'+
       '<details class="beast-notes"><summary>Description complète</summary>'+
       '<strong>'+esc(_beastThreatBand(b))+'</strong>'+description.map(line=>'<p>'+esc(line)+'</p>').join('')+
-      '</details></div></article>';
+      '</details></details></div></article>';
   }
 
   function labelTables(root) {
@@ -157,6 +158,14 @@ window.NPLibrary = (function () {
     const sortKey=_beastPvSort ? 'pv-'+_beastPvSort : _beastNivSort ? 'niv-'+_beastNivSort : 'name-'+(_beastAlpha || 'asc');
     ge('beast-order').value=sortKey;
     ge('beast-count').textContent=total+' créature'+(total>1?'s':'');
+    const toggle=ge('bestiaire').querySelector('.np-filter-beasts');
+    const selected=Number(_beastFilter!=='all')+Number(sortKey!=='name-asc');
+    toggle.textContent=selected?'Filtres ('+selected+')':'Filtres';
+    // Le compteur est mis à jour juste avant la reconstruction de la grille.
+    if(total===1) queueMicrotask(()=>{
+      const only=ge('p-bgrd')?.querySelector('.bcrd:only-child .np-beast-info');
+      if(only) only.open=true;
+    });
     ge('beast-reset').hidden=!_beastSearch && _beastFilter==='all' && sortKey==='name-asc';
   }
   return {oathHeader,story,beastCard,labelTables,commandGroup,sort,resetBestiary,updateBestiary};

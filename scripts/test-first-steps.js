@@ -34,7 +34,10 @@ test('The guest guide preserves the rules-first registration flow and never open
   assert.ok(f.calls.some(call => call[0] === 'screen' && call[1] === 's-first-steps'));
   assert.match(f.target.innerHTML, /data-onboarding-state="guest"/);
   assert.match(f.target.innerHTML, /is-primary" data-np-help="invite"/);
-  assert.match(f.target.innerHTML, /J’ai déjà une invitation · M’inscrire/);
+  assert.match(f.target.innerHTML, /npFirstStepsGo\('register'\)">Lire le règlement HRP/);
+  assert.equal((f.target.innerHTML.match(/Lire le règlement HRP/g) || []).length, 1);
+  assert.match(f.target.innerHTML, /npFirstStepsGo\('login'\)">J’ai déjà un compte/);
+  assert.match(f.target.innerHTML, /np-guide-link.*?Retour à l’accueil/);
   assert.equal((f.target.innerHTML.match(/<article>/g) || []).length, 2);
   f.calls.length = 0;
   for (const action of ['register', 'rules', 'character', 'account', 'events']) f.context.npFirstStepsGo(action);

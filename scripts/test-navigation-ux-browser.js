@@ -85,8 +85,21 @@ async function fixedNavigation(app,browser,errors) {
     await page.setViewportSize({width,height});
     await check('#main-tabs',5);
   }
-  await page.locator('#burger-btn').click();
+  const team=page.locator('#team-btn');
+  await team.press('Enter');
+  const tools=page.getByRole('dialog',{name:'Équipe',exact:true});
+  const close=tools.getByRole('button',{name:'Fermer le menu',exact:true});
+  await close.waitFor();
   await page.locator('#mobile-drawer:not([inert]) #drawer-staff-section [data-drawer-page=database]').waitFor();
+  assert.equal(await tools.locator('#drawer-world-section:visible').count(),0);
+  assert.equal(await team.getAttribute('aria-expanded'),'true');
+  assert.ok(await close.evaluate(el=>el===document.activeElement));
+  await page.keyboard.press('Shift+Tab');
+  await tools.locator('[data-drawer-page=database]:focus').waitFor();
+  await page.keyboard.press('Tab');
+  assert.ok(await close.evaluate(el=>el===document.activeElement));
+  await page.keyboard.press('Escape');
+  await page.locator('#team-btn:focus[aria-expanded=false]').waitFor();
   await page.close();
   console.log('Navigation fixe et boutons accessibles · portail, administration, portrait et paysage');
 }
@@ -113,12 +126,12 @@ async function mobile(app, browser, motion, errors) {
     const r=await page.locator('#mobile-drawer').boundingBox();
     assert.ok(r.y >= -1 && r.x>=-1 && r.y+r.height <= 845);
     if (f===1) break;
-    await page.locator('#mobile-drawer button').first().tap();
+    await page.getByRole('dialog',{name:'Univers',exact:true}).getByRole('button',{name:'Fermer le menu',exact:true}).tap();
     await page.waitForSelector('#mobile-drawer[inert]',{state:'attached'});
     await page.waitForTimeout(400);
   }
   if(motion==='no-preference') await shot(page,'17-menu');
-  await page.locator('#mobile-drawer').getByRole('button',{name:'Serments',exact:true}).tap();
+  await page.getByRole('dialog',{name:'Univers',exact:true}).getByRole('button',{name:/^Serments/}).tap();
   await page.locator('#serments.active').waitFor();
   await page.close();
   console.log('17 · Navigation publique et joueur en haut, au milieu et en bas, menu utilisable · '+motion);
@@ -204,7 +217,7 @@ async function keyboard(app,browser,errors) {
     assert.equal(await page.locator('#cmdk-list button:first-child:focus').count(),1,
       'Le focus passe de Fermer à la première action sans arrêt sur le conteneur défilant');
     for(let i=0;i<3;i++) await key('Tab');
-    assert.match(await page.locator('#cmdk-list :focus').innerText(),/Synopsis/);
+    assert.match(await page.locator('#cmdk-list :focus').innerText(),/Histoire du monde/);
       assert.equal(await page.locator('#cmdk-list .cmdk-item-key:visible').count(),1);
       assert.ok(await page.locator('#cmdk-list :focus .cmdk-item-key').isVisible());
     if(width===640) await shot(page,'19-focus');
@@ -212,12 +225,12 @@ async function keyboard(app,browser,errors) {
     assert.ok(page.url().endsWith('#synopsis'));
     await page.locator('#synopsis.active').waitFor();
     if(width===640) await shot(page,'19-synopsis');
-    await page.locator('.au-search').click();
+    await page.getByRole('button',{name:'Rechercher dans le Compagnon',exact:true}).click();
     await key('Escape');
-    assert.ok(await page.locator('.au-search:focus').count());
+    assert.ok(await page.locator('#au-search-btn:focus').count());
     await open();
     for(let i=0;i<3;i++) await key('ArrowDown');
-    assert.match(await page.locator('#cmdk-list .active').innerText(),/Synopsis/);
+    assert.match(await page.locator('#cmdk-list .active').innerText(),/Histoire du monde/);
     await key('Enter');
     assert.ok(page.url().endsWith('#synopsis'));
     await page.close();

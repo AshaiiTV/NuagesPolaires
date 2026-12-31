@@ -1,23 +1,147 @@
-/* Player sheet. Keep the existing live status region and its single source of
-   truth. Only reorder passive information, never the staff editing controls. */
-html[data-np-design] #s-app.is-player #app-root #fiche.active {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: stretch;
+/* Le défilement appartient à la fenêtre afin de garder les chapitres accessibles. */
+html[data-np-design] body.tab-popup-open:has(#s-app.active #fiche.active):not(.cmdk-open):not(.modal-open):not(:has(.moverlay.open)) {
+  overflow-x:clip!important;
+  overflow-y:visible!important;
 }
-#s-app.is-player #fiche > .np-sheet-back { justify-self: start; }
-#s-app.is-player #fiche > :is(.np-sheet-back, .np-sheet-summary) { order: -2; }
-#s-app.is-player #app-root #fiche .np-sheet-summary { margin-bottom: clamp(18px, 3.2vw, 42px); }
-#s-app.is-player #app-root #fiche .np-sheet-status-grid {
-  order: -1;
-  grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
-  margin: 0 0 18px;
-  gap: 16px !important;
+html[data-np-design] body.tab-popup-open #s-app.active:has(#fiche.active),
+html[data-np-design] body.tab-popup-open #s-app.active #app-root:has(#fiche.active),
+html[data-np-design] body.tab-popup-open #s-app.active #app-root > #fiche.tab-content.active.tab-popup-active {
+  overflow:visible!important;
 }
-#s-app.is-player #app-root #fiche .np-sheet-status-grid > .card { padding: 18px 22px !important; }
-#s-app.is-player #app-root #fiche .np-sheet-status-grid .card-title { margin-bottom: 0 !important; }
-#s-app.is-player #app-root #fiche .np-sheet-status-grid #p-gems { margin-top: 10px; }
-#s-app.is-player #fiche #p-statuts-card { order: -1; }
+html[data-np-design] #s-app #app-root #fiche.active {
+  max-width:1180px!important;
+  margin-inline:auto!important;
+  animation:none!important;
+}
+/* Une seule section visible. Les autres restent montées pour préserver les brouillons. */
+html[data-np-design] #s-app #app-root #fiche > [data-sheet-pane][hidden],
+html[data-np-design] #s-app #app-root #fiche #np-sheet-archives[hidden] {display:none!important}
+html[data-np-design] #s-app #app-root #fiche .np-sheet-summary {
+  display:block;
+  margin:12px 0 24px;
+}
+html[data-np-design] #s-app #app-root #fiche .np-sheet-hero {
+  --portrait:clamp(92px,10vw,138px);
+  gap:clamp(19px,2.4vw,36px);
+}
+html[data-np-design] #s-app #app-root #fiche #p-nom {
+  font-size:clamp(42px,4.7vw,72px)!important;
+  margin:3px 0 11px;
+}
+html[data-np-design] #s-app #app-root #fiche .np-sheet-nav {
+  position:sticky;
+  z-index:5;
+  top:env(safe-area-inset-top,0px);
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:3px;
+  margin:0 0 18px;
+  padding:4px;
+  background:var(--tm-bg2)!important;
+  border-radius:17px;
+  scroll-margin-block:14px 110px;
+}
+html[data-np-design] #s-app #app-root #fiche .np-sheet-nav button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:44px;
+  min-width:0;
+  padding:5px!important;
+  margin:0;
+  background:transparent!important;
+  color:var(--tm-text-soft)!important;
+  box-shadow:none!important;
+  border:1px solid transparent!important;
+  border-radius:12px!important;
+  font:600 1rem/1.35 var(--au-sans)!important;
+  letter-spacing:0!important;
+  text-transform:none!important;
+  overflow-wrap:anywhere;
+  cursor:pointer;
+}
+html[data-np-design] #s-app #app-root #fiche .np-sheet-nav button:hover {
+  background:var(--tm-control-bg-hover)!important;
+}
+html[data-np-design] #s-app #app-root #fiche .np-sheet-nav button[aria-pressed=true] {
+  background:color-mix(in srgb,var(--tm-link) 13%,var(--tm-bg2))!important;
+  border-color:color-mix(in srgb,var(--tm-link) 55%,var(--tm-bg2))!important;
+  color:var(--tm-link)!important;
+}
+html[data-np-design] #s-app #app-root #fiche .np-sheet-nav button:focus-visible {
+  outline:2px solid var(--tm-link)!important;
+  outline-offset:-3px;
+}
+html[data-np-design] #s-app #app-root #fiche > .np-sheet-chapter {padding:0!important}
+#s-app #app-root #fiche :is(.np-sheet-chapter, .np-sheet-inventory-grid):focus-visible {
+  border-radius:14px;
+  outline-offset:6px!important;
+}
+html[data-np-design] #s-app #app-root #fiche .np-sheet-status-grid {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:start;
+  margin:0;
+  gap:16px!important;
+}
+html[data-np-design] #s-app #app-root #fiche .np-sheet-status-grid > .card {padding:var(--player-gap)!important}
+html[data-np-design] #s-app #app-root #fiche .np-sheet-status-grid #np-sheet-status-title {
+  margin-bottom:12px!important;
+}
+#s-app #app-root #fiche #p-statuts-admin:not(:empty) {margin-top:16px}
+#s-app #app-root #fiche .np-sheet-nav~[data-sheet-pane] :is(button,input,select,textarea) {
+  scroll-margin-block:110px;
+}
+#s-app #app-root #fiche :is(.np-sheet-loadout,#p-br,.np-sheet-label) {
+  font:500 .94rem/1.5 var(--au-sans);
+  color:var(--tm-text);
+  overflow-wrap:anywhere;
+}
+#s-app #app-root #fiche .np-sheet-loadout {margin:0 0 16px}
+#s-app #app-root #fiche .np-sheet-level {
+  display:flex;
+  align-items:baseline;
+  flex-wrap:wrap;
+  gap:0 12px;
+}
+#s-app #app-root #fiche .np-sheet-level #p-cls {font-size:.83rem;letter-spacing:.1em}
+#s-app #app-root #fiche #p-niv {font:550 .88rem/1.5 var(--au-sans);color:var(--tm-text-soft)}
+html[data-np-design] #s-app #app-root #fiche #p-serm-c .sstl {
+  font:500 .875rem/1.45 var(--au-sans)!important;
+  color:var(--tm-text-soft)!important;
+  letter-spacing:0!important;
+  text-transform:none!important;
+  overflow-wrap:anywhere;
+  white-space:normal;
+}
+#s-app #app-root #fiche #p-serm-c .sst {min-width:0}
+#s-app #app-root #fiche #p-serm-c .scrd>p {font-size:1rem!important;line-height:1.6!important}
+#s-app #app-root #fiche #p-statuts-admin :is(input,select) {max-width:100%;width:100%!important;font-size:1rem!important}
+#s-app #app-root #fiche .np-sheet-chapter-mark {height:70px}
+#s-app #app-root #fiche .np-sheet-chapter-mark svg {width:64px;height:64px}
+#s-app #app-root #fiche .np-sheet-section-heading {
+  flex-wrap:wrap;
+  margin:0 0 16px;
+  gap:8px;
+}
+#s-app #app-root #fiche .np-sheet-section-heading h2 {margin:0}
+#s-app #app-root #fiche .np-sheet-history {grid-column:1/-1}
+#s-app #app-root #fiche #np-sheet-equipment {scroll-margin-top:86px}
+#s-app #app-root #fiche #np-sheet-equipment .ewrap {
+  grid-template-columns:minmax(0,1fr);gap:12px;
+}
+#s-app #app-root #fiche #np-sheet-equipment .esil {display:none}
+#s-app #app-root #fiche #p-equip {grid-template-columns:1fr;gap:8px}
+#s-app #app-root #fiche #p-equip>div {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:5px 12px;
+  padding:10px 12px;
+}
+#s-app #app-root #fiche #p-equip>div > * {margin:0}
+#s-app #app-root #fiche #np-sheet-inventory .np-sheet-gems {margin:0!important}
+#s-app #app-root #fiche #p-gems {display:flex;flex-wrap:wrap;gap:8px}
 #s-app #fiche #p-statuts-content .np-sheet-effects {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
@@ -48,14 +172,6 @@ html[data-np-design] #s-app.is-player #app-root #fiche.active {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--effect-color) 13%, transparent);
   margin-inline: 3px;
 }
-#s-app #fiche .np-sheet-nav button {
-  width: 100%;
-  justify-content: space-between;
-  scroll-margin-block: 18px 110px;
-}
-#s-app #fiche .np-sheet-nav button::after { margin-right: 4px; }
-#s-app #fiche .np-sheet-nav :is(button:focus-visible, button:hover)::after { transform: translateX(3px) rotate(45deg); }
-#s-app #fiche .np-sheet-nav :is(p, #p-wpn, #p-br) { text-wrap: pretty; }
 #s-app #fiche #p-equip .eslv {
   color: var(--tm-text);
   font: 600 15px/1.5 var(--au-sans);
@@ -116,9 +232,17 @@ html[data-np-design] #s-app.is-player #app-root #fiche.active {
 #s-app #fiche #p-hist .hdate { color: var(--tm-text-muted); font: 500 13px/1.45 var(--au-sans); font-variant-numeric: tabular-nums; }
 #s-app #fiche #p-hist .htxt { min-width: 0; flex: 1; font: 500 15px/1.6 var(--au-sans); }
 #s-app #fiche #p-hist .hby { font-size: 13px; color: var(--tm-text-muted); }
+#s-app #app-root #fiche .np-sheet-stories-grid { align-items:start; }
+@media (min-width:1200px) {
+  #s-app #app-root #fiche .np-sheet-stories-grid:has(.np-journal-reading) {
+    grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+  }
+  html[data-np-design] #s-app #app-root #fiche .np-sheet-nav button {font-size:1.0625rem!important}
+}
 #s-app #fiche #p-journal-fiche-content .np-journal-reading {
-  max-width: 68ch;
-  font: 400 clamp(16px, 1.1vw, 18px)/1.78 var(--au-sans);
+  max-width: 64ch;
+  font: 400 clamp(1rem, .875rem + .24vw, 1.125rem)/1.72 var(--au-sans);
+  letter-spacing: normal;
   text-wrap: pretty;
 }
 /* The combat log's original template sets print sizes of 8–12 px inline. */
@@ -140,42 +264,31 @@ html[data-np-design] #s-app.is-player #app-root #fiche.active {
   color: var(--tm-text-soft) !important;
 }
 
-@media (max-width: 850px) {
-  #s-app.is-player #app-root #fiche .np-sheet-status-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px !important;
-    margin-bottom: 12px;
+@media (max-width:850px) {
+  html[data-np-design] #s-app #app-root #fiche .np-sheet-status-grid {
+    grid-template-columns:minmax(0,1fr);
+    gap:12px!important;
   }
-  #s-app.is-player #app-root #fiche .np-sheet-status-grid > .card { padding: 14px 16px !important; }
-  #s-app.is-player #app-root #fiche .np-sheet-status-grid > .card:first-child {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px 16px;
-  }
-  #s-app.is-player #app-root #fiche .np-sheet-status-grid #p-gems { margin-top: 0; }
 }
-@media (max-width: 590px) {
-  #s-app.is-player #app-root #fiche .np-sheet-summary { margin-block: 14px 12px; gap: 19px; }
-  #s-app.is-player #app-root #fiche .np-sheet-hero { --portrait: clamp(70px, 23vw, 110px); gap: 20px; }
-  #s-app.is-player #app-root #fiche #p-nom { font-size: clamp(36px, 12vw, 58px) !important; margin-block: 4px 12px; }
-  #s-app #app-root #fiche #np-sheet-resources { padding: 14px 16px 18px; }
-  #s-app #app-root #fiche #np-sheet-resources h2 { margin-bottom: 12px; font-size: 26px; }
-  #s-app #app-root #fiche .bar + .np-sheet-label { margin-top: 12px; }
-  #s-app #app-root #fiche .np-sheet-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #s-app #app-root #fiche .np-sheet-nav > div { padding: 10px 12px; }
-  #s-app #app-root #fiche .np-sheet-nav > div:nth-child(even) { border-left: 1px solid var(--tm-border); }
-  #s-app #app-root #fiche .np-sheet-nav > div:nth-child(2) { border-top: 0; }
-  #s-app #app-root #fiche .np-sheet-nav button {
-    font: 600 clamp(13px, 3.6vw, 16px)/1.4 var(--au-sans);
-    letter-spacing: 0;
-    gap: 6px;
-    padding: 0 !important;
-    min-height: 44px;
-  }
-  #s-app #app-root #fiche .np-sheet-nav .np-sheet-link { font-size: 13px; color: var(--tm-link) !important; margin: 0; }
-  #s-app #app-root #fiche .np-sheet-nav :is(p, #p-wpn, #p-br) { font-size: 13px; line-height: 1.55; }
-  #s-app #app-root #fiche .np-sheet-nav button::after { width: 6px; height: 6px; }
+@media (max-width:590px) {
+  html[data-np-design] #s-app #app-root #fiche .np-sheet-summary {margin:8px 0 20px}
+  html[data-np-design] #s-app #app-root #fiche .np-sheet-hero {--portrait:clamp(64px,21vw,90px);gap:18px}
+  html[data-np-design] #s-app #app-root #fiche #p-nom {font-size:clamp(32px,10vw,48px)!important;margin:2px 0 8px}
+  html[data-np-design] #s-app #app-root #fiche .np-sheet-nav {grid-template-columns:.75fr 1.25fr 1fr 1fr;gap:1px;margin-bottom:12px}
+  html[data-np-design] #s-app #app-root #fiche .np-sheet-nav button {font-size:.875rem!important;padding-inline:1px!important}
+  html[data-np-design] #s-app #app-root #fiche .np-sheet-status-grid > .card,
+  #s-app #app-root #fiche #np-sheet-resources {padding:14px 16px!important}
+  #s-app #app-root #fiche #np-sheet-resources h2 {margin-bottom:12px;font-size:26px}
+  #s-app #app-root #fiche .bar + .np-sheet-label {margin-top:12px}
+  #s-app #app-root #fiche .np-sheet-label {font-size:.875rem}
+  #s-app #app-root #fiche .np-sheet-section-heading h2 {font-size:1.75rem}
+  #s-app #app-root #fiche .np-sheet-inventory-grid {gap:12px!important}
+}
+@media (max-width:22em) {
+  html[data-np-design] #s-app #app-root #fiche .np-sheet-nav {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-height:430px) {
+  html[data-np-design] #s-app #app-root #fiche .np-sheet-nav {position:static}
 }
 
 /* Reading and composing in the GM panel. Keep context, tools and prose
@@ -260,27 +373,6 @@ html[data-np-design] #s-app.is-player #app-root #fiche.active {
   #s-app #panel-mj #p-mj-panel .mj-dossier-main { align-self: start; }
 }
 @media (max-width: 760px) {
-  /* The close control floats beside the title. Clear its space before the
-     two long labels so they can use the full width of a small screen. */
-  #s-app #panel-mj #p-mj-panel .mj-header {
-    display: block;
-    margin-right: 0;
-    text-align: right;
-  }
-  #s-app #panel-mj #p-mj-panel .mj-header h1 {
-    float: left;
-    width: auto;
-    line-height: 44px;
-    text-align: left;
-  }
-  #s-app #panel-mj #p-mj-panel .mj-header :is(.mj-open-memory, .mj-open-dossiers, .mj-horibot) {
-    box-sizing: border-box;
-    text-align: center;
-    display: block;
-    clear: both;
-    width: 100%;
-    margin-top: 10px;
-  }
   #s-app #panel-mj #p-mj-panel .mj-list:has(.mj-item:only-child) { grid-auto-columns: minmax(0, 1fr); }
   #s-app #panel-mj #p-mj-panel .mj-item:only-child { grid-template-columns: minmax(0,1fr) auto; gap: 2px 6px; }
   #s-app #panel-mj #p-mj-panel .mj-item:only-child small { grid-column: 1 / -1; }
@@ -290,12 +382,109 @@ html[data-np-design] #s-app.is-player #app-root #fiche.active {
   #s-app #panel-mj #p-mj-panel :is(input:not([type="checkbox"]), select) { font-size: 16px !important; }
 }
 @media (max-width: 370px) {
-  #s-app #panel-mj #p-mj-panel .mj-header button:first-of-type { display: block; clear: both; width: 100%; }
   #s-app #panel-mj #p-mj-panel .mj-dossier-sync { grid-template-columns: minmax(0, 1fr); }
   #s-app #panel-mj #p-mj-panel .mj-dossier-sync button { grid-area: auto; margin-top: 8px; }
   #s-app #panel-mj #p-mj-panel .mj-dossier-controls { display: grid; grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  #s-app #app-root #fiche .np-sheet-nav button::after { transition: transform 150ms ease-out; }
-  #s-app #app-root #fiche .np-sheet-summary .bf { transition: width 240ms ease-out; }
+  #s-app #app-root #fiche :is(.np-sheet-summary, .np-sheet-bars) .bf { transition: width 240ms ease-out; }
+}
+
+/* Registre MJ. On consulte une fiche ou on ouvre ses commandes, sans afficher
+   d’emblée les actions de gestion de tous les personnages. */
+#s-app #app-root #joueurs #joueurs-toolbar {
+  display:grid; grid-template-columns:minmax(0,1fr) max-content; align-items:center;
+  gap:10px; padding:0!important; margin:0 0 15px; border:0!important;
+  background:none!important; box-shadow:none!important; border-radius:0; overflow:visible;
+}
+#s-app #app-root #joueurs #joueurs-toolbar .players-title {
+  margin:0; font-size:clamp(30px,4vw,48px)!important;
+}
+#s-app #app-root #joueurs .players-add-btn {
+  margin:0; min-height:44px; min-width:0; padding-inline:16px!important;
+  font:600 14px/1.35 var(--au-sans)!important; text-transform:none!important;
+}
+#s-app #app-root #joueurs .players-searchbar { gap:8px; margin:0; }
+#s-app #app-root #joueurs .players-search-field { min-width:0; margin:0; gap:9px; }
+#s-app #app-root #joueurs .players-search-field svg { flex:none; color:var(--tm-link); }
+#s-app #app-root #joueurs #players-search-input { font-size:16px!important; min-width:0; text-overflow:ellipsis; }
+#s-app #app-root #joueurs .players-search-meta { font-size:14px; letter-spacing:0; text-transform:none; }
+#s-app #app-root #joueurs details summary {
+  min-height:44px; padding:11px 0; cursor:pointer; font:600 14px/1.5 var(--au-sans);
+  color:var(--tm-link); letter-spacing:0; text-transform:none; overflow-wrap:anywhere;
+}
+#s-app #app-root #joueurs #pending-accounts-section { margin-top:10px; border-block:1px solid var(--tm-border); }
+#s-app #app-root #joueurs #pending-accounts-list :is(div,button) {
+  min-width:0; overflow-wrap:anywhere; flex-wrap:wrap; white-space:normal;
+}
+#s-app #app-root #joueurs #pending-accounts-list button { min-height:44px; }
+#s-app #app-root #joueurs #pending-badge { margin-inline-start:5px; font-size:13px; }
+#s-app #app-root #joueurs .players-summary { margin:4px 0 10px; }
+#s-app #app-root #joueurs #players-hero-stats { width:100%; margin-top:6px; }
+#s-app #app-root #joueurs #s-plist.s-plist { gap:10px; margin:0; }
+#s-app #app-root #joueurs .player-card {
+  display:grid; grid-template-columns:52px minmax(0,1fr) auto auto;
+  align-items:center; gap:12px 16px; padding:16px; border-radius:18px!important;
+}
+#s-app #app-root #joueurs .player-card :is(.player-avatar-wrap,.pav,.pavph) {
+  grid-row:1; width:52px; height:52px;
+}
+#s-app #app-root #joueurs .player-card .player-main { display:block; min-width:0; }
+#s-app #app-root #joueurs .player-card .pname {
+  margin:0; font:600 25px/1.12 var(--au-serif); letter-spacing:-.02em; text-transform:none;
+}
+#s-app #app-root #joueurs .player-card :is(.pcls,.player-history) {
+  margin:4px 0 0; font:500 14px/1.5 var(--au-sans); letter-spacing:normal;
+  text-transform:none; color:var(--tm-text-soft); overflow-wrap:anywhere;
+}
+#s-app #app-root #joueurs .player-card .btn {
+  min-width:0; min-height:44px; padding:8px 15px!important; white-space:normal!important;
+  font:600 14px/1.4 var(--au-sans)!important; letter-spacing:0!important;
+  text-transform:none!important; text-align:center; text-wrap:balance; overflow-wrap:anywhere;
+}
+#s-app #app-root #joueurs .player-card .player-view {
+  border-color:var(--tm-link)!important; color:var(--tm-link)!important;
+}
+#s-app #app-root #joueurs .player-manage { display:flex; align-items:center; justify-content:center; gap:6px; }
+#s-app #app-root #joueurs .player-manage[aria-expanded=true] svg { transform:rotate(180deg); }
+#s-app #app-root #joueurs .player-tools[hidden] { display:none!important; }
+#s-app #app-root #joueurs .player-tools {
+  display:grid; grid-column:1/-1; gap:12px; min-width:0; grid-template-columns:minmax(0,1fr);
+  border-top:1px solid var(--tm-border); padding-top:14px;
+}
+#s-app #app-root #joueurs .player-tools .player-vitals {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:0;
+}
+#s-app #app-root #joueurs .player-tools .player-vitals span {
+  display:grid; align-content:space-between; gap:3px; white-space:normal;
+  font:500 14px/1.45 var(--au-sans); letter-spacing:0; text-transform:none;
+  min-width:0; overflow-wrap:anywhere; color:var(--tm-text-soft);
+}
+#s-app #app-root #joueurs .player-tools .player-actions {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:8px;
+  padding:0; margin:0; border:0;
+}
+#s-app #app-root #joueurs .player-tools .player-account-tools {
+  display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:8px;
+}
+#s-app #app-root #joueurs .player-tools .player-account-select { max-width:none; font-size:16px; }
+#s-app #app-root #joueurs .player-tools .player-delete { justify-self:start; }
+@media (min-width:761px) and (max-width:980px) {
+  #s-app #app-root #joueurs .player-tools .player-account-tools { grid-template-columns:minmax(0,1fr); }
+  #s-app #app-root #joueurs .player-tools .player-tool-role { justify-self:start; }
+}
+@media (max-width:760px) {
+  #s-app #app-root #joueurs .player-card { grid-template-columns:repeat(2,minmax(0,1fr)); padding:14px; gap:12px 8px; }
+  #s-app #app-root #joueurs .player-card .player-avatar-wrap { grid-column:1; align-self:center; }
+  #s-app #app-root #joueurs .player-card .player-main { grid-column:1/-1; grid-row:1; padding-inline-start:66px; }
+  #s-app #app-root #joueurs .player-card .btn { padding:8px 5px!important; }
+  #s-app #app-root #joueurs .player-tools :is(.player-vitals,.player-actions) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #s-app #app-root #joueurs .player-tools .player-account-tools { grid-template-columns:minmax(0,1fr); }
+  #s-app #app-root #joueurs .player-tools .player-tool-role { justify-self:start; }
+}
+@media (max-width:370px) {
+  #s-app #app-root #joueurs #joueurs-toolbar .players-title { font-size:26px!important; }
+  #s-app #app-root #joueurs .players-add-btn { padding-inline:9px!important; }
+  #s-app #app-root #joueurs .players-search-field { padding-inline:9px; }
+  #s-app #app-root #joueurs .players-search-field svg { display:none; }
 }

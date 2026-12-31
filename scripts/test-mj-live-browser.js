@@ -61,6 +61,8 @@ async function main() {
       return page;
     }
     const player = await open('alice',390,'/#fiche');
+    await player.locator('#p-statuts-content').getByText('Aucun statut actif.').waitFor();
+    await player.locator('.np-sheet-nav [aria-controls=np-sheet-inventory]').click();
     const inventory = player.locator('#p-inv-statuts');
     await inventory.getByText('Aucun statut actif.').waitFor();
     await player.locator('#p-inv-c').getByText('Baume',{exact:true}).waitFor();
@@ -82,14 +84,16 @@ async function main() {
     assert.equal(data.draft?.status,'sent', data.error);
     assert.deepEqual(deliveries,[wound]);
     await inventory.getByText('Blessé',{exact:true}).waitFor();
-    await player.locator('#p-statuts-content').getByText('Blessé',{exact:true}).waitFor();
-    const elapsed = Date.now() - started;
-    assert(elapsed < 60000);
     assert.equal(await controls.count(), 0);
     if (process.env.MJ_SCREENSHOT_DIR) {
       await inventory.evaluate(element => element.scrollIntoView({block:'center',behavior:'instant'}));
       await player.screenshot({path:path.join(process.env.MJ_SCREENSHOT_DIR,'mj-inventaire-direct.png'),animations:'disabled'});
     }
+    await player.locator('.np-sheet-nav [aria-controls=np-sheet-resources]').click();
+    await player.locator('#p-statuts-content').getByText('Blessé',{exact:true}).waitFor();
+    const elapsed = Date.now() - started;
+    assert(elapsed < 60000);
+    assert.equal(await controls.count(), 0);
     const snapshot = await app.read('players');
     const blocked = await app.call('db', {action:'consume_own_item',itemId:'baume',expectedVersion:snapshot.version}, await app.cookie('alice'));
     assert.equal(blocked.status,403);
