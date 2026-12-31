@@ -57,6 +57,45 @@
   }
   const duration=7200;
   const ramp=(u,a,b)=>ease(limit((u-a)/(b-a),0,1));
+  const discoveryMessage='Une nouvelle Zone de l’Atlas vient d’être découverte';
+  // Le carton et la caméra partagent la même horloge, même après une pause
+  // en arrière-plan ou une relecture. Le nom arrive une fois la brume dissipée.
+  function discoveryIntro(host){
+    const veil=document.createElement('div');
+    veil.className='np-at-overture';
+    veil.hidden=true;
+    veil.setAttribute('aria-hidden','true');
+    const split=discoveryMessage.indexOf(' vient');
+    veil.innerHTML='<div class="np-at-verse">'+
+      '<div class="np-at-glint"><svg viewBox="-32 -32 64 64" fill="none" stroke="currentColor">'+
+        '<path d="M-23 0 0-23 23 0 0 23Z" stroke-width=".75" opacity=".65"/>'+
+        '<path d="M0-32C2-5 4-2 23 0 4 2 2 5 0 32-2 5-4 2-23 0-4-2-2-5 0-32Z" fill="currentColor" stroke="none"/>'+
+        '<path d="M-11-11 11 11M-11 11 11-11" stroke-width="1.25"/></svg></div>'+
+      '<span>'+discoveryMessage.slice(0,split)+'</span> <em>'+discoveryMessage.slice(split+1)+'</em></div>';
+    host.prepend(veil);
+    // Deux gerbes légères prolongent les filets dorés lorsqu’ils s'écartent.
+    for(let i=0;i<32;i++){
+      const spark=document.createElement('i');
+      const side=i%2?1:-1;
+      spark.style.setProperty('--x',side*(1+(i*17%31))+'cqw');
+      spark.style.setProperty('--y',Math.sin(i*3.7)*6+'cqh');
+      spark.style.setProperty('--drift',side*(4+i*13%21)+'cqw');
+      spark.style.setProperty('--rise',-(4+i*7%23)+'cqh');
+      spark.style.setProperty('--size',(1+i%3)+'px');
+      veil.append(spark);
+    }
+    return u=>{
+      veil.hidden=u>=.56;
+      if(veil.hidden)return;
+      const set=(name,value)=>veil.style.setProperty('--'+name,value.toFixed(4));
+      set('first',ramp(u,.015,.085));
+      set('second',ramp(u,.052,.125));
+      set('drift',ramp(u,0,.56));
+      set('lift',ramp(u,.413,.535));
+      set('gleam',ramp(u,.31,.423)*(1-ramp(u,.423,.56)));
+      set('scatter',ramp(u,.355,.56));
+    };
+  }
   function landing(key,region,width){
     if(key==='north')return {x:.54,y:-.635,z:1.42,angle:6,pitch:37};
     const [x,,z]=region.origin;
@@ -259,7 +298,7 @@
         '<div class="np-at-weather"><button class="np-at-tool" data-action="regions" type="button" aria-expanded="false" aria-label="Régions découvertes" title="Régions découvertes" hidden>'+icon('tilt')+'<span>Régions</span></button>'+tool('motion','pause','Animations du paysage',null,true)+'</div>'+
         compass()+'<div class="np-at-zoom">'+tool('zoom-in','plus','Zoom avant')+tool('zoom-out','minus','Zoom arrière')+tool('reset','reset','Recentrer la carte')+'</div>'+
         '<div class="np-at-info" hidden></div>'+
-        '<div class="np-at-reel" hidden><div role="status"><small>Région découverte</small><strong></strong></div>'+
+        '<div class="np-at-reel" hidden><div role="status"><small aria-hidden="true">✦</small><strong></strong></div>'+
           '<button type="button" class="np-at-tool" data-action="skip">'+icon('play')+'Passer</button></div>'+
       '</div>'+
       '<div class="np-at-journey" hidden><div class="np-at-fields">'+field('from','Départ')+tool('swap','swap','Inverser le trajet')+field('to','Arrivée')+field('via','Étape')+
@@ -287,6 +326,8 @@
     const directory=get('.np-at-directory'), directoryList=get('.np-at-list');
     const regionToggle=action('regions'),leaders=get('.np-at-leaders');
     const reel=get('.np-at-reel'), skip=action('skip');
+    const intro=discoveryIntro(reel);
+    reel.setAttribute('aria-label',discoveryMessage);
     const marches=Object.keys(trails).map(key=>({key,points:trails[key],level:0,value:0}));
     function trace(dt){
       marches.forEach((m,index)=>{
@@ -822,6 +863,7 @@
       unveil(model,key,0);
       root.dataset.cinematic=key;
       reel.querySelector('strong').textContent=known(key).name;
+      intro(0);
       reel.hidden=false;
       reel.style.setProperty('--fade',0);
       if(document.activeElement===document.body||root.contains(document.activeElement))skip.focus({preventScroll:true});
@@ -843,7 +885,8 @@
     function flyIn(dt){
       const u=Math.min(1,(film.age+=dt)/duration);
       discoveryFrame(model,film.key,film.pose,camera,u);
-      reel.style.setProperty('--fade',ramp(u,.5,.71)*(1-ramp(u,.89,1)));
+      intro(u);
+      reel.style.setProperty('--fade',ramp(u,.555,.71)*(1-ramp(u,.89,1)));
       if(u===1)endDiscovery(true);
     }
     function tick(now) {
@@ -1364,5 +1407,5 @@
     openSearch(false);
     updateLight(0); setMotion(motion); overview(); size(); initModel();
   }
-  window.NPCartes={render,projectDiscovery,discoveredName};
+  window.NPCartes={render,projectDiscovery,discoveredName,discoveryIntro,discoveryMessage};
 })();

@@ -680,6 +680,61 @@
   opacity:var(--fade);transform:translateY(calc(14px * (1 - var(--fade))));
   text-shadow:0 2px 6px #041422,0 1px 24px #051423;
 }
-[data-atlas] .np-at-reel small {font:600 clamp(10px,1cqw,14px)/1.4 var(--sans);text-transform:uppercase;letter-spacing:.25em;color:var(--gold)}
+[data-atlas] .np-at-reel small {font:500 clamp(18px,1.75cqw,28px)/1.2 var(--serif);color:var(--gold)}
 [data-atlas] .np-at-reel strong {display:block;font:600 clamp(38px,5.1cqw,82px)/1.1 var(--serif);margin-top:5px}
 [data-atlas] .np-at-reel [data-action=skip] {position:absolute;right:16px;top:15px;display:flex;gap:6px;padding:0 13px!important}
+
+/* La même annonce accompagne le survol dans le menu et sur la carte. */
+.np-at-overture {
+  container-type:size;position:absolute;inset:0;pointer-events:none;overflow:hidden;
+  display:grid;place-items:center;isolation:isolate;text-align:center;
+  color:#fff9eb;--sun:#ffdf9a;
+}
+.np-at-overture::before {
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(ellipse at 50% 49%,#061729d9,#091d32a6 39%,#0a1a304a 78%,transparent);
+  opacity:calc(1 - var(--lift));
+}
+.np-at-overture .np-at-verse {
+  position:relative;width:96%;padding:0 1%;box-sizing:border-box;
+  font:600 clamp(20px,min(5.25cqw,10cqh),98px)/1.09 'Cormorant Garamond',Georgia,serif;
+  letter-spacing:-.025em;text-shadow:0 2px 6px #04142270,0 0 36px #051423;
+  transform:translateY(calc(-1cqh - var(--drift)*1.6cqh)) scale(calc(.97 + var(--drift)*.055));
+}
+.np-at-overture .np-at-verse span,.np-at-overture .np-at-verse em {
+  display:block;text-wrap:balance;
+  opacity:calc(var(--enter)*(1 - var(--lift)));
+  filter:blur(calc((1 - var(--enter))*8px + var(--lift)*9px));
+  transform:translateY(calc((1 - var(--enter))*.32em - var(--lift)*.16em)) scale(calc(1 + .08*var(--lift)));
+}
+.np-at-overture .np-at-verse span {--enter:var(--first)}
+.np-at-overture .np-at-verse em {
+  --enter:var(--second);color:#ffe6b4;margin-top:.09em;
+  font-size:.8em;font-style:italic;font-weight:500;letter-spacing:.004em;
+}
+.np-at-overture .np-at-glint {
+  display:flex;align-items:center;justify-content:center;gap:.22em;margin-bottom:.28em;
+  color:var(--sun);opacity:calc(var(--first)*(1 - var(--scatter)));
+  filter:drop-shadow(0 0 9px #ffc565b8);
+}
+.np-at-overture .np-at-glint svg {
+  width:.68em;height:.68em;overflow:visible;
+  transform:scale(calc(.45 + var(--first)*.55 + var(--gleam)*.4));
+  filter:brightness(calc(1 + var(--gleam)*1.1));
+}
+.np-at-overture .np-at-glint::before,.np-at-overture .np-at-glint::after {
+  content:"";height:1px;width:2.55em;background:linear-gradient(90deg,transparent,currentColor);
+  transform-origin:right;transform:scaleX(calc(var(--second) + var(--scatter)*2));
+}
+.np-at-overture .np-at-glint::after {transform-origin:left;background:linear-gradient(90deg,currentColor,transparent)}
+.np-at-overture i {
+  position:absolute;left:calc(50% + var(--x));top:calc(50% + var(--y));
+  width:var(--size);height:var(--size);border-radius:50%;background:#ffefb5;
+  box-shadow:0 0 7px 1px #ffc155c4;opacity:var(--gleam);
+  transform:translate(calc(var(--drift)*var(--scatter)),calc(var(--rise)*var(--scatter)));
+}
+@container (max-aspect-ratio: 1/1) {
+  .np-at-overture .np-at-verse {font-size:clamp(23px,7.3cqw,66px)}
+  .np-at-overture .np-at-glint {margin-bottom:.55em}
+  .np-at-overture .np-at-glint svg {width:1.04em;height:1.04em}
+}

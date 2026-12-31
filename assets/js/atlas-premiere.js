@@ -19,7 +19,7 @@
     '<header><span>'+icon('star')+' Nuages Polaires</span>'+
       '<button type="button" data-premiere="skip" autofocus><span>Passer</span>'+icon('close')+'</button></header>'+
     '<div class="np-premiere-wait" role="status">'+icon('star')+'<span>La brume se lève…</span></div>'+
-    '<div class="np-premiere-caption"><div class="np-premiere-sign">Nouvelle région</div>'+
+    '<div class="np-premiere-caption"><div class="np-premiere-sign"></div>'+
       '<h2 id="np-premiere-title" aria-live="polite"></h2><p hidden></p>'+
       '<div class="np-premiere-buttons" hidden>'+
         '<button type="button" data-premiere="replay">'+icon('replay')+'<span>Revoir</span></button>'+
@@ -34,6 +34,8 @@
   const get=selector=>hall.querySelector(selector);
   const control=key=>get('[data-premiere="'+key+'"]');
   const title=get('h2'), caption=get('.np-premiere-caption'), slide=get('.np-premiere-land');
+  const intro=window.NPCartes.discoveryIntro(hall);
+  const sign=get('.np-premiere-sign');
   const buttons=get('.np-premiere-buttons'), steps=get('.np-premiere-steps'), wait=get('.np-premiere-wait');
   const validZone=zone=>/^(nord|z[1-5])$/.test(zone);
   const keyOf=zone=>'np_atlas_premiere_'+zone;
@@ -86,6 +88,7 @@
   }
   function stop(){
     showing?.controller.abort();
+    intro(1);
     showing=null;
     slide.replaceChildren();
   }
@@ -96,18 +99,24 @@
     if(hall.open)hall.close();
     if(menu)renderButton();
   }
-  function finish(state){
-    hall.dataset.state=state;
-    wait.hidden=true;
-    caption.style.opacity='1';
-    control('skip').querySelector('span').textContent='Fermer';
-    control('visit').hidden=!account||!signedIn||state==='error';
+  // Réserver la place des commandes avant le fondu du nom, même sur deux lignes.
+  function prepareControls(error=false){
+    control('visit').hidden=!account||!signedIn||error;
     control('home').hidden=!control('visit').hidden;
-    control('replay').querySelector('span').textContent=state==='error'?'Réessayer':'Revoir';
+    control('replay').querySelector('span').textContent=error?'Réessayer':'Revoir';
     const index=scenes.indexOf(showing.entry);
     steps.hidden=scenes.length<=1;
     steps.querySelector('span').textContent=(index+1)+' / '+scenes.length;
     buttons.hidden=false;
+  }
+  function finish(state){
+    intro(1);
+    hall.dataset.state=state;
+    wait.hidden=true;
+    caption.style.opacity='1';
+    caption.style.setProperty('--arrival',1);
+    buttons.inert=steps.inert=false;
+    control('skip').querySelector('span').textContent='Fermer';
     if(state!=='error')remember(showing.entry,signedIn);
   }
   async function project(entry,manual=false){
@@ -121,10 +130,16 @@
     hall.dataset.zone=zone;
     hall.dataset.state='loading';
     slide.replaceChildren(canvas);
-    title.textContent='Découverte de l’atlas';
+    const notice=window.NPCartes.discoveryMessage;
+    title.textContent=notice;
+    sign.textContent=still?notice:'✦';
+    sign.setAttribute('aria-hidden',String(!still));
+    let destination='';
     get('p').hidden=true;
     caption.style.opacity='0';
+    caption.style.setProperty('--arrival',0);
     hall.style.setProperty('--progress',0);
+    buttons.inert=steps.inert=true;
     buttons.hidden=steps.hidden=true;
     wait.hidden=false;
     control('skip').querySelector('span').textContent='Passer';
@@ -136,13 +151,19 @@
         onReady(name){
           if(signal.aborted)return;
           wait.hidden=true;
-          title.textContent=name;
+          destination=name;
+          prepareControls();
           if(!still)hall.dataset.state='playing';
         },
         onProgress(fraction){
           if(signal.aborted)return;
+          intro(fraction);
+          if(fraction>=.56&&title.textContent!==destination)title.textContent=destination;
           hall.style.setProperty('--progress',fraction);
-          caption.style.opacity=Math.max(0,Math.min(1,(fraction-.54)*6));
+          const reveal=Math.max(0,Math.min(1,(fraction-.56)*5.5));
+          const arrival=Math.max(0,Math.min(1,(fraction-.84)/.16));
+          caption.style.opacity=reveal*reveal*(3-2*reveal);
+          caption.style.setProperty('--arrival',arrival*arrival*(3-2*arrival));
         }
       });
       if(!signal.aborted)finish(still?'still':'ended');
@@ -151,11 +172,12 @@
       title.textContent=window.NPCartes.discoveredName?.(zone)||'Une région a été découverte';
       get('p').textContent='La projection 3D est indisponible pour le moment.';
       get('p').hidden=false;
+      prepareControls(true);
       finish('error');
     }
   }
   function adjacent(direction){
-    if(!showing||steps.hidden)return;
+    if(!showing||steps.hidden||steps.inert)return;
     const index=scenes.indexOf(showing.entry);
     project(scenes[(index+direction+scenes.length)%scenes.length]);
   }

@@ -48,15 +48,17 @@ html:has(#np-atlas-premiere[open]) {overflow:hidden}
 #np-atlas-premiere .np-premiere-wait {position:absolute;top:44%;width:100%;font:600 clamp(24px,2.1vw,38px)/1.3 var(--display)}
 #np-atlas-premiere .np-premiere-wait svg {display:block;margin:0 auto 15px;color:var(--gold);width:42px;height:42px;stroke-width:.7}
 #np-atlas-premiere .np-premiere-caption {
-  position:absolute;width:100%;box-sizing:border-box;bottom:calc(9vh + env(safe-area-inset-bottom));padding:0 var(--pad);
+  position:absolute;width:100%;box-sizing:border-box;bottom:calc(5vh + env(safe-area-inset-bottom));padding:0 var(--pad);
+  transform:translateY(calc((1 - var(--arrival))*min(5vh,48px)));
   text-shadow:0 2px 6px #041422,0 1px 24px #051423;
-}
-#np-atlas-premiere:is([data-state=still],[data-state=ended],[data-state=error]) .np-premiere-caption {
-  bottom:calc(5vh + env(safe-area-inset-bottom));
 }
 #np-atlas-premiere .np-premiere-sign {
   display:flex;align-items:center;justify-content:center;gap:16px;
-  font:650 clamp(10px,.88vw,14px)/1.45 var(--body);letter-spacing:.28em;color:var(--gold);text-transform:uppercase;
+  font:500 clamp(20px,1.8vw,32px)/1.2 var(--display);color:var(--gold);
+}
+#np-atlas-premiere[data-state=still] .np-premiere-sign {
+  max-width:32em;margin:auto;gap:10px;text-wrap:balance;
+  font:italic 500 clamp(18px,2.1vw,30px)/1.16 var(--display);
 }
 #np-atlas-premiere .np-premiere-sign::before,#np-atlas-premiere .np-premiere-sign::after {
   content:"";width:clamp(26px,6.8vw,125px);height:1px;background:linear-gradient(90deg,transparent,#ffe7b5d4);
@@ -64,6 +66,7 @@ html:has(#np-atlas-premiere[open]) {overflow:hidden}
 #np-atlas-premiere .np-premiere-sign::after {transform:scaleX(-1)}
 #np-atlas-premiere h2 {margin:9px auto 0;color:#fff9e9;font:600 clamp(44px,6.1vw,108px)/1.03 var(--display);letter-spacing:-.02em;text-wrap:balance}
 #np-atlas-premiere .np-premiere-buttons,#np-atlas-premiere .np-premiere-steps {
+  opacity:var(--arrival);
   display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:23px auto 0;
 }
 #np-atlas-premiere [data-premiere=home],#np-atlas-premiere [data-premiere=visit] {background:#ffedc8!important;color:#102334!important}

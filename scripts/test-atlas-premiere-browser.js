@@ -4,6 +4,7 @@ const {engine, touchOptions} = require('./helpers/ux-browser');
 const {createLocalApp} = require('./helpers/local-app');
 
 const dialog = 'dialog#np-atlas-premiere[open]';
+const notice = 'Une nouvelle Zone de l’Atlas vient d’être découverte';
 const action = req => req.url().endsWith('/.netlify/functions/db') &&
   req.method()==='POST' && req.postDataJSON().action;
 
@@ -101,9 +102,20 @@ const action = req => req.url().endsWith('/.netlify/functions/db') &&
     assert.equal(await guest.reel.isVisible(),false,'La visite anonyme doit survivre au rechargement');
     await guest.menu.click();
     await guest.show('nord','playing');
+    const intro=guest.reel.locator('.np-at-overture');
+    await guest.page.waitForFunction(()=>{
+      const line=document.querySelector('#np-atlas-premiere .np-at-verse em');
+      return line && Number(getComputedStyle(line).opacity)>.95;
+    });
+    assert.equal(await intro.locator('.np-at-verse').textContent(),notice);
+    assert.equal(await guest.reel.locator('h2').textContent(),notice);
+    assert.equal(await guest.reel.locator('.np-premiere-caption').evaluate(el=>getComputedStyle(el).opacity),'0');
     await guest.show('nord','ended');
+    assert.equal(await intro.isVisible(),false);
+    assert.notEqual(await guest.reel.locator('h2').textContent(),notice);
     await guest.control('replay').click();
     await guest.show('nord','playing');
+    await intro.waitFor();
     await guest.dismiss(true);
     await guest.close();
 
@@ -121,6 +133,8 @@ const action = req => req.url().endsWith('/.netlify/functions/db') &&
     await reveal('z1');
     await phone.sync();
     await phone.show('z1','still');
+    assert.equal(await phone.reel.locator('.np-at-overture').isVisible(),false);
+    assert.equal(await phone.reel.locator('.np-premiere-sign').innerText(),notice);
     await phone.control('previous').tap();
     await phone.show('nord','still');
     await phone.control('next').tap();
