@@ -6434,6 +6434,7 @@ body.theme-aquaris .home-title{
 <link rel="stylesheet" href="./assets/css/polar-reading.css">
 <link rel="stylesheet" href="./assets/css/polar-navigation.css">
 <link rel="stylesheet" href="./assets/css/polar-icons.css">
+<link rel="stylesheet" href="./assets/css/oauth.css">
 </head>
 <body>
 <!-- Rose des vents du Compagnon. Le tracé compact garde un seul anneau pour les petites tailles. -->
@@ -6507,9 +6508,9 @@ body.theme-aquaris .home-title{
   <main id="np-home-content" tabindex="-1">
     <section class="np-hero" aria-labelledby="np-home-title">
       <picture>
-        <source type="image/webp" media="(max-width:760px)" srcset="./assets/images/portail/aurore-mobile.webp">
-        <source type="image/webp" srcset="./assets/images/portail/aurore.webp">
-        <img class="np-hero-landscape" src="./assets/images/aurore.jpg" width="1983" height="793" alt="Un voyageur contemple les aurores qui se reflètent sur un lac entouré de montagnes." fetchpriority="high" onerror="this.hidden=true">
+        <source type="image/webp" media="(max-width:760px)" srcset="./assets/images/portail/aurore-mobile.webp?v=lune">
+        <source type="image/webp" srcset="./assets/images/portail/aurore.webp?v=lune">
+        <img class="np-hero-landscape" src="./assets/images/aurore.jpg?v=lune" width="1942" height="809" alt="Un croissant de lune et des aurores turquoise se reflètent sur le lac entre les montagnes." fetchpriority="high" onerror="this.hidden=true">
       </picture>
       <div class="np-hero-shade" aria-hidden="true"></div>
       <div class="np-hero-copy">
@@ -6539,7 +6540,7 @@ body.theme-aquaris .home-title{
 
     <div class="np-world-depths">
       <div class="np-world-scenery" aria-hidden="true">
-        <img data-src="./assets/images/portail/falaises.webp" width="1024" height="1536" alt="" decoding="async" fetchpriority="low" onerror="this.hidden=true">
+        <img data-src="./assets/images/portail/falaises.webp?v=cristal" width="1024" height="1536" alt="" decoding="async" fetchpriority="low" onerror="this.hidden=true">
       </div>
       <div class="np-world-mist" aria-hidden="true"></div>
 
@@ -6711,6 +6712,8 @@ body.theme-aquaris .home-title{
       <h1>Connexion</h1>
     </div>
     <form class="login-card" id="login-form" method="post" onsubmit="event.preventDefault();loginUnified()" novalidate>
+      <p class="np-oauth-message" id="np-oauth-login-message" role="status" tabindex="-1"></p>
+      <div class="np-password-entry">
       <div class="frow">
         <label class="flbl" for="login-id">Pseudo du Compagnon</label>
         <input type="text" id="login-id" name="username" autocomplete="username" spellcheck="false" autocapitalize="none" enterkeyhint="next" required>
@@ -6732,6 +6735,16 @@ body.theme-aquaris .home-title{
       <input type="hidden" id="pl-pseudo"><input type="hidden" id="pl-pass">
       <input type="hidden" id="mj-n"><input type="hidden" id="mj-p">
       <input type="hidden" id="err-p"><input type="hidden" id="err-s">
+      </div>
+      <section id="np-oauth-login" aria-labelledby="np-oauth-title" hidden>
+        <h2 id="np-oauth-title">Autres modes de connexion</h2>
+        <div class="np-oauth-list"></div>
+        <p>Pour associer un compte, connecte-toi avec ton mot de passe puis ouvre « Mon compte ».</p>
+      </section>
+      <details id="np-oauth-unavailable" hidden>
+        <summary>Discord, Google et Apple</summary>
+        <p></p>
+      </details>
       <button type="button" class="btn-out np-form-back" onclick="NPPortal.home()">← Retour à l’accueil</button>
     </form>
     <div id="login-recovery" class="login-card" hidden>
@@ -7286,6 +7299,7 @@ body.theme-aquaris .home-title{
 <script src="./assets/js/atlas-lieux.js"></script>
 <script src="./assets/js/cartes-relief.js"></script>
 <script src="./assets/js/cartes.js"></script>
+<script src="./assets/js/oauth.js"></script>
 <script src="./assets/js/main.js"></script>
 <script src="./assets/js/adventure-archives.js"></script>
 <script src="./assets/js/mj-dossiers.js"></script>

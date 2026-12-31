@@ -18,7 +18,7 @@ function createMemorySql(seed = {}) {
   const version = value => crypto.createHash("md5").update(JSON.stringify(value)).digest("hex");
   const sql = async (strings, ...values) => {
     const query = strings.join("?").replace(/\s+/g, " ").trim();
-    if (query.startsWith("CREATE TABLE")) return [];
+    if (query.startsWith("CREATE TABLE") || query.includes("to_regclass(")) return [];
     if (query.startsWith("SELECT value")) {
       const key = values[0];
       return data.has(key) ? [{ value: clone(data.get(key)), version: version(data.get(key)) }] : [];

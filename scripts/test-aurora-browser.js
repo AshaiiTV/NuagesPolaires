@@ -49,6 +49,8 @@ const { createLocalApp } = require('./helpers/local-app');
       await find('.np-public-nav [data-public-section="' + id + '"]').click();
       await find('#' + id + ':focus').waitFor();
     }
+    await page.waitForFunction(()=>window.scrollY<3);
+    assert.ok(await find('.np-nav-login').evaluate(b=>b.getBoundingClientRect().top>=-1),'Le retour en haut révèle le bouton de connexion');
     await find('.np-start-card').click();
     await find('#s-first-steps .np-steps-footer .np-steps-button').click();
     await find('#s-home .np-nav-login').click();

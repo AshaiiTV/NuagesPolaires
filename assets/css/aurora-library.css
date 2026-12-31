@@ -21,8 +21,8 @@ html[data-np-design] #s-app #app-root :is(.np-steps-heading,.synopsis-hero){
   background:linear-gradient(90deg,#020b19e8 0%,#030f219e 55%,#030f2121),var(--book-image,var(--au-sky)) center/cover!important;
   color:var(--au-photo)!important;text-shadow:0 1px 5px #000b;
 }
-#s-app .synopsis-hero{--book-image:url('../images/nuages-polaires-horizon.jpg')}
-#s-app .np-steps-heading{--book-image:url('../images/nuages-polaires-depths-v2.jpg')}
+#s-app .synopsis-hero{--book-image:url('../images/portail/aurore.webp?v=lune')}
+#s-app .np-steps-heading{--book-image:url('../images/portail/falaises.webp?v=cristal')}
 html[data-np-design] #s-app #app-root :is(.np-steps-heading,.synopsis-hero) :is(p,span,div){color:#eaf4ff!important}
 html[data-np-design] #s-app #app-root :is(.np-steps-heading h1,.synopsis-hero h1) {
   color:var(--au-photo)!important;font:500 clamp(36px,4.1vw,68px)/1.02 var(--au-serif);letter-spacing:-.036em;

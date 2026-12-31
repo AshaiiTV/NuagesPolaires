@@ -174,7 +174,7 @@ body[data-np-authenticated="true"] #s-home .np-public-nav [aria-current] svg { f
 #s-home .np-hero-landscape,#s-home .np-hero-shade {
   position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 }
-#s-home .np-hero-landscape { object-fit:cover;object-position:center 52% }
+#s-home .np-hero-landscape { object-fit:cover;object-position:right 52% }
 #s-home .np-hero-shade {
   background:linear-gradient(to bottom,#0a122336,transparent 35%,transparent 73%,var(--bg)),
     linear-gradient(90deg,rgba(0,7,17,.32) 0%,transparent 46%,#10163014);
@@ -399,7 +399,7 @@ html[data-np-design="polar"] #s-home .np-text-link {
   html[data-np-design="polar"] body #s-home { --public-left:108px;--public-right:20px;--public-hero:510px }
   #s-home .np-public-nav { width:76px }
   html[data-np-design="polar"] #s-home .np-public-nav button { font-size:11px;border-radius:20px }
-  #s-home .np-hero-landscape { object-position:46% center }
+  #s-home .np-hero-landscape { object-position:63% center }
   #s-home #np-home-title { font-size:clamp(67px,8.35vw,84px) }
   #s-home .np-hero-copy>.np-eyebrow { letter-spacing:.25em;font-size:9px }
   html[data-np-design="polar"] #s-home .np-action-primary { padding:0 16px 0 11px;gap:10px;font-size:13px;min-height:46px }
@@ -437,7 +437,7 @@ html[data-np-design="polar"] #s-home .np-text-link {
   #s-home .np-wordmark .np-rose { width:35px }
   html[data-np-design="polar"] #s-home .np-nav-login { font-size:12px;gap:8px;min-height:44px;height:auto;padding:0 13px }
   #s-home .np-nav-login svg { width:18px }
-  #s-home .np-hero-landscape { object-position:48% center }
+  #s-home .np-hero-landscape { object-position:66% center }
   #s-home #np-home-title { font-size:clamp(63px,9vw,72px) }
   #s-home .np-community { padding:22px 18px }
   #s-home .np-community>div:first-child { display:block }
@@ -460,7 +460,7 @@ html[data-np-design="polar"] #s-home .np-text-link {
   #s-home .np-hero { position:relative;display:block;padding-block:0;min-height:calc(var(--public-hero) - var(--public-head));overflow:visible }
   #s-home .np-hero :is(p,strong,small,button),#s-home .np-world-depths { overflow-wrap:anywhere }
   #s-home .np-hero::before,#s-home .np-hero picture,#s-home .np-hero-shade { top:calc(-1 * var(--public-head)) }
-  #s-home .np-hero::before,#s-home .np-hero .np-hero-landscape,#s-home .np-hero-shade { height:var(--public-hero);object-position:39.5% center }
+  #s-home .np-hero::before,#s-home .np-hero .np-hero-landscape,#s-home .np-hero-shade { height:var(--public-hero);object-position:74% center }
   #s-home .np-hero-shade { background:linear-gradient(0deg,#070f18 1%,transparent 23%,transparent 77%,#020b206b),linear-gradient(90deg,#010918b8,transparent 71%) }
   #s-home .np-hero-copy { min-height:calc(var(--public-hero) - var(--public-head) - 25px);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:0 0 12px }
   #s-home .np-hero-copy>.np-eyebrow { font-size:9px;letter-spacing:.2em;margin:0 0 8px 2px }

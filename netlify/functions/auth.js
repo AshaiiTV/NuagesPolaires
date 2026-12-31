@@ -661,6 +661,16 @@ async function buildSessionBundle(account) {
   };
 }
 
+let oauth;
+function loginServices() {
+  if (!oauth) oauth = require('./_shared/oauth-login').createOAuth({
+    sql, siteOrigin:SITE_ORIGIN, getCallerAccount, loadAccounts, verifyPassword,
+    validHash:isValidSha256ClientHash, checkLimit:checkRateLimitPersistent, sessionResponse, audit,
+    providers:require('./_shared/oauth-providers')
+  });
+  return oauth;
+}
+
 exports.handler = async (event) => {
   const headers = getCorsHeaders(event);
   if (event.httpMethod === "OPTIONS") return { statusCode: 200, headers, body: "" };
@@ -679,6 +689,9 @@ exports.handler = async (event) => {
     const body = JSON.parse(event.body || "{}");
     if (!body || typeof body !== "object" || Array.isArray(body)) return { statusCode: 400, headers, body: JSON.stringify({ ok: false, error: "Objet JSON attendu" }) };
     const action = sanitizeAction(body.action);
+    if (['oauth_status','oauth_start','oauth_finish','oauth_unlink'].includes(action)) {
+      return await loginServices().run(event, headers, body, ip);
+    }
 
     // Separate from account records. A request never looks up an account, changes
     // a password or sends a Discord message. Only an administrator can triage it.
@@ -892,6 +905,7 @@ exports.handler = async (event) => {
       if (normalizeRole(caller.account.role) === "admin") return { statusCode: 403, headers, body: JSON.stringify({ error: "Le compte administrateur ne peut pas être supprimé." }) };
       const ok = await verifyPassword(currentPassHash, caller.account.pass);
       if (!ok) return { statusCode: 403, headers, body: JSON.stringify({ error: "Mot de passe incorrect" }) };
+      await loginServices().forget(caller.account.id);
       await deleteAccountAndPlayer(caller);
       return { statusCode: 200, headers: { ...headers, "Set-Cookie": clearCookie() }, body: JSON.stringify({ ok: true }) };
     }
@@ -905,6 +919,7 @@ exports.handler = async (event) => {
       if (!target) return { statusCode: 404, headers, body: JSON.stringify({ error: "Compte introuvable" }) };
       const temporaryPassword = crypto.randomBytes(24).toString("base64url");
       const expiresAt = Date.now() + RESET_MAX_AGE_MS;
+      await loginServices().forget(target.id);
       target.pass = await upgradePassword(hashPlainPasswordForStorage(temporaryPassword));
       target.forcePasswordReset = true;
       target.resetExpiresAt = expiresAt;
@@ -923,6 +938,7 @@ exports.handler = async (event) => {
       if (!isValidSha256ClientHash(newPassHash)) return { statusCode: 400, headers, body: JSON.stringify({ error: "Mot de passe invalide" }) };
       const target = caller.accounts.find(a => a.id === accountId);
       if (!target) return { statusCode: 404, headers, body: JSON.stringify({ error: "Compte introuvable" }) };
+      await loginServices().forget(target.id);
       target.pass = await upgradePassword(newPassHash);
       finishPasswordReset(target);
       await saveAccounts(caller.accounts);
@@ -941,6 +957,7 @@ exports.handler = async (event) => {
       if (normalizeRole(target.role) === "admin" && admins.length <= 1) {
         return { statusCode: 400, headers, body: JSON.stringify({ error: "Impossible de supprimer le dernier compte Admin." }) };
       }
+      await loginServices().forget(accountId);
       await saveAccounts(caller.accounts.filter(a => a.id !== accountId), caller.accounts);
       await audit(event, caller.account, "admin_delete_account", { accountId });
       return { statusCode: 200, headers, body: JSON.stringify({ ok: true }) };

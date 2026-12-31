@@ -33,7 +33,10 @@
     var section = document.getElementById(link.dataset.publicSection);
     if (!section || !home.contains(section)) return;
     section.focus({ preventScroll: true });
-    section.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+    var behavior = reducedMotion.matches ? 'instant' : 'smooth';
+    // Sur mobile le logo et la connexion précèdent le contenu principal.
+    if (section.id === 'np-home-content') window.scrollTo({ top: 0, behavior: behavior });
+    else section.scrollIntoView({ behavior: behavior });
   });
   var pendingFrame = 0;
   var previous = Object.create(null);

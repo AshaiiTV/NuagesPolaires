@@ -30,7 +30,7 @@ header{background:#0b1523;border-bottom:1px solid #ffffff0f}
 .discord{background:#4f58d2;border-color:#6772e8;color:white}
 .discord:hover:not(:disabled){background:#5b66e3}
 .discord.connected{background:#163b3e;color:var(--ice);border-color:#2d6969}
-.sky{background:linear-gradient(90deg,#0b1727 3%,#0b1727ec 18%,#0b172765 56%,#0b172709 94%),linear-gradient(0deg,#0a1422b3,transparent 37%),url(../images/nuages-polaires-horizon.jpg) right 48% / 80% auto no-repeat,#0b1727}
+.sky{background:linear-gradient(90deg,#0b1727 3%,#0b1727ec 18%,#0b172765 56%,#0b172709 94%),linear-gradient(0deg,#0a1422b3,transparent 37%),url(../images/portail/aurore.webp?v=lune) right 48% / 80% auto no-repeat,#0b1727}
 .hero{padding-block:32px 38px}
 h1{font:600 clamp(48px,4.7vw,72px)/1.08 var(--serif);letter-spacing:-.037em}
 .hero p{margin-top:7px;font-size:15px;color:#c4d6e8}

@@ -47,7 +47,7 @@ async function exercise(browser, app, width, height, errors) {
   await page.goto(app.origin);
   if (!mobile) {
     const title = await el('#np-home-title').boundingBox();
-    assert.ok(title.x + title.width < width / 2, 'Le titre laisse le voyageur visible au milieu du lac');
+    assert.ok(title.x + title.width < width / 2, 'Le titre laisse les montagnes et le reflet de la lune visibles');
   }
   if (width === 390) {
     // 01 & 02 – Discover the game and request an invitation without an account.

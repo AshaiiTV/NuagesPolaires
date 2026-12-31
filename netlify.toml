@@ -19,6 +19,10 @@
   external_node_modules = ["@neondatabase/serverless"]
   included_files = ["node_modules/@neondatabase/serverless/**"]
 
+[functions."auth"]
+  node_bundler = "esbuild"
+  external_node_modules = ["@neondatabase/serverless", "jose"]
+
 [functions."horibot"]
   node_bundler = "esbuild"
   external_node_modules = ["@neondatabase/serverless", "@netlify/blobs"]

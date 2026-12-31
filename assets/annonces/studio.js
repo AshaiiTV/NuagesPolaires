@@ -17,8 +17,8 @@
   const models = window.HORI_MODELES;
   const art = {
     nord:['Passage du Nord','../images/passage-nord.svg'],
-    horizon:['Horizon','../images/nuages-polaires-horizon.jpg'],
-    aurore:['Aurore boréale','../images/aurore.jpg']
+    horizon:['Gorges de cristal','../images/portail/falaises.webp?v=cristal'],
+    aurore:['Aurore boréale','../images/aurore.jpg?v=lune']
   };
   const names = ['Annonce','Session','Rumeur RP','Chronique','Compagnon','Maintenance','Libre'];
   const palette = {'#70DFCC':'Aurore','#8BBEFF':'Glacier','#C3ABFA':'Brume','#F2C582':'Ambre','#F19595':'Corail'};

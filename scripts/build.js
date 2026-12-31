@@ -7,4 +7,9 @@ fs.rmSync(dist,{recursive:true,force:true});
 fs.mkdirSync(dist,{recursive:true});
 fs.copyFileSync(path.join(root,'index.html'),path.join(dist,'index.html'));
 fs.cpSync(path.join(root,'assets'),path.join(dist,'assets'),{recursive:true,filter:source=>path.basename(source)!=='.DS_Store'});
+for(const provider of ['discord','google','apple']){
+  const dir=path.join(dist,'connexion',provider);
+  fs.mkdirSync(dir,{recursive:true});
+  fs.copyFileSync(path.join(root,'assets','connexion','retour.html'),path.join(dir,'index.html'));
+}
 console.log('Site statique préparé dans dist/ ; sources serveur et tests exclus.');

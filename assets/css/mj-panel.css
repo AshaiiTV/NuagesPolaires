@@ -90,7 +90,7 @@
 #p-mj-panel .mj-first { border:0; padding:0; }
 #p-mj-panel .mj-welcome {
   padding:clamp(30px,5vw,70px);
-  background:linear-gradient(90deg, #08141af2, #0b1b20aa 42%, #0b1b2000 85%), url('../images/nuages-polaires-horizon.jpg') center 53% / cover;
+  background:linear-gradient(90deg, #08141af2, #0b1b20aa 42%, #0b1b2000 85%), url('../images/portail/aurore.webp?v=lune') center 53% / cover;
   color:#f0eee5;
   border-radius:4px;
   grid-column:1/-1;
@@ -319,7 +319,7 @@ body[data-theme-active="light"] #p-mj-panel { --mj-accent:#155b79; }
   #p-mj-panel .mj-header .mj-open-memory { flex-basis:100%; }
   #p-mj-panel .mj-actions { align-items:stretch; flex-direction:column; text-align:center; }
   #p-mj-panel .mj-footer { gap:2px; }
-  #p-mj-panel .mj-welcome { padding:28px 20px 88px; background-image:linear-gradient(#08141aeb, #08141aca 62%, #08141a00),url('../images/nuages-polaires-horizon.jpg'); background-position:65% center; }
+  #p-mj-panel .mj-welcome { padding:28px 20px 88px; background-image:linear-gradient(#08141aeb, #08141aca 62%, #08141a00),url('../images/portail/aurore.webp?v=lune'); background-position:65% center; }
   #p-mj-panel .mj-trial { gap:3px 12px; }
   #p-mj-panel .mj-trial button { margin-left:0; }
   #p-mj-panel .mj-memories h2 { font-size:27px; }

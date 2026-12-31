@@ -53,7 +53,7 @@ html[data-np-design] body #s-app.screen::before {
 html[data-np-design] body #s-app:has(.tab-popup-active)::before {opacity:.55}
 /* A more subdued skyline leaves room for stats and chapter headings. */
 html[data-np-design] body #s-app:has(#fiche.active,#profil.active)::before {
-  --au-sky: url('../images/nuages-polaires-horizon.jpg');
+  --au-sky: url('../images/portail/aurore.webp?v=lune');
   opacity:.64;
 }
 html[data-np-design] body[data-theme-tone="light"] #s-app:has(.tab-popup-active)::before {opacity:.28}

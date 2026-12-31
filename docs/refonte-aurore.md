@@ -35,11 +35,9 @@ Les instructions de génération originales sont conservées ci-dessous pour pou
 
 ### [Paysage principal](../assets/images/aurore.jpg)
 
-Édition du visuel de référence fourni pour la refonte.
+La référence du Compagnon est le [Passage du Nord](../assets/images/passage-nord.svg). Les reliefs sont dessinés en aplats bleu nuit et bleu acier. Des aurores turquoise et lavande, des étoiles en losange et de fins reflets horizontaux sur le lac donnent une touche de dessin animé. Les décors d’accueil, de chargement, de compte et d’annonces restent inhabités, sans silhouette humaine ni construction.
 
-```text
-Edit target: the attached mockup. Deliver ONLY a full bleed cinematic landscape photograph for its hero background, with absolutely ALL text and ALL user interface completely removed. Output an ULTRAWIDE PANORAMIC 2.5:1 image of JUST the upper scenic part. Keep the beautiful detailed dark blue mountain lake landscape from the upper half across the entire new frame, closely matching its framing, values and photographic look. No thumbnails, controls, navigation, icons, captions, logos, frames, no words anywhere. Reconstruct the scene edge-to-edge behind all those elements. Left 35% very dark rising charcoal blue rocky mountainside in shadow, not plain black, perfect for adding a title later. In the center-right, the silvery ice-blue distant peaks and their reflections, luminous but soft jade green and lilac violet northern lights in gaps of magnificent white clouds against the deep starry indigo night. Slight blush on the horizon. Keep the single small seated adult traveler in a dark weathered hooded cloak seen from behind on their natural rocky outcrop quietly contemplating the fjord, full silhouette located at x=51%, head at 47% height, lower body ends at y=76% height. Leave room below the silhouette. Water appears from 53% of height. Subtle real light on edges of clothes. Very detailed stones, very natural light. No buildings, no artificial structures or city lights or boats. The last 16% at bottom is dark rugged rock. Only one continuous landscape photo, NOT a mockup.
-```
+L’accueil utilise le lac au croissant de lune, avec un cadrage mobile qui place la lune à droite du titre. Le même décor est décliné en deux fichiers WebP et en JPEG de secours. Les [gorges de cristal](../assets/images/portail/falaises.webp) prennent le relais en descendant vers le récit. Conserver la zone sombre sous les textes et la lisibilité à petite taille.
 
 ### [Univers](../assets/images/univers.jpg)
 

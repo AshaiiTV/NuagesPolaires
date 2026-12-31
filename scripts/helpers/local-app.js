@@ -39,7 +39,7 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
     const filename=path.resolve(file);
     if(cache.has(filename))return cache.get(filename);
     const module={exports:{}};
-    const ctx={module,exports:module.exports,Buffer,URL,setTimeout,clearTimeout,process:{env},console:{...console,error:(...args)=>errors.push(args.map(x=>x&&x.stack||String(x)).join(' '))}};
+    const ctx={module,exports:module.exports,Buffer,URL,URLSearchParams,setTimeout,clearTimeout,process:{env},console:{...console,error:(...args)=>errors.push(args.map(x=>x&&x.stack||String(x)).join(' '))}};
     if (fetchImpl) Object.assign(ctx, { fetch: fetchImpl, AbortSignal, Blob, FormData });
     ctx.require = name => {
       if(name==='@neondatabase/serverless')return {neon:()=>sql};

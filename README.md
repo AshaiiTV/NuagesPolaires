@@ -54,6 +54,10 @@ Les conflits de version sont refusés par le serveur. Conserver son brouillon, r
 
 Les commandes `npm run backup:store -- --output <nouveau-fichier>` et `npm run backup:verify -- --input <fichier>` permettent un snapshot logique complet de `np_store` et une restauration de vérification locale. Voir `docs/backups.md` pour la connexion source explicite et les précautions de conservation.
 
+## Connexion par Discord, Google et Apple
+
+[Associer un compte, configurer les fournisseurs et vérifier les connexions](docs/connexions.md).
+
 ## Panel MJ pour Discord
 
 La commande `/mj` tient compte du groupe, distingue le RP des apartés et peut laisser les joueurs poursuivre leur échange. Dans **Équipe → Panel MJ**, le MJ relit le passage et vérifie les effets proposés sur les fiches avant publication. Les statuts et les souvenirs sont enregistrés à la confirmation de l’envoi. Le suivi facultatif des salons RP peut aussi mettre à jour le dossier et les statuts physiques d’un personnage lié en dehors d’une commande. [Configurer le bot et activer la commande](docs/panel-mj.md).

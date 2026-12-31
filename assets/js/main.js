@@ -2995,6 +2995,7 @@ function renderProfil(){
   h+='</div>';
   el.innerHTML=h;
   if(isCollectionTab) renderAppearanceSection();
+  else window.NPOAuth?.mountAccount(el.querySelector('.np-account-session-card'));
   if(switching) el.querySelector(isCollectionTab?'#np-account-collection-title':'h1').focus({preventScroll:true});
 }
 function saveMyPass(){
@@ -5215,6 +5216,7 @@ function switchTab(id, btn, _isBack){
   if(id==='archives'&&CU&&['admin','mj','joueur'].indexOf(roleKey(CU))<0){ id='accueil'; btn=null; }
   // ── FIN GUARDS ───────────────────────────────────────────
   if(id !== 'profil' && _themeSelection && _themeSelection.previewId) cancelThemePreview(true);
+  if(id !== 'profil') window.NPOAuth?.dismissAccount();
 
   _recordAppTab(id,_isBack);
   if(_isBack && history.state?.tab===id){
@@ -9375,10 +9377,12 @@ if(pendingSignout()){
           // initStorage() sera appelé par launchApp()
           _removeLoader();
           launchApp();
+          window.NPOAuth?.finish(true);
           setTimeout(function(){ if(_bootstrapSessionGeneration === _dbSessionGeneration && CU && !window.__logoutBusy) updateHdrProfile(); }, 200);
         } else {
           _removeLoader();
           initHomePage();
+          window.NPOAuth?.finish(false);
           // Pas de bannière hors-ligne pour les visiteurs anonymes
           requestAnimationFrame(function(){
             requestAnimationFrame(function(){
