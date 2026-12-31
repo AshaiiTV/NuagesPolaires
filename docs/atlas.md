@@ -12,6 +12,14 @@ Une confirmation MJ ou administrateur ouvre une scène pour la campagne. La fonc
 
 Les cartes ouvertes vérifient les changements toutes les 20 secondes. Une découverte en direct déclenche un survol de 7,2 secondes lorsque la vue est libre. **Passer** ou Échap termine la séquence. Le bouton de lecture dans **Régions** permet de la revoir sans modifier la campagne. Avec les animations en pause ou une préférence de mouvement réduit, une relecture cadre directement le lieu.
 
+## Cinématique du menu
+
+Après confirmation, l’accueil public et l’accueil connecté projettent la dernière région découverte. Une personne absente la retrouve à sa prochaine visite. Les autres écrans restent disponibles pour le jeu en cours. L’accueil vérifie les changements toutes les 20 secondes lorsqu’il est visible.
+
+**Passer** et Échap ferment la projection. **Découvertes de l’atlas** la rouvre depuis le menu et les flèches permettent de parcourir les découvertes précédentes. Avec une session ouverte, **Explorer la région** cadre le lieu dans la carte sans rejouer le survol. La préférence de mouvement réduit affiche directement le plan final. **Revoir** permet de choisir la lecture animée.
+
+La lecture `atlas_premieres` liste uniquement les ouvertures confirmées. La fin ou le passage volontaire de la séquence enregistre sa révision dans le navigateur pour un visiteur, ou via `atlas_seen` pour le compte courant. Aucun reçu de lecture ne change la découverte collective. Seule la scène projetée est demandée, avec le premier terrain nord si le second en dépend.
+
 ## Météo et saisons
 
 Ouvrir l’horloge pour consulter le bulletin des régions connues. En mode automatique, le moteur calcule les mêmes fronts à partir de l’heure UTC de chaque appareil et les module selon le biome. Les saisons météorologiques changent le 1er mars, juin, septembre et décembre. Le cycle jour et nuit reste indépendant.
@@ -26,4 +34,4 @@ Pour remplacer un paquet, utiliser `node scripts/pack-atlas.js <dossier-prive>` 
 
 ## Vérification
 
-Les tests publics emploient des scènes fictives et une clé éphémère. Le paramètre d’environnement local `NP_ATLAS_FIXTURE_DIR` permet d’exécuter les mêmes tests sur les sources privées. Exécuter `npm run build`, puis `node scripts/test-atlas-discovery-browser.js`, `node scripts/test-atlas-expeditions-browser.js` et `node scripts/test-atlas-horizon-browser.js` avec Chromium. Les tests utilisent une base en mémoire.
+Les tests publics emploient des scènes fictives et une clé éphémère. Le paramètre d’environnement local `NP_ATLAS_FIXTURE_DIR` permet d’exécuter les mêmes tests sur les sources privées. Exécuter `npm run build`, puis `node scripts/test-atlas-premiere-browser.js`, `node scripts/test-atlas-discovery-browser.js`, `node scripts/test-atlas-expeditions-browser.js` et `node scripts/test-atlas-horizon-browser.js` avec Chromium. Les tests utilisent une base en mémoire.

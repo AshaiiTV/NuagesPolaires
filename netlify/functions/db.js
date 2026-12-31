@@ -550,6 +550,55 @@ function canRevealAtlas(caller) {
 function atlasResponse(headers, caller, state) {
   return { statusCode: 200, headers, body: JSON.stringify({ ok: true, ...state, canManage: canRevealAtlas(caller) }) };
 }
+// Une ligne privée par compte, indépendante du personnage et des clés de campagne.
+function atlasViewerKey(caller) {
+  return "np_atlas_seen_" + crypto.createHmac("sha256", SECRET).update("atlas-seen:" + caller.sub).digest("hex");
+}
+async function atlasPremieres(headers, caller) {
+  const rows = await sql`
+    WITH opened AS (
+      SELECT key, updated_at FROM np_store WHERE key = ANY(${ATLAS_KEYS}::text[]) AND value = 'true'::jsonb
+    )
+    SELECT scene.key, md5(scene.key || ':' || COALESCE(EXTRACT(EPOCH FROM scene.updated_at)::text, '')) AS revision,
+      viewer.value->>scene.key AS viewed
+    FROM opened scene
+    LEFT JOIN opened parent ON scene.key = ${atlasKey("z5")} AND parent.key = ${ATLAS_NORTH_KEY}
+    LEFT JOIN np_store viewer ON viewer.key = ${caller ? atlasViewerKey(caller) : null}
+    WHERE scene.key <> ${atlasKey("z5")} OR parent.key IS NOT NULL
+    ORDER BY GREATEST(scene.updated_at, parent.updated_at) NULLS FIRST, scene.key
+  `;
+  const scenes = rows.map(({ key, revision, viewed }) => ({
+    zone: key.slice("np_atlas_".length), revision, seen: viewed === revision
+  }));
+  return { statusCode: 200, headers, body: JSON.stringify({ ok: true, signedIn: !!caller, scenes }) };
+}
+async function markAtlasSeen(headers, caller, body) {
+  const { zone, revision } = body;
+  if (Object.keys(body).some(k => !["action", "zone", "revision"].includes(k)) ||
+      !["nord", ...ATLAS_ZONES].includes(zone) || typeof revision !== "string" || !/^[a-f0-9]{32}$/.test(revision)) {
+    return playerActionError(headers, 400, "Paramètres inattendus.");
+  }
+  // Vérifier l'ouverture et sa révision dans la même requête que le reçu.
+  // Une seconde lecture identique ne réécrit ni le reçu ni la date de découverte.
+  const key = atlasKey(zone);
+  const available = await sql`
+    WITH opened AS (
+      SELECT key FROM np_store WHERE key = ${key} AND value = 'true'::jsonb
+        AND md5(key || ':' || COALESCE(EXTRACT(EPOCH FROM updated_at)::text, '')) = ${revision}
+        AND (${zone !== "z5"}::boolean OR EXISTS (
+          SELECT 1 FROM np_store WHERE key = ${ATLAS_NORTH_KEY} AND value = 'true'::jsonb
+        ))
+    ), receipt AS (
+      INSERT INTO np_store (key, value)
+      SELECT ${atlasViewerKey(caller)}, jsonb_build_object(key, ${revision}::text) FROM opened
+      ON CONFLICT (key) DO UPDATE SET value = np_store.value || EXCLUDED.value, updated_at = now()
+      WHERE np_store.value->>${key} IS DISTINCT FROM ${revision}
+    )
+    SELECT key FROM opened
+  `;
+  if (!available.length) return playerActionError(headers, 409, "Découverte indisponible.");
+  return { statusCode: 200, headers, body: JSON.stringify({ ok: true }) };
+}
 async function updateAtlasProgress(event, headers, caller, body, explore) {
   const { zone, stage, decision } = body;
   const fields = explore ? ["action", "zone", "stage"] : ["action", "zone", "stage", "decision"];
@@ -751,7 +800,7 @@ exports.handler = async (event) => {
     if (!isPlainObject(body)) return { statusCode: 400, headers, body: JSON.stringify({ ok: false, error: "Objet JSON attendu" }) };
     const action = typeof body.action === "string" ? body.action.trim() : "";
     const key = normalizeKey(body.key);
-    if (action !== "atlas_discovery") await ensureTable();
+    if (action !== "atlas_discovery" && action !== "atlas_premieres") await ensureTable();
     const caller = await resolveCaller(event);
 
     if (action === "ping") {
@@ -761,6 +810,11 @@ exports.handler = async (event) => {
     if (action === "atlas_discovery") {
       if (Object.keys(body).length !== 1) return playerActionError(headers, 400, "Paramètres inattendus.");
       return atlasResponse(headers, caller, await readAtlasDiscovery());
+    }
+
+    if (action === "atlas_premieres") {
+      if (Object.keys(body).length !== 1) return playerActionError(headers, 400, "Paramètres inattendus.");
+      return await atlasPremieres(headers, caller);
     }
 
     if (action === "get") {
@@ -916,6 +970,8 @@ exports.handler = async (event) => {
     if (action === "consume_own_item") {
       return playerActionError(headers, 403, "L’inventaire de la fiche est en lecture seule.", "PLAYER_READ_ONLY");
     }
+
+    if (action === "atlas_seen") return await markAtlasSeen(headers, caller, body);
 
     if (action === "atlas_explore" || action === "atlas_progress") {
       return await updateAtlasProgress(event, headers, caller, body, action === "atlas_explore");

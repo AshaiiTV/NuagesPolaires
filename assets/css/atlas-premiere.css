@@ -1,0 +1,92 @@
+/* La projection s’ouvre au-dessus de l’accueil, qui garde sa navigation et son défilement. */
+#s-home .np-hero-actions:has([data-atlas-premieres]),#s-app #accueil .au-actions:has([data-atlas-premieres]){
+  display:flex;flex-wrap:wrap;align-items:center;gap:12px;
+}
+#s-home .np-hero-actions [data-atlas-premieres],#s-app #accueil .au-actions [data-atlas-premieres],
+#np-atlas-premiere button {
+  appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  min-height:44px;width:auto;max-width:100%;margin:0;padding:10px 18px!important;
+  font:600 13px/1.35 Manrope,Arial,sans-serif;letter-spacing:normal;text-transform:none;
+  color:#fff9e9!important;text-shadow:none;background:#071927b8!important;
+  border:1px solid #e6f4ff55!important;border-radius:32px!important;cursor:pointer;
+  box-shadow:0 4px 16px #04182724!important;backdrop-filter:blur(15px);
+}
+#s-home .np-hero-actions [data-atlas-premieres] svg,#s-app #accueil .au-actions [data-atlas-premieres] svg {
+  color:#ffdda0;width:17px;height:17px;flex-shrink:0;fill:currentColor;
+}
+#s-home .np-hero-actions [data-atlas-premieres]:hover,#s-app #accueil .au-actions [data-atlas-premieres]:hover,
+#np-atlas-premiere button:hover {background:#143949ee!important;border-color:#ffe8b5bd!important}
+[data-atlas-premieres]:focus-visible,#np-atlas-premiere button:focus-visible {outline:3px solid #fbe0ad!important;outline-offset:3px}
+#np-atlas-premiere [data-premiere=skip]:focus-visible {outline:1px solid #ffe7b5!important;outline-offset:3px}
+html:has(#np-atlas-premiere[open]) {overflow:hidden}
+#np-atlas-premiere:not([open]),#np-atlas-premiere [hidden]{display:none!important}
+#np-atlas-premiere {
+  --gold:#ffe5af;--body:Manrope,Arial,sans-serif;--display:'Cormorant Garamond',Georgia,serif;
+  --pad:clamp(16px,3vw,56px);color-scheme:dark;
+  position:fixed;inset:0;width:100vw;height:100%;height:100dvh;max-height:none;max-width:none;
+  margin:0;padding:0;border:0;border-radius:0;overflow:hidden;isolation:isolate;
+  color:#fff9e9;text-align:center;background:radial-gradient(ellipse at 42% 34%,#184b58,#061424 75%);
+  font:500 14px/1.45 var(--body);
+}
+#np-atlas-premiere::backdrop {background:#081620}
+#np-atlas-premiere::before {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,#061321a6,transparent 23% 47%,#05102059 67%,#041220d4),
+             radial-gradient(ellipse at center,transparent 46%,#020b204a);
+}
+#np-atlas-premiere .np-premiere-land,#np-atlas-premiere canvas {
+  position:absolute;display:block;inset:0;width:100%;height:100%;max-width:none;pointer-events:none;z-index:-1;
+}
+#np-atlas-premiere[data-state=loading] canvas,#np-atlas-premiere[data-state=error] canvas {visibility:hidden}
+#np-atlas-premiere header {
+  display:flex;position:absolute;top:max(var(--pad),env(safe-area-inset-top,0px));left:var(--pad);right:var(--pad);
+  align-items:center;justify-content:space-between;z-index:2;
+}
+#np-atlas-premiere header>span {display:flex;align-items:center;gap:12px;font:600 clamp(21px,1.9vw,36px)/1.2 var(--display);text-shadow:0 1px 5px #061625}
+#np-atlas-premiere header svg {width:18px;height:18px}
+#np-atlas-premiere header>span svg {color:var(--gold);width:27px;height:27px}
+#np-atlas-premiere .np-premiere-wait {position:absolute;top:44%;width:100%;font:600 clamp(24px,2.1vw,38px)/1.3 var(--display)}
+#np-atlas-premiere .np-premiere-wait svg {display:block;margin:0 auto 15px;color:var(--gold);width:42px;height:42px;stroke-width:.7}
+#np-atlas-premiere .np-premiere-caption {
+  position:absolute;width:100%;box-sizing:border-box;bottom:calc(9vh + env(safe-area-inset-bottom));padding:0 var(--pad);
+  text-shadow:0 2px 6px #041422,0 1px 24px #051423;
+}
+#np-atlas-premiere:is([data-state=still],[data-state=ended],[data-state=error]) .np-premiere-caption {
+  bottom:calc(5vh + env(safe-area-inset-bottom));
+}
+#np-atlas-premiere .np-premiere-sign {
+  display:flex;align-items:center;justify-content:center;gap:16px;
+  font:650 clamp(10px,.88vw,14px)/1.45 var(--body);letter-spacing:.28em;color:var(--gold);text-transform:uppercase;
+}
+#np-atlas-premiere .np-premiere-sign::before,#np-atlas-premiere .np-premiere-sign::after {
+  content:"";width:clamp(26px,6.8vw,125px);height:1px;background:linear-gradient(90deg,transparent,#ffe7b5d4);
+}
+#np-atlas-premiere .np-premiere-sign::after {transform:scaleX(-1)}
+#np-atlas-premiere h2 {margin:9px auto 0;color:#fff9e9;font:600 clamp(44px,6.1vw,108px)/1.03 var(--display);letter-spacing:-.02em;text-wrap:balance}
+#np-atlas-premiere .np-premiere-buttons,#np-atlas-premiere .np-premiere-steps {
+  display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:23px auto 0;
+}
+#np-atlas-premiere [data-premiere=home],#np-atlas-premiere [data-premiere=visit] {background:#ffedc8!important;color:#102334!important}
+#np-atlas-premiere [data-premiere=home]:hover,#np-atlas-premiere [data-premiere=visit]:hover {background:#fffaf0!important}
+#np-atlas-premiere .np-premiere-steps {margin-top:12px;gap:7px;font:600 12px var(--body);font-variant-numeric:tabular-nums}
+#np-atlas-premiere .np-premiere-steps button {padding:0!important;width:44px;background:transparent!important;border-color:transparent!important;box-shadow:none!important;backdrop-filter:none}
+#np-atlas-premiere .np-premiere-line {
+  position:absolute;bottom:0;left:0;width:100%;height:3px;background:var(--gold);
+  transform-origin:left;transform:scaleX(var(--progress,0));
+}
+#np-atlas-premiere:not([data-state=playing]) .np-premiere-line {display:none}
+@media (max-width:600px){
+  #np-atlas-premiere .np-premiere-buttons {gap:8px;margin-top:18px}
+  #np-atlas-premiere button {gap:6px;padding:9px 13px!important;font-size:12px}
+  #np-atlas-premiere header>span {gap:7px}
+  #np-atlas-premiere header>span svg {width:21px}
+}
+@media (max-height:500px){
+  #np-atlas-premiere .np-premiere-caption {bottom:3vh!important}
+  #np-atlas-premiere h2 {font-size:clamp(28px,10vh,47px);margin-top:4px}
+  #np-atlas-premiere .np-premiere-buttons,#np-atlas-premiere .np-premiere-steps {margin-top:5px}
+}
+@media (prefers-reduced-motion:no-preference){
+  #np-atlas-premiere .np-premiere-wait svg {animation:np-star-wait 2s ease-in-out infinite alternate}
+  @keyframes np-star-wait {to {transform:scale(.75) rotate(45deg);opacity:.45}}
+}

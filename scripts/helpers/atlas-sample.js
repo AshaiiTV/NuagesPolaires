@@ -5,7 +5,7 @@ const {randomBytes}=require('node:crypto');
 const {ids,pack,readScenes}=require('../pack-atlas');
 function fixture(id,i){
   const name='Pays '+(i+1);
-  if(!i)return 'window.NPAtlasNorth={name:'+JSON.stringify(name)+',description:"Scène de test",create(){return {animate(){}}}};';
+  if(!i)return 'window.NPAtlasNorth={name:'+JSON.stringify(name)+',description:"Scène de test",create(){return {animate(){},dispose(){}}}};';
   return 'window.NPAtlasZones.'+id+'={name:'+JSON.stringify(name)+',description:"Scène de test",origin:['+((i%2?1:-1)*103)+',0,'+(i*40-125)+'],create(){}};';
 }
 const scenes=process.env.NP_ATLAS_FIXTURE_DIR ? readScenes(process.env.NP_ATLAS_FIXTURE_DIR)

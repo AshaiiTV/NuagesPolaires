@@ -3,21 +3,166 @@
   'use strict';
   const moduleURL = document.currentScript.src;
   const northURL='/.netlify/functions/atlas-nord';
+  // Le menu et la carte peuvent demander un même script au changement d’onglet.
+  // Partager le chargement, jamais le moteur WebGL ou sa caméra.
+  const loading=new Map();
+  function loadScript(url,read){
+    if(read())return Promise.resolve(read());
+    if(loading.has(url))return loading.get(url);
+    const request=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      const timeout=setTimeout(()=>done(false),15000);
+      function done(ok){
+        clearTimeout(timeout);
+        script.onload=script.onerror=null;
+        script.remove();
+        if(ok&&read())resolve(read());
+        else reject(new Error('Ressource de l’atlas indisponible.'));
+      }
+      script.src=url;
+      script.onload=()=>done(true);
+      script.onerror=()=>done(false);
+      document.head.append(script);
+    }).finally(()=>loading.delete(url));
+    loading.set(url,request);
+    return request;
+  }
   function loadModel() {
     // Au deuxième essai, ne redemander que les modules qui n'ont pas chargé.
     const modules={THREE:'../vendor/three/three-0.160.1.min.js',NPAtlas3D:'cartes-maquette.js',
       NPCite:'cartes-cite.js',NPArbres:'cartes-arbres.js',NPAtmosphere:'cartes-atmosphere.js',
       NPAtlasMeteo:'cartes-meteo.js',NPAtlasLointains:'cartes-lointains.js',NPAtlasHorizon:'cartes-horizon.js',NPAtlasAurores:'cartes-aurores.js'};
-    return Promise.all(Object.keys(modules).filter(name=>!window[name]).map(name=>new Promise((resolve,reject)=>{
-      const s=document.createElement('script');
-      s.src=new URL(modules[name],moduleURL);
-      s.onload=()=>window[name]?resolve():reject();
-      s.onerror=()=>{s.remove();reject();};
-      document.head.append(s);
-    })));
+    return Promise.all(Object.keys(modules).filter(name=>!window[name]).map(name=>
+      loadScript(new URL(modules[name],moduleURL).href,()=>window[name])));
   }
   const {regions, places}=window.NPAtlasLieux;
   const {edges,plan}=window.NPAtlasRoutes;
+  // La marche s’arrête dans la couronne publique. Sa géométrie est indépendante
+  // de celle de la région secrète que le serveur délivrera à la dernière étape.
+  const trails={
+    nord:[3,-37,5,-69], z1:[-53,21,-88,18], z2:[48,7,85,13],
+    z3:[21,-45,63,-52], z4:[0,34,2,70], z5:[15,-159,15,-199]
+  };
+  const nameOf=zone=>zone==='nord'?'north':zone;
+  const zoneOf=key=>key==='north'?'nord':key;
+  const bearing=([x,z,u,v])=>Math.atan2(x-u,z-v)*180/Math.PI;
+  const ease=t=>t*t*(3-2*t);
+  const blend=(a,b,t)=>a+(b-a)*t;
+  const limit=(v,min,max)=>Math.max(min,Math.min(max,v));
+  const source=zone=>zone==='nord'?window.NPAtlasNorth:window.NPAtlasZones?.[zone];
+  const discoveredName=zone=>Object.hasOwn(trails,zone)?source(zone)?.name||'':'';
+  function loadScene(zone){
+    window.NPAtlasZones ||= Object.create(null);
+    return loadScript(northURL+(zone==='nord'?'':'?zone='+zone),()=>source(zone));
+  }
+  const duration=7200;
+  const ramp=(u,a,b)=>ease(limit((u-a)/(b-a),0,1));
+  function landing(key,region,width){
+    if(key==='north')return {x:.54,y:-.635,z:1.42,angle:6,pitch:37};
+    const [x,,z]=region.origin;
+    return {x:.5+x/160,y:.5+z/112,z:1.43,angle:-7,pitch:width<620?49:41};
+  }
+  function unveil(model,key,amount){
+    if(key==='north')model.opening.value=amount;
+    else model.reveal(key,amount);
+  }
+  // Même traversée de la brume pour le menu, la carte et les relectures.
+  function discoveryFrame(model,key,pose,camera,u){
+    const path=trails[zoneOf(key)];
+    const travel=ramp(u,.05,.88),turn=ramp(u,.12,.99);
+    const arc=Math.sin(Math.PI*travel);
+    const yaw=blend(bearing(path),pose.angle,.42);
+    Object.assign(camera,pose,{
+      x:blend(.5+path[0]/160,pose.x,travel)+.035*arc,
+      y:blend(.5+path[1]/112,pose.y,travel),
+      z:blend(2.28,pose.z,travel)+.19*arc,
+      angle:blend(yaw,pose.angle,turn)-10*arc,
+      pitch:blend(34,pose.pitch,turn)-7*arc
+    });
+    unveil(model,key,ramp(u,.09,.85));
+  }
+  // Le menu fournit un canevas propre à chaque séance. La dernière image reste
+  // redimensionnable jusqu’à l’annulation, même une fois la promesse résolue.
+  function projectDiscovery(canvas,{zone,zones,signal,still=false,onReady,onProgress}){
+    return new Promise((resolve,reject)=>{
+      if(!/^https?:$/.test(location.protocol)||typeof zone!=='string'||!Object.hasOwn(trails,zone)||
+          !Array.isArray(zones)||!zones.includes(zone)||(zone==='z5'&&!zones.includes('nord'))){
+        reject(new Error('Cette région n’est pas encore accessible.'));return;
+      }
+      const key=nameOf(zone),camera={dx:0,dy:0,horizon:0,world:0};
+      let model,region,gl,frame=0,last=0,age=still?duration:0;
+      let closed=false,ready=false,finished=false;
+      const observer=new ResizeObserver(wake);
+      function stop(error){
+        if(closed)return;
+        closed=true;
+        cancelAnimationFrame(frame);
+        observer.disconnect();
+        document.removeEventListener('visibilitychange',visibility);
+        canvas.removeEventListener('webglcontextlost',lost);
+        signal.removeEventListener('abort',cancel);
+        reject(error);
+        try{model?.dispose();}
+        finally{
+          if(gl&&!gl.isContextLost())gl.getExtension('WEBGL_lose_context')?.loseContext();
+          model=gl=null;
+        }
+      }
+      function cancel(){stop(new DOMException('Projection interrompue.','AbortError'));}
+      function lost(){stop(new Error('Le rendu de la carte a été interrompu.'));}
+      function visibility(){
+        last=0;
+        if(document.hidden){cancelAnimationFrame(frame);frame=0;}
+        else wake();
+      }
+      function wake(){
+        if(!closed&&model&&!frame&&!document.hidden)frame=requestAnimationFrame(draw);
+      }
+      function draw(now){
+        frame=0;
+        if(closed||document.hidden)return;
+        const w=canvas.clientWidth,h=canvas.clientHeight;
+        if(!w||!h){last=0;return;}
+        if(last&&!finished){
+          if(now-last<30){wake();return;}
+          age=Math.min(duration,age+Math.min(200,now-last));
+        }
+        last=now;
+        const u=age/duration;
+        try{
+          discoveryFrame(model,key,landing(key,region,w),camera,u);
+          // La lumière traverse le brouillard avant d’atteindre la vallée.
+          const light=ramp(u,.09,.84);
+          model.setLight(.24*(1-light),.65-.57*light);
+          model.draw(camera,w,h,age*.001);
+          if(!ready){ready=true;onReady?.(region.name);}
+          if(closed||finished)return;
+          onProgress?.(u);
+          if(u===1){finished=true;resolve();}
+          else wake();
+        }catch(error){stop(error);}
+      }
+      if(signal.aborted){cancel();return;}
+      signal.addEventListener('abort',cancel,{once:true});
+      // Une seule destination. Le deuxième passage au nord s’appuie aussi sur
+      // le terrain du premier, que le serveur contrôle indépendamment.
+      Promise.all([loadScene(zone),zone==='z5'?loadScene('nord'):null,loadModel()]).then(([scene,north])=>{
+        if(closed)return;
+        region=scene;
+        canvas.addEventListener('webglcontextlost',lost);
+        model=window.NPAtlas3D.create(canvas,places,edges);
+        if(!model)throw new Error('WebGL indisponible.');
+        gl=canvas.getContext('webgl2')||canvas.getContext('webgl');
+        if(north){model.extend(north);model.opening.value=1;}
+        if(zone==='nord')model.extend(scene);
+        else model.attach(key,scene);
+        model.setClimate('auto','auto',still);
+        observer.observe(canvas);
+        document.addEventListener('visibilitychange',visibility);
+        wake();
+      }).catch(stop);
+    });
+  }
   const glyphs = {
     find:'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM16 16l6 6',
     fly:'M3 11 22 2l-9 20-2-9Z M11 13 22 2',
@@ -137,22 +282,12 @@
     const modelCanvas=get('.np-at-three'), compassRose=get('.np-compass');
     const status=get('.np-at-status p'), retry=action('retry');
     let model=null, starting=false;
-    let north=null, panorama=false, synchronized=false, film=null;
+    let north=null, panorama=false, synchronized=false, film=null,requestedVisit=null;
     const discovered=new Map(), pending=new Map(), worldPins=[];
     const directory=get('.np-at-directory'), directoryList=get('.np-at-list');
     const regionToggle=action('regions'),leaders=get('.np-at-leaders');
     const reel=get('.np-at-reel'), skip=action('skip');
-    // La marche s’arrête dans la couronne publique. Sa géométrie est indépendante
-    // de celle de la région secrète que le serveur délivrera à la dernière étape.
-    const trails={
-      nord:[3,-37,5,-69], z1:[-53,21,-88,18], z2:[48,7,85,13],
-      z3:[21,-45,63,-52], z4:[0,34,2,70], z5:[15,-159,15,-199]
-    };
     const marches=Object.keys(trails).map(key=>({key,points:trails[key],level:0,value:0}));
-    const nameOf=zone=>zone==='nord'?'north':zone;
-    const bearing=([x,z,u,v])=>Math.atan2(x-u,z-v)*180/Math.PI;
-    const ease=t=>t*t*(3-2*t);
-    const blend=(a,b,t)=>a+(b-a)*t;
     function trace(dt){
       marches.forEach((m,index)=>{
         const goal=m.level*.5;
@@ -165,6 +300,20 @@
     const symbol=key=>({z1:'marais',z2:'foret',z3:'marais',z4:'canyon',z5:'north'})[key]||key;
     const known=key=>key==='north'?north:discovered.get(key);
     const allKnown=()=>[...(north?['north']:[]),...identifiers.filter(key=>discovered.has(key))];
+    root.addEventListener('np:visit-discovery',({detail})=>{
+      const zone=detail?.zone;
+      if(typeof zone!=='string'||!Object.hasOwn(trails,zone))return;
+      requestedVisit=nameOf(zone);
+      if(known(requestedVisit))visitRequested();
+    });
+    function visitRequested(){
+      const key=requestedVisit;
+      requestedVisit=null;
+      endDiscovery();
+      openClock(false);openSearch(false);openDirectory(false);
+      if(model)unveil(model,key,1);
+      visit(key);
+    }
     function openDirectory(show){
       directory.hidden=!show;
       regionToggle.setAttribute('aria-expanded',String(show));
@@ -217,18 +366,9 @@
       if(known(key))return Promise.resolve();
       if(pending.has(key))return pending.get(key);
       const isNorth=key==='north';
-      const source=()=>isNorth?window.NPAtlasNorth:window.NPAtlasZones[key];
       const task=(async()=>{
-        if(!source())await new Promise((resolve,reject)=>{
-          const s=document.createElement('script');
-          s.src=northURL+(isNorth?'':'?zone='+key);
-          const timeout=setTimeout(()=>done(false),15000);
-          function done(ok){clearTimeout(timeout);s.remove();if(ok)resolve();else reject();}
-          s.onload=()=>done(true); s.onerror=()=>done(false);
-          document.head.append(s);
-        });
-        if(!root.isConnected||!source())return;
-        const region=source();
+        const region=await loadScene(zoneOf(key));
+        if(!root.isConnected)return;
         if(isNorth){
           model?.extend(region);north=region;
           const button=document.createElement('button');
@@ -248,9 +388,10 @@
         makeDirectory();
         bulletin();
         if(!search.hidden) results();
-        if(firstVisit&&visible&&!document.hidden&&search.hidden&&modes.hidden&&directory.hidden&&
+        if(requestedVisit===key)visitRequested();
+        else if(firstVisit&&!requestedVisit&&visible&&!document.hidden&&search.hidden&&modes.hidden&&directory.hidden&&
           !routes&&!film&&!chosen&&model&&motion&&!reduceMotion) playDiscovery(key);
-        else if(model) reveal(key,1);
+        else if(model) unveil(model,key,1);
         refresh();
       })().catch(()=>{
         // Une scène interrompue sera redemandée lors de la prochaine synchronisation.
@@ -334,7 +475,6 @@
     const journey=get('.np-at-journey'), directions=get('.np-at-directions');
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     let reduceMotion=reduced.matches;
-    const limit=(v,min,max)=>Math.max(min,Math.min(max,v));
     let active='', chosen=null, routes=false, path=[];
     let route=null, track=[], distances=[], steps=[], fraction=0, playing=false, fitted=false;
     let elapsed=0, presented=0, motion=!reduceMotion;
@@ -480,8 +620,8 @@
           unavailable('La carte 3D nécessite WebGL. Vérifie que l’accélération graphique est activée dans ton navigateur.');
           return;
         }
-        if(north){model.extend(north);reveal('north',1);}
-        for(const [key,region] of discovered){model.attach(key,region);reveal(key,1);}
+        if(north){model.extend(north);unveil(model,'north',1);}
+        for(const [key,region] of discovered){model.attach(key,region);unveil(model,key,1);}
         trace(0);
         root.dataset.engine='three';
         applyClimate();
@@ -664,9 +804,8 @@
         line.classList.toggle('np-at-lit',lit);
       });
     }
-    function reveal(key,amount){
-      if(key==='north')model.opening.value=amount;
-      else model.reveal(key,amount);
+    function viewed(key){
+      root.dispatchEvent(new CustomEvent('np:discovery-viewed',{bubbles:true,detail:{zone:zoneOf(key)}}));
     }
     function playDiscovery(key){
       if(!known(key)||film||!model)return;
@@ -674,15 +813,13 @@
       if(key==='north'&&active===key)active='';
       visit(key); move(0,0);
       if(!motion||reduceMotion){
-        reveal(key,1);Object.assign(camera,target);refresh();
-        view.focus({preventScroll:true});return;
+        unveil(model,key,1);Object.assign(camera,target);refresh();
+        view.focus({preventScroll:true});viewed(key);return;
       }
-      const path=trails[key==='north'?'nord':key];
-      const heading=bearing(path);
       // Le passage dans la brume se fait dans la scène 3D de la campagne.
       // Rejouer ne modifie que la visibilité du relief sur ce navigateur.
-      film={key,age:0,path,heading,pose:{...target}};
-      reveal(key,0);
+      film={key,age:0,pose:{...target}};
+      unveil(model,key,0);
       root.dataset.cinematic=key;
       reel.querySelector('strong').textContent=known(key).name;
       reel.hidden=false;
@@ -690,9 +827,10 @@
       if(document.activeElement===document.body||root.contains(document.activeElement))skip.focus({preventScroll:true});
       refresh();
     }
-    function endDiscovery(){
+    function endDiscovery(watched=false){
       if(!film)return;
-      if(model)reveal(film.key,1);
+      const key=film.key;
+      if(model)unveil(model,key,1);
       Object.assign(camera,film.pose); Object.assign(target,film.pose);
       film=null;
       delete root.dataset.cinematic;
@@ -700,24 +838,13 @@
       reel.hidden=true;
       if(focus)view.focus({preventScroll:true});
       refresh();
+      if(watched)viewed(key);
     }
     function flyIn(dt){
-      const {key,path,pose,heading}=film;
-      const u=Math.min(1,(film.age+=dt)/7200);
-      const ramp=(a,b)=>ease(limit((u-a)/(b-a),0,1));
-      const travel=ramp(.05,.88),turn=ramp(.12,.99);
-      const arc=Math.sin(Math.PI*travel);
-      const yaw=heading+.42*(pose.angle-heading);
-      Object.assign(camera,pose,{
-        x:blend(.5+path[0]/160,pose.x,travel)+.035*arc,
-        y:blend(.5+path[1]/112,pose.y,travel),
-        z:blend(2.28,pose.z,travel)+.19*arc,
-        angle:blend(yaw,pose.angle,turn)-10*arc,
-        pitch:blend(34,pose.pitch,turn)-7*arc
-      });
-      reveal(key,ramp(.09,.85));
-      reel.style.setProperty('--fade',ramp(.5,.71)*(1-ramp(.89,1)));
-      if(u===1)endDiscovery();
+      const u=Math.min(1,(film.age+=dt)/duration);
+      discoveryFrame(model,film.key,film.pose,camera,u);
+      reel.style.setProperty('--fade',ramp(u,.5,.71)*(1-ramp(u,.89,1)));
+      if(u===1)endDiscovery(true);
     }
     function tick(now) {
       frame=0;
@@ -788,14 +915,17 @@
       if(key!=='world') labels(true);
       updateView();move(0,0);
       if(panorama){orient(0,54);aim(.5,.5,1);return;}
-      const [x,,z]=known(key).origin;
-      orient(-7,w<620?49:41);aim(.5+x/160,.5+z/112,1.43);
+      frameRegion(key);
+    }
+    function frameRegion(key){
+      const pose=landing(key,known(key),w);
+      orient(pose.angle,pose.pitch);aim(pose.x,pose.y,pose.z);
     }
     function visitNorth() {
       if(!north) return;
       if(active==='north') return overview();
       active='north'; chosen=null; routes=false; path=[];
-      updateView(); orient(6,37); aim(.54,-.635,1.42);
+      updateView();frameRegion('north');
     }
     // Le survol suit la longueur des sentiers. Il ne modifie jamais la position RP.
     function flightState(state) {
@@ -1084,7 +1214,7 @@
       'dismiss':()=>{ chosen=null; info.hidden=true; refresh(); }
     };
     root.addEventListener('click',event=>{
-      if(film){if(event.target.closest('[data-action="skip"]'))endDiscovery();return;}
+      if(film){if(event.target.closest('[data-action="skip"]'))endDiscovery(true);return;}
       if(!modes.hidden&&!event.target.closest('.np-at-clock')) openClock(false);
       const b=event.target.closest('button');
       if(!directory.hidden && b!==regionToggle && !directory.contains(event.target)){openDirectory(false);if(!b)return;}
@@ -1115,7 +1245,7 @@
     });
     root.addEventListener('keydown',e=>{
       if(film){
-        if(e.key==='Escape'){e.preventDefault();e.stopPropagation();endDiscovery();}
+        if(e.key==='Escape'){e.preventDefault();e.stopPropagation();endDiscovery(true);}
         return;
       }
       if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.target!==query&&model) {
@@ -1227,12 +1357,12 @@
       if (visible) { size(); wake(); }
     });
     visibility.observe(root);
-    root.addEventListener('np:show',()=>{endDiscovery();overview(); size();});
+    root.addEventListener('np:show',()=>{requestedVisit=null;endDiscovery();overview(); size();});
     // The Compagnon keeps tabs in the DOM while switching between them.
     const resume=()=>{ if (root.isConnected) refresh(); else document.removeEventListener('visibilitychange',resume); };
     document.addEventListener('visibilitychange',resume);
     openSearch(false);
     updateLight(0); setMotion(motion); overview(); size(); initModel();
   }
-  window.NPCartes={render};
+  window.NPCartes={render,projectDiscovery,discoveredName};
 })();

@@ -1,0 +1,141 @@
+'use strict';
+const assert = require('node:assert/strict');
+const {engine, touchOptions} = require('./helpers/ux-browser');
+const {createLocalApp} = require('./helpers/local-app');
+
+const dialog = 'dialog#np-atlas-premiere[open]';
+const action = req => req.url().endsWith('/.netlify/functions/db') &&
+  req.method()==='POST' && req.postDataJSON().action;
+
+(async()=>{
+  const app = await createLocalApp({httpPreview:true});
+  const unlocked = new Set(), requested = new Set(), errors = [];
+  let browser;
+
+  async function visit(account, mobile=false) {
+    // Un nouveau contexte ne partage ni les cookies ni le stockage du précédent.
+    const context = await browser.newContext({
+      viewport:mobile ? {width:360,height:740} : {width:1280,height:840},
+      ...touchOptions(mobile), reducedMotion:mobile ? 'reduce' : 'no-preference',
+      locale:'fr-FR', serviceWorkers:'block'
+    });
+    await context.route('**/*',route=>{
+      const req=route.request(), url=new URL(req.url());
+      if(url.origin!==app.origin) return route.abort();
+      if(url.pathname==='/.netlify/functions/atlas-nord'){
+        const zone=url.searchParams.get('zone')||'nord';
+        requested.add(zone);
+        if(!unlocked.has(zone)) errors.push('Chargement prématuré de '+zone);
+      }
+      const name=action(req);
+      if(['atlas_explore','atlas_progress','atlas_reveal'].includes(name)) errors.push('Écriture de campagne '+name);
+      if(!account && name==='atlas_seen') errors.push('Enregistrement anonyme côté serveur');
+      return route.continue();
+    });
+    if(account) await context.addCookies([{
+      name:'np_session',value:(await app.cookie(account)).slice('np_session='.length),
+      url:app.origin,httpOnly:true,sameSite:'Strict'
+    }]);
+    const page=await context.newPage();
+    page.setDefaultTimeout(45000);
+    page.on('pageerror',err=>errors.push(err.message));
+    page.on('console',m=>{if(/Shader Error|WebGL: INVALID_/.test(m.text())) errors.push(m.text());});
+    const home=page.locator(account?'#s-app.active #accueil.active':'#s-home.active');
+    const menu=page.locator('button[data-atlas-premieres]:visible').first();
+    const reel=page.locator(dialog);
+    const control=key=>reel.locator('button[data-premiere="'+key+'"]');
+    async function read(trigger) {
+      const [response]=await Promise.all([
+        page.waitForResponse(r=>action(r.request())==='atlas_premieres'),trigger()
+      ]);
+      assert.equal(response.status(),200);
+      const data=await response.json();
+      assert.equal(data.signedIn,!!account);
+      assert.deepEqual(data.scenes.map(s=>s.zone),[...unlocked]);
+      await home.waitFor();
+      return data.scenes;
+    }
+    async function show(zone,state) {
+      await page.locator(dialog+'[data-zone="'+zone+'"][data-state="'+state+'"]').waitFor({timeout:90000});
+      await home.waitFor();
+      assert.equal(await page.locator('#cartes.active').count(),0,'La projection doit laisser l’accueil actif');
+      assert.equal(await reel.locator('canvas').isVisible(),true);
+      const rect=await control('skip').boundingBox();
+      const {width,height}=page.viewportSize();
+      assert.ok(rect && rect.x>=-1 && rect.y>=-1 && rect.x+rect.width<=width+1 &&
+        rect.y+rect.height<=height+1,'La commande pour quitter la projection doit rester à l’écran');
+    }
+    async function dismiss(keyboard=false) {
+      if(keyboard) await page.keyboard.press('Escape');
+      else if(mobile) await control('skip').tap();
+      else await control('skip').click();
+      await reel.waitFor({state:'hidden'});
+      await menu.waitFor();
+    }
+    const sync=()=>read(()=>page.evaluate(()=>window.dispatchEvent(new Event('online'))));
+    const seen=zone=>page.waitForResponse(r=>action(r.request())==='atlas_seen' &&
+      r.request().postDataJSON().zone===zone);
+    const scenes=await read(()=>page.goto(app.origin+(account?'/#accueil':'/')));
+    return {page,scenes,menu,control,reel,show,dismiss,sync,seen,read,close:()=>context.close()};
+  }
+
+  async function reveal(zone) {
+    // La phase finale est simulée hors du navigateur dans la base éphémère.
+    await app.seed('np_atlas_'+zone,true);
+    unlocked.add(zone);
+  }
+
+  try {
+    browser=await engine.launch();
+    await app.seed('np_atlas_progress',{routes:{nord:{stage:2}}});
+    const guest=await visit();
+    assert.equal(await guest.menu.isVisible(),false);
+    assert.equal(await guest.reel.isVisible(),false);
+    assert.deepEqual([...requested],[]);
+    await reveal('nord');
+    await guest.sync();
+    await guest.show('nord','playing');
+    await guest.dismiss();
+    await guest.read(()=>guest.page.reload());
+    await guest.menu.waitFor();
+    assert.equal(await guest.reel.isVisible(),false,'La visite anonyme doit survivre au rechargement');
+    await guest.menu.click();
+    await guest.show('nord','playing');
+    await guest.show('nord','ended');
+    await guest.control('replay').click();
+    await guest.show('nord','playing');
+    await guest.dismiss(true);
+    await guest.close();
+
+    const player=await visit('alice');
+    assert.equal(player.scenes[0].seen,false);
+    await player.show('nord','playing');
+    const [receipt]=await Promise.all([player.seen('nord'),player.dismiss()]);
+    assert.equal(receipt.status(),200);
+    await player.close();
+
+    const phone=await visit('alice',true);
+    assert.equal(phone.scenes[0].seen,true);
+    await phone.menu.waitFor();
+    assert.equal(await phone.reel.isVisible(),false,'Une découverte déjà vue est reconnue sur un autre appareil');
+    await reveal('z1');
+    await phone.sync();
+    await phone.show('z1','still');
+    await phone.control('previous').tap();
+    await phone.show('nord','still');
+    await phone.control('next').tap();
+    await phone.show('z1','still');
+    await phone.control('visit').tap();
+    await phone.reel.waitFor({state:'hidden'});
+    await phone.page.locator('#cartes.active [data-engine="three"][data-active-region="z1"]').waitFor();
+    assert.equal(await phone.page.locator('[data-cinematic]').count(),0,'Le bouton Explorer centre la région sans relancer le film');
+    await phone.close();
+    assert.deepEqual([...requested],['nord','z1']);
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(app.errors,[]);
+    console.log('Atlas · projection publique et connectée, relecture, suivi multiappareil et mouvement réduit.');
+  }finally{
+    await browser?.close();
+    await app.close();
+  }
+})().catch(err=>{console.error(err);process.exitCode=1;});
