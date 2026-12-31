@@ -492,6 +492,11 @@
 }
 [data-atlas] .np-at-head {display:flex;gap:7px;align-items:center;justify-content:space-between;padding:1px 1px 8px 11px}
 [data-atlas] .np-at-head strong {font:600 25px/1.1 var(--serif); color:var(--gold)}
+[data-atlas] [data-site-filter],#s-app #app-root #cartes [data-atlas] [data-site-filter] {
+  flex:none;box-sizing:border-box;width:calc(100% - 12px);margin:0 6px 6px;padding:8px 10px;
+  min-height:40px;color:#e6eeea;background:#102732;border:1px solid #8daea755;border-radius:10px;font:500 14px/1.3 var(--sans);
+}
+[data-atlas] [data-site-filter]:focus-visible {outline:2px solid var(--gold)}
 [data-atlas] .np-at-list {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 [data-atlas] .np-at-list [data-visit],#s-app #app-root #cartes [data-atlas] .np-at-list [data-visit] {
   display:flex;align-items:center;gap:14px;padding:12px!important;

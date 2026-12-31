@@ -38,10 +38,14 @@
     return valid(normalized)?normalized:null;
   }
   // Les identifiants sont stables. Noms et géométrie restent côté serveur.
-  const siteParents=Object.freeze(Object.fromEntries(
-    ['cite','foret','marais','canyon','nord','z1','z2','z3','z4','z5'].flatMap((parent,i)=>
-      [1,2].map(n=>['s'+String(2*i+n).padStart(2,'0'),parent]))));
-  const api={regions,places,valid,resolve,siteParents};
+  // Les deux premières pistes gardent leurs anciennes clés, y compris les
+  // validations partielles. Les trois suivantes occupent une nouvelle série.
+  const siteGroups=Object.freeze(Object.fromEntries(
+    ['cite','foret','marais','canyon','nord','z1','z2','z3','z4','z5'].map((parent,i)=>
+      [parent,Object.freeze([2*i+1,2*i+2,21+3*i,22+3*i,23+3*i].map(n=>'s'+String(n).padStart(2,'0')))])));
+  const siteParents=Object.freeze(Object.fromEntries(Object.entries(siteGroups)
+    .flatMap(([parent,ids])=>ids.map(id=>[id,parent])).sort(([a],[b])=>a.localeCompare(b))));
+  const api={regions,places,valid,resolve,siteParents,siteGroups};
   if (typeof module!=='undefined' && module.exports) module.exports=api;
   else window.NPAtlasLieux=api;
 })();

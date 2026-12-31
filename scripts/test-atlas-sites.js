@@ -3,9 +3,9 @@
 const {test,before,beforeEach,afterEach,after}=require('node:test');
 const assert=require('node:assert/strict');
 const {createMapFixture}=require('./helpers/map-fixture');
-const {siteParents}=require('../assets/js/atlas-lieux');
+const {siteParents,siteGroups}=require('../assets/js/atlas-lieux');
 
-const sites=Array.from({length:20},(_,i)=>'s'+String(i+1).padStart(2,'0'));
+const sites=Array.from({length:50},(_,i)=>'s'+String(i+1).padStart(2,'0'));
 const parents=['cite','foret','marais','canyon','nord','z1','z2','z3','z4','z5'];
 const key=zone=>'np_atlas_'+zone;
 let app,alice,bob,mj,admin,designer,playersVersion;
@@ -56,14 +56,18 @@ afterEach(async()=>{
 });
 after(async()=>{await app?.close();});
 
-test('Chaque région a deux sites privés et aucun ne se révèle avec sa région',async()=>{
+test('Chaque région a cinq sites privés et aucun ne se révèle avec sa région',async()=>{
   assert.deepEqual(Object.keys(siteParents).sort(),sites);
-  assert.deepEqual(sites.map(site=>siteParents[site]),parents.flatMap(parent=>[parent,parent]));
+  assert.deepEqual(sites.map(site=>siteParents[site]),[...parents.flatMap(parent=>[parent,parent]),
+    ...parents.flatMap(parent=>[parent,parent,parent])]);
+  for(const parent of parents){
+    assert.deepEqual(siteGroups[parent],sites.filter(id=>siteParents[id]===parent));
+  }
   for(const zone of sites){
     const r=await scene(zone);
     assert.equal(r.status,404);
     assert.equal(await r.text(),'');
-    if(sites.indexOf(zone)<8)continue;
+    if(parents.slice(0,4).includes(siteParents[zone]))continue;
     assert.equal((await advance(mj,zone)).status,409);
     assert.equal((await reveal(admin,zone)).status,409);
     assert.equal((await app.read(key(zone))).value,null);
@@ -89,7 +93,7 @@ test('Chaque région a deux sites privés et aucun ne se révèle avec sa régio
 test('Une piste locale respecte la position, la validation et la consommation de l’activité',async()=>{
   assert.equal((await explore(alice,'s01')).data.code,'ATLAS_POSITION');
   assert.equal((await explore(bob,'s03')).data.code,'ATLAS_POSITION');
-  for(const zone of sites.slice(8))assert.equal((await explore(alice,zone)).data.code,'ATLAS_FORBIDDEN');
+  for(const zone of sites.filter(id=>parents.slice(4).includes(siteParents[id])))assert.equal((await explore(alice,zone)).data.code,'ATLAS_FORBIDDEN');
   assert.equal((await explore(bob,'s01')).status,200);
   assert.equal((await explore(alice,'s03')).status,200);
   assert.equal((await explore(bob,'s02')).data.code,'ATLAS_ACTIVITY_USED');
@@ -106,6 +110,21 @@ test('Une piste locale respecte la position, la validation et la consommation de
   assert.equal((await scene('s02')).status,404);
   assert.equal((await advance(mj,'s01')).status,409);
   assert.equal((await explore(bob,'s01')).status,409);
+});
+
+test('Les pistes 3 à 5 préservent les anciennes découvertes et les marches en cours',async()=>{
+  await app.seed(key('s01'),true);
+  await app.seed(key('progress'),{routes:{s02:{stage:2},s03:{stage:1,pending:true}}});
+  for(const zone of ['s21','s22','s23']){
+    assert.equal((await scene(zone)).status,404);
+    assert.equal((await advance(mj,zone)).status,200);
+    assert.equal((await scene(zone)).status,404);
+    assert.equal((await reveal(mj,zone)).status,200);
+  }
+  assert.deepEqual(await read(),{...initial,sites:['s01','s21','s22','s23'],progress:{s02:2,s03:1},pending:['s03']});
+  assert.equal((await scene('s02')).status,404);
+  assert.equal((await explore(alice,'s26')).status,200);
+  assert.equal((await explore(alice,'s25')).data.code,'ATLAS_ACTIVITY_USED');
 });
 
 test('Les dépendances transitives restent vérifiées pour les scripts, pistes, projections et reçus',async()=>{
@@ -141,7 +160,7 @@ test('Les dépendances transitives restent vérifiées pour les scripts, pistes,
 });
 
 test('Aucune voie générique ni aucun identifiant hors liste ne donne accès à un site',async()=>{
-  for(const id of ['s00','s1','s21','s001','s01 ','S01',['s01'],'constructor','__proto__']){
+  for(const id of ['s00','s1','s51','s001','s01 ','S01',['s01'],'constructor','__proto__']){
     assert.equal((await reveal(mj,id)).status,400);
     assert.equal((await advance(admin,id)).status,400);
     assert.equal((await explore(alice,id)).status,400);

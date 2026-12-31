@@ -12,9 +12,9 @@ Une confirmation MJ ou administrateur ouvre une scène pour la campagne. La fonc
 
 ### Petits lieux
 
-Chaque région donne accès à deux pistes indépendantes. Les quatre régions centrales en proposent huit dès le départ. Les six régions à découvrir n’ajoutent leurs pistes qu’après confirmation. Une région ouverte ne révèle jamais ses alentours par elle-même. La découverte d’un lieu laisse la piste voisine dans la brume.
+Chaque région donne accès à cinq pistes indépendantes. Les quatre régions centrales en proposent vingt dès le départ. Les six régions à découvrir n’ajoutent leurs pistes qu’après confirmation. Une région ouverte ne révèle jamais ses alentours par elle-même. La découverte d’un lieu laisse les quatre autres pistes dans la brume.
 
-Dans **Exploration RP**, choisir le groupe de la région puis **Piste 1** ou **Piste 2**. La numérotation reste stable. Les pistes centrales acceptent les signalements depuis une position RP reconnue. Le MJ pilote les pistes extérieures, dont les régions ne disposent pas encore de positions RP liées. Les lieux révélés se retrouvent dans **Régions**, dans la recherche et dans les cinématiques de l’accueil. Leur consultation ne déplace aucun personnage.
+Dans **Exploration RP**, choisir le groupe de la région puis une piste de **1** à **5**. Les deux premières gardent leurs identifiants historiques `s01` à `s20`. Les trois suivantes occupent la série `s21` à `s50`. Une campagne existante conserve ses découvertes, ses étapes et ses demandes en attente. Les pistes centrales acceptent les signalements depuis une position RP reconnue. Le MJ pilote les pistes extérieures, dont les régions ne disposent pas encore de positions RP liées. Les lieux révélés se retrouvent dans **Régions**, dans la recherche et dans les cinématiques de l’accueil. Un filtre dans **Régions** regroupe les lieux par région d’origine et indique le nombre déjà découvert. Leur consultation ne déplace aucun personnage.
 
 Les cartes ouvertes vérifient les changements toutes les 20 secondes. Une découverte en direct déclenche un survol de 7,2 secondes lorsque la vue est libre. **Passer** ou Échap termine la séquence. Le bouton de lecture dans **Régions** permet de la revoir sans modifier la campagne. Avec les animations en pause ou une préférence de mouvement réduit, une relecture cadre directement le lieu.
 
@@ -34,9 +34,9 @@ Une saison ou une météo choisie à la main ne modifie que la vue locale. **Rev
 
 ## Fabrication
 
-Les six régions et les vingt petits lieux restent dans l’atelier privé, à l’extérieur du dépôt public. Seuls les paquets chiffrés `netlify/functions/_shared/atlas-scenes.json` et `netlify/functions/_shared/atlas-sites.json` sont versionnés. Une livraison sans modification des scènes réutilise les paquets existants.
+Les six régions et les cinquante petits lieux restent dans l’atelier privé, à l’extérieur du dépôt public. Seuls les paquets chiffrés `netlify/functions/_shared/atlas-scenes.json` et `netlify/functions/_shared/atlas-sites.json` sont versionnés. Une livraison sans modification des scènes réutilise les paquets existants.
 
-Le paquet des petits lieux utilise une clé distincte. Avant sa première mise en ligne, configurer le secret de fonctions `NP_ATLAS_SITES_V1` avec la clé qui a servi à son assemblage. Pour le reconstruire, utiliser `node scripts/pack-atlas.js <dossier-prive> --sites` sur les fichiers `atlas-s01.js` à `atlas-s20.js`. Cette opération laisse les six grandes régions intactes.
+Le paquet des petits lieux utilise une clé distincte. Avant sa première mise en ligne, configurer le secret de fonctions `NP_ATLAS_SITES_V1` avec la clé qui a servi à son assemblage. Pour le reconstruire, utiliser `node scripts/pack-atlas.js <dossier-prive> --sites` sur les fichiers `atlas-s01.js` à `atlas-s50.js`. Cette opération laisse les six grandes régions intactes.
 
 Pour remplacer un paquet, utiliser `node scripts/pack-atlas.js <dossier-prive>` avec une clé aléatoire de 32 octets encodée en base64, fournie via la variable d’environnement du script. La même variable doit être configurée comme secret des fonctions Netlify en production. Pour changer la clé, choisir un nouveau nom de variable dans le script et la fonction et conserver l’ancienne variable pour les retours arrière. Ne jamais écrire de clé dans le dépôt, les arguments du processus ou les journaux.
 

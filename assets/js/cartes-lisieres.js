@@ -6,14 +6,15 @@
   const tau=2*PI;
   function create(region,ctx){
     const {T,group,batch,blend,color,noise,smooth,mix,time,night}=ctx;
-    const {origin:[cx,cy,cz],link:[ax,az],kind='pine',startY=cy}=region;
+    const {origin:[cx,cy,cz],link:[ax,az],kind='pine',startY=cy,scale=1}=region;
     const [earth,grass,stone,leaf,flower,path]=region.palette||
       [0x38504a,0x709b52,0x807d72,0x336347,0xe3bd5a,0xcebb95];
     let seed=region.seed||541;
     function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
     const hard=kind==='dry'||kind==='ice';
-    const dx=ax-cx,dz=az-cz,length=hypot(dx,dz)||1,ux=dx/length,uz=dz/length;
-    const curve=d=>1.35*sin(2*PI*d/length);
+    const dx=(ax-cx)/scale,dz=(az-cz)/scale,length=hypot(dx,dz)||1,ux=dx/length,uz=dz/length;
+    const bend=min(4.6,length*.057);
+    const curve=d=>bend*sin(2*PI*d/length);
     const scatter=(x,z)=>noise(cx+x,cz+z,5.4)+.48*noise(cx+x,cz+z,2.1);
     // Rivage, fond et végétation utilisent la même courbe de niveau.
     let pool=null;
@@ -139,14 +140,24 @@
       const y=ground(x,z);
       return land.point(x,y-smooth(18,25,r)*14,z,hue(x,z,y));
     });
-    function roadHeight(d){return mix(.3,startY-cy,smooth(13,length,d));}
+    function roadHeight(d){return mix(.3,(startY-cy)/scale,smooth(13,length,d));}
+    // Le sentier suit un col sinueux. Le col s'évase aux deux extrémités
+    // et se couvre de la végétation de la région à distance du passage.
+    function shoulder(d){
+      return 1+.57*smooth(22,0,min(d,length-d))+.36*noise(d,cx,9);
+    }
+    function roadBed(x,z,d,side){
+      const offset=abs(side)/shoulder(d);
+      const high=roadHeight(d)+smooth(1,7,offset)*(.72+scatter(x,z)*3.2);
+      return mix(ground(x,z)-.13,high,smooth(11,17,d))-smooth(7,12,offset)*10-smooth(length-3,length+3,d)*4;
+    }
     let previous;
-    for(let i=0;i<=32;i++){
-      const d=mix(9,length+3,i/32),row=[];
+    const steps=max(24,Math.ceil(length/1.6));
+    for(let i=0;i<=steps;i++){
+      const d=mix(9,length+3,i/steps),row=[];
       for(let k=-9;k<=9;k++){
-        const w=k*1.35+curve(d),x=d*ux-w*uz,z=d*uz+w*ux;
-        const high=roadHeight(d)+smooth(1,7,abs(w))*(.44+scatter(x,z)*2.5);
-        const y=mix(ground(x,z)-.13,high,smooth(11,17,d))-smooth(7,12,abs(w))*10-smooth(length-3,length+3,d)*4;
+        const side=k*1.35*shoulder(d),w=side+curve(d),x=d*ux-w*uz,z=d*uz+w*ux;
+        const y=roadBed(x,z,d,side);
         row.push(land.point(x,y,z,hue(x,z,y)));
         if(k>-9&&previous)land.quad(previous[k+8],previous[k+9],row[k+8],row[k+9]);
       }
@@ -174,6 +185,14 @@
       if(shore(x,z)<1.02||x*ux+z*uz>0&&abs(z*ux-x*uz)<2)continue;
       tuft(x,z,.24+rand()*.63,i%5?leaf:flower);
     }
+    for(let i=0;i<length-23;i++){
+      const d=18+rand()*(length-22),side=(i%2?-1:1)*(3.1+rand()*3.5)*shoulder(d);
+      const w=side+curve(d),x=d*ux-w*uz,z=d*uz+w*ux;
+      const base=roadBed(x,z,d,side)-.24;
+      if(i%3===0&&kind!=='dry')tree(x,z,2.2+rand()*3.6,leaf,kind==='ice'?'pine':kind,base);
+      else if(i%3===1)rock(x,z,1.3,1+rand()*1.8,1.4,stone,base,d);
+      else tuft(x,z,.92,flower,base+.24);
+    }
     solids.finish();
     if(lights.length){
       const geo=new T.BufferGeometry(),pos=[],rgb=[],radii=[];
@@ -198,13 +217,14 @@
       });
       group.add(new T.Points(geo,mat));
     }
+    const spread=23+max(0,-cy)*1.75;
     function carve(X,Z,y){
-      const x=X-cx,z=Z-cz;
-      if(abs(x)>abs(dx)+25||abs(z)>abs(dz)+25)return y;
+      const x=(X-cx)/scale,z=(Z-cz)/scale;
+      if(abs(x)>abs(dx)+spread||abs(z)>abs(dz)+spread)return y;
       const d=x*ux+z*uz;
-      const bed=smooth(23,15,hypot(x,z));
-      const track=smooth(11,5,abs(z*ux-x*uz))*smooth(8,15,d)*smooth(length,length-7,d);
-      return min(y,mix(y,cy-3,bed),mix(y,cy+roadHeight(d)-2,track));
+      const bed=smooth(spread,15,hypot(x,z));
+      const track=d<=8||d>=length?0:smooth(14,6,abs(z*ux-x*uz-curve(d)))*smooth(8,15,d)*smooth(length,length-7,d);
+      return min(y,mix(y,cy-3,bed),mix(y,cy+scale*roadHeight(d)-2,track));
     }
     return {animate,carve};
   }

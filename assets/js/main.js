@@ -11667,7 +11667,8 @@ var _atlasDiscovery=(function(){
   var origins={nord:'marais',z1:'cite',z2:'foret',z3:'marais',z4:'canyon'};
   var zones=Object.keys(labels).filter(key=>key!=='nord');
   var parents=window.NPAtlasLieux?.siteParents||{};
-  var sites=Object.keys(parents);
+  var siteGroups=window.NPAtlasLieux?.siteGroups||{};
+  var sites=Object.values(siteGroups).flat();
   var keys=Object.keys(labels).concat(sites);
   function current(){
     return atlas?.isConnected && CU && session===CU && generation===_dbSessionGeneration &&
@@ -11787,8 +11788,8 @@ var _atlasDiscovery=(function(){
         group.label=parent?'Alentours · '+regionName:'Grandes régions';
         groups.set(parent,group);
       }
-      // Garder le numéro d'origine même si l'autre piste est déjà ouverte.
-      var label=parent?'Piste '+(sites.indexOf(key)%2+1)+' · '+regionName:labels[key];
+      // Garder le numéro d'origine même si les autres pistes sont déjà ouvertes.
+      var label=parent?'Piste '+(siteGroups[parent].indexOf(key)+1)+' · '+regionName:labels[key];
       var status=state.pending.includes(key)?' · en attente':state.progress[key]?' · '+state.progress[key]+'/3':'';
       var option=new Option(label+status,key);
       groups.get(parent).append(option);

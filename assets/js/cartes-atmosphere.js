@@ -91,7 +91,33 @@
     texture.needsUpdate=true;
     return texture;
   }
-  window.NPAtmosphere=function(T,renderer,scene,camera,time,night,dusk,opening={value:0},exits=Array.from({length:25},()=>new T.Vector4()),links=Array.from({length:25},()=>new T.Vector4()),retreat={value:0},noise,smooth) {
+  // Une petite texture remplace les tableaux de paramètres de fragment.
+  // Les six lignes portent les ouvertures, raccords, secteurs, fronts,
+  // pistes et facteurs. Les compteurs excluent les lieux encore inconnus.
+  const columns=64,rows=6;
+  function atlasTable(T,renderer){
+    const floats=renderer.capabilities.isWebGL2||renderer.extensions.has('OES_texture_float');
+    const data=new Float32Array(columns*rows*4);
+    const pixels=floats?data:new Uint8Array(data.length*2);
+    const texture=new T.DataTexture(pixels,columns,floats?rows:rows*2,T.RGBAFormat,floats?T.FloatType:T.UnsignedByteType);
+    texture.magFilter=texture.minFilter=T.NearestFilter;
+    function write(row,i,x,y,z,w){
+      const offset=4*(columns*row+i);
+      data[offset]=x;data[offset+1]=y;data[offset+2]=z;data[offset+3]=w;
+    }
+    function upload(){
+      // Sur les anciens appareils, coder chaque valeur sur deux octets.
+      if(!floats)for(let j=0;j<data.length;j++){
+        const row=Math.floor(j/(columns*4));
+        const scale=row===3||row===5?16384:64;
+        const n=Math.max(0,Math.min(65535,Math.round(data[j]*scale)+32768));
+        pixels[j]=n>>8;pixels[j+data.length]=n&255;
+      }
+      texture.needsUpdate=true;
+    }
+    return {floats,texture,write,upload};
+  }
+  window.NPAtmosphere=function(T,renderer,scene,camera,time,night,dusk,opening={value:0},exits=Array.from({length:55},()=>new T.Vector4()),links=Array.from({length:55},()=>new T.Vector4()),retreat={value:0},noise,smooth) {
     const gl2=renderer.capabilities.isWebGL2;
     const useDepth=gl2 || renderer.extensions.has('WEBGL_depth_texture');
     const target=new T.WebGLRenderTarget(1,1,{
@@ -105,20 +131,18 @@
     const pass=new T.Scene(), flatCamera=new T.OrthographicCamera(-1,1,1,-1,0,2);
     const size=new T.Vector2();
     const inverse=new T.Matrix4(), eye=new T.Vector3();
+    const table=atlasTable(T,renderer);
     const material=new T.ShaderMaterial({
       depthTest:false,depthWrite:false,transparent:false,
       uniforms:{
-        districts:{value:Array.from({length:30},()=>new T.Vector4())},
-        fronts:{value:Array.from({length:30},()=>new T.Vector4())},
-        pulses:{value:new Float32Array(30)},season:{value:new T.Vector4()},
-        approaches:{value:Array.from({length:26},()=>new T.Vector4())},
-        steps:{value:new Float32Array(26)},trailCount:{value:0},exitCount:{value:0},
+        atlasData:{value:table.texture},season:{value:new T.Vector4()},bogExit:{value:exits[2]},
+        areaCount:{value:0},trailCount:{value:0},exitCount:{value:0},
         terrain:{value:target.texture}, sceneDepth:{value:target.depthTexture},
-        vapour:{value:fogNoise}, clock:time, night, dusk, opening, exits:{value:exits}, links:{value:links}, size:{value:size},
+        vapour:{value:fogNoise}, clock:time, night, dusk, opening, size:{value:size},
         inverseView:{value:inverse}, eye:{value:eye},retreat,skyline:{value:1.},
         distantSky:{value:fogNoise},aurora:{value:sky.texture}
       },
-      defines:{HAS_DEPTH:+useDepth,MIP_BLUR:+gl2,LENS_VIEW:+!!camera.isPerspectiveCamera},
+      defines:{TABLE_FLOAT:+table.floats,TABLE_SIZE:columns,HAS_DEPTH:+useDepth,MIP_BLUR:+gl2,LENS_VIEW:+!!camera.isPerspectiveCamera},
       vertexShader:`
         varying vec2 coord;
         void main(){
@@ -132,10 +156,19 @@
         uniform mat4 inverseView;
         uniform vec3 eye;
         uniform float clock, night, dusk, opening, retreat, skyline;
-        uniform int trailCount,exitCount;
-        uniform vec4 exits[25], links[25];
-        uniform vec4 districts[30], fronts[30], season, approaches[26];
-        uniform float pulses[30], steps[26];
+        uniform int trailCount,exitCount,areaCount;
+        uniform sampler2D atlasData;
+        uniform vec4 season,bogExit;
+        vec4 entry(int i,float row){
+          vec2 uv=vec2((float(i)+.5)/float(TABLE_SIZE),(row+.5)/6.);
+          #if TABLE_FLOAT
+            return texture2D(atlasData,uv);
+          #else
+            uv.y*=.5;
+            vec4 value=texture2D(atlasData,uv)*65280.+texture2D(atlasData,uv+vec2(0.,.5))*255.;
+            return (value-32768.)/((row==3.||row==5.)?16384.:64.);
+          #endif
+        }
         // Un col ou une vallée fait le lien entre deux masses de brume.
         float passage(vec2 p,vec4 ends) {
           vec2 ab=ends.zw-ends.xy;
@@ -193,12 +226,12 @@
           // Les coordonnées d'une région ne sont connues qu'après la réponse du serveur.
           // La brume se retire d'abord par le passage, puis s'ouvre en éventail.
           float frontier=2.,distantEdge=2.;
-          for(int i=0;i<25;i++){
+          for(int i=0;i<TABLE_SIZE;i++){
             if(i>=exitCount)break;
-            vec4 patchData=exits[i];
+            vec4 patchData=entry(i,0.);
             if(patchData.z<=0.) continue;
             vec2 local=pos.xz-patchData.xy;
-            vec2 radii=i<5?vec2(53.,43.):vec2(20.,19.);
+            vec2 radii=i<5?vec2(53.,43.):vec2(20.,19.)*(patchData.w/7.8);
             float radius=length(local/radii);
             // Limiter la turbulence à la lisière. Loin de la trouée elle
             // ne doit en aucun cas créer une seconde fenêtre dans la brume.
@@ -206,7 +239,22 @@
               vec2 slope=local*.052;
               radius+=min(1.,dot(slope,slope))*(.18*(banks.r-.5)+.055*sin(slope.x*5.+slope.y*3.));
             }
-            float seam=passage(pos.xz,links[i])/patchData.w;
+            float horizon=length((plane-patchData.xy)/radii);
+            distantEdge=min(distantEdge,max(horizon,2.-1.4*patchData.z));
+            vec4 path=entry(i,1.);
+            if(radius>=2.&&any(greaterThan(abs(pos.xz-.5*(path.xy+path.zw)),.5*abs(path.zw-path.xy)+vec2(2.*patchData.w))))continue;
+            float seam;
+            if(i<5)seam=passage(pos.xz,path)/patchData.w;
+            else{
+              vec2 direction=path.xy-path.zw;
+              float span=max(.01,length(direction));
+              direction/=span;
+              float along=clamp(dot(local,direction),0.,span);
+              float shift=min(4.6*patchData.w/7.8,span*.057)*sin(6.283185*along/span);
+              vec2 crossway=vec2(-direction.y,direction.x);
+              float width=1.+.55*(1.-smoothstep(0.,2.8*patchData.w,min(along,span-along)));
+              seam=length(local-direction*along-crossway*shift)/(patchData.w*(width+.38*(banks.g-.5)));
+            }
             // Le bord d'un grand versant ne dissipe pas la brume des
             // vallons mitoyens. Les accès traversants restent dégagés.
             if(i==1||i==2){
@@ -214,9 +262,7 @@
               radius=max(radius,divide*smoothstep(6.,23.,-local.x)*1.12);
             }
             float cut=min(radius,seam);
-            float horizon=length((plane-patchData.xy)/radii);
-            distantEdge=min(distantEdge,max(horizon,2.-1.4*patchData.z));
-            float progress=length((pos.xz-links[i].xy)/(i<5?vec2(114.,99.):vec2(42.)));
+            float progress=length((pos.xz-path.xy)/(i<5?vec2(114.,99.):vec2(42.)));
             cut=max(cut,1.3+min(1.7,progress)*.84-2.8*patchData.z);
             frontier=min(frontier,cut);
           }
@@ -224,18 +270,18 @@
           // Les marches ne changent que la lisière déjà publique. Aucune
           // texture ni géométrie de la destination n'est nécessaire ici.
           float track=0.,gap=0.;
-          for(int i=0;i<26;i++){
+          for(int i=0;i<TABLE_SIZE;i++){
             if(i>=trailCount)break;
-            if(steps[i]<=0.)continue;
-            vec4 path=approaches[i];
+            vec4 factors=entry(i,5.);
+            vec4 path=entry(i,4.);
             vec2 dir=normalize(path.zw-path.xy);
             vec2 local=pos.xz-path.xy;
             float along=dot(local,dir);
             float across=dot(local,vec2(-dir.y,dir.x))-1.55*sin(.245*along);
-            float endAt=length(path.zw-path.xy)*steps[i];
+            float endAt=length(path.zw-path.xy)*factors.y;
             float strip=length(vec2(across,along-clamp(along,0.,endAt)));
-            float cut=(1.-smoothstep(3.,12.+steps[i]*5.,strip))*(1.-smoothstep(endAt,endAt+10.,along));
-            if(i==0)gap=cut*endAt;
+            float cut=(1.-smoothstep(3.,12.+factors.y*5.,strip))*(1.-smoothstep(endAt,endAt+10.,along));
+            if(factors.z>.5)gap=cut*endAt;
             edge=mix(edge,min(edge,.79+.18*strip/12.),cut*.83);
             float bead=length(vec2(across,mod(along+1.6,3.2)-1.6));
             float glow=.68+.32*cos(.33*along-t*1.25);
@@ -259,14 +305,15 @@
           // teintes de deux biomes contigus se fondent jusque dans leurs vallées.
           vec4 skyState=vec4(0.);
           float sum=0.,pulse=0.;
-          for(int i=0;i<30;i++){
-            vec4 area=districts[i];
-            if(area.z==0.)break;
-            vec2 delta=(pos.xz-area.xy+3.8*(banks.rg-.5))*area.zw;
+          for(int i=0;i<TABLE_SIZE;i++){
+            if(i>=areaCount)break;
+            vec4 area=entry(i,2.);
+            vec2 delta=(pos.xz-area.xy+3.8*(banks.rg-.5))/area.zw;
+            if(dot(delta,delta)>=1.58)continue;
             float weight=1.-smoothstep(.15,1.58,dot(delta,delta));
             sum+=weight;
-            skyState+=fronts[i]*weight;
-            pulse+=pulses[i]*weight;
+            skyState+=entry(i,3.)*weight;
+            pulse+=entry(i,5.).x*weight;
           }
           skyState/=max(.48,sum);
           pulse/=max(.66,sum);
@@ -295,7 +342,7 @@
           // Shallow fog collects above the pools. Depth rejects tree crowns.
           vec2 bog=pos.xz+rise*clamp(3.2-pos.y,0.,3.);
           float marsh=1.-smoothstep(.48,1.08,length((bog-vec2(5.,-40.))/vec2(31.,14.)));
-          if(exits[2].z>0.) marsh=max(marsh,exits[2].z*(1.-smoothstep(.31,.91,length((bog-exits[2].xy)/vec2(48.,40.)))));
+          if(bogExit.z>0.) marsh=max(marsh,bogExit.z*(1.-smoothstep(.31,.91,length((bog-bogExit.xy)/vec2(48.,40.)))));
           vec3 wisps=noiseAt((bog-wind*.84)*vec2(.017,.046)+vec2(0.,-.003*t));
           float low=marsh*(1.-smoothstep(2.,6.,pos.y))*
             (.06+.50*smoothstep(.36,.86,wisps.r*.62+wisps.g*.38));
@@ -433,28 +480,45 @@
     }
     function dispose(){
       sky.dispose();panorama?.dispose();
-      target.dispose(); fogNoise.dispose(); screen.geometry.dispose(); material.dispose();
+      table.texture.dispose(); target.dispose(); fogNoise.dispose(); screen.geometry.dispose(); material.dispose();
     }
-    const {districts,fronts,pulses,season,approaches,steps}=material.uniforms;
+    const {areaCount,exitCount,trailCount,season}=material.uniforms;
+    const tracks=new Map(),pulses=new Float32Array(columns);
     function scout(index,points,value){
-      approaches.value[index].fromArray(points);
-      steps.value[index]=value;
-      if(value>0)material.uniforms.trailCount.value=Math.max(index+1,material.uniforms.trailCount.value);
-      else while(material.uniforms.trailCount.value&&steps.value[material.uniforms.trailCount.value-1]<=0)material.uniforms.trailCount.value--;
+      if(value>0)tracks.set(index,{points,value});
+      else tracks.delete(index);
     }
     function climate(zones,seconds,still){
-      let count=exits.length;
-      while(count&&exits[count-1].z<=0)count--;
-      material.uniforms.exitCount.value=count;
+      // Les cinq grandes ouvertures ont des indices réservés. Regrouper les
+      // petites sans trou pour ne traiter que les découvertes effectives.
+      let count=0;
+      for(let i=0;i<exits.length;i++){
+        const e=exits[i];
+        if(i>=5&&e.z<=0)continue;
+        const j=i<5?i:Math.max(count,5),l=links[i];
+        table.write(0,j,e.x,e.y,e.z,e.w);
+        table.write(1,j,l.x,l.y,l.z,l.w);
+        if(e.z>0)count=j+1;
+      }
+      exitCount.value=count;
       const s=zones[0].state.season;
       season.value.set(+(s==='spring'),+(s==='summer'),+(s==='autumn'),+(s==='winter'));
+      areaCount.value=zones.length;
       for(let i=0;i<zones.length;i++){
         const {climateKey,x,z,rx,rz,amount,state}=zones[i];
-        districts.value[i].set(x,z,1/rx,1/rz);
-        fronts.value[i].set(state.cloud,state.rain,state.snow,state.mist).multiplyScalar(amount);
-        pulses.value[i]=still?0:window.NPAtlasMeteo.lightning(climateKey,seconds)*state.storm*amount;
+        table.write(2,i,x,z,rx,rz);
+        table.write(3,i,state.cloud*amount,state.rain*amount,state.snow*amount,state.mist*amount);
+        pulses[i]=still?0:window.NPAtlasMeteo.lightning(climateKey,seconds)*state.storm*amount;
       }
-      districts.value[zones.length]?.set(0,0,0,0);
+      let j=0;
+      for(const [index,track] of tracks){
+        table.write(4,j,...track.points);
+        table.write(5,j,pulses[j],track.value,+(index===0),0);
+        j++;
+      }
+      trailCount.value=j;
+      for(;j<zones.length;j++)table.write(5,j,pulses[j],0,0,0);
+      table.upload();
     }
     return {render,dispose,scout,climate,aurora:material.uniforms.aurora};
   };

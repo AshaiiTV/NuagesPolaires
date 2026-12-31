@@ -35,7 +35,7 @@
     return Promise.all(Object.keys(modules).filter(name=>!window[name]).map(name=>
       loadScript(new URL(modules[name],moduleURL).href,()=>window[name])));
   }
-  const {regions,places,siteParents}=window.NPAtlasLieux;
+  const {regions,places,siteParents,siteGroups}=window.NPAtlasLieux;
   const siteKeys=Object.keys(siteParents);
   const isSite=key=>Object.hasOwn(siteParents,key);
   function prerequisites(zone){
@@ -56,9 +56,29 @@
     [-66,-20,-78,-28],[-47,-30,-57,-40],[54,-7,65,-13],[45,16,56,26],
     [18,-43,32,-45],[-8,-43,-19,-48],[-29,36,-40,43],[25,39,33,48]
   ];
+  // Départs publics des pistes suivantes, relatifs au terrain déjà ouvert.
+  // Les coordonnées d'arrivée restent dans le décor privé.
+  const spurs={
+    cite:[[-70,-27,-13,-5],[-59,-35,-8,-12],[-58,-13,-13,-4]],
+    foret:[[58,-4,14,-4],[49,21,10,10],[41,21,5,14]],
+    marais:[[-16,-44,-10,-11],[21,-48,10,-10],[28,-43,14,-4]],
+    canyon:[[-46,35,-11,9],[-30,42,-8,12],[21,43,4,14]],
+    nord:[[-74,-13,-14,-3],[59,-28,9,-12],[-23,-28,-8,-11]],
+    z1:[[-35,1,-14,-2],[-24,19,-11,9],[-13,28,-5,13]],
+    z2:[[32,20,10,10],[10,29,6,13],[33,-2,14,1]],
+    z3:[[33,-20,13,-6],[16,-28,8,-12],[-1,-25,0,-14]],
+    z4:[[-29,19,-13,7],[1,30,0,14],[32,16,13,5]],
+    z5:[[-34,-18,-10,-10],[1,-27,0,-14],[32,-17,10,-9]]
+  };
   function trailFor(zone){
     if(!isSite(zone))return trails[zone];
     const parent=siteParents[zone],i=siteKeys.indexOf(zone),side=i%2?1:-1;
+    const slot=siteGroups[parent].indexOf(zone);
+    if(slot>=2){
+      const [x,,z]=source(parent)?.origin||(parent==='nord'?[5,2,-122]:[0,0,0]);
+      const [a,b,u,v]=spurs[parent][slot-2];
+      return [x+a,z+b,x+a+u,z+b+v];
+    }
     if(i<8)return starts[i];
     const [x,,z]=source(parent)?.origin||[5,2,-122];
     const dx=['nord','z1'].includes(parent)?-1:['z2','z3'].includes(parent)?1:side;
@@ -324,7 +344,8 @@
           '<label><span>Survoler le trajet</span><input type="range" min="0" max="1000" value="0" data-progress aria-label="Progression du survol"></label>'+
           tool('fit','expand','Cadrer le trajet')+'</div>'+
         '<div class="np-at-orbit">'+tool('rotate-left','left','Tourner à gauche')+tool('tilt','tilt','Changer l’inclinaison')+tool('rotate-right','right','Tourner à droite')+'</div>'+
-        '<div class="np-at-directory" hidden><div class="np-at-head"><strong>Régions découvertes</strong>'+tool('close-regions','close','Fermer les régions')+'</div><div class="np-at-list"></div></div>'+
+        '<div class="np-at-directory" hidden><div class="np-at-head"><strong>Régions découvertes</strong>'+tool('close-regions','close','Fermer les régions')+'</div>'+
+          '<select data-site-filter aria-label="Filtrer les lieux par région" hidden></select><div class="np-at-list"></div></div>'+
         '<div class="np-at-weather"><button class="np-at-tool" data-action="regions" type="button" aria-expanded="false" aria-label="Régions découvertes" title="Régions découvertes" hidden>'+icon('tilt')+'<span>Régions</span></button>'+tool('motion','pause','Animations du paysage',null,true)+'</div>'+
         compass()+'<div class="np-at-zoom">'+tool('zoom-in','plus','Zoom avant')+tool('zoom-out','minus','Zoom arrière')+tool('reset','reset','Recentrer la carte')+'</div>'+
         '<div class="np-at-info" hidden></div>'+
@@ -388,12 +409,23 @@
       if(model)unveil(model,key,1);
       visit(key);
     }
+    const siteFilter=get('[data-site-filter]');
+    function filterDirectory(){
+      const parent=siteFilter.value;
+      for(const row of directoryList.children){
+        const id=row.dataset.visit||row.dataset.replay;
+        row.hidden=!!parent&&siteParents[id]!==parent;
+      }
+      directoryList.scrollTop=0;
+    }
+    siteFilter.addEventListener('change',filterDirectory);
     function openDirectory(show){
       directory.hidden=!show;
       regionToggle.setAttribute('aria-expanded',String(show));
       if(show){
         pauseFlight();openClock(false);openSearch(false);
-        directoryList.scrollTop=0;
+        siteFilter.value='';
+        filterDirectory();
         const current=directoryList.querySelector('[aria-current]');
         if(current)directoryList.scrollTop=Math.max(0,current.offsetTop+current.offsetHeight-directoryList.clientHeight);
       }
@@ -403,8 +435,19 @@
       for(const pin of worldPins) pin.remove();
       worldPins.length=0;
       directoryList.replaceChildren();
+      const selected=siteFilter.value;
+      const options=[new Option('Toutes les régions','')];
+      for(const [parent,ids] of Object.entries(siteGroups)){
+        const n=ids.filter(known).length;
+        if(!n)continue;
+        const title=(regions[parent]||known(nameOf(parent))).name;
+        options.push(new Option(title+' · '+n,parent));
+      }
+      siteFilter.replaceChildren(...options);
+      siteFilter.hidden=options.length<3;
+      if(options.some(o=>o.value===selected))siteFilter.value=selected;
       const groups=['home',...allKnown().filter(k=>!isSite(k))];
-      const children=key=>siteKeys.filter(id=>known(id)&&(regions[siteParents[id]]?key==='home':nameOf(siteParents[id])===key));
+      const children=key=>(key==='home'?Object.keys(regions).flatMap(id=>siteGroups[id]):siteGroups[zoneOf(key)]).filter(known);
       for(const key of ['world',...groups.flatMap(k=>[k,...children(k)])]){
         const region=known(key);
         const title=region?.name || (key==='home'?'Terres centrales':'Voir le monde entier');
@@ -433,6 +476,7 @@
         get('.np-at-pins').append(pin);
         worldPins.push(pin);
       }
+      if(selected)filterDirectory();
       markDirectory();
     }
     function markDirectory(){
@@ -1192,7 +1236,8 @@
       if(term) matches.sort((a,b)=>Number(normalize(b.name).startsWith(term))-Number(normalize(a.name).startsWith(term)));
       list.innerHTML=matches.map(({name,key,id},i)=>
         '<li id="np-lieu-'+i+'" role="option" data-match="'+i+'">'+icon(symbol(key))+'<span>'+name+'</span>'+
-        '<small>'+(id==null?'Région':regions[key].name)+'</small></li>').join('') || '<li role="presentation">Aucun lieu connu</li>';
+        '<small>'+(isSite(key)?(regions[siteParents[key]]||known(nameOf(siteParents[key]))).name:
+          id==null?'Région':regions[key].name)+'</small></li>').join('') || '<li role="presentation">Aucun lieu connu</li>';
       list.scrollTop=0; highlight(0);
     }
     function openSearch(open) {

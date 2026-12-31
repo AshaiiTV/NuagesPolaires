@@ -6,9 +6,9 @@ const {createMapFixture} = require('./helpers/map-fixture');
 const atlas = '#cartes.active [data-atlas]';
 const {nord, ...titles} = require('./helpers/atlas-sample').titles;
 const keys = Object.keys(titles);
-const pair=index=>[1,2].map(n=>'s'+String(index*2+n).padStart(2,'0'));
-const central=[0,1,2,3].flatMap(pair);
-const afterNorth=zones=>[...central,...pair(4),...zones.flatMap(z=>pair(4+Number(z.slice(1))))];
+const groupIds=i=>[2*i+1,2*i+2,21+3*i,22+3*i,23+3*i].map(n=>'s'+String(n).padStart(2,'0'));
+const central=[0,1,2,3].flatMap(groupIds).sort();
+const afterNorth=zones=>[...central,...groupIds(4),...zones.flatMap(z=>groupIds(4+Number(z.slice(1))))];
 const groups=select=>select.locator('optgroup').evaluateAll(groups=>
   groups.map(group=>Array.from(group.children,option=>option.value)));
 const requestAction = req => req.url().endsWith('/.netlify/functions/db') &&
@@ -166,7 +166,7 @@ async function checkNorth(page, mobile) {
     await button.waitFor();
     assert.equal(await select.inputValue(),'nord');
     assert.deepEqual(await choices(),['nord',...central,'z1','z2','z3','z4'],'Seuls les lieux des régions atteintes sont proposés');
-    assert.deepEqual(await groups(select),[['nord','z1','z2','z3','z4'],...([0,1,2,3].map(pair))]);
+    assert.deepEqual(await groups(select),[['nord','z1','z2','z3','z4'],...([0,1,2,3].map(groupIds))]);
     await select.selectOption('s08');
     await button.tap();
     await act(control,'cancel').tap();
@@ -192,10 +192,10 @@ async function checkNorth(page, mobile) {
     assert.deepEqual(writes,[]);
     if(!await select.isVisible()) await summary.tap();
 
-    // Deux grandes pistes et deux lieux proches. Consulter la carte n'envoie rien.
+    // Deux grandes pistes et cinq lieux proches. Consulter la carte n'envoie rien.
     const panel=player.locator(atlas+' .np-at-expeditions');
     await panel.locator('summary').click();
-    assert.deepEqual(await groups(panel.locator('select')),[['nord','z3'],pair(2)]);
+    assert.deepEqual(await groups(panel.locator('select')),[['nord','z3'],groupIds(2)]);
     await panel.locator('select').selectOption('s05');
     assert.equal(await act(panel,'report').isVisible(),true);
     await panel.locator('select').selectOption('nord');
@@ -291,7 +291,7 @@ async function checkNorth(page, mobile) {
       checkScripts();
       assert.deepEqual(writes,expectedWrites);
     }
-    const remaining=Array.from({length:10},(_,i)=>pair(i));
+    const remaining=Array.from({length:10},(_,i)=>groupIds(i));
     assert.deepEqual(await groups(select),remaining,'Toutes les grandes régions sont ouvertes, il reste leurs pistes annexes');
     assert.equal(await select.inputValue(),'');
     for(const session of [player,page]){
