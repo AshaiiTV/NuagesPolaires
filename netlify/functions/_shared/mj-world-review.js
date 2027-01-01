@@ -5,7 +5,7 @@ const {digest,subject,stale,worldRules} = require('./mj-world');
 const {words,prose} = require('./mj-ai');
 const {major} = require('./mj-world-ai');
 
-function createWorldReview({sql,guild,world,problem,previewWorld}) {
+function createWorldReview({sql,guild,world,problem,previewWorld,actors,npcReview}) {
   const {base,field,day,fail} = worldRules(problem);
   const conflict = () => problem(409,'L’aperçu ou le lieu a changé. Vérifie à nouveau les conséquences avant de publier.');
 
@@ -15,6 +15,7 @@ function createWorldReview({sql,guild,world,problem,previewWorld}) {
     if (!site || site.key!==ref.placeKey || site.watch!==ref.watch) throw conflict();
     const snap = await world.snapshot(site.key);
     if (snap.version!==ref.version) throw conflict();
+    await actors.check(ref);
     return snap.facts;
   }
 
@@ -23,10 +24,13 @@ function createWorldReview({sql,guild,world,problem,previewWorld}) {
     const facts = await current(row);
     const ref = row.world_context;
     const items = [];
+    let npc={npcItems:[],npcWarnings:[]};
     let unavailable = false;
     try {
-      const proposed = await previewWorld({text,world:row.world});
+      const result = await previewWorld({text,world:row.world});
+      const proposed = Array.isArray(result)?result:result?.items;
       if (!Array.isArray(proposed)) throw Error();
+      npc=await actors.preview(row,text,result.npcItems||[]);
       for (const item of proposed.slice(0,5)) {
         const {topic,text:description} = base(item);
         const quote = field(item.quote,320);
@@ -39,10 +43,11 @@ function createWorldReview({sql,guild,world,problem,previewWorld}) {
       }
     } catch {
       items.length=0;
+      npc={npcItems:[],npcWarnings:[]};
       unavailable=true;
     }
     await current(row);
-    const view = {ticket:randomUUID(),items,unavailable};
+    const view = {ticket:randomUUID(),items,unavailable,...npc};
     const stored = {...view,hash:digest(text),revision:row.revision};
     const [saved] = await sql`UPDATE np_mj_drafts SET world_preview=${JSON.stringify(stored)}::jsonb
       WHERE guild_id=${guild()} AND id=${row.id} AND status='ready' AND revision=${row.revision}
@@ -60,7 +65,8 @@ function createWorldReview({sql,guild,world,problem,previewWorld}) {
     const p = row.world_preview;
     const ref = row.world_context;
     if (!p || approved?.ticket!==p.ticket || p.revision!==row.revision-1 || p.hash!==digest(row.draft_text)) throw conflict();
-    if ((p.unavailable || ref.warnings?.length) && approved.reviewed!==true) fail('Vérifie les conséquences et les alertes du lieu.');
+    if ((p.unavailable || ref.warnings?.length || ref.npcWarnings?.length || p.npcWarnings?.length) &&
+      approved.reviewed!==true) fail('Vérifie les conséquences et les alertes du lieu et des PNJ.');
     const {decisions,additions=[]} = approved;
     if (!Array.isArray(decisions) || decisions.length!==p.items.length || !Array.isArray(additions) || additions.length>5) {
       fail('Vérifie chaque conséquence proposée.');
@@ -94,7 +100,8 @@ function createWorldReview({sql,guild,world,problem,previewWorld}) {
       include(decision,item);
     });
     additions.forEach(a=>include(a,null));
-    return {key:ref.placeKey,version:ref.version,map,events};
+    const npc=await npcReview.prepare(row,approved,rpDay);
+    return {key:ref.placeKey,version:ref.version,map,events,npc};
   }
 
   // Serialise publications across different threads mapped to the same place.
@@ -113,9 +120,11 @@ function createWorldReview({sql,guild,world,problem,previewWorld}) {
             AS v(subject text, previous text) WHERE (p.current_state->>v.subject) IS DISTINCT FROM v.previous)
       RETURNING version`;
     if (!reserved) throw problem(409,stale+' Vérifie aussi les rubriques privées dans Monde.');
+    await npcReview.reserve(row,plan.npc);
   }
 
   async function release(row) {
+    if (row.world_context) await npcReview.release(row);
     if (row.world_context) await sql`UPDATE np_mj_world_places SET reserved_by=NULL,reserved_until=NULL
       WHERE guild_id=${guild()} AND place_key=${row.world_context.placeKey} AND reserved_by=${row.id}`;
   }

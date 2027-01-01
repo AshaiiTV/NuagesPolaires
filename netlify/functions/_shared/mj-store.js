@@ -14,6 +14,9 @@ const { createScenes, expired } = require('./mj-scenes');
 const { createWorldStore, createWorldSchema, digest, stale: stalePlace } = require('./mj-world');
 const { createWorldReview } = require('./mj-world-review');
 const { createGameReview } = require('./mj-game-review');
+const { createNpcStore, createNpcSchema } = require('./mj-npcs');
+const { createNpcScenes } = require('./mj-npc-scenes');
+const { createNpcReview } = require('./mj-npc-review');
 const outdatedMessage = 'Une autre réponse a déjà été publiée ou reste à vérifier pour cette scène. Vérifie Discord avant de relancer /mj.';
 const changedLink = 'La liaison d’un personnage a changé. Vérifie les participants et relance /mj.';
 
@@ -97,7 +100,10 @@ function createStore({
   const recognitions = createRecognitions({ sql, guild, readPlayers, dossiers, ensureSchema, problem });
   const scenes = createScenes({ sql, guild, dossiers, ensureSchema, generate, problem, readBatch });
   const world = createWorldStore({ sql, guild, readPlayers, problem, ensureSchema });
-  const consequences = createWorldReview({ sql, guild, world, problem, previewWorld });
+  const registry = createNpcStore({sql,guild,problem,ensureSchema,readPlayers});
+  const actors = createNpcScenes({sql,guild,registry,problem});
+  const npcReview = createNpcReview({sql,guild,problem,registry,actors,dossiers});
+  const consequences = createWorldReview({ sql, guild, world, problem, previewWorld, actors, npcReview });
   const gameReview = createGameReview(sql,problem);
 
   async function memories(body) {
@@ -127,7 +133,10 @@ function createStore({
   }
 
   async function detail(row) {
-    if (row.world_context && !row.world) await world.attach([row],true);
+    if (row.world_context && !row.world) {
+      await world.attach([row],true);
+      await actors.attach([row],true);
+    }
     const draft = present(row);
     draft.sources = await memory.resolve(draft.sources, row.channel_id);
     return draft;
@@ -144,7 +153,11 @@ function createStore({
         AND to_regclass('np_mj_one_sender') IS NOT NULL AND to_regclass('np_mj_sent_history') IS NOT NULL
         AND to_regclass('np_mj_recognition_scan') IS NOT NULL
         AND to_regclass('np_mj_memory_recency') IS NOT NULL AND to_regclass('np_mj_memory_search') IS NOT NULL`;
-    if (existing) return;
+    if (existing) {
+      const [ready]=await sql`SELECT 1 WHERE to_regclass('np_mj_npc_history') IS NOT NULL`;
+      if (!ready) await createNpcSchema(sql);
+      return;
+    }
     await sql`
       CREATE TABLE IF NOT EXISTS np_mj_drafts (
         id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, channel_id TEXT NOT NULL,
@@ -169,6 +182,7 @@ function createStore({
       ON np_mj_drafts (guild_id, channel_id, (message_id::numeric) DESC) WHERE status = 'sent'`;
     await memory.ensureSchema();
     await createWorldSchema(sql);
+    await createNpcSchema(sql);
   }
 
   function ensureSchema() {
@@ -237,6 +251,7 @@ function createStore({
       ORDER BY d.status IN ('sent', 'archived'), d.status = 'waiting', d.created_at DESC, d.id DESC LIMIT 100`;
     await scenes.markOutdated(rows);
     await world.attach(rows,detail);
+    await actors.attach(rows,detail);
     return rows;
   }
 
@@ -262,7 +277,7 @@ function createStore({
   async function lastPublished(row) {
     // An uncertain POST also fences drafts already open at that point. A new
     // command launched after checking Discord remains possible in this channel.
-    const [previous] = await sql`SELECT id, message_id, draft_text, status, scene FROM np_mj_drafts
+    const [previous] = await sql`SELECT id, message_id, draft_text, status, scene, world_context FROM np_mj_drafts
       WHERE guild_id = ${row.guild_id} AND channel_id = ${row.channel_id} AND recognition IS NULL
         AND (scene = '{}'::jsonb OR ${JSON.stringify(row.scene)}::jsonb = '{}'::jsonb
           OR scene ?| ARRAY(SELECT jsonb_object_keys(${JSON.stringify(row.scene)}::jsonb))) AND (
@@ -298,7 +313,13 @@ function createStore({
     const [job] = await sql`UPDATE np_mj_drafts SET status = 'generating', error = NULL, revision = revision + 1,
       updated_at = now() WHERE id = ${id} AND guild_id = ${guild()} AND status = 'queued' RETURNING *`;
     if (!job) return;
-    let place, messages, bindings, observations;
+    let place, messages, bindings, observations, npcObservations;
+    function keepContext(result) {
+      place.ref.warnings = result.worldWarnings || [];
+      place.ref.npcWarnings.push(...(result.npcWarnings || []));
+      observations = result.worldObservations;
+      npcObservations = result.npcObservations;
+    }
     try {
       if (job.automatic) await scenes.verify(job);
       else await resumeScene(job);
@@ -318,10 +339,12 @@ function createStore({
       const linked = new Map(bindings.map(link => [link.playerId, link.bindingId]));
       const watchId = linked.size ? await dossiers.watchId(job.channel_id) : null;
       place = await world.context(job,messages);
+      const continuity = previous && groups.sameGroup(job.scene,previous.scene) ? previous : null;
+      await actors.prepareContext(place,job,messages,bindings,players,continuity);
       const result = await generateDraft({
         ...(place ? {world:place.view} : {}),
         messages, bindings, players, scoped: scoped || Boolean(job.automatic), automatic: Boolean(job.automatic), instruction: job.instruction,
-        previous: previous && groups.sameGroup(job.scene, previous.scene) ? previous.draft_text : '',
+        previous: continuity?.draft_text || '',
         readMemories: (ids, sources) => memory.recall(ids, sources, watchId ? linked : undefined),
         readResonance: watchId ? async ids => {
           // Only visible, pre-written manifestations. No scores, decisions,
@@ -355,10 +378,7 @@ function createStore({
         const reason = sources.find(s => s.kind === 'message' && s.reason)?.reason;
         if (reason) job.automatic.reason = ai.prose(reason, 250);
       }
-      if (place) {
-        place.ref.warnings = result.worldWarnings || [];
-        observations = result.worldObservations;
-      }
+      if (place) keepContext(result);
       await sql`UPDATE np_mj_drafts SET status = 'ready', draft_text = ${result.text},
         world_context = ${place ? JSON.stringify(place.ref) : null}::jsonb,
         automatic = ${job.automatic ? JSON.stringify(job.automatic) : null}::jsonb,
@@ -373,10 +393,7 @@ function createStore({
       const message = (err.panelStatus ? err.message : err.panelMessage) ||
         'Génération impossible. Vérifie la configuration Discord et OpenAI, puis relance le brouillon.';
       const context = job.automatic && err.waiting && Array.isArray(err.messages) ? err.messages : [];
-      if (place && err.waiting) {
-        place.ref.warnings = err.worldWarnings || [];
-        observations = err.worldObservations;
-      }
+      if (place && err.waiting) keepContext(err);
       await sql`UPDATE np_mj_drafts SET status = ${err.obsolete ? 'archived' : err.waiting ? 'waiting' : 'failed'}, error = ${message},
         world_context = ${place && err.waiting ? JSON.stringify(place.ref) : null}::jsonb,
         sources = ${JSON.stringify(context)}::jsonb,
@@ -386,6 +403,10 @@ function createStore({
     if (place && observations?.length) {
       try { await world.observe(job,place,observations,messages,bindings); }
       catch { console.warn('Mémoire du monde : propositions RP non enregistrées.'); }
+    }
+    if (place && npcObservations?.length) {
+      try { await actors.observe(job,place,npcObservations,messages,bindings); }
+      catch { console.warn('PNJ : propositions RP non enregistrées.'); }
     }
   }
 
@@ -489,7 +510,7 @@ function createStore({
     let staleRetry = false;
     if (action === 'retry' || action === 'publish') {
       await recover(null);
-      const [current] = await readDrafts(id);
+      const [current] = await readDrafts(id,true);
       if (current?.outdated) throw problem(409, current.automatic ? expired : outdatedMessage);
       if (current?.world?.stale) {
         if (action !== 'retry') throw problem(409,stalePlace);
@@ -544,6 +565,7 @@ function createStore({
       }
     }
     catch (err) {
+      await consequences.release(row);
       await sql`UPDATE np_mj_drafts SET status = 'ready', revision = revision + 1, updated_at = now()
         WHERE id = ${id} AND status = 'sending' AND revision = ${row.revision}`;
       throw err;
@@ -571,6 +593,7 @@ function createStore({
 
   return { enqueue, generate, list, get, review, previewEffects, memories, dossiers, resonance,
     world:world.manage, worldPending:world.pendingCount,
+    npcs:registry.manage, npcPending:registry.pendingCount,
     tracking: scenes.tracking, syncScenes: scenes.sync, syncRecognitions: recognitions.sync };
 }
 

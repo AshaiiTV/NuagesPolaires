@@ -41,6 +41,35 @@ La détection reste une aide à la relecture. Elle peut ignorer une phrase ambig
 
 Le serveur crée les tables privées au premier accès. Inclure `np_mj_world_places`, `np_mj_world_events`, `np_mj_world_secrets` et `np_mj_world_proposals` dans les sauvegardes avec les dossiers et `np_mj_drafts`. Une sauvegarde de `np_store` seul ne couvre pas le registre. Aucun nouveau jeton ni accès Discord supplémentaire n’est requis.
 
+## PNJ persistants
+
+Dans **Équipe → Panel MJ → PNJ**, les MJ et administrateurs partagent un registre privé par serveur. **Fiches** permet de retrouver un personnage par son nom ou son lieu. **À arbitrer** réunit les propositions tirées du RP. **Chronologie** présente les 300 dernières entrées du serveur, y compris les rencontres mentionnées dans une narration publiée.
+
+### Créer un premier PNJ
+
+1. Choisis **Créer un PNJ**. Pour essayer, imagine Mérén, marchand itinérant à la Taverne. Sélectionne un médaillon, son importance et son état. Dans **Voix et gestes**, écris « Compte ses pièces entre deux phrases. Vouvoie même ses amis. » Précise son objectif du moment. Le registre démarre vide.
+2. Dans **Relations**, décris son attitude envers Iris et sa raison. Par exemple, « Prudent » et « Iris lui a rendu sa bourse sans expliquer où elle l’avait trouvée. » Ce lien va de Mérén vers Iris. Il ne dicte aucune réaction à Iris.
+3. Dans **Souvenirs**, distingue une observation, des propos rapportés, une croyance, un mensonge ou une promesse. Si Iris accuse Nils d’un vol, enregistre « Iris accuse Nils » comme propos rapportés. La culpabilité de Nils reste à établir. Pour conserver une note privée, laisse l’autorisation du Veilleur décochée.
+4. Dans **Secrets**, réserve le détail sensible au **Secret MJ**. Seul l’**Indice autorisé** peut orienter le Veilleur. Par exemple, « Mérén pose la main sur son collier quand on évoque le port. » Laisse l’indice vide pour garder le silence.
+
+Chaque modification confirmée dans le registre prend effet sans publication sur Discord. Une fiche peut contenir 100 relations et 150 souvenirs. **Verrouiller la fiche** laisse le PNJ intervenir avec ses acquis et réserve les changements aux MJ. Un PNJ disparu ou décédé reste consultable et sort des intervenants possibles.
+
+### Relire une rencontre
+
+Pour un salon ou un fil associé à un des quinze lieux de l’Atlas, le Veilleur recherche les noms cités, un rôle sans ambiguïté ou la suite d’un échange avec le même groupe. Déplie les **PNJ** de la scène pour vérifier les éléments retenus. **PNJ du lieu** ouvre le registre. Un homonyme, une présence contradictoire ou un témoin mal identifié mérite une vérification manuelle.
+
+- **Pendant la veille**, le Veilleur peut signaler jusqu’à trois changements attestés par des extraits de RP, même s’il laisse jouer. Il peut aussi proposer une fiche pour un personnage nommé qui revient ou prend un engagement. Dans **À arbitrer**, vérifie la source et confirme, corrige ou écarte la proposition. Une source retirée du dossier, une liaison modifiée ou un suivi interrompu invalide les propositions concernées.
+- **Avant l’envoi**, choisis **Vérifier l’envoi**. Le Veilleur analyse le passage final et présente jusqu’à trois conséquences pour les PNJ, à côté des faits du lieu. Un souvenir ordinaire ou une nuance mineure de relation peut être présélectionné. Confirme ou écarte individuellement les décisions importantes, dont les créations, promesses, ruptures, changements d’objectif, révélations, déplacements et changements d’état. Une correction exige aussi ta validation. Écarter une conséquence laisse la phrase intacte. Pour la retirer, reviens au texte et vérifie-le de nouveau.
+- **Après ton accord**, seul **Valider et envoyer sur Discord** autorise la publication. Le registre applique les changements retenus à réception de la confirmation de Discord, avec les effets du lieu et des personnages. Un refus ou un envoi incertain laisse ces changements en attente de vérification humaine. Vérifie le salon avant toute correction. Si les fiches du lieu ont changé pendant la relecture, copie ton texte puis choisis **Réexaminer la scène**.
+
+### Ce que le Veilleur peut reprendre
+
+Le contexte retient au plus six PNJ et cinq souvenirs autorisés par PNJ, avec priorité aux promesses. Un souvenir autorisé sans destinataire peut guider une scène publique. Un souvenir lié à un personnage exige un tête-à-tête détecté avec lui. La détection des témoins repose sur les auteurs, le groupe et le texte.
+
+Dans **Conséquences pour les PNJ**, décoche le rappel pour conserver un souvenir dans le registre sans le transmettre au Veilleur. La mention **Privé MJ** apparaît. Une révélation est privée par défaut. Ce réglage porte sur les rappels futurs de la fiche. Relis le passage destiné à Discord pour retirer toute phrase confidentielle avant l’envoi.
+
+Les fiches enrichissent les appels de préparation et de vérification existants. Elles peuvent augmenter la quantité de texte traitée. Le serveur crée les tables privées au premier accès. Inclure `np_mj_npcs`, `np_mj_npc_events`, `np_mj_npc_proposals` et `np_mj_npc_scopes` dans les sauvegardes du panel. Aucun accès Discord supplémentaire n’est nécessaire.
+
 ## Essayer le panel
 
 Quand le panel est vide, **Essayer une scène** ouvre une conversation fictive au pied d’un phare. Modifie le texte puis choisis **Aperçu de l’essai** et **Simuler l’envoi**. Ouvre **Mémoire des personnages** et passe d’Iris à Nils pour voir ce que chacun retient. **Quitter l’essai** efface les souvenirs fictifs et le brouillon local.
@@ -216,8 +245,8 @@ Les deux modèles utilisent la même clé API, conservée dans les fonctions Net
 | Calculer les affinités, relire les preuves, préparer ou valider une annonce de Serment | Aucun appel IA supplémentaire |
 | Examiner une scène automatique, demander un brouillon ou le relancer | Une analyse avec Luna, puis une rédaction avec Terra seulement si une intervention est indiquée |
 | Repérer les statuts, vérifier les effets, actualiser la fiche | Aucun |
-| Vérifier les conséquences sur le monde pour un lieu reconnu | Un appel au modèle d’analyse à chaque ouverture de l’aperçu du texte final |
-| Consulter le registre, corriger un fait, prévoir une suite ou arbitrer une proposition RP | Aucun |
+| Vérifier les conséquences sur le monde et les PNJ pour un lieu reconnu | Un appel commun au modèle d’analyse à chaque ouverture de l’aperçu du texte final |
+| Consulter les registres, modifier une fiche PNJ, corriger un fait, prévoir une suite ou arbitrer une proposition RP | Aucun |
 | Demander une variante | Une réécriture avec Terra à partir du texte en cours et des sources enregistrées |
 | Valider un texte avec au moins un participant reconnu | Une extraction avec Luna avant la tentative d’envoi, même si Discord refuse ensuite le message |
 | Essayer la scène fictive, ouvrir, corriger, enregistrer ou archiver un brouillon | Aucun |

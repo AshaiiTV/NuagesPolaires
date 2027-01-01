@@ -111,13 +111,19 @@ function createMemoryStore({ sql, guild, readPlayers, problem, dossiers }) {
     // The location reservation spans only the Discord request. Advancing
     // state, the journal, character memories and statuses is one SQL commit.
     const worldLines = world ? row.sources.filter(s=>s.kind==='message').map(s=>s.id) : [];
+    const npc=world?.npc || {scopes:[],writes:[],events:[]};
     const [sent] = await withStatusEffects(sql, 'mj', effects, game)`
-      location AS (
+      npc_locks AS (
+        SELECT scope FROM np_mj_npc_scopes WHERE guild_id=${guild()} AND reserved_by=${row.id}
+          AND scope IN (SELECT jsonb_array_elements_text(${JSON.stringify(npc.scopes)}::jsonb))
+          ORDER BY scope FOR UPDATE
+      ), location AS (
         UPDATE np_mj_world_places p SET reserved_by=NULL, reserved_until=NULL,
           current_state=current_state || ${JSON.stringify(world?.map || {})}::jsonb,
           version=version + ${world?.events.length ? 1 : 0}::int
         WHERE p.guild_id=${guild()} AND p.place_key=${world?.key ?? null} AND p.reserved_by=${row.id}
           AND p.version=${world?.version ?? null}
+          AND (SELECT count(*) FROM npc_locks)=${npc.scopes.length}
           AND EXISTS (SELECT 1 FROM np_mj_drafts d WHERE d.id=${row.id} AND d.guild_id=p.guild_id
             AND d.status='sending' AND d.revision=${row.revision} FOR UPDATE)
         RETURNING p.place_key,p.version
@@ -125,13 +131,41 @@ function createMemoryStore({ sql, guild, readPlayers, problem, dossiers }) {
         UPDATE np_mj_drafts SET status = 'sent', message_id = ${messageId},
           world_preview=NULL, error=nullif(concat_ws(' ',
             CASE WHEN ${Boolean(world)} AND NOT EXISTS (SELECT 1 FROM location)
-              THEN 'Passage publié. Le lieu a changé pendant l’envoi. Vérifie ses conséquences dans Monde.' END,
+              THEN 'Passage publié. Vérifie les conséquences dans Monde et PNJ après une modification concurrente.' END,
             CASE WHEN NOT (SELECT ok FROM game_ready)
               THEN 'Passage publié. Une fiche ou une liaison a changé. Aucun effet de fiche appliqué. Vérifie les personnages sans republier le message.' END
           ),''),
           memory_plan = NULL, revision = revision + 1, updated_at = now()
         WHERE id = ${row.id} AND guild_id = ${guild()} AND status = 'sending'
           AND revision = ${row.revision} RETURNING *
+      ), npc_release AS (
+        UPDATE np_mj_npc_scopes SET reserved_by=NULL,reserved_until=NULL,
+          revision=revision+CASE WHEN ${npc.writes.length>0} AND EXISTS (SELECT 1 FROM location) THEN 1 ELSE 0 END
+          WHERE guild_id=${guild()} AND reserved_by=${row.id} AND scope IN (SELECT scope FROM npc_locks)
+          AND EXISTS (SELECT 1 FROM published)
+      ), npc_written AS (
+        INSERT INTO np_mj_npcs(id,guild_id,name_key,place_key,profile)
+        SELECT v.id,p.guild_id,v.name_key,v.place_key,v.profile
+          FROM published p CROSS JOIN location l CROSS JOIN jsonb_to_recordset(${JSON.stringify(npc.writes)}::jsonb)
+            AS v(id text,name_key text,place_key text,profile jsonb)
+        ON CONFLICT(id) DO UPDATE SET revision=np_mj_npcs.revision+1,
+          place_key=excluded.place_key,profile=excluded.profile
+          WHERE np_mj_npcs.guild_id=excluded.guild_id
+        RETURNING id
+      ), npc_events AS (
+        INSERT INTO np_mj_npc_events(id,guild_id,npc_id,details)
+        SELECT v.id,p.guild_id,v.npc,v.details || jsonb_build_object('messageId',p.message_id)
+          FROM published p CROSS JOIN location l CROSS JOIN jsonb_to_recordset(${JSON.stringify(npc.events)}::jsonb)
+            AS v(id text,npc text,details jsonb)
+          WHERE (SELECT count(*) FROM npc_written)=${npc.writes.length}
+        RETURNING guild_id,npc_id,details
+      ), npc_settled AS (
+        UPDATE np_mj_npc_proposals q SET resolved=true FROM npc_events e
+        WHERE NOT q.resolved AND q.guild_id=e.guild_id AND q.place_key=e.details->>'placeKey'
+          AND ${JSON.stringify(worldLines)}::jsonb ? (q.details->>'messageId')
+          AND q.details->>'kind'=e.details->>'kind'
+          AND ((q.details->>'npcId'=e.npc_id AND q.details->>'text'=e.details->>'summary') OR
+            (q.details->>'kind'='create' AND q.details->>'name'=e.details->>'name'))
       ), events AS (
         INSERT INTO np_mj_world_events(id,guild_id,place_key,revision,subject,previous_id,visibility,details)
         SELECT v.id,p.guild_id,l.place_key,l.version,v.subject,v.previous,'visible',

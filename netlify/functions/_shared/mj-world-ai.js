@@ -76,7 +76,7 @@ function related(claim, quote) {
     !/^(?:les|des|aux|une|sur|par|dans|avec|sans|pour|qui|que|est|sont|ete|elle|ils|elles|ces|ses|son|cette|sous|mais|puis|tout|pas|plus|reste)$/u.test(word));
 }
 
-function createWorldAI({ requestJSON, generationError, prose, words }) {
+function createWorldAI({ requestJSON, generationError, prose, words, npcAI }) {
   // Construct an allow-list at the model boundary. Never spread a world,
   // event, audience, proposal, identifier or private MJ record into a prompt.
   function context(world) {
@@ -151,16 +151,22 @@ function createWorldAI({ requestJSON, generationError, prose, words }) {
     if (!monde) return [];
     if (typeof text !== 'string' || text.length > 2000) throw generationError('Vérifie le texte de la scène.');
     const passage = prose(roleplayOnly(text), 2000);
-    if (!passage) return [];
-    const { consequences } = await requestJSON({
-      name: 'consequences_mj', input: { passage, monde }, budget: 1600, timeout: 8000, instructions: preview,
-      schema: { type: 'object', additionalProperties: false, required: ['consequences'],
-        properties: { consequences: list(fields, 5) } }
+    const npcs = npcAI.context(world);
+    if (!passage) return npcs ? {items:[],npcItems:[]} : [];
+    const properties = { consequences: list(fields, 5), ...npcAI.fields(npcs) };
+    const { consequences, changements_pnj } = await requestJSON({
+      name: 'consequences_mj', input: { passage, monde, ...(npcs && {pnj:npcs.input}) },
+      budget: npcs ? 2700 : 1600, timeout: 8000, instructions: preview + (npcs ? '\n' + npcAI.preview : ''),
+      schema: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties }
     }, options);
-    if (!Array.isArray(consequences) || consequences.length > 5) {
+    if (!Array.isArray(consequences) || consequences.length > 5 ||
+        (npcs && changements_pnj!==undefined && (!Array.isArray(changements_pnj) || changements_pnj.length>3))) {
       throw generationError('Lecture des conséquences du monde indisponible. Vérifie le passage.');
     }
-    return proposals(consequences, monde, null, passage).filter(change => text.includes(change.quote));
+    const items = proposals(consequences, monde, null, passage).filter(change => text.includes(change.quote));
+    if (!npcs) return items;
+    const npcItems = npcAI.proposals(changements_pnj,npcs,{passage}).filter(change => text.includes(change.quote));
+    return {items,npcItems};
   }
 
   return { analysisFields, analysis, continuity, context, observations, previewWorld };

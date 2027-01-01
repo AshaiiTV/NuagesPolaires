@@ -71,7 +71,8 @@ exports.handler = async event => {
   if (!process.env.NP_SITE_URL || !companion.isTrustedOrigin(event)) return reply(403, { ok: false, error: 'Origine non autorisée.' });
   const type = event.headers?.['content-type'] || event.headers?.['Content-Type'] || '';
   if (!type.includes('application/json')) return reply(415, { ok: false, error: 'Format JSON requis.' });
-  if (Buffer.byteLength(event.body || '') > 20000) return reply(413, { ok: false, error: 'Requête trop volumineuse.' });
+  const size=Buffer.byteLength(event.body || '');
+  if (size > 512000) return reply(413, { ok: false, error: 'Requête trop volumineuse.' });
   try {
     const caller = await companion.resolveCaller(event);
     if (!caller) throw store.problem(401, 'Connecte-toi au compagnon.');
@@ -79,6 +80,7 @@ exports.handler = async event => {
     let body;
     try { body = JSON.parse(event.body); } catch { throw store.problem(400, 'Requête invalide.'); }
     if (!body || typeof body !== 'object') throw store.problem(400, 'Requête invalide.');
+    if (size>20000 && body.action!=='npc_save') throw store.problem(413,'Requête trop volumineuse.');
     if (body.action === 'register') {
       if (caller.role !== 'admin') throw store.problem(403, 'Seul un administrateur peut enregistrer la commande.');
       try { await registerGuildCommand(); }
@@ -88,10 +90,13 @@ exports.handler = async event => {
     if (body.action === 'list') {
       const configuration = configurationFor(caller.role);
       const drafts = await store.list();
-      configuration.worldPending = await store.worldPending();
+      [configuration.worldPending,configuration.npcPending] = await Promise.all([store.worldPending(),store.npcPending()]);
       const tracking = await store.tracking();
       tracking.enabled = Boolean(tracking.watched && tracking.linked && configuration.ai && process.env.DISCORD_BOT_TOKEN?.trim());
       return reply(200, { ok: true, configuration: { ...configuration, tracking }, drafts });
+    }
+    if (['npcs','npc_save','npc_dismiss'].includes(body.action)) {
+      return reply(200,{ok:true,...await store.npcs(body)});
     }
     if (['world','world_save','world_retire','world_defer','world_dismiss'].includes(body.action)) {
       return reply(200,{ok:true,...await store.world(body)});
