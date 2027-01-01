@@ -4,6 +4,7 @@ const { createHmac, timingSafeEqual } = require('node:crypto');
 const { isSnowflake } = require('./mj-discord');
 const collector = require('./mj-collector');
 const { aiConfigured } = require('./mj-ai');
+const { analyseDecisions } = require('./mj-resonance');
 const { playerEffects } = require('./mj-effects');
 
 function configured() {
@@ -80,11 +81,30 @@ async function classify(dossiers) {
   }
 }
 
+// Never post to Discord. This worker only records choices and prepares
+// private recognition drafts for subsequent review by a human MJ.
+async function resonate(resonance) {
+  if (!aiConfigured()) return;
+  const start = Date.now();
+  for (let i = 0; i < 3 && Date.now() - start < 95_000; i++) {
+    const claim = await resonance.claim();
+    if (!claim) break;
+    try {
+      const decisions = await analyseDecisions(claim.messages, { player: claim.player });
+      await resonance.finish(claim, decisions);
+    } catch {
+      await resonance.finish(claim, null);
+      break;
+    }
+  }
+}
+
 async function handle(request, wait = ms => new Promise(resolve => setTimeout(resolve, ms))) {
   if (request.method !== 'POST' || Number(request.headers.get('content-length')) > 1024) return;
   const job = await request.json().catch(() => null);
   if (!validJob(job)) return;
-  const dossiers = require('./mj-store').dossiers;
+  const store = require('./mj-store');
+  const dossiers = store.dossiers;
   const start = Date.now();
   const active = await collect(dossiers);
   // Don't hold a worker open for an empty configuration. New status changes
@@ -94,7 +114,16 @@ async function handle(request, wait = ms => new Promise(resolve => setTimeout(re
     await wait(Math.max(0, 30_000 - (Date.now() - start)));
     await collect(dossiers);
   };
-  await Promise.all([classify(dossiers), secondRead()]);
+  // Give the second collection a chance to join fragments of the same
+  // decision before scoring. No waiting for an inactive configuration.
+  await Promise.all([classify(dossiers), secondRead().then(() => resonate(dossiers.resonance))]);
+  if (active) {
+    try {
+      await store.syncRecognitions();
+    } catch {
+      console.error('Résonance du Serment indisponible. Reprise à la prochaine collecte.');
+    }
+  }
 }
 
 module.exports = { dispatch, handle, validJob };

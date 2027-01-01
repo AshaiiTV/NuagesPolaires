@@ -89,6 +89,12 @@ exports.handler = async event => {
       const configuration = configurationFor(caller.role);
       return reply(200, { ok: true, configuration, drafts: await store.list() });
     }
+    if (body.action === 'resonance' || body.action === 'resonance_exclude') {
+      if (typeof body.playerId !== 'string' || !body.playerId.trim() || body.playerId.length > 200 ||
+          body.playerId.includes('\0')) throw store.problem(400, 'Personnage invalide.');
+      const resonance = await store.resonance(body);
+      return reply(200, { ok: true, ai: aiConfigured(), resonance });
+    }
     if (['dossier', 'dossier_add', 'dossier_edit', 'dossier_delete', 'dossier_link', 'dossier_watch', 'dossier_place'].includes(body.action)) {
       return reply(200, await dossier(body, caller.role));
     }

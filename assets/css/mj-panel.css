@@ -119,6 +119,17 @@ body[data-theme-active="light"] #p-mj-panel { --mj-accent:#155b79; }
 #p-mj-panel .mj-scene-title { justify-content:space-between; gap:6px; }
 #p-mj-panel .mj-scene-title h2 { scroll-margin-top:106px; }
 #p-mj-panel .mj-state { color:var(--mj-accent); font-size:13px; font-weight:600; }
+#p-mj-panel .mj-award-draft { grid-column:1 / -1; }
+#p-mj-panel .mj-award-summary {
+  display:grid; justify-items:start; gap:5px; padding:16px 19px; margin-block:10px 20px;
+  background:linear-gradient(110deg,color-mix(in srgb,var(--mj-accent) 9%,var(--bg2)),var(--bg2));
+  border:1px solid var(--mj-rule); border-inline-start:3px solid var(--mj-accent); border-radius:8px;
+}
+#p-mj-panel .mj-award-summary h3 { font:600 clamp(20px,3vw,26px)/1.2 var(--mj-heading); }
+#p-mj-panel .mj-award-summary p { color:var(--mj-muted); font:400 14px/1.5 var(--fb); }
+#p-mj-panel :is(.mj-item,.mj-award-summary) .mj-award-label {
+  font:600 12px/1.5 var(--fb); color:var(--mj-accent); letter-spacing:.03em;
+}
 #p-mj-panel .mj-meta { margin:7px 0 20px; }
 #p-mj-panel .mj-instruction { margin:0 0 20px; padding:14px 18px; background:var(--bg2); border-radius:3px; }
 #p-mj-panel .mj-instruction h3 { color:var(--mj-accent); font-size:13px; margin-bottom:4px; }

@@ -618,6 +618,9 @@ async function buildSessionBundle(account) {
   }
 
   const canReadCombatArchives = role === "admin" || role === "mj" || role === "joueur";
+  if (role !== "admin" && role !== "mj" && filteredPlayers.some(p => p.sermentEveille)) {
+    filteredPlayers = filteredPlayers.map(require("../../assets/js/mj-profile").earnedSheet);
+  }
   if (canReadCombatArchives) {
     const owners = new Set();
     if (role === "admin") {

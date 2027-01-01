@@ -10,7 +10,8 @@
   const primary = 'mj-button mj-primary';
 
   window.npOpenMjDossiers = function ({
-    create, button, request, channel, date, discordLink, playerId, layout, active, memories, onChange
+    create, button, request, channel, date, discordLink, playerId, layout, active, memories, onChange,
+    initialResonance = false, openRecognition
   }) {
     if (!active()) return;
     const dialog = create('dialog', null, 'mj-confirm mj-dossiers');
@@ -24,7 +25,7 @@
     status.setAttribute('role', 'status');
     const body = create('div', null, 'mj-dossier-body');
     dialog.append(heading, status, body);
-    let data, editing, search = '', category = '', busy = false, settings = false;
+    let data, editing, search = '', category = '', busy = false, settings = false, resonance = initialResonance, poll;
 
     function canLeave() {
       return !busy && (!editing?.dirty() || window.confirm('Abandonner la modification de cette note ?'));
@@ -76,6 +77,21 @@
         const identity = create('div', null, 'mj-dossier-id');
         identity.append(portrait(picker.selectedOptions[0].textContent), field('Personnage', picker));
         aside.append(identity);
+        const views = create('nav', null, 'mj-dossier-views');
+        views.setAttribute('aria-label', 'Vues du personnage');
+        for (const [label, mode] of [['Chronologie', false], ['Résonance', true]]) {
+          const tab = button(label, () => {
+            if (!settings && resonance === mode) return;
+            resonance = mode;
+            settings = false;
+            status.textContent = '';
+            render();
+            body.querySelector('.mj-dossier-main h3').focus({preventScroll:true});
+          }, 'mj-filter');
+          tab.setAttribute('aria-pressed', String(!settings && resonance === mode));
+          views.append(tab);
+        }
+        aside.append(views);
         const profile = data.profile;
         if (profile) {
           const section = create('section', null, 'mj-dossier-profile');
@@ -103,17 +119,20 @@
       if (data.admin && playerId && data.configured) {
         sync.append(create('p', data.discordId ? 'Compte Discord lié' : 'Compte Discord à lier'));
       }
-      if (data.pending) sync.append(create('p', data.pending + (data.pending > 1 ? ' messages à analyser' : ' message à analyser')));
+      if (data.pending) sync.append(create('p', data.pending + (data.pending > 1 ? ' messages à classer' : ' message à classer')));
       if (!data.ai && count) sync.append(create('p', 'Analyse IA à configurer'));
       if (data.channels.some(item => item.error)) sync.append(create('p', 'Lecture à vérifier', 'mj-warning'));
-      const toggle = button(settings ? 'Revenir au dossier' : 'Suivi Discord', () => {
-        settings = !settings;
-        render();
-        body.querySelector('.mj-dossier-main h3').focus();
-      });
+      const toggle = button(settings ? 'Revenir au dossier' : 'Suivi Discord', toggleSettings);
       sync.append(toggle);
       aside.append(sync);
       return aside;
+    }
+
+    function toggleSettings() {
+      settings = !settings;
+      status.textContent = '';
+      render();
+      body.querySelector('.mj-dossier-main h3').focus();
     }
 
     function idForm(label, submit, send) {
@@ -178,7 +197,7 @@
       const title = create('h3', 'Suivi Discord');
       title.tabIndex = -1;
       main.append(title, create('p', 'Le Compagnon vérifie les salons sélectionnés environ toutes les 30 secondes et conserve les nouveaux messages RP des comptes liés, même sans /mj. Une blessure explicite de son propre personnage peut mettre à jour sa fiche. Le suivi ne publie rien sur Discord.'));
-      if (data.admin) main.append(create('p', 'Préviens les joueurs avant d’activer le suivi. Quand l’analyse IA est configurée, elle reçoit les textes RP et les noms des personnages pour en classer les extraits.', 'mj-note'));
+      if (data.admin) main.append(create('p', 'Préviens les joueurs avant d’activer le suivi. L’IA utilise les textes RP et les noms des personnages pour classer les extraits et analyser les choix qui orientent leur Serment. Les affinités restent privées dans le panel MJ.', 'mj-note'));
       if (!data.configured) main.append(create('p', 'Termine la configuration du bot et du serveur dans le Panel MJ pour activer le suivi.', 'mj-warning'));
       if (!data.admin) main.append(create('p', 'Seul un administrateur peut gérer les comptes et les salons.', 'mj-note'));
       else if (data.configured) main.append(create('p', 'Avec le mode développeur de Discord, fais un clic droit sur le compte ou le salon pour copier son identifiant.', 'mj-note'));
@@ -350,11 +369,292 @@
       if (data.hasMore) main.append(button('Voir les entrées précédentes', () => update('dossier', {before:data.entries.at(-1).id}), 'mj-button mj-more'));
     }
 
+    // Rosace des dix affinités, dans l'ordre stable du catalogue. Les valeurs
+    // et leurs libellés restent lisibles indépendamment du dessin.
+    function rose(traits) {
+      function svg(tag, attrs) {
+        const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const [k,v] of Object.entries(attrs)) node.setAttribute(k, v);
+        return node;
+      }
+      const art = svg('svg', {viewBox:'-64 -64 128 128', 'aria-hidden':'true', class:'mj-res-rose', fill:'none', stroke:'currentColor'});
+      const point = (i, radius) => {
+        const theta = 2 * Math.PI * i / traits.length;
+        return [Math.sin(theta) * radius, -Math.cos(theta) * radius];
+      };
+      for (const r of [20, 34, 48, 57]) art.append(svg('circle', {r, opacity:r === 57 ? .55 : .22}));
+      const perimeter = [];
+      traits.forEach(({score}, i) => {
+        const [x,y] = point(i, 57);
+        art.append(svg('line', {x2:x, y2:y, opacity:.22}), svg('circle', {cx:x, cy:y, r:1.35, fill:'currentColor'}));
+        perimeter.push(point(i, 6 + score * .42));
+      });
+      if (perimeter.length > 2) {
+        art.append(svg('polygon', {points:perimeter.join(' '), fill:'currentColor', 'fill-opacity':'.18', 'stroke-width':1.5}));
+        perimeter.forEach(([cx,cy]) => art.append(svg('circle', {cx, cy, r:1.9, fill:'var(--bg2)'})));
+      }
+      art.append(svg('path', {d:'M0 -13 3 -3 10 0 3 3 0 13 -3 3 -10 0 -3 -3Z', fill:'currentColor'}));
+      return art;
+    }
+
+    function affinityMeter({name, score}, suffix) {
+      const row = create('div', null, 'mj-res-meter');
+      const track = create('div', null, 'mj-res-track');
+      const fill = create('i');
+      fill.style.width = Math.max(0, Math.min(100, score)) + '%';
+      track.append(fill);
+      row.append(create('span', name), track, create('b', score + suffix));
+      return row;
+    }
+
+    function resonanceSummary(container, r) {
+      const {decision, paths, traits, progress, reason, count, confidence} = r;
+      const leading = paths[0]?.score > (paths[1]?.score || 0) ? paths[0] : null;
+      const acquired = !decision && data.profile?.rank === 'Aguerri' ? data.profile.serment : '';
+      const name = acquired || decision?.name.replace(/^Branche [AB] [—-] /, '') || leading?.name;
+      const label = decision ? (decision.kind === 'style' ? 'Style reconnu' : 'Évolution reconnue')
+        : acquired ? 'Évolution acquise' : leading ? 'Voie dominante' : 'Lecture du Veilleur';
+      const box = create('div', null, 'mj-res-focus');
+      const copy = create('div');
+      const context = count + (count === 1 ? ' décision' : ' décisions') + (acquired ? ' · Rang aguerri' :
+        decision?.kind === 'style' ? ' · Style de combat' : ' · Confiance ' + confidence.toLocaleLowerCase('fr'));
+      copy.append(create('div', label, 'mj-res-label'), create('strong', name || 'En observation'),
+        create('div', context, 'mj-res-caption'));
+      box.append(rose(traits), copy);
+      const note = create('div', null, 'mj-res-reason');
+      note.append(create('p', decision?.reason || reason));
+      if (decision) note.append(create('p', 'La fiche changera après ta validation et la confirmation de l’envoi sur Discord.', 'mj-res-manual'));
+      if (r.draftId && openRecognition) {
+        note.append(button('Relire l’annonce', () => {
+          if (!active() || busy) return;
+          dialog.close();
+          openRecognition(r.draftId);
+        }, primary));
+      } else if (r.draftId) {
+        note.append(create('p', 'Annonce à relire dans Panel MJ → À traiter.', 'mj-res-manual'));
+      }
+      box.append(note);
+      container.append(box);
+
+      if (r.styleEvidence?.length && !data.profile?.branch && !data.profile?.branchUnknown) {
+        const info = create('details', null, 'mj-res-conditions mj-res-style');
+        info.append(create('summary','Indices de style'),create('p',
+          'Dès le niveau 2, il faut un poids de 2 et au moins 1 point d’avance. Le style acquis peut mener aux trois évolutions.'));
+        for (const style of r.styleEvidence) {
+          info.append(create('p', style.name + ' · ' + style.weight.toLocaleString('fr') + (style.weight >= 2 ? ' points' : ' point')));
+        }
+        container.append(info);
+      }
+      if (paths.length) {
+        const evolutions = create('div', null, 'mj-res-paths');
+        if (leading) evolutions.classList.add('mj-res-ranked');
+        paths.forEach(p => evolutions.append(affinityMeter(p, ' %')));
+        container.append(create('h4', 'Affinités d’évolution'), evolutions);
+        const info = create('details', null, 'mj-res-conditions');
+        info.append(create('summary', 'Conditions d’évolution'), create('p',
+          'Les pourcentages indiquent la compatibilité avec chaque voie. Les décisions récentes, les traits et les actes fondateurs orientent le Serment.'));
+        if (progress) {
+          const {significant, min, multipleScenes, founding, scoreMin, gapMin} = progress;
+          const gap = paths[0].score - (paths[1]?.score || 0);
+          const criteria = [
+            [progress.level >= 10, 'Niveau 10 atteint'],
+            [Boolean(data.profile?.branch), 'Style acquis'],
+            [significant >= min, significant + ' / ' + min + ' décisions significatives'],
+            [multipleScenes, 'Plusieurs scènes jouées'],
+            [founding, 'Acte fondateur pour la voie dominante'],
+            [paths[0].score >= scoreMin, 'Affinité d’au moins ' + scoreMin + ' %'],
+            [gap >= gapMin, 'Avance d’au moins ' + gapMin + ' points']
+          ];
+          const list = create('ul');
+          for (const [met, text] of criteria) {
+            const item = create('li', text);
+            const state = create('span', met ? '✓' : '○');
+            state.setAttribute('aria-label', met ? 'Rempli' : 'En attente');
+            item.prepend(state);
+            list.append(item);
+          }
+          info.append(list);
+        }
+        container.append(info);
+      }
+      const meters = create('div', null, 'mj-res-traits');
+      for (const t of traits) meters.append(affinityMeter(t, ''));
+      const labelTraits = create('h4', 'Traits du personnage');
+      labelTraits.append(create('span', 'Sur 100', 'mj-res-caption'));
+      if (traits.length) container.append(labelTraits, meters);
+    }
+
+    function resonanceLog(container, r, change, restore) {
+      const log = create('section', null, 'mj-res-log');
+      const head = create('div', null, 'mj-res-log-head');
+      const filter = create('select');
+      filter.setAttribute('aria-label', 'Filtrer les décisions');
+      filter.add(new Option('Toutes les décisions', ''));
+      filter.add(new Option('Actes fondateurs', 'founding'));
+      filter.add(new Option('Décisions écartées', 'excluded'));
+      for (const [key,label] of [['paths','Voies'], ['traits','Traits']]) {
+        const group = create('optgroup');
+        group.label = label;
+        for (const {name} of r[key]) group.append(new Option(name, key + '/' + name));
+        filter.append(group);
+      }
+      filter.value = restore?.filter || '';
+      head.append(create('h4', 'Décisions récentes'), filter);
+      const history = create('div');
+      const feedback = create('div', null, 'mj-res-caption');
+      feedback.setAttribute('role', 'status');
+      log.append(head, feedback, history);
+      container.append(log);
+
+      function show() {
+        const key = filter.value;
+        const events = r.events.filter(e => !key || (key === 'excluded' ? e.excluded : key === 'founding' ? e.founding :
+          key === 'paths/' + e.path || e.traits.some(t => key === 'traits/' + t)));
+        feedback.textContent = events.length ? (key ? events.length + ' sur ' : '') + r.events.length +
+          (r.events.length === 1 ? ' décision récente' : ' décisions récentes') : 'Aucune décision pour ce filtre.';
+        history.replaceChildren();
+        for (const e of events) {
+          const row = create('details', null, 'mj-res-entry');
+          row.dataset.event = e.id;
+          const summary = create('summary');
+          const line = create('span');
+          const meta = create('span', null, 'mj-res-caption');
+          if (e.excluded) meta.append(create('strong','Écartée'));
+          else if (e.founding) meta.append(create('strong','Acte fondateur'));
+          if (e.path) meta.append(create('span',e.path));
+          const style = r.styleEvidence?.find(s => s.key === e.style);
+          if (style && (!e.serment || e.serment === data.profile?.serment)) meta.append(create('span',style.name));
+          meta.append(create('time',date(e.createdAt)));
+          line.append(meta, create('span', e.summary));
+          summary.append(line);
+          row.append(summary);
+          if (e.quote) row.append(create('blockquote', e.quote));
+          const influence = [e.traits.join(' · '), e.weight ? 'Poids ' + e.weight + '/4' : ''].filter(Boolean).join(' · ');
+          if (influence) row.append(create('p', influence, 'mj-res-caption'));
+          const actions = create('div', null, 'mj-res-actions');
+          const link = e.messageId && discordLink({...e,guildId:data.guildId}, e.messageId, 'Voir le RP sur Discord');
+          if (link) actions.append(link);
+          const toggle = button(e.excluded ? 'Réintégrer au calcul' : 'Écarter du calcul', () => change(e, filter.value), 'mj-link');
+          toggle.title = 'Le message RP restera dans le dossier.';
+          actions.append(toggle);
+          row.append(actions);
+          if (restore?.open.has(String(e.id))) row.open = true;
+          history.append(row);
+        }
+      }
+      filter.addEventListener('change', show);
+      show();
+    }
+
+    function resonanceView(main) {
+      const title = create('h3', 'Résonance du Serment');
+      title.tabIndex = -1;
+      const head = create('div', null, 'mj-scene-title');
+      const refresh = button('Actualiser', () => load(), 'mj-link mj-dossier-refresh');
+      refresh.setAttribute('aria-label', 'Actualiser la résonance');
+      refresh.title = 'Actualiser la résonance';
+      head.append(title, refresh);
+      const feedback = create('div', null, 'mj-res-feedback');
+      feedback.setAttribute('role', 'status');
+      const content = create('div', null, 'mj-res-content');
+      main.append(head, feedback, content);
+      const owner = playerId;
+      const current = () => active() && dialog.open && owner === playerId && main.isConnected;
+      let previous;
+      async function load(edit, selected, quiet = false) {
+        if (!current() || refresh.disabled) return;
+        if (quiet && (busy || document.hidden || content.contains(document.activeElement))) return;
+        const stylesOpen = content.querySelector('.mj-res-style')?.open;
+        const restore = {
+          filter:selected ?? content.querySelector('select')?.value,
+          open:new Set(Array.from(content.querySelectorAll('details.mj-res-entry[open]'), item => item.dataset.event))
+        };
+        const expanded = content.querySelector('.mj-res-conditions:not(.mj-res-style)')?.open;
+        const offset = body.scrollTop;
+        if (edit) busy = body.inert = true;
+        refresh.disabled = true;
+        content.setAttribute('aria-busy','true');
+        if (!quiet) {
+          feedback.classList.remove('mj-warning');
+          feedback.textContent = edit ? 'Recalcul des affinités…' : 'Lecture des affinités…';
+        }
+        try {
+          const result = await request(edit ? 'resonance_exclude' : 'resonance', {
+            playerId:owner, ...(edit ? {eventId:edit.id,excluded:!edit.excluded} : {})
+          });
+          if (!current()) return;
+          const r = result.resonance;
+          if (!r || r.playerId !== owner) throw new Error('Dossier indisponible.');
+          const version = JSON.stringify([r.revision,r.draftId,r.pending,r.active,r.linked,r.profile,result.ai]);
+          if (quiet && (previous === version || content.contains(document.activeElement))) return;
+          if (r.profile && JSON.stringify(data.profile) !== JSON.stringify(r.profile)) {
+            data.profile = r.profile;
+            const profile = body.querySelector('.mj-dossier-profile');
+            if (profile) profile.replaceWith(sidebar().querySelector('.mj-dossier-profile'));
+          }
+          previous = version;
+          const next = document.createDocumentFragment();
+          const waiting = !data.configured ? 'Discord à configurer.' : !r.linked ? 'Compte Discord à lier.'
+            : !r.active ? 'Aucun salon RP suivi.' : !result.ai ? 'Analyse IA à configurer.' : '';
+          if (waiting) {
+            const alert = create('div', waiting + ' ', 'mj-res-alert');
+            alert.append(button('Suivi Discord', toggleSettings, 'mj-link'));
+            next.append(alert);
+          }
+          const meta = create('div', null, 'mj-res-state mj-res-caption');
+          if (!waiting) meta.append(create('strong', 'Suivi automatique'));
+          if (r.pending) meta.append(create('span', r.pending + (r.pending > 1 ? ' messages en attente' : ' message en attente')));
+          if (r.updatedAt) meta.append(create('time', 'Mis à jour le ' + date(r.updatedAt)));
+          if (meta.childElementCount) next.append(meta);
+          resonanceSummary(next, r);
+          if (r.events.length) resonanceLog(next, r, load, restore);
+          else next.append(create('p', 'Les prochaines décisions RP de ce personnage apparaîtront ici avec leurs extraits d’origine.', 'mj-res-empty'));
+          content.replaceChildren(next);
+          const conditions = content.querySelector('.mj-res-conditions:not(.mj-res-style)');
+          if (expanded && conditions) conditions.open = true;
+          if (stylesOpen && content.querySelector('.mj-res-style')) content.querySelector('.mj-res-style').open = true;
+          if (quiet) body.scrollTop = offset;
+          feedback.textContent = edit ? (edit.excluded ? 'Décision réintégrée. ' : 'Décision écartée. ') + 'Affinités recalculées.' : '';
+          if (edit) {
+            busy = body.inert = false;
+            body.scrollTop = offset;
+            const row = [...content.querySelectorAll('.mj-res-entry')].find(item => item.dataset.event === String(edit.id));
+            (row?.querySelector('button') || content.querySelector('select') || title).focus();
+            try { await onChange(); }
+            catch { if (current()) feedback.textContent += ' Actualise le brouillon pour revoir ses sources.'; }
+          }
+        } catch (error) {
+          if (!current()) return;
+          if (quiet) {
+            previous = null;
+            feedback.textContent = 'Affinités à actualiser. Nouvelle tentative automatique.';
+            return;
+          }
+          feedback.classList.add('mj-warning');
+          feedback.textContent = error.message + ' ';
+          feedback.append(button('Réessayer', () => load(edit, selected), 'mj-link'));
+          if (edit) feedback.scrollIntoView({block:'nearest'});
+        } finally {
+          if (edit) busy = body.inert = false;
+          refresh.disabled = false;
+          content.setAttribute('aria-busy','false');
+        }
+      }
+      load();
+      poll = setInterval(() => {
+        if (current()) load(null, undefined, true);
+        else clearInterval(poll);
+      }, 30000);
+    }
+
     function render() {
+      clearInterval(poll);
       const main = create('section', null, 'mj-dossier-main');
-      if (settings) discordSettings(main);
-      else chronicle(main);
       body.replaceChildren(sidebar(), main);
+      body.classList.toggle('mj-show-resonance', Boolean(playerId && resonance && !settings));
+      if (settings) discordSettings(main);
+      else if (resonance && playerId) resonanceView(main);
+      else chronicle(main);
       body.scrollTop = 0;
     }
 
@@ -410,7 +710,7 @@
         status.classList.add('mj-warning');
         status.textContent = error.message + ' ';
         status.append(button('Recharger le dossier', () => { if (canLeave()) update(); }, 'mj-link'));
-        if (data?.playerId && !settings) body.querySelector('.mj-dossier-controls select').value = category;
+        if (data?.playerId && !settings && !resonance) body.querySelector('.mj-dossier-controls select').value = category;
         if (editing) editing.form.inert = false;
         else body.inert = false;
         if (focused.isConnected) focused.focus({preventScroll:true});
@@ -423,7 +723,7 @@
       if (editing) { event.preventDefault(); cancelEditor(); }
       else if (busy) event.preventDefault();
     });
-    dialog.addEventListener('close', () => dialog.remove(), {once:true});
+    dialog.addEventListener('close', () => { clearInterval(poll); dialog.remove(); }, {once:true});
     dialog.addEventListener('keydown', event => event.stopPropagation());
     layout.before(dialog);
     dialog.showModal();

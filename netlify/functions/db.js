@@ -777,7 +777,7 @@ function filterValueForCaller(caller, key, value) {
     const players = Array.isArray(value) ? value.map(({ mjProfile, ...sheet }) => sheet) : [];
     const role = String(caller.role || "").toLowerCase();
     if (role === "admin" || role === "mj") return players;
-    if (caller.pid) return players.filter(p => p && p.id === caller.pid);
+    if (caller.pid) return players.filter(p => p && p.id === caller.pid).map(mjProfile.earnedSheet);
     return [];
   }
   return value;

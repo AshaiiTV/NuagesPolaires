@@ -3,6 +3,7 @@
 const { randomUUID } = require('node:crypto');
 const { isSnowflake } = require('./mj-discord');
 const { withStatusEffects } = require('./mj-status-store');
+const { createResonanceStore } = require('./mj-resonance-store');
 const { isPresence } = require('./mj-presence');
 const atlas = require('../../../assets/js/atlas-lieux');
 
@@ -36,10 +37,12 @@ function createDossierStore({
   problem = (panelStatus, message) => Object.assign(new Error(message), { panelStatus })
 } = {}) {
   let ready;
+  const resonance = createResonanceStore({ sql, guild, readPlayers, problem, ensureSchema });
   async function createSchema() {
     const [existing] = await sql`SELECT 1 WHERE to_regclass('np_mj_dossier_queue') IS NOT NULL
       AND to_regclass('np_mj_status_clock') IS NOT NULL
-      AND to_regclass('np_mj_dossier_position') IS NOT NULL`;
+      AND to_regclass('np_mj_dossier_position') IS NOT NULL
+      AND to_regclass('np_mj_resonance_due') IS NOT NULL`;
     if (existing) return;
     await sql`CREATE TABLE IF NOT EXISTS np_mj_bindings (
       binding_id BIGSERIAL UNIQUE NOT NULL,
@@ -87,6 +90,7 @@ function createDossierStore({
     await sql`CREATE INDEX IF NOT EXISTS np_mj_dossier_position
       ON np_mj_dossiers (guild_id, player_id, binding_id, position_watch_id, (message_id::numeric) DESC)
       WHERE kind = 'rp' AND position_watch_id IS NOT NULL AND message_id IS NOT NULL`;
+    await resonance.createSchema();
   }
   function ensureSchema() {
     ready ??= createSchema().catch(err => { ready = undefined; throw err; });
@@ -155,8 +159,7 @@ function createDossierStore({
       throw problem(400, 'Identifiant ou version de la note invalide.');
     }
     const result = action === 'dossier_delete'
-      ? await sql`DELETE FROM np_mj_dossiers WHERE guild_id = ${g} AND player_id = ${playerId}
-          AND id = ${entryId} AND revision = ${revision} RETURNING id`
+      ? await resonance.deleteEntry(g, playerId, entryId, revision)
       : await sql`UPDATE np_mj_dossiers SET kind = ${type}, body = ${text.trim()}, revision = revision + 1
           WHERE guild_id = ${g} AND player_id = ${playerId} AND id = ${entryId}
           AND revision = ${revision} AND kind <> 'rp' RETURNING id`;
@@ -307,11 +310,16 @@ function createDossierStore({
         WHERE m.message::numeric > ${claim.cursor}::numeric FOR SHARE OF b
       ), inserted AS (
         INSERT INTO np_mj_dossiers (guild_id, player_id, kind, body, created_at, channel_id, channel_name, message_id,
-          binding_id, watch_id, position_watch_id)
+          binding_id, watch_id, position_watch_id, resonance_watch, resonance_due)
         SELECT a.guild_id, m.player, 'rp', m.body, m.sent, a.channel_id, a.channel_name, m.message, m.binding_id,
-          a.watch_id, CASE WHEN m.present THEN a.watch_id END
+          a.watch_id, CASE WHEN m.present THEN a.watch_id END, a.watch_id, now()
         FROM accepted a CROSS JOIN linked m ORDER BY m.message::numeric
         ON CONFLICT (guild_id, message_id) DO NOTHING RETURNING guild_id, player_id, message_id, created_at
+      ), invalidated AS (
+        INSERT INTO np_mj_resonance_state (guild_id, player_id)
+        SELECT DISTINCT guild_id, player_id FROM inserted ORDER BY guild_id, player_id
+        ON CONFLICT (guild_id, player_id) DO UPDATE
+          SET revision = np_mj_resonance_state.revision + 1, updated_at = now()
       ), result AS (SELECT count(*)::int AS total FROM inserted)`;
     return result.total;
   }
@@ -390,7 +398,7 @@ function createDossierStore({
     return rows.map(asFact);
   }
 
-  return { manage, bindings, watchId, isWatched, claimChannel, failChannel, ingest, claimAnalysis, finishAnalysis, recall, resolve };
+  return { manage, bindings, watchId, isWatched, claimChannel, failChannel, ingest, claimAnalysis, finishAnalysis, recall, resolve, resonance };
 }
 
 module.exports = { createDossierStore };

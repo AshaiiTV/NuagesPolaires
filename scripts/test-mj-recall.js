@@ -56,6 +56,28 @@ test('Une liaison prime sur le pseudo, les alias, les mentions et les huit premi
   assert.doesNotMatch(JSON.stringify([result, prompts]), /82000000000000000[34]/);
 });
 
+test('Le narrateur reçoit uniquement un signe du personnage présent, sans ses affinités', async () => {
+  const prompts = [];
+  const options = { env: { NP_MJ_OPENAI_API_KEY: 'test-only' }, fetchImpl: fakeModel(prompts) };
+  const players = [{ id: playerId, name:'Alice' },{id:'p_bob',name:'Bob'}];
+  const messages = [{id:'m1',author:'Alice',authorId:discordId,content:'Je tends la main.'}];
+  const input = {players,messages,bindings:[{playerId,discordId}],instruction:'Bob est absent.'};
+  const cue = 'Une lueur court sur la garde.';
+  let speakers;
+  const draft = await generateDraft({...input, readResonance: async ids => {
+    speakers = ids;
+    return {playerId, cue, score:82, traits:['Honneur'], quote:'Parole privée.'};
+  }},options);
+  assert.equal(prompts[0].manifestationPossible,undefined);
+  assert.deepEqual(speakers,[playerId]);
+  const sheet = prompts[1].sources.find(s => s.type === 'character' && s.nom === 'Alice');
+  assert.deepEqual(prompts[1].manifestationPossible,{fiche:sheet.ref,signe:cue});
+  assert.doesNotMatch(JSON.stringify(prompts),/Honneur|Parole privée|p_alice|"score"/);
+  assert.doesNotMatch(JSON.stringify(draft),/Honneur|Parole privée|court sur la garde|"score"/);
+  await generateDraft({...input, readResonance:async()=>({playerId:'p_bob',cue})},options);
+  assert.equal(prompts[3].manifestationPossible,undefined);
+});
+
 test('Deux homonymes liés présents sont distingués sans transmettre les identifiants', async () => {
   const prompts = [];
   const options = { env: { NP_MJ_OPENAI_API_KEY: 'test-only' }, fetchImpl: fakeModel(prompts) };

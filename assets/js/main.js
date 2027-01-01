@@ -5576,9 +5576,11 @@ function renderView(){
     }
     var sermBundle=getPlayerSermentBundle(p);
     if(ge("p-nom")) ge("p-nom").textContent=p.name;
-    ge("p-cls").textContent=p.classe;
+    ge("p-cls").textContent=NPMJProfile.awakening(p)?.name||p.classe;
     var branch=sermBundle.branch?.nom || p.branch;
-    ge("p-br").textContent=branch && !['Aucune','Aucun'].includes(branch) ? "Branche · "+branch : "Aucune branche choisie.";
+    ge("p-br").textContent=branch && !['Aucune','Aucun'].includes(branch)
+      ? (NPMJProfile.awakening(p) ? "Technique héritée · " : "Style · ")+branch.replace(/^Branche [AB] [—-] /u,"")
+      : "Aucun style reconnu.";
     var sCol=_sermColor(p.classe);
     var sheroEl=document.querySelector(".shero");
     if(sheroEl){
@@ -5588,7 +5590,7 @@ function renderView(){
       sheroEl.style.overflow="hidden";
       var wm=sheroEl.querySelector(".serm-watermark");
       if(!wm){ wm=document.createElement("div"); wm.className="serm-watermark"; sheroEl.appendChild(wm); }
-      wm.textContent=(p.classe||"").toUpperCase();
+      wm.textContent=(NPMJProfile.awakening(p)?.name||p.classe||"").toUpperCase();
       wm.style.cssText="position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding-right:16px;font-family:'Cinzel',serif;font-size:clamp(36px,6vw,64px);font-weight:700;letter-spacing:6px;color:"+sCol+";opacity:.06;pointer-events:none;white-space:nowrap;overflow:hidden;user-select:none;z-index:0;";
     }
     var adminBtnsEl=ge("shero-admin-btns");
@@ -6553,7 +6555,7 @@ function getPlayerSermentBundle(p){
     def:s,
     branches:branches,
     branch:chosen,
-    weapon:s.arme||p.arme||"",
+    weapon:(typeof NPMJProfile!=="undefined"&&NPMJProfile.awakening(p)?.weapon)||s.arme||p.arme||"",
     icon:(s&&s.icon)||WEAPON_ICONS[p.classe]||"✦",
     cat:(s&&s.cat)||SERM_CATS[p.classe]||"melee",
     sermLevel:getSermLevelLabel(p.classe,s)
@@ -6899,6 +6901,7 @@ async function saveChangeBranch(){
   if(!sel){notif("Sélectionne une branche.","err");return;}
   var old=p.branch||"Aucune";
   p.branch=sel.value;
+  if(p.sermentEveille&&old!==p.branch){delete p.sermentEveille;p.arme=getAllSD()[p.classe]?.arme||p.arme;}
   p.history=p.history||[];
   p.history.push({ts:Date.now(),type:"serment",text:"Branche : "+old+" → "+p.branch,by:"Admin "+CU.name});
   sysLog("branche_change","'"+esc(p.name)+"' : Branche "+old+" → "+p.branch,CU?CU.name:"Staff");
@@ -6930,6 +6933,7 @@ async function saveChangeSerm(){
   var all=getAllSD(); var s=all[sel]; if(!s){notif("Serment introuvable.","err");return;}
   var old=p.classe;
   p.classe=sel; p.arme=s.arme; p.branch="Aucune";
+  delete p.sermentEveille;
   p.history=p.history||[];
   p.history.push({ts:Date.now(),type:"serment",text:"Serment : "+old+" -> "+sel,by:"Admin "+CU.name});
   if(!await saveProgressionPlayer(p)) return false;
@@ -6942,6 +6946,7 @@ async function saveChangeSerm(){
 
 function renderSerm(p){
   var bundle=getPlayerSermentBundle(p);
+  var awakening=NPMJProfile.awakening(p);
   var s=bundle.def;
   var c=ge("p-serm-c");
   if(!s){c.innerHTML='<p style="color:var(--dim)">Serment introuvable.</p>';return;}
@@ -6955,8 +6960,16 @@ function renderSerm(p){
   // En-tête
   html+='<div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">';
   html+='<div style="font-size:28px;width:48px;height:48px;background:var(--bg4);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;flex-shrink:0;">'+(bundle.icon||WEAPON_ICONS[p.classe]||"✦")+'</div>';
-  html+='<div><div class="snm">'+esc(p.classe)+'</div><div class="swp">'+esc(bundle.weapon||s.arme||p.arme||"")+'</div>'+renderSermLineage(p.classe,s,false)+'<div class="serm-level-pill '+escAttr(getSermLevelClass(p.classe,s))+'">'+esc(bundle.sermLevel||getSermLevelLabel(p.classe,s))+'</div></div>';
+  html+='<div><div class="snm">'+esc(awakening?.name||p.classe)+'</div><div class="swp">'+esc(awakening?.weapon||bundle.weapon||s.arme||p.arme||"")+'</div>'+renderSermLineage(p.classe,awakening?{evolvesFrom:p.classe}:s,false)+'<div class="serm-level-pill '+escAttr(awakening?'rank-seasoned':getSermLevelClass(p.classe,s))+'">'+esc(awakening?'Aguerri':bundle.sermLevel||getSermLevelLabel(p.classe,s))+'</div></div>';
   html+='</div>';
+  if(awakening){
+    branches=chosenBranch?[chosenBranch]:[];
+    awakening.skills.forEach(function(skill){
+      if(!skill||skill.level>p.level)return;
+      html+='<section class="np-oath-acquired"><small>Capacité éveillée · Niveau '+esc(String(skill.level))+'</small>'
+        +'<strong>'+esc(skill.name)+'</strong><p>'+esc(skill.description)+'</p></section>';
+    });
+  }
   var gains=[[s.pvN,'Points de vie par niveau'],[s.epN,'Énergie physique par niveau'],[s.emN,'Énergie magique par niveau'],[s.dmg,'Dégâts de frappe']];
   html+='<div class="sstats">'+gains.map(function(pair){
     return '<div class="sst"><div class="sstv">'+esc(String(pair[0]??'—'))+'</div><div class="sstl">'+pair[1]+'</div></div>';
@@ -6985,7 +6998,7 @@ function renderSerm(p){
       }
       html+='<div class="np-sheet-branch-tools">';
       if(adminBtns) html+=adminBtns;
-      html+='<span class="np-sheet-branch-badge">Ma branche</span>';
+      html+='<span class="np-sheet-branch-badge">'+(awakening?'Technique héritée':'Ma branche')+'</span>';
       html+='</div>';
     }
 
@@ -8524,7 +8537,7 @@ function renderSPList(){
     return '<div class="prow player-card'+(isCurrent?" sel":"")+'" id="pr-'+escAttr(p.id)+'">'
       +'<div class="player-avatar-wrap" aria-hidden="true">'+av+'</div>'
       +'<div class="player-main"><h2 class="pname">'+esc(p.name)+'</h2>'
-        +'<div class="pcls">'+esc(p.classe||'Serment à définir')+' · Niveau '+p.level+'</div></div>'
+        +'<div class="pcls">'+esc(NPMJProfile.awakening(p)?.name||p.classe||'Serment à définir')+' · Niveau '+p.level+'</div></div>'
       +'<button type="button" class="btn player-view" aria-label="Voir la fiche · '+title+'" onclick="loadPlayer(\''+pid+'\')"><span>Voir la fiche</span></button>'
       +(canDossier?'<button type="button" class="btn player-dossier" aria-haspopup="dialog" aria-label="Dossier MJ · '+title+'" data-player-id="'+escAttr(p.id)+'" onclick="npOpenPlayerDossier(this.dataset.playerId)"><span>Dossier MJ</span></button>':'')
       +'<button type="button" class="btn player-manage" aria-label="Gérer '+title+'" aria-expanded="'+managing+'" aria-controls="'+id+'" onclick="togglePlayerTools(this)"><span>Gérer</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6l5 5 5-5"/></svg></button>'
@@ -8692,7 +8705,7 @@ function doLvlUp(p){
     p.xp-=p.xpMax;p.level++;p.xpMax=xpReq(p.level);
     if(s){p.pvMax+=s.pvN;p.pvCur=p.pvMax;p.epMax+=s.epN;p.epCur=p.epMax;p.emMax+=s.emN;p.emCur=p.emMax;}
     gained.push(p.level);
-    var pal=getSermPalierDefsFor(p.classe).find(function(pl){return pl.niv===p.level;});
+    var pal=(p.sermentEveille&&p.sermentEveille.from===p.classe?SERM_PALIERS_SEASONED:getSermPalierDefsFor(p.classe)).find(function(pl){return pl.niv===p.level;});
     p.history.push({ts:Date.now(),type:"level",text:"⬆ Niveau "+p.level+" ! PV:"+p.pvMax+" EP:"+p.epMax+" EM:"+p.emMax+(pal?" — "+pal.nom+" débloqué":""),by:"Système"});
   }
   return gained;
@@ -12100,12 +12113,13 @@ var _playerStatusSync = (function(){
     return CU && CU.pid && _dbToken && !window.__logoutBusy && !document.hidden &&
       navigator.onLine!==false && ge('s-app')?.classList.contains('active');
   }
-  // La lecture des statuts sert aussi de signal de changement pour le sac ouvert.
+  // La lecture des statuts sert aussi de signal de changement pour le sac et le Serment.
   // Une lecture de joueur ne contient que sa propre fiche. Ne jamais hydrater
   // le registre complet ni changer sa version avec cette projection.
   async function refreshInventory(session,player,generation,base,version,signal){
     const visible=()=>session.role==='joueur' && _navCurrent==='fiche' &&
-      getViewPid()===player.id && _sheetChapter('np-sheet-inventory')?.closest('[data-sheet-pane]')?.hidden===false;
+      getViewPid()===player.id && ['np-sheet-inventory','np-sheet-oath'].some(id=>
+        _sheetChapter(id)?.closest('[data-sheet-pane]')?.hidden===false);
     if(!visible() || (inventoryVersions.get(player)||base)===version) return;
     const response=await read('/.netlify/functions/db',{
       method:'POST',credentials:'same-origin',signal,
@@ -12120,7 +12134,12 @@ var _playerStatusSync = (function(){
        data.value.length!==1 || data.value[0]?.id!==player.id) return;
     const latest=_normalizePlayerRecord(data.value[0],0);
     const fields=['inventory','equipment','arme','history'];
-    if(fields.some(key=>JSON.stringify(player[key])!==JSON.stringify(latest[key]))){
+    const oath=['classe','branch','sermentEveille','level'];
+    const changed=key=>JSON.stringify(player[key])!==JSON.stringify(latest[key]);
+    if(oath.some(changed)){
+      [...fields,...oath,'xp','xpMax','pvCur','pvMax','epCur','epMax','emCur','emMax'].forEach(key=>{player[key]=latest[key];});
+      renderView();
+    }else if(fields.some(changed)){
       fields.forEach(key=>{player[key]=latest[key];});
       renderInv(player,getPlayerSermentBundle(latest).weapon);
       renderCombatHistFiche(player);
@@ -15600,7 +15619,7 @@ function _buildPDF(p){
   doc.setFontSize(9);
   doc.setTextColor(sermentColor);
   doc.setFont("helvetica","normal");
-  doc.text((p.classe||"").toUpperCase()+"  ·  NIV. "+(p.level||1),14,32);
+  doc.text((NPMJProfile.awakening(p)?.name||p.classe||"").toUpperCase()+"  ·  NIV. "+(p.level||1),14,32);
 
   // === STATS PRINCIPALES (PV / EP / EM) ===
   var statsY=46;
