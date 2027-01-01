@@ -175,15 +175,4 @@
     mark(root.querySelector('.mj-open-memory'),'memory');
     mark(root.querySelector('.mj-open-dossiers'),'dossiers');
   }));
-  watchRender('p-accueil-c', root => {
-    mark(root.querySelector('.au-round[data-au-route="journal"]'),'journal',true);
-    // Distinguish the staff cards that otherwise share the fallback eye.
-    for (const route of ['joueurs','bestiaire-admin','apparitions','combat-mj']) {
-      const art = root.querySelector('.au-tile[data-au-route="' + route + '"] .au-engraving');
-      if (art) {
-        art.replaceChildren();
-        mark(art, route);
-      }
-    }
-  });
 })();

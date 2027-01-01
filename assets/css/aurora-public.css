@@ -307,12 +307,11 @@ html[data-np-design] body #s-home .np-section .np-story-text p:not(.np-story-end
   color:color-mix(in srgb,var(--text) 80%,var(--dim));
 }
 @media(hover:hover) and (prefers-reduced-motion:no-preference) {
-  #s-home .np-engraving,#p-accueil-c .au-tile .au-engraving {
+  #s-home .np-engraving {
     transition:scale .24s cubic-bezier(.2,.8,.2,1),translate .24s cubic-bezier(.2,.8,.2,1);
     transform-origin:center;
   }
-  #s-home :is(.np-start-card,.np-discover-grid button):is(:hover,:focus-visible) .np-engraving,
-  #p-accueil-c .au-tile:is(:hover,:focus-visible) .au-engraving {
+  #s-home :is(.np-start-card,.np-discover-grid button):is(:hover,:focus-visible) .np-engraving {
     scale:1.04;translate:0 -2px;
   }
   #s-home .np-action-primary:active,#p-accueil-c .au-primary:active {scale:.985}

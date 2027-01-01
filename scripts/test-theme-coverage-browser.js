@@ -14,7 +14,8 @@ const themes = process.env.NP_THEME_ALL === '1' ? catalog.builtinIds : ['dark', 
 const surfaces = ['#main-tabs', '#au-search-btn', '.np-sheet-nav', '#np-sheet-equipment', '#p-equip button'];
 const labels = ['#p-nom', '#p-cls', '.np-sheet-nav [aria-pressed=true]', '#np-sheet-equipment-title',
   '#p-equip .np-inv-label', '#p-equip .np-inv-value', '#p-equip .is-empty .np-inv-value'];
-const homeLabels = ['#accueil .au-intro h1','#accueil .au-overview > span','#accueil .au-actions .au-primary'];
+const homeLabels = ['#accueil .au-salutation','#accueil .au-intro h1','#accueil .au-overview > span','#accueil .au-actions .au-primary',
+  '#accueil .au-actions [data-au-route="cartes"]','#accueil .au-actions [data-au-route="evenements"]'];
 const hiddenText = labels.concat(homeLabels).join(',') + ' { -webkit-text-fill-color:transparent!important; text-shadow:none!important }';
 
 // Le relevé est pris avant de masquer les glyphes, sans changer l'espace qu'ils occupent.
@@ -25,6 +26,12 @@ function layout({surfaces, labels}) {
     if (!node?.getClientRects().length) continue;
     const css = getComputedStyle(node);
     panel[selector] = [css.backgroundColor, css.backgroundImage];
+    // Les lignes d’équipement transparentes laissent voir le panneau déjà
+    // mesuré. Leur propre surface colorée est le trait de séparation.
+    if (selector === '#p-equip button' && css.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+        css.backgroundImage === 'none' && parseFloat(css.borderBottomWidth) > 0) {
+      panel[selector].push(css.borderBottomColor);
+    }
   }
   const texts = {};
   const ctx = document.createElement('canvas').getContext('2d');

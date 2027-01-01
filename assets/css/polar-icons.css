@@ -68,11 +68,6 @@ html[data-np-design] body #nav-dropdown-root .nav-dropdown-menu .nav-item-icon:h
   stroke-width: 2;
 }
 #p-mj-panel .mj-header button .np-picto {color: currentColor}
-#p-accueil-c .au-engraving svg.np-picto {stroke-width: .66; max-width: 85%}
-#p-accueil-c [data-au-route="joueurs"] .au-engraving {--ink:#c6eff0; --dye:#28575f}
-#p-accueil-c [data-au-route="bestiaire-admin"] .au-engraving {--ink:#d1eed3; --dye:#335e4a}
-#p-accueil-c [data-au-route="apparitions"] .au-engraving {--ink:#e0d8ff; --dye:#494574}
-#p-accueil-c [data-au-route="combat-mj"] .au-engraving {--ink:#f2d6c3; --dye:#764839}
 @media (forced-colors: active) {
   svg.np-picto {color: currentColor!important; filter: none!important;}
 }

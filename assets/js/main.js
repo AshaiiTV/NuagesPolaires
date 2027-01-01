@@ -7807,7 +7807,7 @@ function renderAccueil(tid){
   }).length : 0;
   el.innerHTML=NPAurora.dashboard({
     character:character, event:next, staff:staff, lead:lead, name:CU.pseudo||CU.name,
-    pendingCount:pending, playerCount:lead?gp().length:0
+    pendingCount:pending
   });
   if(character) NPAurora.refreshCondition(character);
 }

@@ -93,6 +93,8 @@ async function checkRole(browser, app, role, mobile) {
     await fits(page);
     if (staff) {
       assert.deepEqual(tiles,['panel-mj','joueurs',admin?'database':'archives']);
+      assert.equal(await page.locator('#accueil .au-campaign').isVisible(),mobile);
+      assert.equal(await page.locator('#accueil .au-tile:visible').count(),mobile ? 3 : 0);
       await shot('accueil');
       await page.keyboard.press('/');
       await page.locator('#cmdk-input').fill('Suivi NP');
@@ -100,7 +102,14 @@ async function checkRole(browser, app, role, mobile) {
       await page.locator('#panel-mj.active').waitFor();
       await page.locator('#team-btn').click();
       await menu.locator('strong').filter({hasText:'Suivi NP'}).waitFor();
+      // Le registre existe déjà en arrière-plan. Son ouverture le remplace
+      // après synchronisation, y compris si le compte n'a pas changé.
+      const oldRow = await page.$('#pr-p_alice');
       await page.locator('#drawer-staff-section [data-drawer-page="joueurs"]').click();
+      if (oldRow) {
+        await page.waitForFunction(row => !row.isConnected,oldRow,{polling:50});
+        await oldRow.dispose();
+      }
       const row = page.locator('#pr-p_alice');
       await row.locator('.player-manage').click();
       assert.equal(await row.locator('.player-account').isVisible(),admin);
@@ -119,7 +128,11 @@ async function checkRole(browser, app, role, mobile) {
       await checkSheet(page,true);
       if (admin) {
         await page.evaluate(() => switchTab('accueil'));
-        await page.locator('#accueil [data-au-route="database"]').click();
+        if (mobile) await page.locator('#accueil [data-au-route="database"]').tap();
+        else {
+          await page.locator('#team-btn').click();
+          await page.locator('#drawer-staff-section [data-drawer-page="database"]').click();
+        }
         const dashboard = page.locator('#database.active');
         await dashboard.locator('#p-admin-dashboard-c').waitFor();
         await fits(page);

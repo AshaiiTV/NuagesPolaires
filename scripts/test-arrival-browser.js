@@ -256,7 +256,7 @@ async function inbox(browser, app) {
   await admin.locator('#login-id').fill('Admin');
   await admin.locator('#login-pass').fill('Admin-audit-123!');
   await admin.locator('#login-pass').press('Enter');
-  await admin.locator('.au-intro').filter({ hasText:'Admin' }).waitFor();
+  await admin.locator('#accueil.active .au-intro h1').filter({hasText:'Admin'}).waitFor();
   interrupted = true;
   await admin.evaluate(() => {
     const save = Storage.prototype.setItem;

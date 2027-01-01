@@ -279,11 +279,11 @@ const { createLocalApp } = require('./helpers/local-app');
       ['2026-12-15T19:13','Demain'],['2026-12-15T23:59','Demain'],['2026-12-16T00:01','Aujourd’hui'],['2026-12-16T20:01','Aujourd’hui']]) {
       await page.clock.setFixedTime(new Date(now+':00+01:00'));
       await page.evaluate(() => renderAccueil('p-accueil-c'));
-      const top = page.locator('.au-spot .au-meta');
-      assert.equal(await top.textContent(),label + ' · 20 h 30');
-      const detail = page.locator('.au-spot time');
-      assert.equal(await page.locator('.au-spot[data-au-route="evenements"]').count(),1);
-      assert.equal(await page.locator('.au-actions [data-au-route="evenements"]').count(),1);
+      const agenda = page.locator('.au-home-links .au-spot[data-au-route="evenements"]');
+      assert.equal(await page.locator('#accueil [data-au-route="evenements"]').count(),1);
+      assert.equal(await agenda.locator('strong').innerText(),expedition.nom);
+      const detail = agenda.locator('time');
+      assert.equal(await detail.textContent(),label + ' à 20 h 30');
       assert.equal(await detail.getAttribute('datetime'),'2026-12-16T19:30:00.000Z');
       assert.match(await detail.getAttribute('title'),/16 décembre à 20:30/);
       if (label !== '16 déc.') assert.ok((await detail.getAttribute('aria-label')).includes(label));

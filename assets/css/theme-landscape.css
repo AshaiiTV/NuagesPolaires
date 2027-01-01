@@ -94,68 +94,11 @@ html[data-np-design] body[data-np-authenticated="true"][data-theme-engine] #s-ap
   }
 }
 
-/* Accueil personnel et accueil de l’équipe. */
-html[data-np-design] body[data-theme-engine] #s-app #p-accueil-c :is(.au-hero,.au-hero h1,.au-intro p,.au-overview,.au-kicker,.au-spot,.au-tile,.au-tile .au-meta,.au-tile strong) {
-  color:var(--tm-text)!important;
-  text-shadow:none!important;
-}
-#s-app #p-accueil-c .au-hero :is(.au-intro,.au-personal) {
-  text-shadow:0 1px 9px var(--tm-bg);
-  background:radial-gradient(ellipse closest-side at 43% 54%,color-mix(in srgb,var(--tm-bg) 29%,transparent),transparent);
-}
-html[data-np-design] body[data-theme-engine] #s-app #p-accueil-c .au-hero .au-primary {
-  background:var(--tm-primary-bg)!important;
-  color:var(--tm-primary-text)!important;
-  box-shadow:inset 0 1px var(--np-sheen),0 5px 25px var(--np-tint)!important;
-  border-color:var(--tm-primary-bg)!important;
-}
-#s-app #p-accueil-c .au-primary .au-ball {
-  background:var(--tm-primary-text);color:var(--tm-primary-bg);box-shadow:none;
-}
-html[data-np-design] body[data-theme-engine] #s-app #p-accueil-c :is(.au-hero .au-spot,.au-row .au-tile) {
-  background:var(--np-paper)!important;
-  border-color:var(--np-line)!important;box-shadow:var(--au-glass)!important;
-}
-html[data-np-design] body[data-theme-engine] #s-app #p-accueil-c :is(.au-hero,.au-row) button:is(:hover,:focus-visible) {
-  border-color:var(--np-ink)!important;
-  box-shadow:0 0 0 2px var(--np-line),0 0 24px var(--np-tint)!important;
-}
-#s-app #p-accueil-c :is(.au-tile,.au-spot) .au-ball {
-  color:var(--np-ink);background:var(--np-tint-soft);border-color:var(--np-line);box-shadow:none;
-}
-#s-app #p-accueil-c .au-spot .au-meta {color:var(--np-ink)!important}
-#s-app #p-accueil-c .au-spot-picture {
-  background:var(--np-base),url('../images/carte-col.svg') center/cover,var(--np-dye);
-  background-blend-mode:normal,luminosity,normal;
-}
-#s-app #p-accueil-c .au-tile .au-engraving {
-  --dye:color-mix(in srgb,var(--tm-link) 27%,var(--tm-bg3));
-  --ink:var(--np-ink);
-  background:radial-gradient(ellipse at 85% 30%,var(--dye),transparent 80%),var(--tm-bg2)!important;
-  color:var(--ink)!important;
-}
-#s-app #p-accueil-c .au-tile .au-engraving::before,
 #s-app #np-sheet-inventory :is(#np-sheet-equipment,.np-inv-portrait)::before {
   background:var(--tm-link);
   mask:url('../images/courbes.svg') center/cover;
   opacity:.17;
 }
-#s-app #p-accueil-c .au-tile::after {
-  background:linear-gradient(24deg,var(--tm-bg) 5%,color-mix(in srgb,var(--tm-bg) 77%,transparent) 30%,transparent 75%)!important;
-}
-#s-app #p-accueil-c .au-tile .au-monogram,#s-app #p-accueil-c .au-monogram {
-  background:var(--tm-bg3);border-color:var(--tm-link);color:var(--np-ink);box-shadow:var(--au-glass);
-}
-#s-app #p-accueil-c .au-tile .au-monogram::after {color:var(--tm-link);text-shadow:none}
-#s-app #p-accueil-c .au-vitals::before {background:color-mix(in srgb,var(--tm-bg2) 93%,transparent)}
-#s-app #p-accueil-c .au-vital {color:var(--status-danger)}
-#s-app #p-accueil-c .au-vital-ep {color:var(--status-warning)}
-#s-app #p-accueil-c .au-vital-em {color:var(--status-info)}
-#s-app #p-accueil-c :is(.au-vital b,.au-gauge-value,.au-gauge-value small,.au-vital small) {color:var(--tm-text)!important}
-#s-app #p-accueil-c .au-condition:not([hidden]) {
-  background:var(--tm-bg2);border-color:var(--status-warning);color:var(--status-warning);
-}
-#s-app #p-accueil-c .au-condition:not([hidden])::before {background:currentColor;box-shadow:none}
 
 /* La fiche partage le ciel avec son en-tête. Les panneaux utiles restent opaques. */
 html[data-np-design] body[data-theme-engine] #s-app.screen.active #app-root.app-body #fiche.tab-content.active {
