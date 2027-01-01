@@ -23,6 +23,7 @@
       return hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz)+scatter(x,z)*.14;
     }
     function ground(x,z){
+      if(region.inset)return ctx.surface(x,z);
       const r=hypot(x,z),d=x*ux+z*uz,n=scatter(x,z);
       const lateral=abs(z*ux-x*uz-curve(d));
       const road=mix(1,smooth(2,7,lateral),smooth(-3,4,d));
@@ -113,91 +114,99 @@
     function glow(x,y,z,radius,tint){lights.push([x,y,z,radius,tint]);}
     const animate=region.create({...ctx,ground,rand,rock,tree,tuft,beam,pond,glow});
 
-    // Le terrain s'étire jusqu'au sentier du biome voisin. Les flancs se
-    // rabattent derrière la brume pour ne jamais laisser de bord à pic.
-    const land=batch(),water=batch();
-    function disc(bucket,count,segments,point){
-      let last;
-      for(let i=0;i<=count;i++){
-        const ring=[];
-        for(let j=0;j<segments;j++)ring.push(point(i/count,tau*j/segments));
-        if(last)for(let j=0;j<segments;j++){
-          const k=(j+1)%segments;
-          bucket.quad(last[j],ring[j],last[k],ring[k]);
+    // Un lieu intérieur emprunte le sol et le cours d'eau existants.
+    // Les lisières extérieures ont un bassin continu, de la rive au fond du vallon.
+    const breadth=19+min(26,length*.36),back=.84*breadth;
+    const front=max(back,length+.28*back);
+    function contour(d,side){
+      const u=abs((2*d+back-front)/(back+front)),v=abs(side/breadth);
+      return max(u,v)+.29*min(u,v)**3;
+    }
+    function field(x,z,d,side){
+      const r=hypot(x,z),n=scatter(x,z),edge=contour(d,side)+.096*n;
+      const along=mix(.3,(startY-cy)/scale,smooth(10,length,d));
+      const bank=smooth(2,12,abs(side-curve(d)));
+      const ridge=bank*(1.55+3.1*n+2.3*noise(x+cx,z+cz,15))+.42*n;
+      const y=mix(ground(x,z),along+ridge,smooth(14,24,r));
+      const foot=smooth(length-6,length+back*.29,d);
+      return y-17*smooth(.91,1.31,edge)-foot*6;
+    }
+    const outskirts=[];
+    let basin;
+    if(!region.inset)buildTerrain();
+    function buildTerrain(){
+      const land=batch();
+      function hue(x,z,y,d,side){
+        const n=scatter(x,z),t=blend(earth,grass,.54+n+.23*noise(x,z,1.2));
+        t.lerp(color(stone),smooth(1,4,y+n));
+        if(pool)t.lerp(color(path),.75*smooth(1.24,.95,shore(x,z)));
+        const lateral=abs(side-curve(d));
+        return t.lerp(color(path),.32*smooth(4.5,.7,lateral+n*2.6)*smooth(pool?8:3,11,d));
+      }
+      // La largeur dépend du relief à couvrir. Le sol déborde sous la
+      // brume de tous côtés, même lorsque ce lieu est le seul à être ouvert.
+      const mid=(front-back)*.5,span=(front+back)*.68;
+      const rows=Math.ceil(span/1.12),cols=Math.ceil(breadth*1.24);
+      let previous;
+      for(let i=0;i<=rows;i++){
+        const d=mid+span*(2*i/rows-1),row=[];
+        for(let k=0;k<=cols;k++){
+          const side=breadth*1.36*(2*k/cols-1),x=d*ux-side*uz,z=d*uz+side*ux;
+          const y=field(x,z,d,side);
+          row.push(land.point(x,y,z,hue(x,z,y,d,side)));
+          if(k&&previous)land.quad(previous[k-1],previous[k],row[k-1],row[k]);
         }
-        last=ring;
+        previous=row;
+      }
+      basin=land.finish({},false).geometry;
+      if(pool){
+        const {x,z,rx,rz,tint,level}=pool,water=batch();
+        let last;
+        for(let i=0;i<=10;i++){
+          const ring=[];
+          for(let j=0;j<48;j++){
+            const a=tau*j/48,X=x+rx*.114*i*cos(a),Z=z+rz*.114*i*sin(a);
+            const tone=blend(tint,0xb6ffff,.34*smooth(.52,1,shore(X,Z))+.18*rand());
+            ring.push(water.point(X,level+.026*sin(X*2+Z),Z,tone));
+          }
+          if(last)for(let j=0;j<48;j++){
+            const k=(j+1)%48;
+            water.quad(last[j],ring[j],last[k],ring[k]);
+          }
+          last=ring;
+        }
+        water.finish({emissive:tint,emissiveIntensity:.23},false);
+      }
+      for(let i=0;i<76;i++){
+        const a=tau*rand(),r=10.4+rand()*7.8,x=r*cos(a),z=r*sin(a);
+        if(z>6&&abs(x)<9||x*ux+z*uz>0&&abs(z*ux-x*uz)<4)continue;
+        const size=.6+1.6*rand();
+        if(i%4===0&&kind!=='dry')tree(x,z,(3+3*rand())*(z>5?.62:1),leaf,kind==='ice'?'pine':kind);
+        else rock(x,z,size,size*(hard?1.67:.89),size*.87,stone,ground(x,z)-.25,a);
+      }
+      for(let i=0;i<178;i++){
+        const a=tau*rand(),r=5+rand()*12,x=r*cos(a),z=r*sin(a);
+        if(shore(x,z)<1.02||x*ux+z*uz>0&&abs(z*ux-x*uz)<2)continue;
+        tuft(x,z,.24+rand()*.63,i%5?leaf:flower);
+      }
+      for(let i=0;i<(front+back)*breadth*.085;i++){
+        const d=rand()*(length+back)-back,side=(rand()*2-1)*breadth;
+        if(contour(d,side)>.94||hypot(d,side)<17||abs(side-curve(d))<2.6)continue;
+        const x=d*ux-side*uz,z=d*uz+side*ux;
+        const edge=smooth(.98,.58,contour(d,side))*smooth(length,length-16,d);
+        const base=field(x,z,d,side)-.24,grove=noise(x,z,11)+rand();
+        const from=solids.vertexCount;
+        if(kind!=='dry'&&grove>.6&&edge>.13)tree(x,z,2.1+edge*(2+rand()*5),leaf,kind==='ice'?'pine':kind,base);
+        else if(i%3)rock(x,z,1.2,1+rand()*1.8,1.4,stone,base,d);
+        else tuft(x,z,.92,flower,base+.24);
+        outskirts.push({x,z,base,from,to:solids.vertexCount,offset:0});
       }
     }
-    function hue(x,z,y){
-      const n=scatter(x,z),t=blend(earth,grass,.54+n+.23*noise(x,z,1.2));
-      t.lerp(color(stone),smooth(1,4,y+n));
-      if(pool)t.lerp(color(path),.75*smooth(1.24,.95,shore(x,z)));
-      const d=x*ux+z*uz,lateral=abs(z*ux-x*uz-curve(d));
-      return t.lerp(color(path),.84*smooth(2.1,.48,lateral+n)*smooth(pool?8:3,11,d));
-    }
-    disc(land,24,64,(u,a)=>{
-      const r=u*(25+1.5*sin(a*7)+sin(11*a)),x=r*cos(a),z=r*sin(a);
-      const y=ground(x,z);
-      return land.point(x,y-smooth(18,25,r)*14,z,hue(x,z,y));
-    });
-    function roadHeight(d){return mix(.3,(startY-cy)/scale,smooth(13,length,d));}
-    // Le sentier suit un col sinueux. Le col s'évase aux deux extrémités
-    // et se couvre de la végétation de la région à distance du passage.
-    function shoulder(d){
-      return 1+.57*smooth(22,0,min(d,length-d))+.36*noise(d,cx,9);
-    }
-    function roadBed(x,z,d,side){
-      const offset=abs(side)/shoulder(d);
-      const high=roadHeight(d)+smooth(1,7,offset)*(.72+scatter(x,z)*3.2);
-      return mix(ground(x,z)-.13,high,smooth(11,17,d))-smooth(7,12,offset)*10-smooth(length-3,length+3,d)*4;
-    }
-    let previous;
-    const steps=max(24,Math.ceil(length/1.6));
-    for(let i=0;i<=steps;i++){
-      const d=mix(9,length+3,i/steps),row=[];
-      for(let k=-9;k<=9;k++){
-        const side=k*1.35*shoulder(d),w=side+curve(d),x=d*ux-w*uz,z=d*uz+w*ux;
-        const y=roadBed(x,z,d,side);
-        row.push(land.point(x,y,z,hue(x,z,y)));
-        if(k>-9&&previous)land.quad(previous[k+8],previous[k+9],row[k+8],row[k+9]);
-      }
-      previous=row;
-    }
-    land.finish({},false);
-    if(pool){
-      const {x,z,rx,rz,tint,level}=pool;
-      disc(water,10,48,(u,a)=>{
-        const X=x+rx*1.14*u*cos(a),Z=z+rz*1.14*u*sin(a);
-        const tone=blend(tint,0xb6ffff,.34*smooth(.52,1,shore(X,Z))+.18*rand());
-        return water.point(X,level+.026*sin(X*2+Z),Z,tone);
-      });
-      water.finish({emissive:tint,emissiveIntensity:.23},false);
-    }
-    for(let i=0;i<76;i++){
-      const a=tau*rand(),r=10.4+rand()*7.8,x=r*cos(a),z=r*sin(a);
-      if(z>6&&abs(x)<9||x*ux+z*uz>0&&abs(z*ux-x*uz)<4)continue;
-      const size=.6+1.6*rand();
-      if(i%4===0&&kind!=='dry')tree(x,z,(3+3*rand())*(z>5?.62:1),leaf,kind==='ice'?'pine':kind);
-      else rock(x,z,size,size*(hard?1.67:.89),size*.87,stone,ground(x,z)-.25,a);
-    }
-    for(let i=0;i<178;i++){
-      const a=tau*rand(),r=5+rand()*12,x=r*cos(a),z=r*sin(a);
-      if(shore(x,z)<1.02||x*ux+z*uz>0&&abs(z*ux-x*uz)<2)continue;
-      tuft(x,z,.24+rand()*.63,i%5?leaf:flower);
-    }
-    for(let i=0;i<length-23;i++){
-      const d=18+rand()*(length-22),side=(i%2?-1:1)*(3.1+rand()*3.5)*shoulder(d);
-      const w=side+curve(d),x=d*ux-w*uz,z=d*uz+w*ux;
-      const base=roadBed(x,z,d,side)-.24;
-      if(i%3===0&&kind!=='dry')tree(x,z,2.2+rand()*3.6,leaf,kind==='ice'?'pine':kind,base);
-      else if(i%3===1)rock(x,z,1.3,1+rand()*1.8,1.4,stone,base,d);
-      else tuft(x,z,.92,flower,base+.24);
-    }
-    solids.finish();
+    const details=solids.finish().geometry;
     if(lights.length){
       const geo=new T.BufferGeometry(),pos=[],rgb=[],radii=[];
       for(const [x,y,z,r,tint] of lights){
-        pos.push(x,y,z);radii.push(r);color(tint).toArray(rgb,rgb.length);
+        pos.push(x,y,z);radii.push(region.inset?r*scale:r);color(tint).toArray(rgb,rgb.length);
       }
       geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
       geo.setAttribute('shade',new T.Float32BufferAttribute(rgb,3));
@@ -217,16 +226,56 @@
       });
       group.add(new T.Points(geo,mat));
     }
-    const spread=23+max(0,-cy)*1.75;
+    if(region.inset)return {animate};
+    const original=basin.attributes.position.array.slice();
+    const fitted=new Set();
+    function fit(bounds){
+      const nearby=bounds.filter(({origin,rx,rz})=>{
+        if(origin===region.origin||fitted.has(origin))return false;
+        fitted.add(origin);
+        const d=1.5*scale*breadth;
+        return origin[0]+1.2*rx>=min(cx,ax)-d&&origin[0]-1.2*rx<=max(cx,ax)+d&&
+          origin[2]+1.2*rz>=min(cz,az)-d&&origin[2]-1.2*rz<=max(cz,az)+d;
+      });
+      if(!nearby.length)return;
+      function lower(x,z,y,margin){
+        const X=cx+x*scale,Z=cz+z*scale,outer=smooth(12,21,hypot(x,z));
+        if(!outer)return y;
+        let height=y;
+        for(const {origin,rx,rz} of nearby){
+          const d=((X-origin[0])/rx)**2+((Z-origin[2])/rz)**2;
+          if(d>1.48)continue;
+          height=min(height,mix(y,(origin[1]-cy-margin)/scale,outer*smooth(1.48,.88,d)));
+        }
+        return height;
+      }
+      const p=basin.attributes.position,v=details.attributes.position;
+      for(let i=0;i<p.count;i++){
+        const top=lower(p.getX(i),p.getZ(i),original[i*3+1],3);
+        p.setY(i,min(p.getY(i),top));
+      }
+      // Déplacer la plante entière avec son pied, sans déformer le feuillage.
+      for(const item of outskirts){
+        const {x,z,base,from,to,offset}=item;
+        const target=lower(x,z,base,9)-base;
+        if(target>=offset)continue;
+        for(let i=from;i<to;i++)v.setY(i,v.getY(i)+target-offset);
+        item.offset=target;
+      }
+      p.needsUpdate=v.needsUpdate=true;
+      basin.computeVertexNormals();
+      basin.computeBoundingSphere();
+      details.computeBoundingSphere();
+    }
     function carve(X,Z,y){
       const x=(X-cx)/scale,z=(Z-cz)/scale;
-      if(abs(x)>abs(dx)+spread||abs(z)>abs(dz)+spread)return y;
-      const d=x*ux+z*uz;
-      const bed=smooth(spread,15,hypot(x,z));
-      const track=d<=8||d>=length?0:smooth(14,6,abs(z*ux-x*uz-curve(d)))*smooth(8,15,d)*smooth(length,length-7,d);
-      return min(y,mix(y,cy-3,bed),mix(y,cy+scale*roadHeight(d)-2,track));
+      const d=x*ux+z*uz,side=z*ux-x*uz;
+      const edge=contour(d,side);
+      if(edge>1.17||d>length)return y;
+      const weight=smooth(1.17,.69,edge)*smooth(length,length-9,d);
+      return min(y,mix(y,cy+scale*field(x,z,d,side)-3,weight));
     }
-    return {animate,carve};
+    return {animate,carve,fit};
   }
   window.NPAtlasSites={create};
 })();

@@ -6,7 +6,8 @@ const {createMapFixture} = require('./helpers/map-fixture');
 const atlas = '#cartes.active [data-atlas]';
 const {nord, ...titles} = require('./helpers/atlas-sample').titles;
 const keys = Object.keys(titles);
-const groupIds=i=>[2*i+1,2*i+2,21+3*i,22+3*i,23+3*i].map(n=>'s'+String(n).padStart(2,'0'));
+const {siteGroups} = require('../assets/js/atlas-lieux');
+const groupIds=i=>siteGroups[['cite','foret','marais','canyon','nord',...keys][i]];
 const central=[0,1,2,3].flatMap(groupIds).sort();
 const afterNorth=zones=>[...central,...groupIds(4),...zones.flatMap(z=>groupIds(4+Number(z.slice(1))))];
 const groups=select=>select.locator('optgroup').evaluateAll(groups=>
@@ -50,7 +51,7 @@ async function checkVisit(page,mobile,key,zones) {
   await checkZones(page,zones);
 }
 
-async function checkNorth(page, mobile, admin=false) {
+async function checkNorth(page, mobile) {
   const root=page.locator(atlas);
   const action=name=>root.locator('[data-action="'+name+'"]');
   const press=b=>mobile?b.tap():b.click();
@@ -69,16 +70,8 @@ async function checkNorth(page, mobile, admin=false) {
   assert.equal(await root.locator('h1').innerText(),nord);
   await root.locator('.np-at-pin').first().waitFor({state:'hidden'});
   assert.equal(await root.locator('.np-at-pin:visible').count(),0);
-  if(admin){
-    await press(action('clock')); await press(action('day')); await press(action('clock'));
-    await shot('jour');
-    await press(action('clock')); await press(action('night')); await press(action('clock'));
-    await page.locator(atlas+'[data-night="1.0000"]').waitFor();
-    await shot('nuit');
-  }else{
-    assert.equal(await root.getAttribute('data-cycle'),'auto');
-    await shot('automatique');
-  }
+  assert.equal(await root.getAttribute('data-cycle'),'auto');
+  await shot('automatique');
   const before=Number(await root.getAttribute('data-zoom'));
   await press(action('zoom-in'));
   assert.ok(Number(await root.getAttribute('data-zoom'))>before);
@@ -129,18 +122,16 @@ async function checkNorth(page, mobile, admin=false) {
     await page.goto(app.origin+'/#cartes');
     await (await first).finished();
     await page.locator(atlas+'[data-engine="three"]').waitFor();
-    const control=page.locator(atlas+' .np-at-discovery');
-    if(['admin','mj'].includes(name)) await control.waitFor();
-    else assert.equal(await control.count(),0);
+    const control=page.locator('#panel-mj.active .np-at-discovery');
     const root=page.locator(atlas);
-    if(name==='admin'){
-      await root.locator('[data-action="clock"]').waitFor();
-      assert.equal(await root.locator('.np-at-sky-panel').count(),1);
-    }else{
-      assert.equal(await root.locator('[data-action="clock"],.np-at-sky-panel,[data-weather-choice],[data-season-choice],.np-at-forecast').count(),0,
-        name+' · aucun réglage du ciel ni bulletin dans la carte');
-      assert.equal(await root.getAttribute('data-cycle'),'auto');
-    }
+    assert.equal(await page.locator('#cartes').locator([
+      '.np-at-discovery','[data-reveal-zone]','[data-expedition="advance"]','[data-expedition="dismiss"]',
+      '[data-expedition="reveal"]','[data-expedition="confirm"]','[data-expedition="cancel"]',
+      '[data-atlas-defog]','.np-at-admin-bar','[data-defog-frame]','[data-rp-reveal]','[data-rp-conceal]',
+      '[data-action="clock"]','.np-at-sky-panel','[data-weather-choice]','[data-season-choice]','.np-at-forecast'
+    ].join(',')).count(),0,name+' · aucune commande de gestion, même masquée, dans la carte');
+    if(['admin','mj','designer'].includes(name))assert.equal(await root.locator('.np-at-expeditions').count(),0);
+    assert.equal(await root.getAttribute('data-cycle'),'auto');
     if(northOpen)await page.locator(atlas+'[data-north="open"]').waitFor();
     else {
       assert.equal(await page.locator(atlas+' [data-action="north"]:visible').count(),0);
@@ -164,11 +155,14 @@ async function checkNorth(page, mobile, admin=false) {
         const expand=page.locator(atlas+' [data-action="expand"]');
         await expand.click();
         await page.locator(atlas+'[data-wide="true"]').waitFor();
+        assert.equal(await page.locator('#cartes .np-at-discovery, #cartes [data-action=clock]').count(),0);
+        await expand.click();
+        await page.locator(atlas+'[data-wide="false"]').waitFor();
+        await page.locator('#team-btn').click();
+        await page.locator('[data-drawer-page=panel-mj]').click();
         await summary.click();
         await control.getByRole('button',{name:'Confirmer la découverte RP'}).waitFor();
         await summary.click();
-        await expand.click();
-        await page.locator(atlas+'[data-wide="false"]').waitFor();
         await page.evaluate(()=>switchTab('accueil'));
         assert.equal(await page.locator('.np-at-discovery').count(),0);
       }
@@ -176,6 +170,15 @@ async function checkNorth(page, mobile, admin=false) {
     }
     const player=(await visit('alice')).page;
     const {page,control}=await visit('mj',320);
+    await page.goto(app.origin+'/#panel-mj');
+    await control.waitFor();
+    const mjMap=(await visit('mj',320)).page;
+    const syncMJ=async selector=>{
+      await mjMap.evaluate(()=>window.dispatchEvent(new Event('online')));
+      await mjMap.locator(selector).waitFor({timeout:35000});
+      assert.equal(await mjMap.locator('#cartes .np-at-expeditions').count(),0);
+      assert.equal(await control.evaluate(el=>el.open),false,'Le panneau se referme après la découverte');
+    };
     const button=control.getByRole('button',{name:'Confirmer la découverte RP'});
     const summary=control.locator('summary');
     const act=(target,action)=>target.locator('[data-expedition="'+action+'"]');
@@ -213,10 +216,12 @@ async function checkNorth(page, mobile, admin=false) {
     assert.deepEqual(writes,[]);
     if(!await select.isVisible()) await summary.tap();
 
-    // Deux grandes pistes et cinq lieux proches. Consulter la carte n'envoie rien.
+    // Deux grandes pistes et dix lieux proches. Consulter la carte n'envoie rien.
     const panel=player.locator(atlas+' .np-at-expeditions');
     await panel.locator('summary').click();
     assert.deepEqual(await groups(panel.locator('select')),[['nord','z3'],groupIds(2)]);
+    await panel.locator('select').selectOption('s55');
+    assert.equal(await act(panel,'report').isVisible(),true);
     await panel.locator('select').selectOption('s05');
     assert.equal(await act(panel,'report').isVisible(),true);
     await panel.locator('select').selectOption('nord');
@@ -267,20 +272,20 @@ async function checkNorth(page, mobile, admin=false) {
     await button.tap();
     await confirm();
     const revealed=atlas+'[data-north="open"]';
-    await page.locator(revealed).waitFor();
+    await syncMJ(revealed);
     await summary.waitFor();
     // La carte déjà ouverte d’un joueur doit se mettre à jour sans interaction manuelle.
     await player.locator(revealed).waitFor({timeout:35000});
     assert.deepEqual(writes,[['mj',{action:'atlas_reveal'}]]);
     checkScripts();
     await checkZones(player,[]);
-    await checkZones(page,[]);
+    await checkZones(mjMap,[]);
     await checkNorth(player,false);
-    await checkNorth(page,true);
+    await checkNorth(mjMap,true);
     const admin=(await visit('admin',320,true)).page;
-    await checkNorth(admin,true,true);
+    await checkNorth(admin,true);
     await admin.setViewportSize({width:1180,height:820});
-    await checkNorth(admin,false,true);
+    await checkNorth(admin,false);
     await admin.context().close();
     await player.reload();
     await player.locator(revealed).waitFor();
@@ -307,12 +312,12 @@ async function checkNorth(page, mobile, admin=false) {
       assert.deepEqual(await result.json(),{ok:true,discovered:true,canManage:true,zones,progress:{},pending:[]});
       expectedWrites.push(['mj',{action:'atlas_reveal',zone:key}]);
       const loaded=revealed+'[data-zones~="'+key+'"]';
-      await page.locator(loaded).waitFor();
+      await syncMJ(loaded);
       // Le suivi automatique a déjà été testé au nord. Déclencher la relecture sans attendre le prochain cycle.
       await player.evaluate(()=>window.dispatchEvent(new Event('online')));
       await player.locator(loaded).waitFor({timeout:35000});
       assert.equal(await player.locator('.np-at-discovery').count(),0);
-      await checkVisit(page,true,key,zones);
+      await checkVisit(mjMap,true,key,zones);
       await checkVisit(player,false,key,zones);
       checkScripts();
       assert.deepEqual(writes,expectedWrites);
@@ -320,14 +325,13 @@ async function checkNorth(page, mobile, admin=false) {
     const remaining=Array.from({length:10},(_,i)=>groupIds(i));
     assert.deepEqual(await groups(select),remaining,'Toutes les grandes régions sont ouvertes, il reste leurs pistes annexes');
     assert.equal(await select.inputValue(),'');
-    for(const session of [player,page]){
+    for(const session of [player,mjMap]){
       const [first]=await Promise.all([session.waitForResponse(reading),session.reload()]);
-      assert.deepEqual(await first.json(),{ok:true,discovered:true,canManage:session===page,zones,progress:{},pending:[]});
+      assert.deepEqual(await first.json(),{ok:true,discovered:true,canManage:session===mjMap,zones,progress:{},pending:[]});
       const allLoaded=zones.map(k=>'[data-zones~="'+k+'"]').join('');
       await session.locator(revealed+'[data-engine="three"]'+allLoaded).waitFor();
       await checkZones(session,zones);
-      if(session===page)assert.deepEqual(await groups(select),remaining);
-      else assert.equal(await session.locator('.np-at-discovery').count(),0);
+      assert.equal(await session.locator('.np-at-discovery').count(),0);
     }
     checkScripts();
     assert.deepEqual(writes,expectedWrites);

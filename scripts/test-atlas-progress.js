@@ -77,6 +77,21 @@ test('La position RP vient du serveur, sans reprise de position après arrêt du
   assert.deepEqual((await explore(bob, 'z4', 0)).data, {...hidden, pending:['z4']});
 });
 
+test('Les signalements des nouvelles pistes exigent une activité dans le Marais et restent indépendants', async () => {
+  const zones = ['s51','s52','s53','s54','s55'];
+  for (const zone of zones) assert.equal((await explore(alice, zone, 0)).data.code, 'ATLAS_POSITION');
+  await place(tree, 'marais-crasseux');
+  const progress = {};
+  for (const zone of zones) {
+    await nextActivity();
+    assert.deepEqual((await explore(alice, zone, 0)).data, {...hidden, progress, pending:[zone]});
+    assert.equal((await explore(alice, 's05', 0)).data.code, 'ATLAS_ACTIVITY_USED');
+    assert.equal((await decide(mj, zone, 0)).status, 200);
+    progress[zone] = 1;
+    assert.deepEqual(await read(), {...hidden, progress});
+  }
+});
+
 test('Une seule demande collective, une activité par demande même entre deux routes et après refus', async () => {
   await place(tree, 'marais-crasseux');
   await place(inn, 'marais-crasseux');

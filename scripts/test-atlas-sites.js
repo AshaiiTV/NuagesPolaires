@@ -5,7 +5,9 @@ const assert=require('node:assert/strict');
 const {createMapFixture}=require('./helpers/map-fixture');
 const {siteParents,siteGroups}=require('../assets/js/atlas-lieux');
 
-const sites=Array.from({length:50},(_,i)=>'s'+String(i+1).padStart(2,'0'));
+const originalSites=Array.from({length:50},(_,i)=>'s'+String(i+1).padStart(2,'0'));
+const marshSites=['s51','s52','s53','s54','s55'];
+const sites=[...originalSites,...marshSites];
 const parents=['cite','foret','marais','canyon','nord','z1','z2','z3','z4','z5'];
 const key=zone=>'np_atlas_'+zone;
 let app,alice,bob,mj,admin,designer,playersVersion;
@@ -15,6 +17,7 @@ const list=async cookie=>(await call(cookie,{action:'atlas_premieres'})).data.sc
 const explore=(cookie,zone,stage=0)=>call(cookie,{action:'atlas_explore',zone,stage});
 const advance=(cookie,zone,stage=0)=>call(cookie,{action:'atlas_progress',zone,stage,decision:'advance'});
 const reveal=(cookie,zone)=>call(cookie,{action:'atlas_reveal',zone});
+const conceal=(cookie,zone)=>call(cookie,{action:'atlas_conceal',zone});
 const seen=(cookie,{zone,revision})=>call(cookie,{action:'atlas_seen',zone,revision});
 const scene=zone=>fetch(app.origin+'/.netlify/functions/atlas-nord?zone='+zone);
 const reset=()=>app.sql`DELETE FROM np_store WHERE key LIKE 'np_atlas_%' OR key='np_audit_log'`;
@@ -56,13 +59,19 @@ afterEach(async()=>{
 });
 after(async()=>{await app?.close();});
 
-test('Chaque région a cinq sites privés et aucun ne se révèle avec sa région',async()=>{
+test('Les 50 associations historiques sont stables et les cinq nouveaux lieux appartiennent au Marais',()=>{
+  assert.deepEqual(Object.keys(siteGroups).sort(),[...parents].sort());
+  assert.deepEqual(Object.values(siteGroups).flat().sort(),sites);
   assert.deepEqual(Object.keys(siteParents).sort(),sites);
-  assert.deepEqual(sites.map(site=>siteParents[site]),[...parents.flatMap(parent=>[parent,parent]),
+  assert.deepEqual(originalSites.map(site=>siteParents[site]),[...parents.flatMap(parent=>[parent,parent]),
     ...parents.flatMap(parent=>[parent,parent,parent])]);
+  assert.deepEqual(siteGroups.marais,['s05','s06','s27','s28','s29',...marshSites]);
   for(const parent of parents){
     assert.deepEqual(siteGroups[parent],sites.filter(id=>siteParents[id]===parent));
   }
+});
+
+test('Aucun lieu privé ne se révèle automatiquement avec sa région',async()=>{
   for(const zone of sites){
     const r=await scene(zone);
     assert.equal(r.status,404);
@@ -127,6 +136,38 @@ test('Les pistes 3 à 5 préservent les anciennes découvertes et les marches en
   assert.equal((await explore(alice,'s25')).data.code,'ATLAS_ACTIVITY_USED');
 });
 
+test('Les nouvelles pistes du Marais se découvrent et se remasquent séparément, sans effacer les étapes',async()=>{
+  await app.seed(key('s05'),true);
+  await app.seed(key('progress'),{routes:{s06:{stage:1,pending:true},s28:{stage:2}}});
+  const prior={...initial,sites:['s05'],progress:{s06:1,s28:2},pending:['s06']};
+  assert.deepEqual(await read(),prior);
+  for(const zone of marshSites){
+    assert.equal((await advance(mj,zone)).status,200);
+    assert.equal((await advance(admin,zone,1)).status,200);
+    assert.equal((await scene(zone)).status,404);
+  }
+  const progress={...prior.progress,...Object.fromEntries(marshSites.map(id=>[id,2]))};
+  const snapshot=(await app.read(key('progress'))).value;
+  for(const zone of marshSites){
+    assert.equal((await reveal(mj,zone)).status,200);
+    const remaining={...progress};
+    delete remaining[zone];
+    assert.deepEqual(await read(),{...prior,sites:['s05',zone],progress:remaining});
+    const entries=await list(alice);
+    assert.deepEqual(entries.map(s=>s.zone),['s05',zone]);
+    assert.equal((await seen(alice,entries[1])).status,200);
+    for(const id of marshSites)assert.equal((await scene(id)).status,id===zone?200:404);
+    assert.equal((await conceal(mj,zone)).status,403);
+    assert.equal((await conceal(admin,zone)).status,200);
+    assert.equal((await scene(zone)).status,404);
+    assert.equal((await seen(alice,entries[1])).status,409);
+    assert.equal((await scene('s05')).status,200);
+    assert.deepEqual((await list(alice)).map(s=>s.zone),['s05']);
+    assert.deepEqual(await read(),{...prior,progress});
+    assert.deepEqual((await app.read(key('progress'))).value,snapshot);
+  }
+});
+
 test('Les dépendances transitives restent vérifiées pour les scripts, pistes, projections et reçus',async()=>{
   await app.seed(key('s19'),true);
   await app.seed(key('z5'),true);
@@ -160,7 +201,8 @@ test('Les dépendances transitives restent vérifiées pour les scripts, pistes,
 });
 
 test('Aucune voie générique ni aucun identifiant hors liste ne donne accès à un site',async()=>{
-  for(const id of ['s00','s1','s51','s001','s01 ','S01',['s01'],'constructor','__proto__']){
+  for(const id of ['s00','s1','s56','s99','s001','s01 ','S01',['s01'],'constructor','__proto__']){
+    if(typeof id==='string')assert.equal((await scene(encodeURIComponent(id))).status,404);
     assert.equal((await reveal(mj,id)).status,400);
     assert.equal((await advance(admin,id)).status,400);
     assert.equal((await explore(alice,id)).status,400);

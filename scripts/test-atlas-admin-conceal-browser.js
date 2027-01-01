@@ -80,7 +80,7 @@ const mutation=req=>req.method()==='POST'&&req.url().endsWith('/.netlify/functio
       assert.equal(await privateMap.getAttribute('data-north'),'open');
       assert.equal(await privateMap.getAttribute('data-zones'),ids.slice(1).join(' '));
       assert.equal(await privateMap.getAttribute('data-sites'),siteIds.join(' '));
-      assert.equal(await privateMap.locator('[data-visit^=s]').count(),50);
+      assert.equal(await privateMap.locator('[data-visit^=s]').count(),siteIds.length);
       assert.deepEqual((await app.read('np_atlas_progress')).value,progress);
     }
 

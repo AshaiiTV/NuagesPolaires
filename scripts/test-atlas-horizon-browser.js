@@ -61,7 +61,7 @@ async function exercise(browser, app, mobile, admin=false) {
       assert.deepEqual(await page.evaluate(() => Object.keys(window.NPAtlasZones || {})), expected);
       assert.equal(await page.evaluate(() => typeof window.NPAtlasNorth), 'undefined');
       assert.equal(await atlas.locator('[data-action="north"], [data-visit="north"]').count(), 0);
-      if (!admin) assert.equal(await atlas.locator('.np-at-discovery,[data-action="clock"],.np-at-sky-panel').count(), 0);
+      assert.equal(await atlas.locator('.np-at-discovery,[data-action="clock"],.np-at-sky-panel').count(), 0);
       assert.deepEqual(await atlas.locator('[data-visit^="z"]').evaluateAll(els => els.map(el => el.dataset.visit)), expected);
       assert.deepEqual(errors, []);
     }
@@ -98,10 +98,7 @@ async function exercise(browser, app, mobile, admin=false) {
       await page.waitForFunction(sel => Number(document.querySelector(sel)?.dataset.horizon) > 0, selector);
     }
     await reachHorizon();
-    if (admin) {
-      await press('clock'); await press('day'); await press('clock');
-    }
-    const day = await shot(admin ? 'jour' : 'automatique');
+    const day = await shot('automatique');
     const angle = Number(await atlas.getAttribute('data-angle'));
     if (mobile && engine === chromium) {
       // À la limite du dézoom, un glissement à un doigt oriente le panorama.
@@ -119,20 +116,15 @@ async function exercise(browser, app, mobile, admin=false) {
       } finally { await cdp.detach(); }
     } else await view.press('Shift+ArrowLeft');
     assert.ok(Number(await atlas.getAttribute('data-angle')) < angle, 'Rotation vers la gauche au grand recul');
-    if (admin) {
-      await press('clock');
-      await press('night'); await press('clock');
-    }
     await rendered(1);
-    const rotated = await shot(admin ? 'nuit' : 'rotation');
+    const rotated = await shot('rotation');
     assert.ok(!day.equals(rotated), 'Le grand recul reste interactif');
     await checkScenes([]);
     await press('zoom-in');
     assert.ok(await level() > 0 && await level() < 1, 'Retour progressif depuis le grand recul');
     await press('reset');
     await rendered(0);
-    if (admin) assert.equal(Number(await atlas.getAttribute('data-night')), 1);
-    else assert.equal(await atlas.getAttribute('data-cycle'), 'auto');
+    assert.equal(await atlas.getAttribute('data-cycle'), 'auto');
     await atlas.locator('.np-at-pin').first().waitFor();
     if (mobile && !admin) {
       // Une région isolée est découverte dans la base de test, sans ouverture du nord.
@@ -151,7 +143,7 @@ async function exercise(browser, app, mobile, admin=false) {
       await rendered(0);
     }
     await checkScenes(mobile && !admin ? ['z3'] : []);
-    console.log('Atlas · '+viewport.width+' px · grand recul, rotation, '+(admin?'nuit':'cycle automatique')+', retour et protection des scènes');
+    console.log('Atlas · '+viewport.width+' px · grand recul, rotation, '+(admin?'cycle automatique admin':'cycle automatique joueur')+', retour et protection des scènes');
   } finally { await context.close(); }
 }
 

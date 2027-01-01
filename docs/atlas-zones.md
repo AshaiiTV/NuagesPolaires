@@ -1,6 +1,6 @@
 # Créer une zone de l’Atlas
 
-**Une région a son paysage, son thème musical et cinq petits lieux. Chaque découverte se joue en RP.** Livrer le décor laisse la région et ses lieux sous la brume. La campagne décide de ce que chacun peut voir et entendre.
+**Une région a son paysage, son thème musical et au moins cinq petits lieux. Chaque découverte se joue en RP.** Livrer le décor laisse la région et ses lieux sous la brume. La campagne décide de ce que chacun peut voir et entendre.
 
 Utiliser cette fiche avant de dessiner, puis la liste de contrôle avant de livrer. Le [guide de fonctionnement](atlas.md) décrit les commandes, les droits et la fabrication des paquets.
 
@@ -14,8 +14,8 @@ Garder les noms, coordonnées, croquis et extraits inédits hors du dépôt publ
 | Paysage | Silhouette reconnaissable au dézoom, relief, source et destination des eaux, transition avec chaque voisin |
 | Vie | Détail animé de jour, signature nocturne, réactions aux saisons et aux intempéries |
 | Musique | Motif, instruments, sons proches et lointains, entrée depuis la région voisine, résolution à la découverte |
-| Cinq lieux | Une ligne par lieu avec sa clé, son raccord, son détail distinctif et sa piste de découverte |
-| Survol | Entrée dans la brume, première forme visible, point culminant, cadrage final et sortie |
+| Lieux | Une ligne par lieu avec sa clé, son raccord, son détail distinctif et sa piste de découverte |
+| Survol | Plan large du bassin, dissipation simultanée, point culminant, cadrage final et sortie |
 | Suite | Une zone de prolongement à préparer en privé, son accès futur et les raccords à préserver |
 
 ## 2. Dessiner un paysage qui se prolonge
@@ -27,7 +27,7 @@ Garder les noms, coordonnées, croquis et extraits inédits hors du dépôt publ
 
 ## 3. Composer la découverte
 
-1. Donner à chaque région un **thème original reconnaissable**. Ses cinq lieux héritent de ce thème et ont chacun leur montée musicale. Au survol, fondre les thèmes selon la proximité et revenir à la harpe en vue d’ensemble.
+1. Donner à chaque région un **thème original reconnaissable**. Ses lieux héritent de ce thème et ont chacun leur montée musicale. Au survol, fondre les thèmes selon la proximité et revenir à la harpe en vue d’ensemble.
 2. Placer les ambiances d’après le terrain et l’heure. Écouter l’eau près des chutes, les oiseaux le jour et les sons nocturnes à la nuit tombée. Faire monter le vent avant l’orage, la pluie sur les feuilles, puis le tonnerre à distance. Garder les accents épiques de l’orage et féeriques des aurores.
 3. **Synchroniser la musique avec la brume réellement levée.** Utiliser la fraction renvoyée par `discoveryFrame` dans `cartes.js` pour piloter `crescendo` dans `atlas-audio.js`. Attendre la première image. Partir d’un son feutré, ouvrir progressivement le filtre et le volume, laisser le thème dominer au dévoilement puis rendre la main au mix local. Vérifier aussi une lecture lente.
 4. Sur l’accueil et la carte, garder la transition « Une nouvelle Zone de l’Atlas vient d’être découverte ». Préserver **Passer**, Échap, la relecture, le mouvement réduit et le choix du silence. Proposer l’activation du son si le navigateur la bloque. Suspendre la lecture quand la page est masquée.
@@ -36,19 +36,19 @@ Garder les noms, coordonnées, croquis et extraits inédits hors du dépôt publ
 ## 4. Protéger la découverte et les sauvegardes
 
 - **Avant confirmation**, seuls les indices autorisés peuvent apparaître. Aucun nom inédit, décor détaillé, épingle, résultat de recherche, itinéraire, bulletin, survol, cinématique ou son ne doit révéler la destination. La météo et le dézoom ne lèvent jamais la brume RP.
-- **Heure et météo.** Réserver l’horloge, le choix du jour et de la nuit, la saison, les commandes météo et le bulletin aux administrateurs. Vérifier la carte d’un joueur et celle d’un MJ avec le cycle automatique et sans ce panneau.
-- **À la confirmation**, vérifier côté serveur le rôle et tous les prérequis. Une région ouvre ses cinq pistes indépendantes. Découvrir un lieu laisse les quatre autres sous la brume. Regarder, rejouer ou recentrer la carte ne déplace aucun personnage et ne valide aucune piste.
-- **Dans Administration → Atlas complet**, permettre de sélectionner la cible puis de confirmer la levée ou la remise de la brume. Le raccourci **Sans brume** reste en lecture seule. La remise de la brume est réservée à l’administrateur. Masquer les dépendances, retirer les repères, interrompre la projection et le thème devenu inaccessible. Conserver les étapes et validations des dépendances pour la réouverture.
+- **Heure et météo.** Réserver l’horloge, le choix du jour et de la nuit, la saison, les commandes météo et le bulletin à **Administration → Atlas complet**. Vérifier que `#cartes` conserve le cycle automatique sans aucun outil de gestion, même pour les administrateurs et MJ. Les validations de piste restent dans **Équipe → Panel MJ**.
+- **À la confirmation**, vérifier côté serveur le rôle et tous les prérequis. Ouvrir tout le secteur en un fondu uniforme au rythme du thème, sans couloir ni trouée circulaire. Le relief et la brume suivent la même emprise. Contrôler le secteur isolé en dézoom maximal. Chaque lieu voisin conserve sa propre validation. Regarder, rejouer ou recentrer la carte ne déplace aucun personnage et ne valide aucune piste.
+- **Dans Administration → Atlas complet**, permettre de sélectionner la cible puis de confirmer la levée ou la remise de la brume. La remise de la brume est réservée à l’administrateur. Masquer les dépendances, retirer les repères, interrompre la projection et le thème devenu inaccessible. Conserver les étapes et validations des dépendances pour la réouverture.
 - **Sur la carte**, conserver une interface unifiée, de petits repères et le dézoom panoramique. Garder le plein écran, la disparition des commandes après inactivité, le survol limité aux découvertes et la reprise immédiate à la main. La caméra se pilote directement par gestes et au clavier. Ne pas réintroduire le menu Vue, le fond 2D, le bouton Relief, les grandes bannières ou un compas envahissant.
 
 ## 5. Étendre les données sans écraser un lieu
 
-**Attention au premier ajout après les dix régions d’origine.** Dans `assets/js/atlas-lieux.js`, la formule historique attribuerait de nouveau `s21` et `s22` à une onzième région. Figer les associations existantes, attribuer cinq clés libres et tester que chaque clé a un seul parent. Un petit lieu ne devient pas automatiquement une position de voyage RP.
+Dans `assets/js/atlas-lieux.js`, ajouter les clés libres à la fin de la liste de leur région, dans l’ordre des pistes. Garder les anciennes associations et les identifiants. Pour un secteur intérieur, utiliser le sol et le niveau d’eau existants avec `inset`. Un petit lieu ne devient pas automatiquement une position de voyage RP.
 
 Dans `scripts/test-atlas-sites.js`, comparer les associations avec celles de la version précédente. Vérifier les trois conditions suivantes avant de tester les sauvegardes.
 
-- Chaque liste de `siteGroups` contient exactement cinq clés.
-- L’ensemble des clés distinctes contient exactement cinq fois le nombre de régions.
+- Chaque liste de `siteGroups` contient au moins cinq clés.
+- L’ensemble des clés distinctes a la même taille que la somme des longueurs des listes. Vérifier aussi la capacité de la texture du climat avec toutes les régions et tous les lieux ouverts.
 - Pour chaque clé, `siteParents` renvoie la région attendue, y compris pour chaque lieu historique.
 
 | Partie à contrôler | Points d’entrée |

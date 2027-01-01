@@ -181,7 +181,7 @@ test('Remettre la brume exige un administrateur actif et une cible unique explic
   const before = await revisions();
   assert.equal((await conceal(undefined, 'nord')).status, 401);
   for (const cookie of [player, designer, mj]) assert.equal((await conceal(cookie, 'nord')).status, 403);
-  for (const zone of [undefined, null, false, 1, {}, ['nord'], '', 'north', 'NORD', 'nord ', 'z6', 's00', 's51', 'cite', 'progress', '__proto__']) {
+  for (const zone of [undefined, null, false, 1, {}, ['nord'], '', 'north', 'NORD', 'nord ', 'z6', 's00', 's56', 's99', 'cite', 'progress', '__proto__']) {
     assert.equal((await conceal(admin, zone)).status, 400, JSON.stringify(zone));
   }
   assert.equal((await app.call('db', {action:'atlas_conceal', zone:'nord', force:true}, admin)).status, 400);
