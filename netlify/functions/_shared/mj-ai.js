@@ -2,6 +2,7 @@
 
 const { panelInstructions, roleplayOnly, containsAnnotations } = require('./mj-narrator');
 const { createWorldAI } = require('./mj-world-ai');
+const { createNpcAI } = require('./mj-npcs-ai');
 const profileRules = require('../../../assets/js/mj-profile');
 
 const API_BASE = 'https://api.openai.com/v1';
@@ -11,7 +12,8 @@ const MAX_SHEETS = 8;
 const MAX_MEMORY_CHARS = 3600;
 const MAX_FACT = 320;
 const MAX_RECALLED = 7;
-const worldAI = createWorldAI({ requestJSON, generationError, prose, words });
+const npcAI = createNpcAI({ prose, words });
+const worldAI = createWorldAI({ requestJSON, generationError, prose, words, npcAI });
 const INVALID_RESPONSE = 'La réponse de l’IA est incomplète. Relance la préparation.';
 
 function directKey(env) {
@@ -346,11 +348,13 @@ async function requestPassage(input, task, options) {
   const result = await requestJSON({
     name: 'brouillon_mj', input, budget: 1200,
     instructions: [panelInstructions, task, input.sources.some(s => s.type === 'memory') ? recallInstructions : '',
-      input.monde ? worldAI.continuity : ''].filter(Boolean).join('\n'),
+      input.monde ? worldAI.continuity : '', input.pnj ? npcAI.continuity : ''].filter(Boolean).join('\n'),
     schema: { type: 'object', additionalProperties: false, required: ['texte'], properties: { texte: { type: 'string' } } },
   }, options);
   const text = typeof result.texte === 'string' ? result.texte.trim() : '';
-  if (!text || text.length > 2000 || containsAnnotations(text)) throw generationError(INVALID_RESPONSE);
+  if (!text || text.length > 2000 || containsAnnotations(text) || (input.pnj && /\b[NP]\d+\b/u.test(text))) {
+    throw generationError(INVALID_RESPONSE);
+  }
   return text;
 }
 
@@ -421,13 +425,15 @@ async function generateDraft(input, options) {
   const scene = { consigne: prose(input.instruction, 500), sources: references };
   const monde = worldAI.context(input.world);
   if (monde) scene.monde = monde;
-  const worldFields = monde ? worldAI.analysisFields(references) : {};
+  const npcs = monde && npcAI.context(input.world, sources);
+  if (npcs) scene.pnj = npcs.input;
+  const worldFields = monde ? { ...worldAI.analysisFields(references), ...npcAI.fields(npcs, references) } : {};
   const answer = await requestJSON({
-    name: 'analyse_mj', input: scene, budget: monde ? 1900 : 800,
+    name: 'analyse_mj', input: scene, budget: npcs ? 3000 : monde ? 1900 : 800,
     instructions: analysisInstructions + (input.automatic ?
       '\nCette lecture est automatique. Le délai écoulé ne justifie aucune intervention. Si le monde doit répondre, donne comme premier appui le geste ou la parole en attente de résolution, avec sa référence de message.' : '') +
       (sources.some(s => s.kind === 'memory') ? '\n' + recallInstructions : '') +
-      (monde ? '\n' + worldAI.analysis : ''),
+      (monde ? '\n' + worldAI.analysis : '') + (npcs ? '\n' + npcAI.analysis : ''),
     schema: {
       type: 'object', additionalProperties: false, required: ['decision', 'appuis', ...Object.keys(worldFields)],
       properties: { decision: { type: 'string', enum: ['intervenir', ...Object.keys(pauses)] },
@@ -440,7 +446,7 @@ async function generateDraft(input, options) {
   }, options);
 
   const { decision, appuis } = answer;
-  const worldChanges = worldAI.observations(answer, sources, monde);
+  const worldChanges = { ...worldAI.observations(answer, sources, monde), ...npcAI.observations(answer, sources, npcs) };
   if (typeof decision === 'string' && Object.hasOwn(pauses, decision)) {
     const automatic = {
       laisser_jouer: 'Un joueur peut encore répondre. Le Veilleur reprendra la scène au prochain échange RP.',
@@ -549,8 +555,10 @@ async function rewriteDraft({ text, instruction, sources = [], direction, world 
     type: 'memory', nom: memory.label, acteur: actors.get(memory.playerId), contenu: memory.excerpt
   });
   const monde = worldAI.context(world);
+  const npcs = monde && npcAI.context(world, sources);
   const passage = await requestPassage({
     ...(monde ? { monde } : {}),
+    ...(npcs ? { pnj:npcs.input } : {}),
     consigne: prose(instruction, 500), passage: prose(roleplayOnly(text), 2000), direction: prose(direction, 500), sources: context,
   }, 'Réécris le passage fourni en suivant la direction du MJ. Préserve ses corrections, les faits établis et le point précis où la scène s’arrête. Ne joue pas le tour suivant.', options);
   return { text: passage };

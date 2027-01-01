@@ -9,16 +9,19 @@ const { createLocalApp } = require('./helpers/local-app');
 
 async function main() {
   const guildId = '820000000000000001', channelId = '820000000000000002', discordId = '820000000000000003';
-  const id = '820000000000000100', wound = 'La dalle cède. Alice est blessée à la jambe.';
+  const pledge = 'Mérén promet son aide à Alice.';
+  const id = '820000000000000100', wound = 'La dalle cède. Alice est blessée à la jambe. '+pledge;
   const deliveries = [], errors = [];
   const app = await createLocalApp({fetchImpl: async (target, options) => {
     const url = new URL(target);
     if (url.origin === app.origin && url.pathname.endsWith('/mj-generate-background')) return new Response(null, {status:202});
     if (url.hostname === 'api.openai.com') {
       const task = JSON.parse(options.body).text.format.name;
+      assert.doesNotMatch(options.body,/relique factice/);
       const data = {
         analyse_mj: {decision:'intervenir', appuis:[{ref:'S1', fait:'Alice pose le pied sur la dalle.'}], observations:[], conflits:[]},
-        consequences_mj: {consequences:[{sujet:'Sol',fait:'La dalle cède.',citation:'La dalle cède.',important:true}]},
+        consequences_mj: {consequences:[{sujet:'Sol',fait:'La dalle cède.',citation:'La dalle cède.',important:true}],
+          changements_pnj:[{pnj:'N1',nom:'',cible:'P1',type:'promise',fait:pledge,citation:pledge,valeur:'',important:false}]},
         brouillon_mj: {texte:'La dalle cède.'}, souvenirs_mj: {souvenirs:[]}
       }[task];
       return Response.json({status:'completed',output:[{
@@ -33,7 +36,7 @@ async function main() {
           return Response.json({id:'820000000000000120',channel_id:channelId});
         }
         return Response.json([{id:'820000000000000090',type:0,channel_id:channelId,author:{id:discordId},
-          member:{nick:'Alice'},content:'Je pose le pied sur la dalle. (( Pause ))'}]);
+          member:{nick:'Alice'},content:'Mérén, regarde ! Je pose le pied sur la dalle. (( Pause ))'}]);
       }
     }
     throw new Error('Requête imprévue dans la simulation.');
@@ -46,6 +49,9 @@ async function main() {
     app.players.find(p => p.id==='p_alice').inventory = [{id:'baume', name:'Baume', category:'Consommable', qty:2}];
     await app.seed('players', app.players);
     await store.dossiers.manage({action:'dossier_link', playerId:'p_alice', discordId}, 'admin');
+    const npcs=()=>store.npcs({action:'npcs'});
+    await store.npcs({action:'npc_save',confirmed:true,npc:{name:'Mérén',placeKey:'caserne',role:'Marchand',
+      secret:'Une relique factice.',locked:false,life:'alive',rank:'major',portrait:'merchant',memories:[],relations:[]}});
     await store.enqueue({id,guildId,channelId,channelName:'caserne',requestedBy:'admin',group:'Alice'});
     await store.generate(id);
     const draft = await store.get(id);
@@ -78,7 +84,10 @@ async function main() {
     const world = () => store.world({action:'world',placeKey:'caserne'});
     const send = dialog.getByRole('button',{name:'Valider et envoyer sur Discord'});
     assert.ok(await send.isDisabled());
-    await dialog.locator('.mj-fact').getByLabel('Confirmer',{exact:true}).check();
+    await dialog.locator('.mj-fact:not(.mj-npc-fact)').getByLabel('Confirmer',{exact:true}).check();
+    assert.ok(await send.isDisabled());
+    await dialog.locator('.mj-npc-fact').getByLabel('Confirmer',{exact:true}).check();
+    assert.equal((await npcs()).npcs[0].memories.length,0);
     assert.ok(await send.isEnabled());
     assert.equal((await world()).facts.length,0);
     assert.equal(deliveries.length,0);
@@ -94,12 +103,21 @@ async function main() {
     assert.equal(confirmed.facts.length,1);
     assert.equal(confirmed.facts[0].text,'La dalle cède.');
     assert.equal(confirmed.facts[0].messageId,data.draft.messageId);
+    const cast=await npcs();
+    assert.equal(cast.npcs[0].memories[0].text,pledge);
+    assert.equal(cast.npcs[0].memories[0].kind,'promise');
+    assert.equal(cast.events[0].messageId,data.draft.messageId);
+    await panel.getByRole('button',{name:'Registre des PNJ',exact:true}).click();
+    const book=panel.locator('.mj-npcs[open]');
+    await book.getByRole('button',{name:/^Souvenirs/}).click();
+    await book.getByText(pledge,{exact:true}).first().waitFor();
+    await book.getByRole('button',{name:'Fermer le registre des PNJ'}).click();
     await panel.getByRole('button',{name:'Mémoire du monde',exact:true}).click();
     const register = panel.locator('.mj-world[open]');
     await register.getByRole('button',{name:/^Caserne/}).click();
     await register.getByRole('heading',{name:'Sol',exact:true}).waitFor();
     await register.getByRole('button',{name:'Fermer la mémoire du monde'}).click();
-    assert.equal(await player.locator('.mj-world,.mj-open-world').count(),0);
+    assert.equal(await player.locator('.mj-world,.mj-open-world,.mj-npcs,.mj-open-npcs').count(),0);
     await inventory.getByText('Blessé',{exact:true}).waitFor();
     assert.equal(await controls.count(), 0);
     if (process.env.MJ_SCREENSHOT_DIR) {

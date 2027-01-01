@@ -70,6 +70,7 @@
 
   function statusLabel(draft) {
     if (draft.id === 'essai' && draft.status === 'sent') return 'Envoi simulé';
+    if (draft.world?.npcStale && draft.outdated) return 'PNJ modifié';
     if (draft.world?.stale && draft.outdated) return 'Lieu modifié';
     if (draft.outdated) return 'Scène dépassée';
     return statuses[draft.status] || draft.status;
@@ -627,6 +628,7 @@
     p.refresh.hidden = true;
     p.dossiers.hidden = true;
     p.world.hidden = true;
+    p.npcs.hidden = true;
     p.studio?.setAttribute('hidden','');
     p.config.hidden = true;
     p.trial.hidden = false;
@@ -643,6 +645,7 @@
     p.refresh.hidden = false;
     p.dossiers.hidden = false;
     p.world.hidden = false;
+    p.npcs.hidden = false;
     p.studio?.removeAttribute('hidden');
     p.config.hidden = false;
     p.trial.hidden = true;
@@ -836,6 +839,158 @@
     return value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
   }
 
+  const npcKinds = {
+    create:'Création de fiche', memory:'Souvenir', promise:'Engagement', relation:'Relation',
+    move:'Déplacement', life:'État', goal:'Nouvel objectif', reveal:'Révélation'
+  };
+
+  // Le serveur fixe l’identité, la cible, la preuve et l’effet. Seul le résumé
+  // peut être corrigé ici. Une correction retire l’accord donné précédemment.
+  function npcReview(section, scene, preview, update) {
+    const {npcItems, npcWarnings = []} = preview;
+    if (npcItems === undefined && !scene.npcs?.length && !npcWarnings.length && !scene.npcWarnings?.length) return;
+    const invalid = () => { throw new Error('Aperçu des PNJ incomplet. Reviens au brouillon et vérifie à nouveau le passage.'); };
+    const valid = (value, limit) => typeof value === 'string' && value.length <= limit && topicKey(value);
+    if (!Array.isArray(npcItems) || npcItems.length > 3 || !Array.isArray(npcWarnings) ||
+        npcWarnings.some(w => typeof w !== 'string' || !w.trim())) invalid();
+    const warnings = [...new Set([...(scene.npcWarnings || []), ...npcWarnings])];
+    if (!npcItems.length && !warnings.length) return;
+    const title = create('div', null, 'mj-scene-title');
+    title.append(create('h3','Conséquences pour les PNJ'));
+    const list = create('div', null, 'mj-fact-list mj-npc-list');
+    section.append(title);
+    if (warnings.length) section.append(worldWarnings(warnings, 'PNJ à vérifier · privé'));
+    section.append(list);
+
+    const rows = npcItems.map((item, index) => {
+      if (!item || !Object.hasOwn(npcKinds,item.kind) || typeof item.important !== 'boolean' ||
+          !valid(item.name,100) || !valid(item.text,320) || !valid(item.quote,320)) invalid();
+      const {kind, npcId, name, playerId, value} = item;
+      const npc = scene.npcs?.find(n => n.id === npcId);
+      const player = scene.npcPlayers?.find(p => p.id === playerId);
+      if ((kind === 'create' ? npcId || !valid(value,80) : !npc || npc.locked || npc.name !== name) ||
+          (playerId && !player)) invalid();
+      const important = item.important || !['relation','memory'].includes(kind);
+      const card = create('div', null, 'mj-fact mj-npc-fact');
+      card.setAttribute('role','group');
+      const head = create('div', null, 'mj-fact-head');
+      const flag = create('span');
+      const identity = create('div', null, 'mj-npc-identity');
+      const names = [name,player?.name].filter(Boolean).join(' → ');
+      const kindLabel = npcKinds[kind];
+      card.setAttribute('aria-label', names + ' · ' + kindLabel);
+      identity.append(create('strong', names), create('span',kindLabel));
+      const transition = create('p',null,'mj-npc-transition');
+      let before, after;
+      if (kind === 'move') {
+        before = scene.name;
+        after = window.NPAtlasLieux?.places.find(p=>p.key === value)?.name;
+        if (!after) invalid();
+      } else if (kind === 'life') {
+        if (!Object.hasOwn(npcLife,value)) invalid();
+        before = npcLife[npc.life];
+        after = npcLife[value];
+      } else if (kind === 'relation') {
+        if (!player || !valid(value,80)) invalid();
+        before = npc.relations?.find(rel=>rel.targetId === playerId)?.stance || 'Premier lien';
+        after = value;
+      } else if (kind === 'create') {
+        after = value;
+      } else if (kind === 'goal' && npc.goal) before = 'Objectif actuel · ' + npc.goal;
+      if (before) transition.append(create('span',before));
+      if (before && after) transition.append(' → ');
+      if (after) transition.append(create('strong',after));
+      const summary = create('p',item.text);
+      const fields = create('div', null, 'mj-fact-fields');
+      const label = create('label',kind === 'goal' ? 'Objectif à retenir' : 'Résumé à retenir');
+      const text = create('textarea');
+      text.rows = 3;
+      text.maxLength = 320;
+      text.value = item.text;
+      label.append(text);
+      fields.append(label, create('p', 'Pour changer le PNJ ou la nature de la conséquence, reviens au passage et corrige la narration.', 'mj-note'));
+      fields.hidden = true;
+      const edit = button('Corriger', () => {
+        fields.hidden = !fields.hidden;
+        summary.hidden = !fields.hidden;
+        edit.textContent = fields.hidden ? 'Corriger' : 'Voir le résultat';
+        edit.setAttribute('aria-expanded', String(!fields.hidden));
+        if (!fields.hidden) text.focus();
+      }, 'mj-link');
+      edit.setAttribute('aria-expanded','false');
+      head.append(flag, edit);
+      const proof = create('details');
+      proof.append(create('summary','Extrait de la narration'), create('p','« ' + item.quote + ' »'));
+      const choices = create('div', null, 'mj-fact-choices');
+      function choice(label) {
+        const radio = create('input');
+        radio.type = 'radio';
+        radio.name = 'mj-npc-choice-' + index;
+        radio.addEventListener('change', update);
+        const field = create('label');
+        field.append(radio, create('span',label));
+        choices.append(field);
+        return radio;
+      }
+      const accept = choice(important ? 'Confirmer' : 'Retenir');
+      const dismiss = choice('Écarter');
+      accept.checked = !important;
+      const issue = create('p',null,'mj-warning');
+      let edited = false;
+      text.addEventListener('input', () => {
+        edited = true;
+        accept.checked = dismiss.checked = false;
+        update();
+      });
+      card.append(head, identity);
+      if (transition.childNodes.length) card.append(transition);
+        card.append(summary, fields, proof);
+        let share;
+        if (['memory','promise','reveal','create'].includes(kind)) {
+          const permission = create('label',null,'mj-npc-permission');
+          share = create('input');
+          share.type = 'checkbox';
+          share.checked = kind !== 'reveal';
+          const label = create('span', player ? 'Rappel en tête-à-tête avec ' + player.name : 'Rappel possible en public');
+          const privacy = create('small','Privé MJ');
+          share.setAttribute('aria-label',label.textContent);
+          permission.append(share, label, privacy);
+          share.addEventListener('change', update);
+          card.append(permission);
+        }
+        card.append(choices, issue);
+      list.append(card);
+      return used => {
+        const value = text.value.trim();
+        const ignore = dismiss.checked;
+        const key = [topicKey(name),kind,playerId || '', ['memory','promise'].includes(kind) ? topicKey(value) : ''].join('/');
+        const duplicate = accept.checked && used.has(key);
+        if (accept.checked) used.add(key);
+        accept.disabled = !valid(value,320);
+        accept.nextSibling.textContent = important || edited ? 'Confirmer' : 'Retenir';
+        const pending = !ignore && (!accept.checked || accept.disabled || duplicate);
+        card.dataset.state = ignore ? 'dismiss' : pending ? 'pending' : 'accept';
+        flag.textContent = ignore ? 'Écarté' : !pending ? 'Retenu' : edited ? 'Correction à valider' : 'Décision importante';
+        summary.textContent = value;
+        issue.hidden = ignore || !(accept.disabled || duplicate);
+        issue.textContent = duplicate ? 'Cette conséquence apparaît déjà. Corrige ou écarte le doublon.' :
+          'Renseigne le texte à retenir avant de confirmer.';
+          if (share) {
+            share.disabled = ignore;
+            share.parentElement.hidden = ignore;
+            share.parentElement.lastElementChild.hidden = share.checked;
+          }
+          const decision = ignore ? {choice:'dismiss'} : {choice:'accept',text:value,important:important || edited,
+            ...(share && {shared:share.checked})};
+        return {decision,pending,dismissed:ignore && card};
+      };
+    });
+    return {warnings,read:() => {
+      const used = new Set();
+      return rows.map(get=>get(used));
+    }};
+  }
+
   // Ces arbitrages restent dans le dialogue et sont liés à l'aperçu du texte.
   // Fermer la fenêtre ou corriger la narration impose un nouvel aperçu.
   function worldControls(section, scene, preview, confirm) {
@@ -872,19 +1027,37 @@
     reviewed.type = 'checkbox';
     reviewed.addEventListener('change', update);
     const review = create('label', null, 'mj-fact-check');
-    review.append(reviewed, unavailable ? 'J’ai vérifié moi-même les conséquences et la cohérence du passage.' :
-      'J’ai vérifié la cohérence de la narration avec les faits du lieu.');
-    review.hidden = !warnings.length && !unavailable;
     const count = create('p', null, 'mj-fact-count');
     count.setAttribute('role','status');
     const reminder = create('p', 'La phrase reste dans le message Discord. Pour la retirer, choisis « Retour » et corrige la narration.', 'mj-note');
     reminder.setAttribute('role','status');
 
-    section.replaceChildren(title, create('p',
+    const npcs = npcReview(section, scene, preview, update);
+    // Sur une longue confirmation, le prochain choix requis peut se trouver
+    // plusieurs écrans plus bas, dans les conséquences du lieu ou des PNJ.
+    const next = button('', () => {
+      const card = section.querySelector('.mj-fact[data-state=pending]');
+      const field = card?.querySelector('.mj-fact-fields:not([hidden]) :is(input,textarea)') ||
+        card?.querySelector('.mj-fact-choices input:not(:disabled)') ||
+        (day.getAttribute('aria-invalid') === 'true' ? day : reviewed);
+      field.focus({preventScroll:true});
+      (card || field).scrollIntoView({block:'center',behavior:'instant'});
+    }, 'mj-link mj-next-decision');
+    if (npcs) confirm.parentElement.prepend(next);
+    review.append(reviewed, unavailable ? 'J’ai vérifié moi-même les conséquences et la cohérence du passage.' :
+      npcs?.warnings.length ? 'J’ai vérifié la cohérence du passage avec les PNJ et les faits du lieu.' :
+      'J’ai vérifié la cohérence de la narration avec les faits du lieu.');
+    review.hidden = !warnings.length && !unavailable && !npcs?.warnings.length;
+    if (npcs) section.prepend(create('p',
+      'Ces décisions restent privées. Les changements prendront effet après confirmation de l’envoi par Discord.', 'mj-note'));
+    section.append(title);
+    if (!npcs) section.append(create('p',
       'Après confirmation de l’envoi par Discord, le Veilleur pourra réutiliser ces faits dans les prochaines scènes.', 'mj-note'));
     if (warnings.length) section.append(worldWarnings(warnings));
-    if (unavailable) section.append(create('p', 'Analyse indisponible. Relis le passage et ajoute les faits à retenir.', 'mj-warning'));
-    else if (!items.length) section.append(create('p', 'Le Veilleur ne propose aucun changement.', 'mj-note'));
+    if (unavailable) section.append(create('p', scene.npcs?.length
+      ? 'Analyse indisponible. Relis le passage et ajoute les faits du lieu. Vérifie les PNJ dans le registre après l’envoi.'
+      : 'Analyse indisponible. Relis le passage et ajoute les faits à retenir.', 'mj-warning'));
+    else if (!items.length) section.append(create('p', npcs ? 'Aucun changement proposé pour le lieu.' : 'Le Veilleur ne propose aucun changement.', 'mj-note'));
     section.append(list, fields, review, count);
 
     function addRow(item) {
@@ -970,8 +1143,9 @@
       const decisions = [];
       const additions = [];
       const topics = new Set();
-      let firstDismissed;
-      let pending = 0;
+      const npcRows = npcs?.read() || [];
+      let firstDismissed = npcRows.find(row=>row.dismissed)?.dismissed;
+      let pending = npcRows.filter(row=>row.pending).length;
       for (const row of rows) {
         const {item, card, flag, before, issue, accept, dismiss} = row;
         const topic = row.topic.value.trim();
@@ -1017,13 +1191,19 @@
       const badDay = day.value !== '' && (!/^\d{1,5}$/.test(day.value) || Number(day.value) < 1);
       day.setAttribute('aria-invalid', String(badDay));
       const needReview = !review.hidden && !reviewed.checked;
+      const kept = npcRows.filter(row=>row.decision.choice === 'accept').length;
+      next.hidden = !pending && !badDay && !needReview;
+      next.textContent = pending ? amount(pending,'décision en attente','décisions en attente') + ' · Voir' :
+        badDay ? 'Vérifier le jour RP' : 'Confirmer la relecture';
       confirm.disabled = Boolean(total > 5 || badDay || pending || needReview);
       count.textContent = total > 5 ? 'Tu peux retenir jusqu’à 5 faits. Écarte une proposition ou retire un ajout.' :
         badDay ? 'Choisis un jour RP entier de 1 à 99 999 ou laisse le champ vide.' :
         pending ? amount(pending, 'décision à prendre', 'décisions à prendre') + ' avant l’envoi.' :
         needReview ? 'Confirme ta relecture avant l’envoi.' :
+        kept ? amount(kept, 'changement pour les PNJ', 'changements pour les PNJ') + ' · ' + amount(topics.size, 'fait pour le lieu', 'faits pour le lieu') :
         topics.size ? amount(topics.size, 'fait retenu', 'faits retenus') + ' pour ce lieu.' : 'Aucun fait ne sera ajouté.';
-      return {ticket, decisions, additions, day:day.value ? Number(day.value) : null, ...(reviewed.checked && {reviewed:true})};
+      return {ticket, decisions, additions, day:day.value ? Number(day.value) : null,
+        ...(preview.npcItems && {npcDecisions:npcRows.map(row=>row.decision)}), ...(reviewed.checked && {reviewed:true})};
     }
     items.forEach(addRow);
     update();
@@ -1245,9 +1425,15 @@
     window.npOpenMjWorld({request, ...(placeKey ? {placeKey} : {}), active:() => active(p), onChange:() => refresh(p, true)});
   }
 
-  function worldWarnings(warnings) {
+  function openNpcs(p, npcId, placeKey) {
+    if (!active(p) || p.demo || p.writing) return;
+    if (!window.npOpenMjNpcs) return feedback(p, 'Le registre des PNJ est indisponible. Recharge la page.', true);
+    window.npOpenMjNpcs({request, npcId, placeKey, active:() => active(p), onChange:() => refresh(p, true)});
+  }
+
+  function worldWarnings(warnings, title = 'Cohérence à vérifier · privé') {
     const alert = create('div', null, 'mj-place-alert');
-    alert.append(create('strong', 'Cohérence à vérifier · privé'));
+    alert.append(create('strong', title));
     for (const warning of warnings) alert.append(create('p', warning));
     return alert;
   }
@@ -1272,9 +1458,54 @@
       }
       details.append(list);
     }
-    details.append(button('Ouvrir la fiche du lieu', () => openWorld(p, placeKey), 'mj-link'));
+    const links = create('div', null, 'mj-place-links');
+    links.append(button('Ouvrir la fiche du lieu', () => openWorld(p, placeKey), 'mj-link'));
+    if (world.npcs) links.append(button('PNJ du lieu', () => openNpcs(p, null, placeKey), 'mj-link'));
+    details.append(links);
     main.append(details);
+    if (world.npcs?.length) sceneNpcs(p, main, world);
     if (warnings.length) main.append(worldWarnings(warnings));
+    if (world.npcWarnings?.length) main.append(worldWarnings(world.npcWarnings, 'PNJ à vérifier · privé'));
+  }
+
+  const npcLife = {alive:'En vie',wounded:'Blessure',missing:'Disparition',dead:'Décès'};
+  const npcKnowledge = {observed:'Observation', reported:'Récit reçu', belief:'Croyance', lie:'Mensonge', promise:'Engagement'};
+  function sceneNpcs(p, main, {npcs, npcStale, placeKey}) {
+    const details = create('details', null, 'mj-scene-npcs');
+    details.open = Boolean(npcStale);
+    const summary = create('summary');
+    const first = npcs[0];
+    const label = npcs.length > 1 ? first.name + ' et ' + amount(npcs.length - 1,'autre','autres') : first.name;
+    summary.append(create('span','PNJ'), create('strong', label),
+      create('small', npcStale ? 'À réexaminer' : (npcs.length === 1 && first.role) || 'En scène'));
+    const list = create('ul');
+    list.tabIndex = 0;
+    list.setAttribute('aria-label','PNJ retenus par le Veilleur');
+    for (const npc of npcs) {
+      const row = create('li');
+      const profile = [npc.role, npc.life !== 'alive' && npcLife[npc.life], npc.locked && 'Fiche verrouillée'];
+      if (npcs.length > 1) row.append(create('h3', npc.name));
+      if (npcs.length === 1) profile.shift();
+      if (profile.some(Boolean)) row.append(create('p', profile.filter(Boolean).join(' · '), 'mj-note'));
+      function line(title, text) {
+        if (!text) return;
+        const paragraph = create('p');
+        paragraph.append(create('strong',title), document.createTextNode(text));
+        row.append(paragraph);
+      }
+      for (const rel of npc.relations || []) {
+        if (rel.reason) line(rel.name + ' · ' + rel.stance, rel.reason);
+        else line(rel.name,rel.stance);
+      }
+      for (const m of npc.memories || []) line(npcKnowledge[m.kind] || 'Souvenir', m.text);
+      line('Voix', npc.voice);
+      line('Objectif', npc.goal);
+      line('Indice autorisé', npc.hint);
+      row.append(button('Ouvrir la fiche de ' + npc.name, () => openNpcs(p, npc.id, placeKey), 'mj-link'));
+      list.append(row);
+    }
+    details.append(summary, list);
+    main.append(details);
   }
 
   function detailView(p) {
@@ -1330,16 +1561,17 @@
     if (draft.outdated && draft.world?.stale && ['ready','failed'].includes(draft.status)) {
       const retry = button('Réexaminer la scène', () => {
         if (p.draft !== draft || p.stale) return;
-        if (draft.text && !window.confirm('Le Veilleur va remplacer ce brouillon en tenant compte des derniers faits du lieu. As-tu conservé le texte que tu souhaites garder ?')) return;
+        if (draft.text && !window.confirm('Le Veilleur va remplacer ce brouillon en tenant compte du lieu et des PNJ. As-tu conservé le texte que tu souhaites garder ?')) return;
         change(p, 'retry');
       });
       retry.disabled = !p.configuration.ai || !(p.configuration.discord || (draft.automatic && p.configuration.tracking?.enabled));
       const info = create('div', null, 'mj-place-alert');
-      info.append(create('strong', 'Le lieu a changé depuis la préparation'),
+      info.append(create('strong', draft.world.npcStale ? 'Les PNJ de cette scène ont changé' : 'Le lieu a changé depuis la préparation'),
         create('p', 'L’envoi est bloqué. Copie les passages à conserver avant de demander au Veilleur un nouveau brouillon.'), retry);
       main.append(info);
     } else if (draft.outdated && draft.world?.stale) {
-      main.append(create('p', 'Les faits du lieu ont changé depuis la mise en suspens de cette scène.', 'mj-warning'));
+      main.append(create('p', draft.world.npcStale ? 'Les PNJ ont changé depuis la mise en suspens de cette scène.' :
+        'Les faits du lieu ont changé depuis la mise en suspens de cette scène.', 'mj-warning'));
     } else if (draft.outdated) main.append(create('p', draft.automatic
       ? 'Cette scène a changé ou son suivi a été interrompu. Consulte les derniers messages et la file des scènes avant de poursuivre.'
       : 'Une autre réponse a été envoyée ou reste à vérifier dans ce salon. Consulte Discord avant de relancer /mj.', 'mj-warning'));
@@ -1430,7 +1662,8 @@
 
   function sameDraft(a, b) {
     return a.id === b.id && a.revision === b.revision && Boolean(a.outdated) === Boolean(b.outdated) &&
-      a.world?.placeKey === b.world?.placeKey && a.world?.version === b.world?.version && a.world?.stale === b.world?.stale;
+      a.world?.placeKey === b.world?.placeKey && a.world?.version === b.world?.version && a.world?.stale === b.world?.stale &&
+      Boolean(a.world?.npcStale) === Boolean(b.world?.npcStale);
   }
 
   async function refresh(p, quiet = false) {
@@ -1465,7 +1698,8 @@
         if (p.stale || dirty(p) || p.detail.querySelector('details.mj-rewrite[open],dialog[open]')) {
           p.detail.querySelector('dialog[open]')?.close();
           if (!p.stale) conflict(p);
-          feedback(p, current.world?.stale ? 'La mémoire du lieu a changé. Copie ton texte puis recharge le brouillon pour le réexaminer.'
+          feedback(p, current.world?.npcStale ? 'Les PNJ de la scène ont changé. Copie ton texte puis recharge le brouillon pour le réexaminer.'
+            : current.world?.stale ? 'La mémoire du lieu a changé. Copie ton texte puis recharge le brouillon pour le réexaminer.'
             : p.draft.automatic && (current.outdated || current.status === 'archived')
             ? 'La scène a évolué. L’envoi est bloqué. Copie ton texte avant de changer de scène.'
             : 'Ce brouillon a changé. Copie tes modifications avant de recharger.', true);
@@ -1561,12 +1795,14 @@
   }
 
   function configurationView(p) {
-    const {ai, discord, missing = [], models, tracking, worldPending} = p.configuration;
-    const hasPending = Number.isInteger(worldPending) && worldPending > 0;
-    p.worldCount.hidden = !hasPending;
-    p.worldCount.textContent = hasPending ? worldPending : '';
-    p.worldCount.title = hasPending ? amount(worldPending, 'proposition en attente', 'propositions en attente') : '';
-    p.world.setAttribute('aria-description', p.worldCount.title || p.world.title);
+    const {ai, discord, missing = [], models, tracking, worldPending, npcPending} = p.configuration;
+    for (const [shortcut, badge, pending] of [[p.world, p.worldCount, worldPending], [p.npcs, p.npcCount, npcPending]]) {
+      const visible = Number.isInteger(pending) && pending > 0;
+      badge.hidden = !visible;
+      badge.textContent = visible ? (pending > 99 ? '99+' : pending) : '';
+      badge.title = visible ? amount(pending, 'proposition en attente', 'propositions en attente') : '';
+      shortcut.setAttribute('aria-description', badge.title || shortcut.title);
+    }
     const incomplete = !ai || (!discord && !tracking?.enabled);
     const admin = roleKey(CU) === 'admin';
     const key = JSON.stringify([admin, ai, discord, missing, models, tracking?.enabled]);
@@ -1653,7 +1889,18 @@
     p.worldCount = create('span', null, 'mj-world-count');
     p.worldCount.hidden = true;
     p.world.append(create('small','Lieux et faits'), p.worldCount);
-    tools.append(p.dossiers, memories, p.world);
+    p.npcs = button('PNJ', () => openNpcs(p), 'mj-button mj-open-npcs');
+    p.npcs.setAttribute('aria-label','Registre des PNJ');
+    p.npcs.title = 'Retrouver les personnages non joueurs, leurs relations et leurs souvenirs';
+    const people = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    people.setAttribute('viewBox','0 0 24 24');
+    people.setAttribute('aria-hidden','true');
+    people.innerHTML = '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 20c0-3.8 3.1-6 7-6s7 2.2 7 6M15.5 4.5a3.7 3.7 0 0 1 0 7.3M17 14.5c2.8.6 4.8 2.6 4.8 5.5"/></g>';
+    p.npcs.prepend(people);
+    p.npcCount = create('span', null, 'mj-npc-count');
+    p.npcCount.hidden = true;
+    p.npcs.append(create('small','Relations et voix'), p.npcCount);
+    tools.append(p.dossiers, memories, p.world, p.npcs);
     heading.append(create('h1', 'Panel MJ'), p.refresh, tools);
     if (roleKey(CU) === 'admin') {
       const studio = link('Annonces', './assets/annonces/index.html');
