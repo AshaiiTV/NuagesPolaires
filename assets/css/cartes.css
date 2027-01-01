@@ -547,7 +547,7 @@
 [data-atlas] .np-at-reel small {font:500 clamp(18px,1.75cqw,28px)/1.2 var(--serif);color:var(--gold)}
 [data-atlas] .np-at-reel strong {display:block;font:600 clamp(38px,5.1cqw,82px)/1.1 var(--serif);margin-top:5px}
 [data-atlas] .np-at-reel [data-action=skip] {position:absolute;right:16px;top:15px;display:flex;gap:6px;padding:0 13px!important}
-[data-atlas] .np-at-reel [data-action=reel-sound] {position:absolute;left:16px;top:15px}
+[data-atlas] .np-at-reel .np-at-master {position:absolute;left:16px;top:15px}
 
 /* La même annonce accompagne le survol dans le menu et sur la carte. */
 .np-at-overture {

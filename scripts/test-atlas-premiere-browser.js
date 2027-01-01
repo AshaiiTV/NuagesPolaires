@@ -4,6 +4,7 @@ const {engine, touchOptions} = require('./helpers/ux-browser');
 const {createLocalApp} = require('./helpers/local-app');
 
 const dialog = 'dialog#np-atlas-premiere[open]';
+const master = 'input[type="range"][data-volume="master"]';
 const notice = 'Une nouvelle Zone de l’Atlas vient d’être découverte';
 const action = req => req.url().endsWith('/.netlify/functions/db') &&
   req.method()==='POST' && req.postDataJSON().action;
@@ -165,6 +166,9 @@ async function checkCrescendo(page,zone) {
     await guest.menu.click();
     await guest.show('nord','playing');
     await enableMusic(guest);
+    const volume=guest.reel.locator(master);
+    await volume.fill('55');
+    assert.equal(await volume.inputValue(),'55');
     const intro=guest.reel.locator('.np-at-overture');
     await guest.page.waitForFunction(()=>{
       const line=document.querySelector('#np-atlas-premiere .np-at-verse em');
@@ -180,6 +184,13 @@ async function checkCrescendo(page,zone) {
     await guest.control('replay').click();
     await guest.show('nord','playing');
     await intro.waitFor();
+    await enableMusic(guest);
+    assert.equal(await volume.inputValue(),'55','Revoir garde le volume choisi pendant la découverte');
+    await volume.press('Home');
+    assert.equal(await guest.control('music').getAttribute('aria-pressed'),'false');
+    await guest.control('music').click();
+    await guest.page.locator(dialog+'[data-music="playing"]').waitFor();
+    assert.equal(await volume.inputValue(),'55');
     await guest.dismiss(true);
     await guest.close();
 
@@ -199,6 +210,16 @@ async function checkCrescendo(page,zone) {
     await phone.show('z1','still');
     assert.equal(await phone.reel.locator('.np-at-overture').isVisible(),false);
     assert.equal(await phone.reel.locator('.np-premiere-sign').innerText(),notice);
+    // Deux découvertes sont disponibles. Les flèches du curseur ne doivent
+    // surtout pas déclencher les raccourcis de navigation du dialogue.
+    const phoneVolume=phone.reel.locator(master);
+    await phoneVolume.tap();
+    await phone.page.locator(dialog+'[data-music="playing"]').waitFor();
+    const before=Number(await phoneVolume.inputValue());
+    assert.ok(before>0 && before<100);
+    await phoneVolume.press('ArrowLeft');
+    assert.ok(Number(await phoneVolume.inputValue())<before);
+    assert.equal(await phone.reel.getAttribute('data-zone'),'z1');
     await phone.control('previous').tap();
     await phone.show('nord','still');
     await phone.control('next').tap();

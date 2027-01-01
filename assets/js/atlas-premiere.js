@@ -19,7 +19,7 @@
   hall.setAttribute('aria-labelledby','np-premiere-title');
   hall.innerHTML='<div class="np-premiere-land" aria-hidden="true"></div>'+
     '<header><span>'+icon('star')+' Nuages Polaires</span>'+
-      '<button type="button" data-premiere="music" aria-label="Activer la musique" aria-pressed="false" hidden>'+icon('quiet')+'</button>'+
+      '<div class="np-at-master"><button type="button" data-premiere="music" aria-label="Activer la musique" aria-pressed="false" hidden>'+icon('quiet')+'</button></div>'+
       '<button type="button" data-premiere="skip" autofocus><span>Passer</span>'+icon('close')+'</button></header>'+
     '<div class="np-premiere-wait" role="status">'+icon('star')+'<span>La brume se lève…</span></div>'+
     '<div class="np-premiere-caption"><div class="np-premiere-sign"></div>'+
@@ -231,6 +231,7 @@
   hall.addEventListener('close',()=>{if(!hall.open&&showing)leave(false);});
   hall.addEventListener('keydown',e=>{
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();leave();}
+    if(e.target.matches('[data-volume]'))return;
     if(e.key==='ArrowRight')adjacent(1);
     if(e.key==='ArrowLeft')adjacent(-1);
   });

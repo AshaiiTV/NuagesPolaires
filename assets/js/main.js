@@ -5329,7 +5329,7 @@ function switchTab(id, btn, _isBack, managedPid){
   if(id==="archives"&&typeof renderAdventureArchives==='function') renderAdventureArchives('p-archives-c');
   if(id!=="database") _disposeAdminAtlas();
   if(id==="cartes") {
-    window.NPCartes.render(document.getElementById('p-cartes-c'));
+    window.NPCartes.render(document.getElementById('p-cartes-c'),()=>!!_dbToken&&isAdminRole(CU));
     _atlasPosition.open();
     _atlasDiscovery.open();
   } else if(prevActiveId==='cartes') {

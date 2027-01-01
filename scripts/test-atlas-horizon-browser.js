@@ -21,7 +21,7 @@ async function pinch(page, view) {
   } finally { await cdp.detach(); }
 }
 
-async function exercise(browser, app, mobile) {
+async function exercise(browser, app, mobile, admin=false) {
   const viewport = mobile ? {width:390,height:844} : {width:1280,height:840};
   const context = await browser.newContext({
     viewport, ...touchOptions(mobile), reducedMotion:'reduce', locale:'fr-FR', serviceWorkers:'block'
@@ -37,7 +37,7 @@ async function exercise(browser, app, mobile) {
           req.postDataJSON().action === 'atlas_reveal') errors.push('Écriture de découverte depuis la carte');
       return route.continue();
     });
-    await context.addCookies([{name:'np_session', value:(await app.cookie('alice')).slice('np_session='.length),
+    await context.addCookies([{name:'np_session', value:(await app.cookie(admin?'admin':'alice')).slice('np_session='.length),
       url:app.origin, httpOnly:true, sameSite:'Strict'}]);
     const page = await context.newPage();
     page.setDefaultTimeout(25000);
@@ -60,7 +60,8 @@ async function exercise(browser, app, mobile) {
       assert.deepEqual([...scenes], expected, 'Le recul ne demande aucun décor inconnu');
       assert.deepEqual(await page.evaluate(() => Object.keys(window.NPAtlasZones || {})), expected);
       assert.equal(await page.evaluate(() => typeof window.NPAtlasNorth), 'undefined');
-      assert.equal(await atlas.locator('[data-action="north"], [data-visit="north"], .np-at-discovery').count(), 0);
+      assert.equal(await atlas.locator('[data-action="north"], [data-visit="north"]').count(), 0);
+      if (!admin) assert.equal(await atlas.locator('.np-at-discovery,[data-action="clock"],.np-at-sky-panel').count(), 0);
       assert.deepEqual(await atlas.locator('[data-visit^="z"]').evaluateAll(els => els.map(el => el.dataset.visit)), expected);
       assert.deepEqual(errors, []);
     }
@@ -80,10 +81,10 @@ async function exercise(browser, app, mobile) {
     await canvas.waitFor({timeout:45000});
     assert.equal(await level(), 0);
     await checkScenes([]);
-    if (mobile && engine === chromium) {
+    if (!admin && mobile && engine === chromium) {
       await pinch(page, view);
       assert.ok(await level() > 0, 'Le pincement éloigne la caméra');
-    } else if (!mobile) {
+    } else if (!admin && !mobile) {
       await view.press('-');
       const step = await level();
       assert.ok(step > 0 && step < 1, 'Le clavier offre un recul intermédiaire');
@@ -97,28 +98,33 @@ async function exercise(browser, app, mobile) {
       await page.waitForFunction(sel => Number(document.querySelector(sel)?.dataset.horizon) > 0, selector);
     }
     await reachHorizon();
-    await press('clock'); await press('day'); await press('clock');
-    const day = await shot('jour');
+    if (admin) {
+      await press('clock'); await press('day'); await press('clock');
+    }
+    const day = await shot(admin ? 'jour' : 'automatique');
     const angle = await atlas.getAttribute('data-angle');
     await press('view');
     await press('rotate-left');
     assert.notEqual(await atlas.getAttribute('data-angle'), angle);
-    if (mobile) await press('close-view');
+    if (mobile || !admin) await press('close-view');
     else await press('clock');
     await atlas.locator('.np-at-options').waitFor({state:'hidden'});
-    if (mobile) await press('clock');
-    await press('night'); await press('clock');
+    if (admin) {
+      if (mobile) await press('clock');
+      await press('night'); await press('clock');
+    }
     await rendered(1);
-    const night = await shot('nuit');
-    assert.ok(!day.equals(night), 'Le grand recul reste interactif');
+    const rotated = await shot(admin ? 'nuit' : 'rotation');
+    assert.ok(!day.equals(rotated), 'Le grand recul reste interactif');
     await checkScenes([]);
     await press('zoom-in');
     assert.ok(await level() > 0 && await level() < 1, 'Retour progressif depuis le grand recul');
     await press('reset');
     await rendered(0);
-    assert.equal(Number(await atlas.getAttribute('data-night')), 1);
+    if (admin) assert.equal(Number(await atlas.getAttribute('data-night')), 1);
+    else assert.equal(await atlas.getAttribute('data-cycle'), 'auto');
     await atlas.locator('.np-at-pin').first().waitFor();
-    if (mobile) {
+    if (mobile && !admin) {
       // Une région isolée est découverte dans la base de test, sans ouverture du nord.
       await app.seed('np_atlas_z3', true);
       await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -134,8 +140,8 @@ async function exercise(browser, app, mobile) {
       await press('back');
       await rendered(0);
     }
-    await checkScenes(mobile ? ['z3'] : []);
-    console.log('Atlas · '+viewport.width+' px · grand recul, rotation, nuit, retour et protection des scènes');
+    await checkScenes(mobile && !admin ? ['z3'] : []);
+    console.log('Atlas · '+viewport.width+' px · grand recul, rotation, '+(admin?'nuit':'cycle automatique')+', retour et protection des scènes');
   } finally { await context.close(); }
 }
 
@@ -145,6 +151,8 @@ async function exercise(browser, app, mobile) {
   try {
     const gpu = engine === chromium && process.platform === 'win32' && process.env.GPU === '1';
     browser = await engine.launch(gpu ? {args:['--enable-gpu','--use-angle=d3d11']} : {});
+    await exercise(browser, app, false, true);
+    await exercise(browser, app, true, true);
     await exercise(browser, app, false);
     await exercise(browser, app, true);
     assert.deepEqual(app.errors, []);

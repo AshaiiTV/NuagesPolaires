@@ -14,14 +14,14 @@ async function checkWidth(page) {
       .map(el => [el.id || el.tagName, el.scrollWidth, el.clientWidth]);
   });
   assert.deepEqual(overflow, [], 'Débordement horizontal à ' + page.viewportSize().width + ' px');
-  const overlaps = await page.locator(atlasSelector + ' .np-at-scene button[data-action]:visible')
+  const overlaps = await page.locator(atlasSelector + ' .np-at-scene :is(button[data-action],input[data-volume="master"]):visible')
     .evaluateAll(buttons => {
       const pairs = [];
       const boxes = buttons.map(button => button.getBoundingClientRect());
       boxes.forEach((a, i) => boxes.forEach((b, j) => {
         if (i < j && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
             Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) {
-          pairs.push([buttons[i].dataset.action, buttons[j].dataset.action]);
+          pairs.push([buttons[i].dataset.action || 'volume', buttons[j].dataset.action || 'volume']);
         }
       }));
       return pairs;
@@ -45,7 +45,7 @@ async function checkEngine(page) {
   assert.ok(ready, 'Le canevas de la maquette doit être rendu par WebGL');
 }
 
-async function checkMotion({page, atlas, action, activate, reduced, shot}) {
+async function checkMotion({page, atlas, action, activate, reduced, shot, admin}) {
   const button = atlas.locator('button[data-action="motion"]');
   await button.waitFor();
   const lighting = async () => {
@@ -108,6 +108,11 @@ async function checkMotion({page, atlas, action, activate, reduced, shot}) {
   await checkClock(!reduced);
   if (reduced) await toggleMotion(true);
   await toggleMotion(false);
+  if (!admin) {
+    assert.equal(await atlas.locator('[data-action="clock"], .np-at-sky-panel').count(), 0);
+    if (!reduced) await toggleMotion(true);
+    return;
+  }
   // En pause, isoler les changements de lumière du passage automatique du temps.
   await activate(action('clock'));
   const night = await choose('night');
@@ -191,7 +196,7 @@ async function checkRoutes(page, atlas, action, activate, shot) {
   assert.equal(await from.isVisible(), false);
 }
 
-async function exercise(browser, app, mobile, temporaryFailure = false) {
+async function exercise(browser, app, mobile, {temporaryFailure = false, admin = false} = {}) {
   const viewport = mobile ? { width:390, height:844 } : { width:1440, height:900 };
   const reducedMotion = mobile ? 'reduce' : 'no-preference';
   const context = await browser.newContext({
@@ -202,7 +207,7 @@ async function exercise(browser, app, mobile, temporaryFailure = false) {
     await context.route('**/*', route => new URL(route.request().url()).origin === app.origin
       ? route.continue() : route.abort());
     await context.addCookies([{
-      name:'np_session', value:(await app.cookie('alice')).slice('np_session='.length),
+      name:'np_session', value:(await app.cookie(admin ? 'admin' : 'alice')).slice('np_session='.length),
       url:app.origin, httpOnly:true, sameSite:'Strict'
     }]);
     const page = await context.newPage();
@@ -269,8 +274,14 @@ async function exercise(browser, app, mobile, temporaryFailure = false) {
     assert.equal(new URL(page.url()).hash, '#cartes');
     const versions = async () => Promise.all(['lieux','players'].map(async key => (await app.read(key)).version));
     const before = await versions();
-    await shot('ensemble');
-    await checkMotion({page, atlas, action, activate, reduced:reducedMotion === 'reduce', shot});
+    await shot(admin ? 'ensemble-admin' : 'ensemble');
+    await checkMotion({page, atlas, action, activate, reduced:reducedMotion === 'reduce', shot, admin});
+    if (admin) {
+      assert.deepEqual(await versions(), before);
+      assert.deepEqual(errors, []);
+      console.log('Cartes · ' + viewport.width + ' px · réglage local du cycle par un administrateur');
+      return;
+    }
     await checkCamera(page, atlas, action, activate, shot);
 
     // Partir d'une épingle après avoir déplacé et recentré la caméra.
@@ -313,7 +324,7 @@ async function exercise(browser, app, mobile, temporaryFailure = false) {
     await checkEngine(page);
     await overview();
     assert.deepEqual(errors, []);
-    console.log('Cartes · ' + viewport.width + ' px · 3D, jour et nuit, navigation, quatre régions, zoom, itinéraires et historique');
+    console.log('Cartes · ' + viewport.width + ' px · 3D, cycle automatique, navigation, quatre régions, zoom, itinéraires et historique');
   } finally {
     await context.close();
   }
@@ -326,7 +337,9 @@ async function exercise(browser, app, mobile, temporaryFailure = false) {
     browser = await engine.launch();
     await exercise(browser, app, false);
     await exercise(browser, app, true);
-    await exercise(browser, app, false, true);
+    await exercise(browser, app, false, {temporaryFailure:true});
+    await exercise(browser, app, false, {admin:true});
+    await exercise(browser, app, true, {admin:true});
     assert.deepEqual(app.errors, []);
   } finally {
     await browser?.close();

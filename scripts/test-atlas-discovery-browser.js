@@ -50,7 +50,7 @@ async function checkVisit(page,mobile,key,zones) {
   await checkZones(page,zones);
 }
 
-async function checkNorth(page, mobile) {
+async function checkNorth(page, mobile, admin=false) {
   const root=page.locator(atlas);
   const action=name=>root.locator('[data-action="'+name+'"]');
   const press=b=>mobile?b.tap():b.click();
@@ -69,10 +69,16 @@ async function checkNorth(page, mobile) {
   assert.equal(await root.locator('h1').innerText(),nord);
   await root.locator('.np-at-pin').first().waitFor({state:'hidden'});
   assert.equal(await root.locator('.np-at-pin:visible').count(),0);
-  await shot('jour');
-  await press(action('clock')); await press(action('night')); await press(action('clock'));
-  await page.locator(atlas+'[data-night="1.0000"]').waitFor();
-  await shot('nuit');
+  if(admin){
+    await press(action('clock')); await press(action('day')); await press(action('clock'));
+    await shot('jour');
+    await press(action('clock')); await press(action('night')); await press(action('clock'));
+    await page.locator(atlas+'[data-night="1.0000"]').waitFor();
+    await shot('nuit');
+  }else{
+    assert.equal(await root.getAttribute('data-cycle'),'auto');
+    await shot('automatique');
+  }
   const before=Number(await root.getAttribute('data-zoom'));
   await press(action('zoom-in'));
   assert.ok(Number(await root.getAttribute('data-zoom'))>before);
@@ -97,7 +103,7 @@ async function checkNorth(page, mobile) {
     }
   }
   let browser;
-  async function visit(name,width=1180){
+  async function visit(name,width=1180,northOpen=false){
     const ctx = await browser.newContext({viewport:{width,height:820}, ...touchOptions(width<600),
       locale:'fr-FR', reducedMotion:'reduce', serviceWorkers:'block'});
     await ctx.route('**/*',route=>{
@@ -126,10 +132,22 @@ async function checkNorth(page, mobile) {
     const control=page.locator(atlas+' .np-at-discovery');
     if(['admin','mj'].includes(name)) await control.waitFor();
     else assert.equal(await control.count(),0);
-    assert.equal(await page.locator(atlas+' [data-action="north"]:visible').count(),0);
-    assert.ok(!(await page.locator(atlas).innerHTML()).includes(nord));
-    assert.equal(await page.evaluate(()=>typeof window.NPAtlasNorth),'undefined');
-    assert.equal(await page.locator(atlas).getAttribute('data-north')==='open',false);
+    const root=page.locator(atlas);
+    if(name==='admin'){
+      await root.locator('[data-action="clock"]').waitFor();
+      assert.equal(await root.locator('.np-at-sky-panel').count(),1);
+    }else{
+      assert.equal(await root.locator('[data-action="clock"],.np-at-sky-panel,[data-weather-choice],[data-season-choice],.np-at-forecast').count(),0,
+        name+' · aucun réglage du ciel ni bulletin dans la carte');
+      assert.equal(await root.getAttribute('data-cycle'),'auto');
+    }
+    if(northOpen)await page.locator(atlas+'[data-north="open"]').waitFor();
+    else {
+      assert.equal(await page.locator(atlas+' [data-action="north"]:visible').count(),0);
+      assert.ok(!(await root.innerHTML()).includes(nord));
+      assert.equal(await page.evaluate(()=>typeof window.NPAtlasNorth),'undefined');
+      assert.equal(await root.getAttribute('data-north')==='open',false);
+    }
     await checkZones(page,[]);
     return {page,control};
   }
@@ -259,6 +277,11 @@ async function checkNorth(page, mobile) {
     await checkZones(page,[]);
     await checkNorth(player,false);
     await checkNorth(page,true);
+    const admin=(await visit('admin',320,true)).page;
+    await checkNorth(admin,true,true);
+    await admin.setViewportSize({width:1180,height:820});
+    await checkNorth(admin,false,true);
+    await admin.context().close();
     await player.reload();
     await player.locator(revealed).waitFor();
     assert.equal(await player.locator('.np-at-discovery').count(),0);

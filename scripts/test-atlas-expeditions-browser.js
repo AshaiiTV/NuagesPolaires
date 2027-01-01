@@ -21,7 +21,7 @@ const {titles}=require('./helpers/atlas-sample');
       }
       return route.continue();
     });
-    await context.addCookies([{name:'np_session',value:(await app.cookie('mj')).slice('np_session='.length),
+    await context.addCookies([{name:'np_session',value:(await app.cookie('admin')).slice('np_session='.length),
       url:app.origin,httpOnly:true,sameSite:'Strict'}]);
     const page=await context.newPage();
     page.setDefaultTimeout(45000);

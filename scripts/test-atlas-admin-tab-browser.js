@@ -69,6 +69,12 @@ const tab='#database.active #db-tab-atlas';
     assert.ok(!app.requests.some(r=>r.name==='atlas-admin'),'Aucune lecture privée avant le clic admin');
     await button.click();
     const world=await checkWorld(page,1);
+    await world.locator('[data-action=clock]').click();
+    await world.locator('[data-action=night]').click();
+    assert.equal(await world.getAttribute('data-cycle'),'night');
+    await world.locator('[data-weather-choice=rain]').click();
+    await world.locator('.np-at-forecast').filter({hasText:'Aperçu local'}).waitFor();
+    await world.locator('[data-action=clock]').click();
     await world.locator('[data-action=regions]').click();
     const filter=world.locator('[data-site-filter]');
     for(let i=1;i<=10;i++){

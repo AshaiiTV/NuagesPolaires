@@ -182,12 +182,52 @@
   }
   // Choix de la session seulement. Une découverte automatique ne doit pas
   // rétablir un son coupé explicitement dans l'Atlas ou à l'accueil.
-  let muted=false,musicLevel=.59;
+  let muted=false,musicLevel=.59,masterLevel=100;
+  const masterGain=()=> (masterLevel/100)**2;
+  // Les trois commandes ont le même niveau. Le silence garde en mémoire
+  // le dernier niveau audible pour le bouton du haut-parleur.
+  function volumeControls(root,change){
+    const sliders=[];
+    for(const group of root.querySelectorAll('.np-at-master')){
+      const input=document.createElement('input'),readout=document.createElement('span');
+      input.type='range';input.min=0;input.max=100;input.value=0;
+      input.dataset.volume='master';
+      input.setAttribute('aria-label','Volume général de l’Atlas');
+      readout.setAttribute('aria-hidden','true');
+      group.append(input,readout);
+      sliders.push({input,readout});
+      input.addEventListener('input',()=>{
+        const level=input.valueAsNumber;
+        if(level>0)masterLevel=level;
+        muted=level===0;
+        change(!muted);
+      });
+    }
+    return {
+      show(on){
+        const level=on?masterLevel:0;
+        for(const {input,readout} of sliders){
+          if(input.valueAsNumber!==level)input.value=level;
+          input.style.setProperty('--level',level+'%');
+          input.setAttribute('aria-valuetext',level+' %');
+          readout.textContent=level+' %';
+        }
+      },
+      dispose(){for(const {input,readout} of sliders){input.remove();readout.remove();}}
+    };
+  }
   function createPremiere(hall,onState){
     if(!Audio)return null;
     let scene,session;
+    const controls=volumeControls(hall,on=>{
+      if(!on){silence();state('muted');return;}
+      if(!session||hall.dataset.music==='blocked'){play();return;}
+      controls.show(true);
+      session.master?.gain.setTargetAtTime(masterGain(),session.context.currentTime,.025);
+    });
     function state(value){
       hall.dataset.music=value;
+      controls.show(value==='loading'||value==='playing');
       onState(value);
     }
     function silence(){
@@ -245,7 +285,9 @@
           const source=part.source=context.createBufferSource();
           const gain=part.gain=context.createGain(),filter=part.filter=context.createBiquadFilter();
           gain.gain.value=0;filter.frequency.value=850;filter.type='lowpass';
-          source.buffer=buffer;source.connect(gain);gain.connect(filter);filter.connect(context.destination);
+          const master=part.master=context.createGain();
+          master.gain.value=masterGain();
+          source.buffer=buffer;source.connect(gain);gain.connect(filter);filter.connect(master);master.connect(context.destination);
           source.onended=()=>{if(session===part){silence();state('muted');}};
           state('playing');apply();
         }catch{fail();}
@@ -274,8 +316,8 @@
       },
       stop,
       dispose(){
-        stop();document.removeEventListener('visibilitychange',visibility);
-        muted=false;musicLevel=.59;
+        stop();controls.dispose();document.removeEventListener('visibilitychange',visibility);
+        muted=false;musicLevel=.59;masterLevel=100;
       }
     };
   }
@@ -295,7 +337,19 @@
     let thunderBuffer,echo;
     let enabled=false,automatic=!muted,active=false,closed=false;
     const audible=()=>enabled&&active&&!closed&&!document.hidden&&root.isConnected;
+    const faders=volumeControls(root,on=>{
+      automatic=false;
+      if(!enabled||!on||!context){
+        enabled=on;
+        if(on)failed.clear();
+        sync();
+      }else{
+        faders.show(true);
+        master.gain.setTargetAtTime(masterGain(),context.currentTime,.025);
+      }
+    });
     function state(value){
+      faders.show(enabled);
       if(root.dataset.audio===value)return;
       root.dataset.audio=value;
       for(const button of buttons){
@@ -461,7 +515,7 @@
         context.resume().then(()=>{
           if(audible()&&layers.size)state('playing');
         }).catch(failure);
-        master.gain.setTargetAtTime(1,context.currentTime,.22);
+        master.gain.setTargetAtTime(masterGain(),context.currentTime,.09);
         state(layers.size?'playing':'loading');
         update(true);
         const missing=tracks.filter(k=>k==='tonnerre'?!thunderBuffer:!layers.has(k));
@@ -485,9 +539,10 @@
         sync();
       },
       toggle(){automatic=false;enabled=!enabled;muted=!enabled;if(enabled)failed.clear();sync();},
-      fullscreen(on){if(automatic){enabled=on;sync();}},
-      visible(on){active=on;sync();},
+      fullscreen(on){if(automatic){enabled=on&&!muted;sync();}},
+      visible(on){active=on;if(on&&muted)enabled=false;sync();},
       dispose(){
+        faders.dispose();
         for(const request of pending.values())request.abort();
         pending.clear();privateSources.clear();
         closed=true;clearTimeout(stopTimer);cancelThunder();layers.clear();thunderBuffer=null;

@@ -11,6 +11,12 @@ const themes = new Set(['sylve','vestiges','brumes','canyon','tempete','boreale'
 function observeSound() {
   const names = new WeakMap();
   const probe = window.atlasSound = {gains:{}, thunder:[], revealed:[], stopped:[]};
+  // Mesurer le gain du mix complet juste avant le limiteur de sortie.
+  const connectGain = GainNode.prototype.connect;
+  GainNode.prototype.connect = function (node, ...args) {
+    if (node instanceof DynamicsCompressorNode) probe.master = this.gain;
+    return connectGain.call(this, node, ...args);
+  };
   const raw = Response.prototype.arrayBuffer;
   Response.prototype.arrayBuffer = async function (...args) {
     const bytes = await raw.apply(this, args);
@@ -73,7 +79,7 @@ async function checkThunder(page, weather) {
   assert.ok(thunder[0].age > 1.45 && thunder[0].age < 5.2, 'Le tonnerre doit arriver après la lumière');
 }
 
-async function exercise(browser, app, mobile) {
+async function exercise(browser, app, account, mobile) {
   const context = await browser.newContext({
     viewport: mobile ? {width:390, height:844} : {width:1280, height:840},
     ...touchOptions(mobile), locale:'fr-FR', reducedMotion:'no-preference', serviceWorkers:'block'
@@ -86,7 +92,7 @@ async function exercise(browser, app, mobile) {
       if (url.pathname.startsWith('/assets/audio/atlas/')) requests.push(url.pathname.split('/').pop().replace(/\.mp3$/, ''));
       return route.continue();
     });
-    await context.addCookies([{name:'np_session', value:(await app.cookie('alice')).slice('np_session='.length),
+    await context.addCookies([{name:'np_session', value:(await app.cookie(account)).slice('np_session='.length),
       url:app.origin, httpOnly:true, sameSite:'Strict'}]);
     const page = await context.newPage();
     await page.addInitScript(observeSound);
@@ -101,9 +107,27 @@ async function exercise(browser, app, mobile) {
     const themeOn = name => page.waitForFunction(key => window.atlasSound.gains[key]?.value > .05, name, {timeout:15000});
     const themeOff = name => page.waitForFunction(key => window.atlasSound.gains[key]?.value < .025, name, {timeout:15000});
     const sound = button('sound');
+    const masterSelector = 'input[type="range"][data-volume="master"]';
+    const master = root.locator('.np-at-display ' + masterSelector);
+    const masterAt = percent => page.waitForFunction(target =>
+      Math.abs(window.atlasSound.master?.value - target) < .005, (percent / 100) ** 2, {timeout:5000});
     await page.locator(selector + '[data-engine="three"]').waitFor({timeout:45000});
     await sound.waitFor();
+    await master.waitFor();
+    assert.deepEqual(await master.evaluate(el => [Number(el.min || 0), Number(el.max || 100), el.valueAsNumber]), [0,100,0]);
     assert.equal(await sound.getAttribute('aria-pressed'), 'false');
+    if (account !== 'admin') {
+      assert.equal(await button('clock').isVisible(), false);
+      assert.deepEqual(requests, []);
+      await press(master);
+      await state('playing');
+      const volume = Number(await master.inputValue());
+      assert.ok(volume > 0 && volume < 100);
+      await masterAt(volume);
+      assert.deepEqual(errors, []);
+      console.log('Atlas · le joueur règle le son sans accès aux commandes météo');
+      return;
+    }
     await press(button('clock'));
     await press(button('day'));
     await weather('clear');
@@ -117,8 +141,21 @@ async function exercise(browser, app, mobile) {
     assert.deepEqual(requests.filter(key => !themes.has(key)).sort(), baseTracks);
     await press(button('expand'));
     await state('muted');
+    // Régler directement le volume depuis le silence, sans passer par les options.
+    if (mobile) await master.tap();
+    else await master.fill('45');
+    await state('playing');
+    let level = await master.inputValue();
+    assert.ok(Number(level) > 0 && Number(level) < 100);
+    await masterAt(level);
+    await master.press('Home');
+    await state('muted');
+    assert.equal(await master.inputValue(), '0');
+    assert.equal(await sound.getAttribute('aria-pressed'), 'false');
     await press(sound);
     await state('playing');
+    assert.equal(await master.inputValue(), level, 'Le haut-parleur rétablit le dernier niveau non nul');
+    await masterAt(level);
     await press(button('clock'));
     await weather('rain');
     await page.waitForFunction(() => {
@@ -160,6 +197,12 @@ async function exercise(browser, app, mobile) {
       };
       await discovery(true);
       await page.locator(selector + '[data-cinematic="north"]').waitFor();
+      const reelMaster = root.locator('.np-at-reel ' + masterSelector);
+      await reelMaster.waitFor();
+      assert.equal(await reelMaster.inputValue(), level);
+      level = '72';
+      await reelMaster.fill(level);
+      await masterAt(level);
       await themeOn('nord');
       await page.waitForFunction(() => window.atlasSound.gains.nord.value > 1.15);
       assert.equal(await root.getAttribute('data-cinematic'),'north');
@@ -182,8 +225,11 @@ async function exercise(browser, app, mobile) {
     assert.equal(await volume('music').inputValue(), '0', 'Le niveau de la nature ne change pas la musique');
     assert.equal(await volume('nature').inputValue(), '65');
     await press(button('close-view'));
+    assert.equal(await master.inputValue(), level, 'Les volumes Nature et Musique ne changent pas le volume général');
+    await masterAt(level);
     await press(sound);
     await state('muted');
+    assert.equal(await master.inputValue(), '0');
     assert.equal(await sound.getAttribute('aria-pressed'), 'false');
 
     // L'entrée en plein écran doit respecter une coupure explicite du son.
@@ -195,6 +241,7 @@ async function exercise(browser, app, mobile) {
     await page.locator(selector + '[data-wide="false"]').waitFor();
     await press(sound);
     await state('playing');
+    assert.equal(await master.inputValue(), level);
     await press(page.locator('[data-app-tab="accueil"]'));
     await page.locator('#accueil.active').waitFor();
     await state('suspended');
@@ -211,8 +258,9 @@ async function exercise(browser, app, mobile) {
   let browser;
   try {
     browser = await engine.launch();
-    await exercise(browser, app, false);
-    await exercise(browser, app, true);
+    await exercise(browser, app, 'alice', false);
+    await exercise(browser, app, 'admin', false);
+    await exercise(browser, app, 'admin', true);
     assert.deepEqual(app.errors, []);
   } finally { await browser?.close(); await app.close(); }
 })().catch(err => { console.error(err); process.exitCode = 1; });

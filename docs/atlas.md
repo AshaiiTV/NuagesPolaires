@@ -40,13 +40,15 @@ La lecture `atlas_premieres` liste uniquement les ouvertures confirmées. La fin
 
 ## Musique
 
-Chaque région possède son thème. Ses cinq petits lieux le reprennent. À l’accueil et dans l’Atlas, la même fraction de terrain dévoilé commande le volume et l’ouverture du filtre. Pendant le survol, le mix suit la distance, le jour, la nuit, les aurores et la météo. Les volumes de la nature et de la musique sont indépendants. Une commande permet d’activer le son si le navigateur bloque le démarrage automatique.
+Chaque région possède son thème. Ses cinq petits lieux le reprennent. À l’accueil et dans l’Atlas, la même fraction de terrain dévoilé commande le volume et l’ouverture du filtre. Pendant le survol, le mix suit la distance, le jour, la nuit, les aurores et la météo.
+
+Le curseur près du haut-parleur règle le volume général de 0 à 100 % sur la carte et dans les deux cinématiques. Monter le curseur active directement le son. À zéro, le haut-parleur rétablit le dernier niveau audible de la session. Le panneau de réglages de la carte conserve les volumes séparés de la nature et de la musique.
 
 La fonction `atlas-musique` vérifie la découverte effective de la région comme `atlas-nord` le fait pour son terrain. La remise de la brume sur la région coupe son thème protégé dès la synchronisation. Masquer un seul lieu laisse disponible le thème de sa région encore visible.
 
 ## Météo et saisons
 
-Ouvrir l’horloge pour consulter le bulletin des régions connues. En mode automatique, le moteur calcule les mêmes fronts à partir de l’heure UTC de chaque appareil et les module selon le biome. Les saisons météorologiques changent le 1er mars, juin, septembre et décembre. Le cycle jour et nuit reste indépendant.
+L’horloge, les commandes jour et nuit, les saisons, la météo et le bulletin sont réservés aux administrateurs. Les autres rôles, y compris les MJ, et l’export autonome suivent le cycle automatique. Le moteur calcule les mêmes fronts à partir de l’heure UTC de chaque appareil et les module selon le biome. Les saisons météorologiques changent le 1er mars, juin, septembre et décembre. Le cycle jour et nuit reste indépendant.
 
 Une saison ou une météo choisie à la main ne modifie que la vue locale. **Revenir à la météo du monde** rétablit les deux réglages automatiques. La météo fonctionne aussi hors ligne. Elle ne modifie jamais la brume d’exploration.
 

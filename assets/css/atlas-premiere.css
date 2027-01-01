@@ -48,7 +48,7 @@ html:has(#np-atlas-premiere[open]) {overflow:hidden}
 #np-atlas-premiere header button {flex-shrink:0}
 #np-atlas-premiere [data-premiere=music] {width:44px;padding:0!important}
 #np-atlas-premiere [data-premiere=music][aria-pressed=true] svg {color:var(--gold)}
-#np-atlas-premiere[data-music=blocked] [data-premiere=music] {border-color:var(--gold)!important}
+#np-atlas-premiere[data-music=blocked] .np-at-master {border-color:var(--gold)}
 #np-atlas-premiere .np-premiere-wait {position:absolute;top:44%;width:100%;font:600 clamp(24px,2.1vw,38px)/1.3 var(--display)}
 #np-atlas-premiere .np-premiere-wait svg {display:block;margin:0 auto 15px;color:var(--gold);width:42px;height:42px;stroke-width:.7}
 #np-atlas-premiere .np-premiere-caption {
@@ -88,9 +88,10 @@ html:has(#np-atlas-premiere[open]) {overflow:hidden}
   #np-atlas-premiere header>span {gap:7px}
   #np-atlas-premiere header>span svg {width:21px}
 }
-@media (max-width:389px){
-  #np-atlas-premiere header>span {font-size:18px}
-  #np-atlas-premiere header>span svg {display:none}
+@media (max-width:520px){
+  #np-atlas-premiere header {justify-content:space-between}
+  #np-atlas-premiere header:has([data-premiere=music]:not([hidden]))>span {display:none}
+  #np-atlas-premiere .np-at-master span {display:none}
 }
 @media (max-width:340px){
   #np-atlas-premiere [data-premiere=skip] svg {display:none}

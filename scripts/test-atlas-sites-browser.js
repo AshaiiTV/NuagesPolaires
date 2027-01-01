@@ -20,7 +20,8 @@ const capture=process.env.NP_ATLAS_SITE_SHOTS==='1';
       if(url.pathname.endsWith('/atlas-nord'))fetched.push(url.searchParams.get('zone')||'nord');
       return route.continue();
     });
-    await ctx.addCookies([{name:'np_session',value:(await app.cookie('mj')).split('=')[1],
+    // Les prises de vue imposent une météo et un éclairage. La recette ordinaire reste celle du MJ.
+    await ctx.addCookies([{name:'np_session',value:(await app.cookie(capture?'admin':'mj')).split('=')[1],
       url:app.origin,httpOnly:true,sameSite:'Strict'}]);
     const page=await ctx.newPage();
     page.setDefaultTimeout(25000);

@@ -345,7 +345,8 @@
             '<button type="button" data-action="auto" aria-pressed="true" title="Un jour en deux minutes">Cycle</button>'+
             '<button type="button" data-action="night" aria-pressed="false">Nuit</button>'+
           '</div>'+climateControls()+'</div></div>'+
-        '<div class="np-at-display">'+tool('sound','quiet','Activer le son',null,false)+tool('motion','pause','Animations du paysage',null,true)+tool('expand','expand','Plein écran')+'</div></div></div>'+
+        '<div class="np-at-display"><div class="np-at-master">'+tool('sound','quiet','Activer le son',null,false)+'</div>'+
+          '<div class="np-at-window">'+tool('motion','pause','Animations du paysage',null,true)+tool('expand','expand','Plein écran')+'</div></div></div></div>'+
         '<div class="np-at-dock" role="group" aria-label="Explorer la carte">'+
           '<div class="np-at-browse">'+tool('find','find','Trouver un lieu','Trouver')+
           '<button class="np-at-tool" data-action="regions" type="button" aria-expanded="false" aria-label="Régions et lieux" title="Régions et lieux" hidden>'+icon('places')+'<span>Lieux</span></button>'+
@@ -373,7 +374,7 @@
           '<select data-site-filter aria-label="Filtrer les lieux par région" hidden></select><div class="np-at-list"></div></div>'+
         '<div class="np-at-info" hidden></div>'+
         '<div class="np-at-reel" hidden><div role="status"><small aria-hidden="true">✦</small><strong></strong></div>'+
-          tool('reel-sound','quiet','Activer le son',null,false)+
+          '<div class="np-at-master">'+tool('reel-sound','quiet','Activer le son',null,false)+'</div>'+
           '<button type="button" class="np-at-tool" data-action="skip">'+icon('play')+'Passer</button></div>'+
       '</div>'+
       '<div class="np-at-journey" hidden><div class="np-at-fields">'+field('from','Départ')+tool('swap','swap','Inverser le trajet')+field('to','Arrivée')+field('via','Étape')+
@@ -381,7 +382,7 @@
       '</section>';
   }
 
-  function render(host) {
+  function render(host,adminSession=()=>false) {
     if (!host) return;
     if (host.firstElementChild?.matches('[data-atlas]')) {
       host.firstElementChild.dispatchEvent(new Event('np:show'));
@@ -650,6 +651,7 @@
     }
     root.addEventListener('np:discovery',async ({detail})=>{
       if(inspection||!/^https?:$/.test(location.protocol)||typeof detail?.discovered!=='boolean')return;
+      syncSkyAccess();
       const live=synchronized;
       synchronized=true;
       const open=new Set([...(detail.discovered?['nord']:[]),
@@ -734,9 +736,26 @@
     let active='', chosen=null, routes=false, path=[];
     let route=null, track=[], distances=[], steps=[], fraction=0, playing=false, fitted=false;
     let elapsed=0, presented=0, motion=!reduceMotion;
+    const skyControls=get('.np-at-clock'),canAdjustSky=()=>inspection||adminSession();
     const clock=action('clock'), dial=get('.np-at-clock time'), modes=get('.np-at-sky-panel');
     const seasonChoice=get('[data-season-choice]'), forecast=get('.np-at-forecast');
     let skies='auto',nextBulletin=0,pausedAt=0;
+    // L’onglet reste monté entre deux visites. Ne jamais transmettre un
+    // aperçu météo local ni son bulletin à la session suivante.
+    function syncSkyAccess(){
+      if(canAdjustSky()){
+        if(!skyControls.parentNode)get('.np-at-timebar').prepend(skyControls);
+      }else if(skyControls.parentNode){
+        openClock(false);
+        forecast.replaceChildren();
+        if(cycle!=='auto')chooseLight('auto');
+        if(skies!=='auto'||seasonChoice.value!=='auto'){
+          seasonChoice.value=skies='auto';
+          applyClimate();
+        }
+        skyControls.remove();
+      }
+    }
     function bulletin(){
       if(modes.hidden||!window.NPAtlasMeteo)return;
       const now=Date.now(),season=seasonChoice.value;
@@ -760,13 +779,15 @@
       model?.setClimate(seasonChoice.value,skies,!motion||reduceMotion,pausedAt);
       bulletin(); refresh();
     }
-    seasonChoice.addEventListener('change',applyClimate);
+    seasonChoice.addEventListener('change',()=>canAdjustSky()?applyClimate():syncSkyAccess());
     modes.addEventListener('click',event=>{
+      if(!canAdjustSky())return syncSkyAccess();
       const choice=event.target.closest('[data-weather-choice]');
       if(choice){skies=choice.dataset.weatherChoice;applyClimate();}
     });
     let cycle='auto',hour=16.5,night=0,dusk=0,transition=null;
     function openClock(open) {
+      if(open&&!canAdjustSky())return syncSkyAccess();
       modes.hidden=!open;
       if(open){
         openSearch(false);openDirectory(false);openOptions(false);
@@ -775,6 +796,7 @@
       clock.setAttribute('aria-expanded',String(open));
     }
     function chooseLight(mode) {
+      if(mode!=='auto'&&!canAdjustSky())return;
       cycle=mode;
       const goal=mode==='night'?0:12;
       transition=null;
@@ -784,7 +806,7 @@
           transition={start:hour,delta,goal,age:0};
         } else hour=goal;
       }
-      for(const b of get('.np-at-light').children) b.setAttribute('aria-pressed',String(b.dataset.action===mode));
+      for(const b of modes.querySelector('.np-at-light').children) b.setAttribute('aria-pressed',String(b.dataset.action===mode));
       updateLight(0);
       refresh();
     }
@@ -1809,13 +1831,14 @@
       if (visible) { size(); wake(); }
     });
     visibility.observe(root);
-    root.addEventListener('np:show',()=>{requestedVisit=null;activity();endDiscovery();overview();size();});
+    root.addEventListener('np:show',()=>{syncSkyAccess();requestedVisit=null;activity();endDiscovery();overview();size();});
     // The Compagnon keeps tabs in the DOM while switching between them.
     const resume=()=>{
-      if(root.isConnected){sound?.visible(visible&&!!model);activity();refresh();}
+      if(root.isConnected){syncSkyAccess();sound?.visible(visible&&!!model);activity();refresh();}
       else {sound?.dispose();clearTimeout(idleTimer);document.removeEventListener('visibilitychange',resume);}
     };
     document.addEventListener('visibilitychange',resume);
+    syncSkyAccess();
     openSearch(false);
     updateLight(0); setMotion(motion); overview(); size(); initModel();
   }
