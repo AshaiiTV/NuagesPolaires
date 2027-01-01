@@ -11,6 +11,21 @@ const themes = new Set(['sylve','vestiges','brumes','canyon','tempete','boreale'
 function observeSound() {
   const names = new WeakMap();
   const probe = window.atlasSound = {gains:{}, thunder:[], revealed:[], stopped:[]};
+  // Piloter uniquement le ciel du moteur de cette page de test, sans
+  // ajouter de commandes météo à la carte ni simuler le mix sonore.
+  Object.defineProperty(window,'NPAtlas3D',{configurable:true,set(engine){
+    Object.defineProperty(window,'NPAtlas3D',{configurable:true,writable:true,value:engine});
+    const {create}=engine;
+    engine.create=(canvas,...args)=>{
+      const model=create(canvas,...args);
+      if(canvas.closest('#cartes')){
+        const light=model.setLight;
+        model.setLight=()=>light(probe.night?1:0,0);
+        probe.weather=mode=>{probe.sky=mode;model.setClimate('auto',mode,false);};
+      }
+      return model;
+    };
+  }});
   // Mesurer le gain du mix complet juste avant le limiteur de sortie.
   const connectGain = GainNode.prototype.connect;
   GainNode.prototype.connect = function (node, ...args) {
@@ -62,10 +77,9 @@ function observeSound() {
 async function checkThunder(page, weather) {
   await page.evaluate(() => {
     const {impulse} = window.NPAtlasMeteo;
-    const storm = document.querySelector('#cartes [data-weather-choice="storm"]');
     window.NPAtlasMeteo.impulse = (key, time) => {
       const pulse = impulse(key, time);
-      if (storm.getAttribute('aria-pressed') === 'true') window.atlasSound.flash ??= time + .4;
+      if (window.atlasSound.sky === 'storm') window.atlasSound.flash ??= time + .4;
       const age = time - window.atlasSound.flash;
       return {...pulse, cycle:100, age:key === 'foret' ? age : -1};
     };
@@ -102,7 +116,7 @@ async function exercise(browser, app, account, mobile) {
     const root = page.locator(selector);
     const button = name => root.locator('[data-action="' + name + '"]');
     const press = locator => mobile ? locator.tap() : locator.click();
-    const weather = key => press(root.locator('[data-weather-choice="' + key + '"]'));
+    const weather = key => page.evaluate(mode=>window.atlasSound.weather(mode),key);
     const state = value => page.locator(selector + '[data-audio="' + value + '"]').waitFor({state:'attached'});
     const themeOn = name => page.waitForFunction(key => window.atlasSound.gains[key]?.value > .05, name, {timeout:15000});
     const themeOff = name => page.waitForFunction(key => window.atlasSound.gains[key]?.value < .025, name, {timeout:15000});
@@ -117,8 +131,8 @@ async function exercise(browser, app, account, mobile) {
     assert.equal(await root.locator('.np-at-options,[data-action=view],[data-volume=nature],[data-volume=music]').count(),0);
     assert.deepEqual(await master.evaluate(el => [Number(el.min || 0), Number(el.max || 100), el.valueAsNumber]), [0,100,0]);
     assert.equal(await sound.getAttribute('aria-pressed'), 'false');
+    assert.equal(await root.locator('[data-action="clock"], [data-weather-choice], [data-season-choice]').count(),0);
     if (account !== 'admin') {
-      assert.equal(await button('clock').isVisible(), false);
       assert.deepEqual(requests, []);
       await press(master);
       await state('playing');
@@ -129,10 +143,8 @@ async function exercise(browser, app, account, mobile) {
       console.log('Atlas · le joueur règle le son sans accès aux commandes météo');
       return;
     }
-    await press(button('clock'));
-    await press(button('day'));
+    await page.evaluate(()=>{window.atlasSound.night=false;});
     await weather('clear');
-    await press(button('clock'));
     assert.deepEqual(requests, [], 'Aucun téléchargement audio avant activation');
 
     await press(button('expand'));
@@ -157,7 +169,6 @@ async function exercise(browser, app, account, mobile) {
     await state('playing');
     assert.equal(await master.inputValue(), level, 'Le haut-parleur rétablit le dernier niveau non nul');
     await masterAt(level);
-    await press(button('clock'));
     await weather('rain');
     await page.waitForFunction(() => {
       const {pluie, canopee} = window.atlasSound.gains;
@@ -174,11 +185,10 @@ async function exercise(browser, app, account, mobile) {
       return pluie.value < .005 && canopee.value < .005;
     });
     if (!mobile) await themeOff('tempete');
-    await press(button('night'));
+    await page.evaluate(()=>{window.atlasSound.night=true;});
     await themeOn('boreale');
-    await press(button('day'));
+    await page.evaluate(()=>{window.atlasSound.night=false;});
     await themeOff('boreale');
-    await press(button('clock'));
     if (!mobile) {
       // Quitter la vue générale, qui peut déjà inclure une partie de la forêt.
       await press(root.locator('.np-at-pin[data-region="cite"]'));

@@ -38,11 +38,20 @@
     return valid(normalized)?normalized:null;
   }
   // Les identifiants sont stables. Noms et géométrie restent côté serveur.
-  // Les deux premières pistes gardent leurs anciennes clés, y compris les
-  // validations partielles. Les trois suivantes occupent une nouvelle série.
-  const siteGroups=Object.freeze(Object.fromEntries(
-    ['cite','foret','marais','canyon','nord','z1','z2','z3','z4','z5'].map((parent,i)=>
-      [parent,Object.freeze([2*i+1,2*i+2,21+3*i,22+3*i,23+3*i].map(n=>'s'+String(n).padStart(2,'0')))])));
+  // Chaque nouvelle piste reçoit une clé libre, sans recalcul des séries
+  // historiques. L’ordre dans la région sert uniquement à numéroter les pistes.
+  const siteGroups=Object.freeze({
+    cite:Object.freeze(['s01','s02','s21','s22','s23']),
+    foret:Object.freeze(['s03','s04','s24','s25','s26']),
+    marais:Object.freeze(['s05','s06','s27','s28','s29','s51','s52','s53','s54','s55']),
+    canyon:Object.freeze(['s07','s08','s30','s31','s32']),
+    nord:Object.freeze(['s09','s10','s33','s34','s35']),
+    z1:Object.freeze(['s11','s12','s36','s37','s38']),
+    z2:Object.freeze(['s13','s14','s39','s40','s41']),
+    z3:Object.freeze(['s15','s16','s42','s43','s44']),
+    z4:Object.freeze(['s17','s18','s45','s46','s47']),
+    z5:Object.freeze(['s19','s20','s48','s49','s50'])
+  });
   const siteParents=Object.freeze(Object.fromEntries(Object.entries(siteGroups)
     .flatMap(([parent,ids])=>ids.map(id=>[id,parent])).sort(([a],[b])=>a.localeCompare(b))));
   const api={regions,places,valid,resolve,siteParents,siteGroups};

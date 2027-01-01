@@ -94,7 +94,8 @@
   // Une petite texture remplace les tableaux de paramètres de fragment.
   // Les six lignes portent les ouvertures, raccords, secteurs, fronts,
   // pistes et facteurs. Les compteurs excluent les lieux encore inconnus.
-  const columns=64,rows=6;
+  const exitSlots=5+Object.keys(window.NPAtlasLieux.siteParents).length;
+  const columns=Math.max(64,exitSlots+5),rows=6;
   function atlasTable(T,renderer){
     const floats=renderer.capabilities.isWebGL2||renderer.extensions.has('OES_texture_float');
     const data=new Float32Array(columns*rows*4);
@@ -117,7 +118,7 @@
     }
     return {floats,texture,write,upload};
   }
-  window.NPAtmosphere=function(T,renderer,scene,camera,time,night,dusk,opening={value:0},exits=Array.from({length:55},()=>new T.Vector4()),links=Array.from({length:55},()=>new T.Vector4()),retreat={value:0},noise,smooth) {
+  window.NPAtmosphere=function(T,renderer,scene,camera,time,night,dusk,opening={value:0},exits=Array.from({length:exitSlots},()=>new T.Vector4()),links=Array.from({length:exitSlots},()=>new T.Vector4()),retreat={value:0},noise,smooth) {
     const gl2=renderer.capabilities.isWebGL2;
     const useDepth=gl2 || renderer.extensions.has('WEBGL_depth_texture');
     const target=new T.WebGLRenderTarget(1,1,{
@@ -136,7 +137,7 @@
       depthTest:false,depthWrite:false,transparent:false,
       uniforms:{
         atlasData:{value:table.texture},season:{value:new T.Vector4()},bogExit:{value:exits[2]},
-        areaCount:{value:0},trailCount:{value:0},exitCount:{value:0},
+        areaCount:{value:0},trailCount:{value:0},exitCount:{value:0},arriving:{value:new T.Vector4()},
         terrain:{value:target.texture}, sceneDepth:{value:target.depthTexture},
         vapour:{value:fogNoise}, clock:time, night, dusk, opening, size:{value:size},
         inverseView:{value:inverse}, eye:{value:eye},retreat,skyline:{value:1.},
@@ -158,7 +159,7 @@
         uniform float clock, night, dusk, opening, retreat, skyline;
         uniform int trailCount,exitCount,areaCount;
         uniform sampler2D atlasData;
-        uniform vec4 season,bogExit;
+        uniform vec4 season,bogExit,arriving;
         vec4 entry(int i,float row){
           vec2 uv=vec2((float(i)+.5)/float(TABLE_SIZE),(row+.5)/6.);
           #if TABLE_FLOAT
@@ -169,11 +170,14 @@
             return (value-32768.)/((row==3.||row==5.)?16384.:64.);
           #endif
         }
-        // Un col ou une vallée fait le lien entre deux masses de brume.
-        float passage(vec2 p,vec4 ends) {
-          vec2 ab=ends.zw-ends.xy;
-          float u=clamp(dot(p-ends.xy,ab)/max(.01,dot(ab,ab)),0.,1.);
-          return length(p-ends.xy-u*ab);
+        // Une seule emprise à pans arrondis, depuis le bassin jusqu'à sa jonction.
+        // La progression ne joue que sur la densité de brume, jamais sur sa largeur.
+        float sector(vec2 local,vec2 axis,vec2 extent,float depth){
+          vec2 uv=vec2(dot(local,axis),dot(local,vec2(-axis.y,axis.x)));
+          float forward=max(extent.x,depth+.28*extent.x);
+          vec2 q=abs(vec2((2.*uv.x+extent.x-forward)/(extent.x+forward),uv.y/extent.y));
+          float corner=min(q.x,q.y);
+          return max(q.x,q.y)+.29*corner*corner*corner;
         }
         vec3 noiseAt(vec2 uv) { return texture2D(vapour,uv).rgb; }
         vec3 blurredGround(float falloff) {
@@ -215,79 +219,46 @@
           vec2 d=abs(pos.xz/vec2(82.,58.));
           float edge=pow(pow(d.x,2.4)+pow(d.y,2.4),1./2.4);
           if(opening>0.) {
-            float ridge=length((pos.xz-vec2(5.,-122.))/vec2(97.,78.));
-            ridge=min(ridge,passage(pos.xz,vec4(3.,-41.,5.,-73.))/29.);
-            // Les deux rives basses restent voilées, même après l'ouverture
-            // du lac. Seule une petite trouée indépendante les dévoile.
-            float shore=smoothstep(-96.,-75.,pos.z)*smoothstep(11.,23.,abs(pos.x-3.));
-            ridge=max(ridge,1.15*shore);
-            edge=mix(edge,min(edge,ridge),smoothstep(.0,.32,opening));
+            float ridge=sector(pos.xz-vec2(5.,-122.),vec2(0.,1.),vec2(78.,93.),71.);
+            edge=min(edge,max(ridge,1.19-.5*opening));
           }
-          // Les coordonnées d'une région ne sont connues qu'après la réponse du serveur.
-          // La brume se retire d'abord par le passage, puis s'ouvre en éventail.
+          // Seuls les secteurs autorisés par le serveur ont une emprise.
           float frontier=2.,distantEdge=2.;
           for(int i=0;i<TABLE_SIZE;i++){
             if(i>=exitCount)break;
             vec4 patchData=entry(i,0.);
             if(patchData.z<=0.) continue;
             vec2 local=pos.xz-patchData.xy;
-            vec2 radii=i<5?vec2(53.,43.):vec2(20.,19.)*(patchData.w/7.8);
-            float radius=length(local/radii);
-            // Limiter la turbulence à la lisière. Loin de la trouée elle
-            // ne doit en aucun cas créer une seconde fenêtre dans la brume.
-            if(i>=5&&radius<1.4){
-              vec2 slope=local*.052;
-              radius+=min(1.,dot(slope,slope))*(.18*(banks.r-.5)+.055*sin(slope.x*5.+slope.y*3.));
-            }
-            float horizon=length((plane-patchData.xy)/radii);
-            distantEdge=min(distantEdge,max(horizon,2.-1.4*patchData.z));
-            vec4 path=entry(i,1.);
-            if(radius>=2.&&any(greaterThan(abs(pos.xz-.5*(path.xy+path.zw)),.5*abs(path.zw-path.xy)+vec2(2.*patchData.w))))continue;
-            float seam;
-            if(i<5)seam=passage(pos.xz,path)/patchData.w;
-            else{
-              vec2 direction=path.xy-path.zw;
-              float span=max(.01,length(direction));
-              direction/=span;
-              float along=clamp(dot(local,direction),0.,span);
-              float shift=min(4.6*patchData.w/7.8,span*.057)*sin(6.283185*along/span);
-              vec2 crossway=vec2(-direction.y,direction.x);
-              float width=1.+.55*(1.-smoothstep(0.,2.8*patchData.w,min(along,span-along)));
-              seam=length(local-direction*along-crossway*shift)/(patchData.w*(width+.38*(banks.g-.5)));
-            }
-            // Le bord d'un grand versant ne dissipe pas la brume des
-            // vallons mitoyens. Les accès traversants restent dégagés.
+            vec2 delta=entry(i,1.).xy-patchData.xy;
+            float depth=max(.01,length(delta));
+            vec2 axis=delta/depth;
+            // Même bassin que le maillage de cartes-lisieres, en unités du monde.
+            float scale=patchData.w/7.8;
+            float breadth=19.*scale+min(26.*scale,depth*.36);
+            vec2 extent=i<5?mix(vec2(53.,42.),vec2(43.,49.),abs(axis.y)):vec2(.84,1.)*breadth;
+            float density=1.10-.36*patchData.z;
+            float horizon=sector(plane-patchData.xy,axis,extent,depth);
+            distantEdge=min(distantEdge,max(horizon,density));
+            if(any(greaterThan(abs(local),abs(delta)+vec2(1.65*max(extent.x,extent.y)))))continue;
+            float rim=sector(local,axis,extent,depth);
+            rim+=smoothstep(.48,1.,rim)*(.23*(banks.r-.5)+.18*(banks.b-.5));
+            // Respecter la crête entre les deux grands versants voisins.
             if(i==1||i==2){
               float divide=smoothstep(19.,37.,i==1?-local.y:local.y);
-              radius=max(radius,divide*smoothstep(6.,23.,-local.x)*1.12);
+              rim=max(rim,divide*smoothstep(6.,23.,-local.x)*1.12);
             }
-            float cut=min(radius,seam);
-            float progress=length((pos.xz-path.xy)/(i<5?vec2(114.,99.):vec2(42.)));
-            cut=max(cut,1.3+min(1.7,progress)*.84-2.8*patchData.z);
-            frontier=min(frontier,cut);
+            frontier=min(frontier,max(rim,density));
           }
           edge=min(edge,frontier);
-          // Les marches ne changent que la lisière déjà publique. Aucune
-          // texture ni géométrie de la destination n'est nécessaire ici.
-          float track=0.,gap=0.;
+          // Une piste en cours colore la nappe de brume sans percer de couloir.
+          float track=0.;
           for(int i=0;i<TABLE_SIZE;i++){
             if(i>=trailCount)break;
             vec4 factors=entry(i,5.);
             vec4 path=entry(i,4.);
-            vec2 dir=normalize(path.zw-path.xy);
-            vec2 local=pos.xz-path.xy;
-            float along=dot(local,dir);
-            float across=dot(local,vec2(-dir.y,dir.x))-1.55*sin(.245*along);
-            float endAt=length(path.zw-path.xy)*factors.y;
-            float strip=length(vec2(across,along-clamp(along,0.,endAt)));
-            float cut=(1.-smoothstep(3.,12.+factors.y*5.,strip))*(1.-smoothstep(endAt,endAt+10.,along));
-            if(factors.z>.5)gap=cut*endAt;
-            edge=mix(edge,min(edge,.79+.18*strip/12.),cut*.83);
-            float bead=length(vec2(across,mod(along+1.6,3.2)-1.6));
-            float glow=.68+.32*cos(.33*along-t*1.25);
-            float dotLight=.62*exp(-bead*bead*5.)+.13*exp(-abs(across)*.88);
-            float tip=length(vec2(across,along-endAt));
-            track=max(track,glow*(dotLight*smoothstep(-1.,1.,along)*(1.-smoothstep(endAt-1.,endAt+1.,along))+.88*exp(-tip)));
+            vec2 offset=pos.xz-mix(path.xy,path.zw,factors.y);
+            float glow=.6+.4*cos(t*1.25+3.*banks.r);
+            track=max(track,glow*(.17+.28*banks.b)*exp(-dot(offset,offset)/62.));
           }
           edge+=.103*(banks.g-.5)+.052*(banks.r-.5);
           float haze=smoothstep(.78,1.18,edge);
@@ -307,6 +278,13 @@
             haze*=rim;
             blur*=rim;
           #endif
+          // La brume de découverte des lieux sur terrain déjà connu reste locale.
+          if(arriving.w>0.){
+            vec2 q=abs((pos.xz-arriving.xy)/arriving.w);
+            float layer=(1.-smoothstep(1.85,3.05,max(q.x,q.y)+.25*(banks.r-.5)))*(1.-arriving.z);
+            haze=max(haze,layer);
+            blur=max(blur,layer);
+          }
           vec3 ground=blurredGround(blur);
           // Fronts en coordonnées du relief. Les ellipses se recouvrent, les
           // teintes de deux biomes contigus se fondent jusque dans leurs vallées.
@@ -414,14 +392,13 @@
               lit+=vec3(.29,.145,.028)*amber*night*night;
             }
           #endif
-          // Le front opaque recule uniquement après la découverte RP.
-          // Les aurores passent au-dessus, même en mode portrait.
+          // La nappe du nord se dissipe sur les deux rives en même temps.
           float veil=0.;
           if(opening<1.){
             float north=-pos.z;
             float billow=.54*cover+.28*b.g+.18*banks.r;
-            float front=43.+gap+181.*opening+13.*(.5-billow);
-            veil=smoothstep(front-4.,front+14.,north)*(1.-smoothstep(.86,1.,opening))*smoothstep(.72,1.17,frontier);
+            float front=43.+13.*(.5-billow);
+            veil=smoothstep(front-4.,front+14.,north)*(1.-opening)*smoothstep(.72,1.17,frontier);
             float depthFog=smoothstep(56.,153.,north);
             vec3 cloudTop=pearl*mix(.52,1.12,smoothstep(.22,.74,billow));
             cloudTop=mix(cloudTop,farColour,depthFog*.76);
@@ -560,6 +537,17 @@
       for(;j<zones.length;j++)table.write(5,j,pulses[j],0,0,0);
       table.upload();
     }
-    return {render,dispose,scout,climate,auroraPresence,aurora:material.uniforms.aurora};
+    let currentInterior=-1;
+    function interior(index,entry){
+      const cover=material.uniforms.arriving.value;
+      if(entry.z<1){
+        currentInterior=index;
+        cover.copy(entry);
+      }else if(index===currentInterior){
+        cover.set(0,0,0,0);
+        currentInterior=-1;
+      }
+    }
+    return {render,dispose,scout,interior,climate,auroraPresence,aurora:material.uniforms.aurora};
   };
 })();

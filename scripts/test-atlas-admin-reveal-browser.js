@@ -129,7 +129,7 @@ const isReveal=req=>req.method()==='POST'&&req.url().endsWith('/.netlify/functio
     await mobile.select('z5');
     await mobile.state('hidden');
     // Les décors géographiques de l’atelier, contrairement aux stubs de CI,
-    // permettent de contrôler le placement réel des cinquante cibles au toucher.
+    // permettent de contrôler le placement réel de chaque cible au toucher.
     if(process.env.NP_ATLAS_SITE_FIXTURE_DIR&&process.env.NP_ATLAS_FIXTURE_DIR){
       for(const [parent,keys] of Object.entries(siteGroups)){
         if(regions[parent]){

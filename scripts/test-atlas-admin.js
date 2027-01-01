@@ -43,7 +43,7 @@ test('La prévisualisation et la vérification de session sont réservées aux a
   assert.equal((await request(admin, 'HEAD')).status, 204);
 });
 
-test('Les 56 scènes sont exécutables en consultation sans modifier la campagne ni le filtre public', async () => {
+test('Toutes les scènes privées sont exécutables en consultation sans modifier la campagne ni le filtre public', async () => {
   await app.seed('np_atlas_progress', { routes: { s01: { stage: 1, pending: true } } });
   const snapshot = () => app.sql`SELECT key, md5(value::text) AS version, updated_at FROM np_store ORDER BY key`;
   const prior = await snapshot();
@@ -55,7 +55,7 @@ test('Les 56 scènes sont exécutables en consultation sans modifier la campagne
   vm.runInNewContext(source, { window }, { timeout: 5000 });
   assert.equal(window.NPAtlasAdminReady, true);
   const ids = ['z1', 'z2', 'z3', 'z4', 'z5', ...Object.keys(siteParents)];
-  assert.equal(ids.length, 55);
+  assert.equal(ids.length, 60);
   assert.deepEqual(Object.keys(window.NPAtlasZones).sort(), ids.sort());
   for (const id of ['nord', ...ids]) {
     const scene = id === 'nord' ? window.NPAtlasNorth : window.NPAtlasZones[id];

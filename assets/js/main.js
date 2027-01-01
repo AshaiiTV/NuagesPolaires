@@ -4512,7 +4512,7 @@ function _openAdminAtlas(host){
       && generation===_dbSessionGeneration && !window.__logoutBusy && !!_dbToken && isAdminRole(CU);
   }
   if(current() && window.NPAtlasInspection?.embed){
-    _adminAtlasView={current,dispose:window.NPAtlasInspection.embed(host,current,null,_atlasDiscovery.adminCampaign)};
+    _adminAtlasView={current,dispose:window.NPAtlasInspection.embed(host,current,_atlasDiscovery.adminCampaign)};
   }
 }
 function renderDatabase(){
@@ -5325,13 +5325,12 @@ function switchTab(id, btn, _isBack, managedPid){
   if(id==="premiers-pas"&&typeof renderFirstSteps==='function') renderFirstSteps('p-first-steps-c');
   if(id==="archives"&&typeof renderAdventureArchives==='function') renderAdventureArchives('p-archives-c');
   if(id!=="database") _disposeAdminAtlas();
+  if(prevActiveId==='cartes' && id!=='cartes') _atlasPosition.stop();
+  if(prevActiveId==='cartes' || prevActiveId==='panel-mj') _atlasDiscovery.stop();
   if(id==="cartes") {
-    window.NPCartes.render(document.getElementById('p-cartes-c'),()=>!!_dbToken&&isAdminRole(CU));
+    window.NPCartes.render(document.getElementById('p-cartes-c'));
     _atlasPosition.open();
     _atlasDiscovery.open();
-  } else if(prevActiveId==='cartes') {
-    _atlasPosition.stop();
-    _atlasDiscovery.stop();
   }
   if(id==="synopsis"){
     var c=ge("p-synopsis-c");
@@ -5376,7 +5375,10 @@ function switchTab(id, btn, _isBack, managedPid){
     rCombat("p-combat-mj-c");
     _startCombatMJPoll();
   }
-  if(id==="panel-mj") renderMjPanel();
+  if(id==="panel-mj"){
+    renderMjPanel();
+    _atlasDiscovery.open(true);
+  }
   if(id==="apparitions"){
     renderSpawnLab("p-apparitions-c");
   }
@@ -12002,8 +12004,7 @@ async function combatDeleteArchive(id){
 // La brume est commune à la campagne, indépendamment de la fiche et de la position RP.
 // Aucune action sur la carte ne suffit à confirmer une découverte.
 var _atlasDiscovery=(function(){
-  var inspection=null;
-  var atlas, session, generation, control, timer, request, state, region, activity, reported, decision, writing;
+  var atlas, panel, scout, session, generation, control, timer, request, state, region, activity, reported, decision, writing;
   var labels={
     nord:'Nord · depuis le Marais',
     z1:'Ouest · au-delà de la Cité',
@@ -12019,11 +12020,13 @@ var _atlasDiscovery=(function(){
   var sites=Object.values(siteGroups).flat();
   var keys=Object.keys(labels).concat(sites);
   function current(){
-    return atlas?.isConnected && CU && session===CU && generation===_dbSessionGeneration &&
-      !window.__logoutBusy && ge('s-app')?.classList.contains('active') && ge('cartes')?.classList.contains('active');
+    return (atlas||panel)?.isConnected && CU && session===CU && generation===_dbSessionGeneration &&
+      !window.__logoutBusy && ge('s-app')?.classList.contains('active') &&
+      ge(panel?'panel-mj':'cartes')?.classList.contains('active') &&
+      (!panel || (_dbToken && ['admin','mj'].includes(roleKey(CU))));
   }
   function manager(){
-    return state?.canManage && _dbToken && ['admin','mj'].includes(roleKey(CU));
+    return !!panel && state?.canManage && current();
   }
   function hideControl(){
     control?.remove();
@@ -12041,13 +12044,21 @@ var _atlasDiscovery=(function(){
     pause();
     atlas?.removeEventListener('np:position',position);
     atlas?.removeEventListener('np:region-ready',regionReady);
-    inspection?.dispose();
-    inspection=null;
-    atlas=session=reported=null;
+    atlas?.removeEventListener('np:atlas-ready',showScout);
+    atlas=panel=scout=session=reported=null;
   }
   function regionReady(){
     // Le nom d'une région confirmée arrive avec son décor après la réponse d'ouverture.
-    if(current() && state) offer();
+    if(current() && state){offer();showScout();}
+  }
+  function showScout(){
+    if(!scout || !atlas || !current() || !state || atlas.dataset.engine!=='three') return;
+    if(!available(state,scout) || !started(scout)){scout=null;return;}
+    var parent=parents[scout] || (scout==='z5'?'nord':null);
+    if(parent && !window.NPAtlasLieux.regions[parent] && !window.NPCartes.discoveredName(parent)) return;
+    atlas.dispatchEvent(new CustomEvent('np:scout',{detail:{zone:scout}}));
+    atlas.querySelector('.np-at-scene')?.scrollIntoView({block:'nearest'});
+    scout=null;
   }
   function position(event){
     // Seule la position RP lue par le Compagnon propose un départ. Le serveur la revérifie.
@@ -12111,10 +12122,13 @@ var _atlasDiscovery=(function(){
       if(decision) cancel();
       else {this.open=false; field('summary').focus();}
     });
-    (inspection?.bar||atlas).append(control);
+    if(manage) panel.querySelector('.mj-header').after(control);
+    else atlas.append(control);
   }
   function offer(){
     var manage=!!manager();
+    // Le droit de gérer une piste ne monte jamais ses commandes sur la carte.
+    if(panel ? !manage : roleKey(CU)!=='joueur') return hideControl();
     var choices=keys.filter(key=>available(state,key) && (manage || started(key) || local(key)));
     if(!choices.length) return hideControl();
     if(control && control.classList.contains('np-at-discovery')!==manage) hideControl();
@@ -12198,8 +12212,8 @@ var _atlasDiscovery=(function(){
     var stage=state.progress[key]||0;
     if(action==='scout' && started(key)){
       control.open=false;
-      atlas.dispatchEvent(new CustomEvent('np:scout',{detail:{zone:key}}));
-      atlas.querySelector('.np-at-scene')?.scrollIntoView({block:'nearest'});
+      if(panel) switchTab('cartes');
+      if(atlas){scout=key;showScout();}
       return;
     }
     if(action==='report' && canReport(key)) return sync({action:'atlas_explore',zone:key,stage});
@@ -12232,7 +12246,7 @@ var _atlasDiscovery=(function(){
       sites:[...(result.sites||[])],progress:{...result.progress},pending:[...result.pending],removeOnly}}));
   }
   async function sync(payload){
-    if(!atlas) return;
+    if(!atlas && !panel) return;
     if(!current()) return stop();
     if(document.hidden || navigator.onLine===false) return pause();
     if(request && !payload) return;
@@ -12259,12 +12273,10 @@ var _atlasDiscovery=(function(){
           state.pending.includes(selected)!==result.pending.includes(selected) || !available(result,selected)))) decision=null;
       writing=false;
       state=result;
-      if(reveal){
-        control.open=false;
-        atlas.querySelector('.np-at-scene')?.scrollIntoView({block:'nearest'});
-      }
+      if(reveal) control.open=false;
       offer();
       applySnapshot(atlas,result);
+      showScout();
       if(payload) notif(reveal?'Découverte confirmée pour toute la campagne.' :
         payload.action==='atlas_explore'?'Avancée signalée au MJ.' :
         payload.decision==='advance'?'Étape validée pour la campagne.':'Demande écartée.','ok');
@@ -12312,15 +12324,17 @@ var _atlasDiscovery=(function(){
   }
   // Les événements du navigateur et les nouvelles tentatives ne font que lire l’état.
   function refresh(){ sync(); }
-  function open(){
+  function open(manage=false){
     stop();
-    atlas=ge('p-cartes-c')?.querySelector('[data-atlas]');
-    atlas?.addEventListener('np:position',position);
-    atlas?.addEventListener('np:region-ready',regionReady);
-    session=CU; generation=_dbSessionGeneration;
-    if(atlas&&_dbToken&&isAdminRole(CU)){
-      inspection=window.NPAtlasInspection?.mount(atlas,()=>current()&&!!_dbToken&&isAdminRole(CU));
+    if(manage){
+      panel=ge('p-mj-panel');
+    }else{
+      atlas=ge('p-cartes-c')?.querySelector('[data-atlas]');
+      atlas?.addEventListener('np:position',position);
+      atlas?.addEventListener('np:region-ready',regionReady);
+      atlas?.addEventListener('np:atlas-ready',showScout);
     }
+    session=CU; generation=_dbSessionGeneration;
     refresh();
   }
   document.addEventListener('visibilitychange',refresh);
@@ -16616,7 +16630,7 @@ function getCommandItems(){
     add('journal','Mon journal','Notes de voyage','carnet',()=>openOwnChapter('np-sheet-stories'));
     add('inventory','Mon inventaire','Équipement et objets','sac matériel',()=>openOwnChapter('np-sheet-inventory'));
   }
-  page('panel-mj','Scènes et dossiers des personnages','maître du jeu discord brouillons souvenirs équipe');
+  page('panel-mj','Scènes, dossiers et exploration RP','maître du jeu discord brouillons souvenirs équipe personnages atlas pistes découvertes');
   page('joueurs','Joueurs et comptes liés','registre annuaire équipe');
   page('apparitions','Préparer une rencontre','équipe');
   page('combat-mj','Outils de combat','équipe');

@@ -221,7 +221,7 @@
         mesh.castShadow=shadow;mesh.receiveShadow=true;parent.add(mesh);
         return mesh;
       }
-      return {point,quad,finish,get indexCount(){return indices.length;}};
+      return {point,quad,finish,get indexCount(){return indices.length;},get vertexCount(){return pos.length/3;}};
     }
     function pigment(u,v,y) {
       const b=noise(u,v,31), c=noise(u,v,11), q=b+c*.42, s=hash(floor(u*3),floor(v*3));
@@ -733,9 +733,18 @@
     const fringeMesh=fringe.geometry.attributes.position;
     const originalRim=fringeMesh.array.slice();
     let north=null,rimDirty=false;
+    const centralBasin={origin:[0,0,0],rx:78,rz:54};
+    const lakeBasin={origin:[5,1,-122],rx:79,rz:65};
     // Toujours repartir de la couronne initiale. Deux découvertes dans un ordre
     // différent doivent donner un relief identique, y compris au rechargement.
     function blendRim(){
+      // Les bassins s'effacent sous les paysages déjà modélisés, quel que
+      // soit l'ordre d'arrivée des scènes autorisées.
+      const basins=north?[centralBasin,lakeBasin]:[centralBasin];
+      for(const {origin,small,scale,inset} of chapters.values()){
+        if(!inset)basins.push({origin,rx:small?16*scale:43,rz:small?16*scale:34});
+      }
+      for(const {fit} of chapters.values())fit?.(basins);
       const p=fringeMesh;
       for(let i=0;i<p.count;i++){
         const x=p.getX(i),z=p.getZ(i);
@@ -808,20 +817,30 @@
         terrain.add(slope);
       }
       const ctx={T,group:terrain,batch:()=>batch(terrain),blend,color,noise,smooth,mix,time,night,dusk,hash,altitude};
+      if(region.inset){
+        const heightAt=sample=>(u,v)=>(sample(500+(x+u*scale)/.16,500+(z+v*scale)/.112)-y)/scale;
+        ctx.surface=heightAt(ground);
+        ctx.water=heightAt(water);
+      }
       const extras=small?window.NPAtlasSites.create(region,ctx):region.create(ctx);
       const [ax,az,bx,bz,r]=region.link || [x*.48,z*.48,x,z,19];
       exits[index].set(x,z,0,r);
       links[index].set(ax,az,bx,bz);
       if(key==='z5'||parent==='z5') terrain.traverse(o=>o.layers.enable(1));
       district(key,region.origin,small?18*scale:49,small?17*scale:39);
-      chapters.set(key,{index,small,scale,origin:region.origin,carve:extras?.carve,animate:typeof extras==='function'?extras:extras?.animate});
+      chapters.set(key,{index,small,scale,inset:region.inset,terrain,origin:region.origin,fit:extras?.fit,
+        carve:extras?.carve,animate:typeof extras==='function'?extras:extras?.animate});
       group.add(terrain);
       if(key==='z5') north.join?.();
       rimDirty=true;
     }
     function reveal(key,amount){
       const entry=chapters.get(key);
-      if(entry)exits[entry.index].z=clamp(amount);
+      if(!entry)return;
+      const progress=clamp(amount);
+      exits[entry.index].z=progress;
+      entry.terrain.visible=progress>0;
+      if(entry.inset)weather.interior(entry.index,exits[entry.index]);
     }
     function worldPoint(x,y,z){
       temp.set(x,y,z).project(camera);

@@ -123,7 +123,7 @@ test('Atlas · la lumière des voiles module le célesta et l’orage prend la p
 
 const regions=['cite','foret','marais','canyon','nord','z1','z2','z3','z4','z5'];
 const tunes=regions.map(zone=>themeFor(zone,siteParents));
-test('Atlas · dix thèmes de région, chacun hérité par ses cinq lieux',()=>{
+test('Atlas · dix thèmes de région hérités par tous les lieux, y compris les dix du Marais',()=>{
   assert.equal(new Set(tunes).size,10);
   for(const key of regions){
     const climateKey=key==='nord'?'north':key;
@@ -134,7 +134,7 @@ test('Atlas · dix thèmes de région, chacun hérité par ses cinq lieux',()=>{
     for(const other of tunes)if(other!==melody)assert.equal(solo[other],0);
     assert.equal(hear({zones:[{...area,amount:0}]})[melody],0);
     const children=Object.keys(siteParents).filter(site=>siteParents[site]===key);
-    assert.equal(children.length,5);
+    assert.equal(children.length,key==='marais'?10:5);
     for(const id of children)assert.equal(themeFor(id,siteParents),melody);
   }
 });

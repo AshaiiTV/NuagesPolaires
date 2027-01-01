@@ -15,46 +15,9 @@
     '<script src="/assets/js/cartes.js"></script>'+
     '<script crossorigin="use-credentials" src="'+endpoint+'"></script></body></html>';
 
-  function mount(atlas,authorized){
-    const bar=document.createElement('div');
-    bar.className='np-at-admin-bar';
-    const trigger=document.createElement('button');
-    trigger.type='button';
-    trigger.dataset.atlasDefog='';
-    trigger.setAttribute('aria-haspopup','dialog');
-    trigger.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">'+
-      '<path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/></svg>Sans brume';
-    trigger.title='Consulter tous les lieux en privé';
-    bar.append(trigger);
-    atlas.append(bar);
-    let dialog,dispose;
-    function cleanup(){
-      dispose?.();dispose=null;
-      dialog?.close();dialog?.remove();dialog=null;
-    }
-    function open(){
-      if(dialog||!authorized()||document.hidden)return;
-      dialog=document.createElement('dialog');
-      dialog.dataset.defogDialog='';
-      dialog.setAttribute('aria-labelledby','np-defog-title');
-      dialog.innerHTML='<header><div><span id="np-defog-title">Atlas sans brume</span>'+
-        '<small>Admin · '+Object.keys(window.NPAtlasLieux.siteParents).length+' lieux · Lecture seule</small></div>'+
-        '<button type="button" autofocus data-defog-close>Retour à la carte <span aria-hidden="true">×</span></button></header>';
-      document.body.append(dialog);
-      dialog.querySelector('[data-defog-close]').addEventListener('click',cleanup);
-      dialog.addEventListener('cancel',e=>{e.preventDefault();cleanup();});
-      dialog.showModal();
-      dispose=embed(dialog,authorized,cleanup);
-    }
-    trigger.addEventListener('click',open);
-    return {bar,dispose(){cleanup();bar.remove();}};
-  }
-
-  // Le raccourci de la carte RP et l’onglet Administration partagent les mêmes
-  // contrôles. Seul l’onglet intégré peut se rouvrir au retour sur la page.
-  function embed(host,authorized,closeDialog,campaign){
+  function embed(host,authorized,campaign){
     let frame,timer,checking,controls;
-    if(!closeDialog)host.replaceChildren();
+    host.replaceChildren();
     host.insertAdjacentHTML('beforeend','<p role="status">Ouverture de l’atlas privé…</p>'+
       '<p data-defog-error role="alert" hidden>Atlas privé indisponible. Vérifie ta session administrateur. '+
       '<button type="button" class="btn" data-defog-retry>Réessayer</button></p>');
@@ -66,8 +29,7 @@
       controls?.dispose();controls=null;
       frame?.remove();frame=null;
     }
-    function hide(){if(closeDialog)closeDialog();else stop();}
-    function visibility(){if(document.hidden)hide();else open();}
+    function visibility(){if(document.hidden)stop();else open();}
     function refuse(){
       stop();
       status.hidden=true;
@@ -103,10 +65,6 @@
         const view=current.contentWindow;
         if(!view?.NPAtlasAdminReady||!view.NPCartes)return refuse();
         try{
-          if(closeDialog)view.document.addEventListener('keydown',e=>{
-            if(e.key!=='Escape'||view.document.querySelector('[data-wide=true],.np-at-mast [aria-expanded=true],.np-at-dock [aria-expanded=true],[data-cinematic]'))return;
-            e.preventDefault();e.stopPropagation();closeDialog();
-          },true);
           view.NPCartes.render(view.document.querySelector('main'));
           if(campaign)controls=bindCampaign(view,campaign,()=>frame===current&&authorized(),refuse);
           status.hidden=true;
@@ -121,13 +79,13 @@
     const retry=error.querySelector('[data-defog-retry]');
     retry.addEventListener('click',open);
     document.addEventListener('visibilitychange',visibility);
-    window.addEventListener('pagehide',hide);
+    window.addEventListener('pagehide',stop);
     window.addEventListener('pageshow',open);
     open();
     return function dispose(){
       stop();
       document.removeEventListener('visibilitychange',visibility);
-      window.removeEventListener('pagehide',hide);
+      window.removeEventListener('pagehide',stop);
       window.removeEventListener('pageshow',open);
       retry.removeEventListener('click',open);
       status.remove();error.remove();
@@ -275,5 +233,5 @@
     sync();
     return {refresh:()=>sync(),dispose(){request?.abort();request=null;}};
   }
-  window.NPAtlasInspection={mount,embed};
+  window.NPAtlasInspection={embed};
 })();

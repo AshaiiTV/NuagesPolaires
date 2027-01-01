@@ -61,7 +61,8 @@
   const spurs={
     cite:[[-70,-27,-13,-5],[-59,-35,-8,-12],[-58,-13,-13,-4]],
     foret:[[58,-4,14,-4],[49,21,10,10],[41,21,5,14]],
-    marais:[[-16,-44,-10,-11],[21,-48,10,-10],[28,-43,14,-4]],
+    marais:[[-16,-44,-10,-11],[21,-48,10,-10],[28,-43,14,-4],
+      [5,-39,-9,-1],[6,-41,-5,-4],[9,-37,-5,1],[11,-42,3,-2],[13,-39,4,2]],
     canyon:[[-46,35,-11,9],[-30,42,-8,12],[21,43,4,14]],
     nord:[[-74,-13,-14,-3],[59,-28,9,-12],[-23,-28,-8,-11]],
     z1:[[-35,1,-14,-2],[-24,19,-11,9],[-13,28,-5,13]],
@@ -144,6 +145,7 @@
   function landing(key,region,width){
     if(key==='north')return {x:.54,y:-.635,z:1.42,angle:6,pitch:37};
     const [x,,z]=region.origin;
+    if(region.inset)return {x:.5+x/160,y:.5+z/112,z:4.15,angle:-11,pitch:width<620?54:45};
     if(isSite(key))return {x:.5+x/160,y:.5+z/112,z:3.6,angle:-9,pitch:width<620?46:38};
     return {x:.5+x/160,y:.5+z/112,z:1.43,angle:-7,pitch:width<620?49:41};
   }
@@ -151,21 +153,27 @@
     if(key==='north')model.opening.value=amount;
     else model.reveal(key,amount);
   }
-  // Même traversée de la brume pour le menu, la carte et les relectures.
+  // Tout le secteur est dans le champ avant le fondu, puis la caméra se pose.
   function discoveryFrame(model,key,pose,camera,u){
-    const small=isSite(key);
-    const path=small?source(key).link:trails[zoneOf(key)];
-    const travel=ramp(u,.05,.88),turn=ramp(u,.12,.99);
+    const small=isSite(key),region=source(zoneOf(key));
+    const [x,y,z]=region.origin||[5,2,-122];
+    const [ax,az]=region.link||[x,z],scale=region.scale||1;
+    const depth=region.inset?0:Math.hypot(ax-x,az-z);
+    const pull=region.inset?0:small?.38:.16;
+    const span=small?Math.max(51*scale,depth*1.52+28*scale):key==='north'?201:148;
+    const travel=ramp(u,.48,.99),turn=ramp(u,.06,.98);
     const arc=Math.sin(Math.PI*travel);
-    const yaw=blend(bearing(path),pose.angle,small?.76:.42);
     Object.assign(camera,pose,{
-      x:blend(.5+path[0]/160,pose.x,travel)+.035*arc,
-      y:blend(.5+path[1]/112,pose.y,travel),
-      z:blend(small?1.86:2.28,pose.z,travel)+.19*arc,
-      angle:blend(yaw,pose.angle,turn)-10*arc,
-      pitch:blend(34,pose.pitch,turn)-7*arc
+      x:blend(.5+blend(x,ax,pull)/160,pose.x,travel)+.021*arc*scale,
+      y:blend(.5+blend(z,az,pull)/112,pose.y,travel),
+      free:blend(1,pose.free||0,travel),
+      span:pose.free?blend(span,pose.span,travel):span,
+      lift:blend(y+3*scale,pose.lift||0,travel),
+      z:blend(small?2.16:1.04,pose.z,travel),
+      angle:pose.angle-17*(1-turn),
+      pitch:blend(59,pose.pitch,turn)
     });
-    const amount=ramp(u,.09,.85);
+    const amount=ramp(u,.09,.78);
     unveil(model,key,amount);
     return amount;
   }
@@ -367,7 +375,7 @@
       '</section>';
   }
 
-  function render(host,adminSession=()=>false) {
+  function render(host) {
     if (!host) return;
     if (host.firstElementChild?.matches('[data-atlas]')) {
       host.firstElementChild.dispatchEvent(new Event('np:show'));
@@ -623,7 +631,6 @@
     }
     root.addEventListener('np:discovery',async ({detail})=>{
       if(inspection||!/^https?:$/.test(location.protocol)||typeof detail?.discovered!=='boolean')return;
-      syncSkyAccess();
       const live=synchronized;
       synchronized=true;
       const open=new Set([...(detail.discovered?['nord']:[]),
@@ -708,26 +715,12 @@
     let active='', chosen=null, routes=false, path=[];
     let route=null, track=[], distances=[], steps=[], fraction=0, playing=false, fitted=false;
     let elapsed=0, presented=0, motion=!reduceMotion;
-    const skyControls=get('.np-at-clock'),canAdjustSky=()=>inspection||adminSession();
+    const skyControls=get('.np-at-clock');
     const clock=action('clock'), dial=get('.np-at-clock time'), modes=get('.np-at-sky-panel');
     const seasonChoice=get('[data-season-choice]'), forecast=get('.np-at-forecast');
     let skies='auto',nextBulletin=0,pausedAt=0;
-    // L’onglet reste monté entre deux visites. Ne jamais transmettre un
-    // aperçu météo local ni son bulletin à la session suivante.
-    function syncSkyAccess(){
-      if(canAdjustSky()){
-        if(!skyControls.parentNode)get('.np-at-timebar').prepend(skyControls);
-      }else if(skyControls.parentNode){
-        openClock(false);
-        forecast.replaceChildren();
-        if(cycle!=='auto')chooseLight('auto');
-        if(skies!=='auto'||seasonChoice.value!=='auto'){
-          seasonChoice.value=skies='auto';
-          applyClimate();
-        }
-        skyControls.remove();
-      }
-    }
+    // L’aperçu du ciel appartient uniquement au document privé Atlas complet.
+    if(!inspection)skyControls.remove();
     function bulletin(){
       if(modes.hidden||!window.NPAtlasMeteo)return;
       const now=Date.now(),season=seasonChoice.value;
@@ -751,15 +744,15 @@
       model?.setClimate(seasonChoice.value,skies,!motion||reduceMotion,pausedAt);
       bulletin(); refresh();
     }
-    seasonChoice.addEventListener('change',()=>canAdjustSky()?applyClimate():syncSkyAccess());
+    if(inspection)seasonChoice.addEventListener('change',applyClimate);
     modes.addEventListener('click',event=>{
-      if(!canAdjustSky())return syncSkyAccess();
+      if(!inspection)return;
       const choice=event.target.closest('[data-weather-choice]');
       if(choice){skies=choice.dataset.weatherChoice;applyClimate();}
     });
     let cycle='auto',hour=16.5,night=0,dusk=0,transition=null;
     function openClock(open) {
-      if(open&&!canAdjustSky())return syncSkyAccess();
+      if(open&&!inspection)return;
       modes.hidden=!open;
       if(open){
         openSearch(false);openDirectory(false);
@@ -768,7 +761,7 @@
       clock.setAttribute('aria-expanded',String(open));
     }
     function chooseLight(mode) {
-      if(mode!=='auto'&&!canAdjustSky())return;
+      if(!inspection)return;
       cycle=mode;
       const goal=mode==='night'?0:12;
       transition=null;
@@ -892,6 +885,7 @@
         if(immersive)startTour();
         if(routes) itinerary();
         if(focusAfterRetry) view.focus({preventScroll:true});
+        root.dispatchEvent(new Event('np:atlas-ready'));
       } catch {
         unavailable('Impossible de charger la carte 3D. Vérifie ta connexion et réessaie.');
       } finally { starting=false; }
@@ -998,8 +992,8 @@
           if(!pin.hidden)pin.hidden=true;
           continue;
         }
-        const [u,j,v]=known(key).origin;
-        const [px,py]=model.worldPoint(u,j+3,v);
+        const {origin:[u,j,v],scale=1}=known(key);
+        const [px,py]=model.worldPoint(u,j+3*scale,v);
         let x=px,y=py;
         const fits=()=>x>=22&&x<=w-22&&y>=(w<620?126:139)&&y<=h-(w<620?94:104)&&
           !placed.some(p=>Math.abs(x-p.x)<44&&Math.abs(y-p.y)<44);
@@ -1773,14 +1767,13 @@
       if (visible) { size(); wake(); }
     });
     visibility.observe(root);
-    root.addEventListener('np:show',()=>{syncSkyAccess();requestedVisit=null;activity();endDiscovery();overview();size();});
+    root.addEventListener('np:show',()=>{requestedVisit=null;activity();endDiscovery();overview();size();});
     // The Compagnon keeps tabs in the DOM while switching between them.
     const resume=()=>{
-      if(root.isConnected){syncSkyAccess();sound?.visible(visible&&!!model);activity();refresh();}
+      if(root.isConnected){sound?.visible(visible&&!!model);activity();refresh();}
       else {sound?.dispose();clearTimeout(idleTimer);document.removeEventListener('visibilitychange',resume);}
     };
     document.addEventListener('visibilitychange',resume);
-    syncSkyAccess();
     openSearch(false);
     updateLight(0); setMotion(motion); overview(); size(); initModel();
   }

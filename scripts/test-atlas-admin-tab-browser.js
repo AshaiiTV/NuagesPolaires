@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const {engine,touchOptions} = require('./helpers/ux-browser');
 const {createLocalApp} = require('./helpers/local-app');
 const {ids,siteIds} = require('./pack-atlas');
+const {siteGroups} = require('../assets/js/atlas-lieux');
 
 const link='#database/atlas';
 const frame='#np-admin-atlas iframe[data-defog-frame]';
@@ -35,14 +36,14 @@ const tab='#database.active #db-tab-atlas';
   async function checkWorld(page,count){
     await page.locator(tab+'[aria-pressed=true]').waitFor();
     const world=page.frameLocator(frame).locator('[data-atlas][data-engine="three"][data-active-region="world"]');
-    await world.locator('[data-visit="s50"]').waitFor({state:'attached'});
+    await world.locator('[data-visit="s55"]').waitFor({state:'attached'});
     assert.equal(new URL(page.url()).hash,link);
     assert.equal(loads(),count,'Une seule lecture privée par ouverture');
     assert.equal(await world.getAttribute('data-north'),'open');
     assert.equal(await world.getAttribute('data-zones'),ids.slice(1).join(' '));
     assert.equal(await world.getAttribute('data-sites'),siteIds.join(' '));
-    assert.equal(await world.locator('[data-visit^="s"]').count(),50);
-    assert.equal(await world.locator('[data-site-filter] option:not([value=""])').count(),10);
+    assert.equal(await world.locator('[data-visit^="s"]').count(),siteIds.length);
+    assert.equal(await world.locator('[data-site-filter] option:not([value=""])').count(),Object.keys(siteGroups).length);
     assert.equal(await world.locator('[data-expedition],.np-at-expeditions').count(),0);
     const box=await page.locator(frame).boundingBox(),viewport=page.viewportSize();
     assert.ok(box&&box.x>=-1&&box.x+box.width<=viewport.width+1&&box.height>=320&&box.y<viewport.height,
@@ -72,14 +73,23 @@ const tab='#database.active #db-tab-atlas';
     await world.locator('[data-action=clock]').click();
     await world.locator('[data-action=night]').click();
     assert.equal(await world.getAttribute('data-cycle'),'night');
+    await world.locator('[data-season-choice]').selectOption('winter');
+    await world.locator('[data-weather-choice=snow]').click();
+    assert.equal(await world.locator('.np-at-forecast div').count(),Object.keys(siteGroups).length);
+    assert.match(await world.locator('.np-at-forecast').innerText(),/Hiver · Aperçu local/);
+    await world.locator('[data-weather-choice=storm]').click();
+    await world.locator('[data-action=live-weather]').click();
+    assert.match(await world.locator('.np-at-forecast').innerText(),/Météo du monde/);
+    assert.equal(await world.locator('[data-season-choice]').inputValue(),'auto');
     await world.locator('[data-weather-choice=rain]').click();
     await world.locator('.np-at-forecast').filter({hasText:'Aperçu local'}).waitFor();
     await world.locator('[data-action=clock]').click();
     await world.locator('[data-action=regions]').click();
     const filter=world.locator('[data-site-filter]');
-    for(let i=1;i<=10;i++){
-      await filter.selectOption({index:i});
-      assert.equal(await world.locator('[data-visit^="s"]:not([hidden])').count(),5);
+    for(const [id,sites] of Object.entries(siteGroups)){
+      await filter.selectOption(id);
+      const visible=await world.locator('[data-visit^="s"]:not([hidden])').evaluateAll(rows=>rows.map(b=>b.dataset.visit));
+      assert.deepEqual(visible.sort(),[...sites].sort(),id);
     }
     await filter.selectOption('');
     await world.locator('[data-visit="s50"]').click();
@@ -112,13 +122,13 @@ const tab='#database.active #db-tab-atlas';
     const mobile=await visit('admin',link,true);
     const mobileWorld=await checkWorld(mobile,4);
     await mobileWorld.locator('[data-action=regions]').click();
-    await mobileWorld.locator('[data-visit="s50"]').click();
-    await mobile.frameLocator(frame).locator('[data-atlas][data-active-region="s50"]').waitFor();
+    await mobileWorld.locator('[data-visit="s55"]').click();
+    await mobile.frameLocator(frame).locator('[data-atlas][data-active-region="s55"]').waitFor();
     await mobile.context().close();
     assert.deepEqual(await campaign(),before);
     assert.ok(!app.requests.some(r=>r.name==='atlas-nord'||['atlas_explore','atlas_progress','atlas_reveal','atlas_seen'].includes(r.action)));
     assert.deepEqual(errors,[]);
     assert.deepEqual(app.errors,[]);
-    console.log('Administration · Atlas complet, 10 régions de 5 lieux, retour, lien mobile et campagne intacte.');
+    console.log('Administration · Atlas complet, filtres des '+siteIds.length+' lieux, météo privée, retour, lien mobile et campagne intacte.');
   }finally{await browser?.close();await app.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

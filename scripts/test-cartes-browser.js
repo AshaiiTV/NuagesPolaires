@@ -45,7 +45,7 @@ async function checkEngine(page) {
   assert.ok(ready, 'Le canevas de la maquette doit être rendu par WebGL');
 }
 
-async function checkMotion({page, atlas, action, activate, reduced, shot, admin}) {
+async function checkMotion({page, atlas, activate, reduced}) {
   const button = atlas.locator('button[data-action="motion"]');
   await button.waitFor();
   const lighting = async () => {
@@ -89,46 +89,11 @@ async function checkMotion({page, atlas, action, activate, reduced, shot, admin}
     await activate(button);
     await checkClock(running);
   };
-  const choose = async cycle => {
-    await activate(action(cycle));
-    assert.ok(await action('auto').isVisible(), 'Le sélecteur reste ouvert après le choix');
-    assert.equal(await button.getAttribute('aria-pressed'), 'false');
-    const state = await lighting();
-    assert.equal(state.cycle, cycle);
-    if (cycle !== 'auto') {
-      assert.equal(state.hour, cycle === 'day' ? 12 : 0);
-      assert.equal(state.night, cycle === 'day' ? 0 : 1);
-    }
-    return state;
-  };
-  const closeMenu = async () => {
-    await activate(action('clock'));
-    await action('night').waitFor({state:'hidden'});
-  };
   await checkClock(!reduced);
   if (reduced) await toggleMotion(true);
   await toggleMotion(false);
-  if (!admin) {
-    assert.equal(await atlas.locator('[data-action="clock"], .np-at-sky-panel').count(), 0);
-    if (!reduced) await toggleMotion(true);
-    return;
-  }
-  // En pause, isoler les changements de lumière du passage automatique du temps.
-  await activate(action('clock'));
-  const night = await choose('night');
-  await closeMenu();
-  await shot('nuit');
-  await activate(action('reset'));
-  assert.deepEqual(await lighting(), night, 'Le recentrage conserve la nuit');
-  await activate(action('clock'));
-  await choose('day');
-  await closeMenu();
-  await shot('jour');
-  await activate(action('clock'));
-  await choose('auto');
-  await closeMenu();
-  await toggleMotion(true);
-  if (reduced) await toggleMotion(false);
+  assert.equal(await atlas.locator('[data-action="clock"], .np-at-sky-panel, [data-atlas-defog], .np-at-discovery, .np-at-admin-bar').count(),0);
+  if (!reduced) await toggleMotion(true);
 }
 
 async function checkCamera(page, atlas, action, activate, shot) {
@@ -277,11 +242,11 @@ async function exercise(browser, app, mobile, {temporaryFailure = false, admin =
     const versions = async () => Promise.all(['lieux','players'].map(async key => (await app.read(key)).version));
     const before = await versions();
     await shot(admin ? 'ensemble-admin' : 'ensemble');
-    await checkMotion({page, atlas, action, activate, reduced:reducedMotion === 'reduce', shot, admin});
+    await checkMotion({page, atlas, activate, reduced:reducedMotion === 'reduce'});
     if (admin) {
       assert.deepEqual(await versions(), before);
       assert.deepEqual(errors, []);
-      console.log('Cartes · ' + viewport.width + ' px · réglage local du cycle par un administrateur');
+      console.log('Cartes · ' + viewport.width + ' px · cycle automatique y compris pour un administrateur');
       return;
     }
     await checkCamera(page, atlas, action, activate, shot);
