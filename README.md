@@ -60,4 +60,4 @@ Les commandes `npm run backup:store -- --output <nouveau-fichier>` et `npm run b
 
 ## Panel MJ pour Discord
 
-La commande `/mj` tient compte du groupe, distingue le RP des apartés et peut laisser les joueurs poursuivre leur échange. Dans **Équipe → Panel MJ**, le MJ relit le passage et vérifie les effets proposés sur les fiches avant publication. Les statuts et les souvenirs sont enregistrés à la confirmation de l’envoi. Le suivi facultatif des salons RP peut aussi mettre à jour le dossier et les statuts physiques d’un personnage lié en dehors d’une commande. [Configurer le bot et activer la commande](docs/panel-mj.md).
+Dans les salons et fils suivis, le Veilleur examine les nouvelles contributions RP des personnages liés après environ 90 secondes de calme. Il prépare une narration privée si le monde doit réagir. Dans **Équipe → Panel MJ**, le MJ vérifie le contexte, modifie le texte et contrôle les effets proposés. Seule une validation humaine déclenche la publication sur Discord. La commande facultative `/mj` permet de préciser un groupe ou une consigne. [Configurer la veille et relire une scène](docs/panel-mj.md).

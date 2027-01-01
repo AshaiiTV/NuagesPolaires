@@ -42,6 +42,7 @@ function createDossierStore({
     const [existing] = await sql`SELECT 1 WHERE to_regclass('np_mj_dossier_queue') IS NOT NULL
       AND to_regclass('np_mj_status_clock') IS NOT NULL
       AND to_regclass('np_mj_dossier_position') IS NOT NULL
+      AND to_regclass('np_mj_scene_pending') IS NOT NULL
       AND to_regclass('np_mj_resonance_due') IS NOT NULL`;
     if (existing) return;
     await sql`CREATE TABLE IF NOT EXISTS np_mj_bindings (
@@ -91,6 +92,16 @@ function createDossierStore({
       ON np_mj_dossiers (guild_id, player_id, binding_id, position_watch_id, (message_id::numeric) DESC)
       WHERE kind = 'rp' AND position_watch_id IS NOT NULL AND message_id IS NOT NULL`;
     await resonance.createSchema();
+    // Historical RP never becomes a trigger during a migration. The watch
+    // reference survives classification and is revoked on stop or re-link.
+    await sql`ALTER TABLE np_mj_dossiers ADD COLUMN IF NOT EXISTS scene_due TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS scene_handled BOOLEAN NOT NULL DEFAULT false,
+      ADD COLUMN IF NOT EXISTS scene_reply TEXT`;
+    await sql`CREATE INDEX IF NOT EXISTS np_mj_scene_context ON np_mj_dossiers
+      (guild_id, resonance_watch, (message_id::numeric) DESC) WHERE scene_due IS NOT NULL AND binding_id IS NOT NULL`;
+    await sql`CREATE INDEX IF NOT EXISTS np_mj_scene_pending ON np_mj_dossiers
+      (guild_id, resonance_watch, scene_due) WHERE scene_due IS NOT NULL AND NOT scene_handled
+        AND binding_id IS NOT NULL AND resonance_watch IS NOT NULL`;
   }
   function ensureSchema() {
     ready ??= createSchema().catch(err => { ready = undefined; throw err; });
@@ -293,7 +304,7 @@ function createDossierStore({
         throw problem(400, 'Contribution Discord invalide.');
       }
       return { player: m.playerId, author: m.discordId, message: m.messageId, body: m.text, sent: m.createdAt,
-        present: isPresence(m.text, names.get(m.playerId), place) };
+        reply: isSnowflake(m.replyTo) ? m.replyTo : null, present: isPresence(m.text, names.get(m.playerId), place) };
     });
     await ensureSchema();
     // A single statement advances the high-water mark with all matching sources.
@@ -304,15 +315,15 @@ function createDossierStore({
           AND active AND lease = ${claim.lease} AND expires > now() RETURNING *
       ), linked AS (
         SELECT m.*, b.binding_id FROM jsonb_to_recordset(${JSON.stringify(batch)}::jsonb)
-          AS m(player text, author text, message text, body text, sent timestamptz, present boolean)
+          AS m(player text, author text, message text, body text, sent timestamptz, reply text, present boolean)
         JOIN np_mj_bindings b ON b.guild_id = ${g} AND b.player_id = m.player AND b.discord_id = m.author
           AND b.linked_at <= m.sent
         WHERE m.message::numeric > ${claim.cursor}::numeric FOR SHARE OF b
       ), inserted AS (
         INSERT INTO np_mj_dossiers (guild_id, player_id, kind, body, created_at, channel_id, channel_name, message_id,
-          binding_id, watch_id, position_watch_id, resonance_watch, resonance_due)
+          binding_id, watch_id, position_watch_id, resonance_watch, resonance_due, scene_due, scene_reply)
         SELECT a.guild_id, m.player, 'rp', m.body, m.sent, a.channel_id, a.channel_name, m.message, m.binding_id,
-          a.watch_id, CASE WHEN m.present THEN a.watch_id END, a.watch_id, now()
+          a.watch_id, CASE WHEN m.present THEN a.watch_id END, a.watch_id, now(), now() + interval '90 seconds', m.reply
         FROM accepted a CROSS JOIN linked m ORDER BY m.message::numeric
         ON CONFLICT (guild_id, message_id) DO NOTHING RETURNING guild_id, player_id, message_id, created_at
       ), invalidated AS (
@@ -398,7 +409,7 @@ function createDossierStore({
     return rows.map(asFact);
   }
 
-  return { manage, bindings, watchId, isWatched, claimChannel, failChannel, ingest, claimAnalysis, finishAnalysis, recall, resolve, resonance };
+  return { ensureSchema, manage, bindings, watchId, isWatched, claimChannel, failChannel, ingest, claimAnalysis, finishAnalysis, recall, resolve, resonance };
 }
 
 module.exports = { createDossierStore };

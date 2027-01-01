@@ -206,4 +206,4 @@ async function registerGuildCommand() {
   });
 }
 
-module.exports = { USER_AGENT, isSnowflake, readScene, sendApproved, registerGuildCommand, discordRequest, discordError };
+module.exports = { USER_AGENT, isSnowflake, readScene, replyTarget, sendApproved, registerGuildCommand, discordRequest, discordError };

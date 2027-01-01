@@ -87,7 +87,10 @@ exports.handler = async event => {
     }
     if (body.action === 'list') {
       const configuration = configurationFor(caller.role);
-      return reply(200, { ok: true, configuration, drafts: await store.list() });
+      const drafts = await store.list();
+      const tracking = await store.tracking();
+      tracking.enabled = Boolean(tracking.watched && tracking.linked && configuration.ai && process.env.DISCORD_BOT_TOKEN?.trim());
+      return reply(200, { ok: true, configuration: { ...configuration, tracking }, drafts });
     }
     if (body.action === 'resonance' || body.action === 'resonance_exclude') {
       if (typeof body.playerId !== 'string' || !body.playerId.trim() || body.playerId.length > 200 ||

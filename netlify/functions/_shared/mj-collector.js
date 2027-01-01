@@ -1,6 +1,6 @@
 'use strict';
 
-const { discordRequest, discordError, isSnowflake } = require('./mj-discord');
+const { discordRequest, discordError, isSnowflake, replyTarget } = require('./mj-discord');
 const { roleplayOnly, containsAnnotations } = require('./mj-narrator');
 const { prose, requestJSON, words } = require('./mj-ai');
 
@@ -95,9 +95,11 @@ async function readBatch({ guildId, channelId, cursor, bindings }) {
     }
     const text = roleplay(row.content);
     if (!text || !words(text.replace(/\[(?:lien|adresse|joueur|mention)\]/giu, ''))) continue;
-    messages.push({ playerId: binding.playerId, discordId, messageId: row.id, text, createdAt: new Date(timestamp).toISOString() });
+    const replyTo = replyTarget(row, guildId);
+    messages.push({ playerId: binding.playerId, discordId, messageId: row.id, text, createdAt: new Date(timestamp).toISOString(),
+      ...(replyTo ? { replyTo } : {}) });
   }
-  return { cursor, messages };
+  return { cursor, messages, ...(rows.length === PAGE_SIZE ? { fullPage: true } : {}) };
 }
 
 const instructions = [

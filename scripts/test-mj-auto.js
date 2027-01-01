@@ -1,0 +1,363 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createLocalApp } = require('./helpers/local-app');
+
+const id = n => String(820000000000000000n + BigInt(n));
+const guildId = id(1), channelId = id(2), alice = id(3), bob = id(4);
+const post = (n, text, author = alice) => ({
+  messageId: id(n), discordId: author, text, createdAt: new Date().toISOString(),
+  playerId: author === alice ? 'p_alice' : 'p_bob'
+});
+
+async function fixture(t, options = {}) {
+  const app = await createLocalApp({ fetchImpl: async () => { throw Error('Réseau interdit'); } });
+  t.after(() => app.close());
+  Object.assign(app.env, { DISCORD_GUILD_ID: guildId, DISCORD_BOT_TOKEN: 'test', NP_MJ_OPENAI_API_KEY: 'test' });
+  const ai = [], sent = [], dispatches = [];
+  const {createStore} = app.panel.require('./_shared/mj-store');
+  const store = createStore({
+    dispatch: async job => dispatches.push(job),
+    readBatch: async input => options.finalRead ? options.finalRead(input) : {messages:[]},
+    readScene: async () => { throw Error('Aucune relecture Discord requise'); },
+    generateDraft: async input => {
+      ai.push(input);
+      if (options.beforeWrite) await options.beforeWrite(input);
+      return {text: 'Le battant grince.', sources:input.messages.map(m => ({
+        kind:'message', id:m.id, label:m.author, excerpt:m.content, reason:'La porte résiste.',
+        playerId:input.bindings.find(l => l.discordId === m.authorId).playerId
+      }))};
+    },
+    extractMemories: async () => {
+      if (options.beforeSend) await options.beforeSend();
+      return [];
+    },
+    sendApproved: async message => {
+      sent.push(message);
+      if (options.uncertain) throw new Error('Délai dépassé');
+      return {id: id(Number(BigInt(message.id) - BigInt(id(0))) + 1)};
+    }
+  });
+  const link = (playerId, discordId) => store.dossiers.manage({ action:'dossier_link', playerId, discordId }, 'admin');
+  const watch = enabled => store.dossiers.manage({ action:'dossier_watch', channelId, channelName:'quai', cursor:id(10), enabled }, 'admin');
+  await link('p_alice', alice);
+  await link('p_bob', bob);
+  await watch(true);
+  async function add(...messages) {
+    await app.sql`UPDATE np_mj_channels SET next_poll=now()`;
+    const claim = await store.dossiers.claimChannel();
+    assert.equal(await store.dossiers.ingest(claim, {cursor:messages.at(-1).messageId, messages}), messages.length);
+  }
+  async function quiet() {
+    await app.sql`UPDATE np_mj_dossiers SET scene_due=now()-interval '1 second' WHERE scene_due IS NOT NULL`;
+    await app.sql`UPDATE np_mj_channels SET last_sync=now(), error=NULL`;
+  }
+  const act = (draft, action='publish') => store.review({ id:draft.id, revision:draft.revision, action, text:'Version relue.' }, 'mj');
+  return {app, store, ai, sent, dispatches, link, watch, add, quiet, act};
+}
+
+test('Silence vérifié, fragments, concurrence et validation explicite du texte final', async t => {
+  const {app, store, ai, sent, dispatches, add, quiet, act} = await fixture(t);
+  await add(post(20, 'Je cherche le mécanisme.'), post(21, 'Je pousse la porte.'));
+  await store.syncScenes();
+  assert.equal((await store.tracking()).pending, 1);
+  assert.equal(ai.length, 0);
+  await quiet();
+  await app.sql`UPDATE np_mj_channels SET last_sync=now()-interval '1 minute'`;
+  await store.syncScenes();
+  assert.equal(ai.length, 0);
+  await quiet();
+  await Promise.all([store.syncScenes(), store.syncScenes()]);
+  const rows = await store.list();
+  assert.equal(rows.length, 1);
+  const draft = await store.get(id(21));
+  assert.equal(draft.status, 'ready', draft.error);
+  assert.equal(ai.length, 1);
+  assert.equal(ai[0].messages.map(m => m.id).join(), [id(20), id(21)].join());
+  assert.equal(ai[0].scoped, true);
+  assert.equal(draft.automatic.participants.join(), 'Alice');
+  assert.equal(draft.automatic.messageCount, 2);
+  assert.equal(rows[0].automatic.reason, 'La porte résiste.');
+  assert.doesNotMatch(JSON.stringify(draft), /watch|bindingId|820000000000000003|scope/);
+  assert.equal((await store.tracking()).pending, 0);
+  assert.equal(dispatches.length, 0);
+  await store.syncScenes();
+  assert.equal(ai.length, 1);
+  const saved = await act(draft, 'save');
+  await store.previewEffects(saved);
+  assert.equal(sent.length, 0);
+  assert.equal((await act(saved)).status, 'sent');
+  assert.equal(sent[0].content, 'Version relue.');
+  await assert.rejects(act(saved), {panelStatus:409});
+  await add(post(30, 'Je passe le seuil.'));
+  await quiet();
+  await store.syncScenes();
+  assert.equal(ai[1].previous, 'Version relue.');
+  assert.equal(ai[1].messages.length, 1);
+  assert.equal(sent.length, 1);
+});
+
+test('Laisser jouer, reprendre au prochain RP et retirer les versions obsolètes, même pendant une validation', async t => {
+  const options = { beforeWrite() { throw Object.assign(Error(), {waiting:true, panelMessage:'Un joueur peut répondre.'}); } };
+  const {store, add, quiet, act, ai, sent} = await fixture(t, options);
+  await add(post(20, 'Je tends la main à Bob.'));
+  await quiet();
+  await store.syncScenes();
+  assert.equal((await store.get(id(20))).status, 'waiting');
+  await store.syncScenes();
+  assert.equal(ai.length, 1);
+  delete options.beforeWrite;
+  await add(post(22, 'Je prends sa main et ouvre le coffre.', bob));
+  await quiet();
+  await store.syncScenes();
+  const ready = await store.get(id(22));
+  assert.equal(ready.status, 'ready', ready.error);
+  assert.equal((await store.get(id(20))).status, 'archived');
+  assert.equal(ready.automatic.messageCount, 2);
+  const saved = await act(ready, 'save');
+  options.beforeSend = () => add(post(23, 'Je repose le coffret.', bob));
+  await assert.rejects(act(saved), {panelStatus:409});
+  assert.equal((await store.get(id(22))).outdated, true);
+  await quiet();
+  await store.syncScenes();
+  const archived = await store.get(id(22));
+  assert.equal(archived.status, 'archived');
+  assert.equal(archived.text, 'Version relue.');
+  await act(await store.get(id(23)), 'archive');
+  await store.syncScenes();
+  assert.equal(ai.length, 3);
+  assert.equal(sent.length, 0);
+});
+
+test('Arrêt, suppression de la source, nouvelle liaison et retrait pendant la génération ferment les anciens droits', async t => {
+  const options = {};
+  const {app, store, add, quiet, watch, link, act, sent} = await fixture(t, options);
+  const prepare = async n => {
+    await add(post(n, 'Je tire le verrou.'));
+    await quiet();
+    await store.syncScenes();
+    return store.get(id(n));
+  };
+  const first = await prepare(20);
+  await watch(false);
+  await watch(true);
+  await assert.rejects(act(first), {panelStatus:409});
+  const second = await prepare(30);
+  assert.equal(second.automatic.messageCount, 1);
+  await app.sql`DELETE FROM np_mj_dossiers WHERE message_id=${id(30)}`;
+  await assert.rejects(act(second), {panelStatus:409});
+  const third = await prepare(40);
+  await link('p_alice', '');
+  await link('p_alice', alice);
+  await assert.rejects(act(third), {panelStatus:409});
+  options.beforeWrite = () => watch(false);
+  assert.equal((await prepare(50)).status, 'archived');
+  assert.equal(sent.length, 0);
+});
+
+test('Deux groupes se succèdent dans le même salon sans se confondre. Une consigne manuelle a priorité.', async t => {
+  const {app, store, ai, add, quiet} = await fixture(t);
+  const request = (n, group) => store.enqueue({id:id(n), guildId, channelId, group, requestedBy:'mj'});
+  for (const [n, name] of [[11,'Alice'], [13,'Bob']]) {
+    await request(n, name);
+    await app.sql`UPDATE np_mj_drafts SET status='sent', message_id=${id(n+1)}, draft_text=${'Histoire de ' + name} WHERE id=${id(n)}`;
+  }
+  await add(post(20, 'Je remonte la voile.'), post(21, 'Je sors du tunnel.', bob));
+  await quiet();
+  await store.syncScenes();
+  assert.equal(ai.length, 2);
+  assert.equal(ai[0].previous, 'Histoire de Bob');
+  assert.equal(ai[0].messages.length, 1);
+  assert.equal(ai[1].previous, 'Histoire de Alice');
+  assert.equal(ai[1].messages.length, 1);
+  assert.equal((await store.get(id(20))).outdated, false);
+  await add(post(25, 'Je pousse la porte.'));
+  assert.equal((await store.get(id(20))).outdated, true);
+  assert.equal((await store.get(id(21))).outdated, false);
+  await request(26, 'Alice');
+  await quiet();
+  await store.syncScenes();
+  assert.equal(ai.length, 2);
+  assert.equal((await store.tracking()).pending, 0);
+  assert.equal((await store.get(id(26))).automatic, undefined);
+});
+
+test('Une première demande ciblée laisse les autres personnages en suspens sans mélanger leurs textes', async t => {
+  const {store, add, quiet, ai} = await fixture(t);
+  await add(post(20, 'Je remonte la voile.'), post(21, 'Je cherche mon chemin.', bob));
+  await store.enqueue({id:id(22), guildId, channelId, group:'Bob', requestedBy:'mj'});
+  await quiet();
+  await store.syncScenes();
+  assert.equal((await store.get(id(20))).status, 'waiting');
+  assert.equal((await store.get(id(22))).automatic, undefined);
+  assert.equal(ai.length, 0);
+  assert.equal((await store.tracking()).pending, 0);
+});
+
+test('Une fiche disparue ne bloque ni la file ni les choix des autres personnages', async t => {
+  const {app, store, add, quiet, ai} = await fixture(t);
+  await add(post(20, 'Je longe le quai.'), post(21, 'Je suis hors scène.', bob));
+  await app.seed('players', app.players.filter(p => p.id !== 'p_bob'));
+  await quiet();
+  await store.syncScenes();
+  assert.equal(ai.length, 1);
+  assert.equal(ai[0].messages.length, 1);
+  assert.equal(ai[0].messages[0].author, 'Alice');
+  assert.equal((await store.tracking()).pending, 0);
+  await add(post(22, 'Je reprends la corde.'));
+  await quiet();
+  await store.syncScenes();
+  assert.equal(ai[1].messages.length, 2);
+});
+
+test('Un RP reçu entre une commande et sa publication reste à traiter, même si la publication est plus récente', async t => {
+  const {app, store, ai, add, quiet} = await fixture(t);
+  await store.enqueue({id:id(21), guildId, channelId, requestedBy:'mj'});
+  await add(post(22, 'Je cherche la suite du passage.'));
+  await quiet();
+  await app.sql`UPDATE np_mj_drafts SET status='sending' WHERE id=${id(21)}`;
+  await store.syncScenes();
+  assert.equal((await store.tracking()).pending, 1);
+  await app.sql`UPDATE np_mj_drafts SET status='sent', message_id=${id(30)}, draft_text='Le pont se relève.' WHERE id=${id(21)}`;
+  await store.syncScenes();
+  const next = await store.get(id(22));
+  assert.equal(next.status, 'ready', next.error);
+  assert.equal(next.outdated, false);
+  assert.equal(ai[0].previous, 'Le pont se relève.');
+  assert.equal(ai[0].messages.at(-1).id, id(22));
+});
+
+test('Échec de rédaction récupérable et envoi incertain sans nouvelle proposition automatique', async t => {
+  const options = {uncertain:true, beforeWrite() { throw Error('Modèle indisponible'); }};
+  const {store, add, quiet, act, ai, sent} = await fixture(t, options);
+  await add(post(20, 'Je tire le verrou.'));
+  await quiet();
+  await store.syncScenes();
+  const failed = await store.get(id(20));
+  assert.equal(failed.status, 'failed');
+  delete options.beforeWrite;
+  await store.syncScenes();
+  assert.equal(ai.length, 1);
+  await act(failed,'retry');
+  await store.generate(failed.id);
+  const fresh = await store.get(failed.id);
+  assert.equal(fresh.status, 'ready');
+  assert.equal((await act(fresh)).status, 'uncertain');
+  await add(post(24, 'Je cogne à la porte.'));
+  await quiet();
+  await store.syncScenes();
+  assert.equal(ai.length, 2);
+  assert.equal(sent.length, 1);
+});
+
+test('Une réponse entre deux lectures ou un salon devenu inaccessible bloque la publication', async t => {
+  const options = {finalRead:({cursor}) => {
+    assert.equal(cursor, id(20));
+    return {messages:[post(22, 'Je ferme la porte.', bob)]};
+  }};
+  const {store, add, quiet, act, sent} = await fixture(t, options);
+  await add(post(20, 'Je regarde dehors.'));
+  await quiet();
+  await store.syncScenes();
+  await assert.rejects(act(await store.get(id(20))), {panelStatus:409});
+  options.finalRead = () => { throw Error('Discord hors ligne'); };
+  await assert.rejects(act(await store.get(id(20))), {panelStatus:503});
+  assert.equal((await store.get(id(20))).status, 'ready');
+  assert.equal(sent.length, 0);
+});
+
+test('Collecte signée vers le panel privé sans /mj, appel de rédaction seulement pour une intervention', async t => {
+  const requests = [], history = [], jobs = [], forbidden = [], simulatedDeliveries = [];
+  let decision = 'laisser_jouer';
+  const app = await createLocalApp({async fetchImpl(url, options) {
+    const {origin, pathname, searchParams} = new URL(url);
+    if (origin === app.origin && pathname.endsWith('/mj-collect-background')) {
+      jobs.push(JSON.parse(options.body));
+      return new Response(null, {status:202});
+    }
+    if (origin === 'https://discord.com' && options.method === 'GET') {
+      if (pathname.endsWith('/' + channelId)) return Response.json({id:channelId, guild_id:guildId, name:'quai',type:0});
+      if (pathname.endsWith('/' + channelId + '/messages')) {
+        return Response.json(history.filter(m => m.id > searchParams.get('after')).reverse());
+      }
+    }
+    if (origin === 'https://discord.com' && options.method === 'POST' && pathname.endsWith('/' + channelId + '/messages')) {
+      simulatedDeliveries.push(JSON.parse(options.body));
+      return Response.json({id:id(25), channel_id:channelId});
+    }
+    if (origin === 'https://api.openai.com' && pathname === '/v1/responses') {
+      const body = JSON.parse(options.body), task = body.text.format.name;
+      requests.push({task, input:JSON.parse(body.input)});
+      const answer = {dossiers_mj:{observations:[]}, resonance_mj:{decisions:[]},
+        analyse_mj:{decision, appuis:decision === 'intervenir' ? [{ref:'S1',fait:'La porte résiste.'}] : []},
+        souvenirs_mj:{souvenirs:[]}, brouillon_mj:{texte:'Un craquement résonne sur le quai.'}}[task];
+      return Response.json({status:'completed',output:[{type:'message',role:'assistant',
+        content:[{type:'output_text',text:JSON.stringify(answer)}]}]});
+    }
+    forbidden.push(options.method);
+    throw Error('Requête imprévue');
+  }});
+  t.after(() => app.close());
+  Object.assign(app.env, { DISCORD_GUILD_ID:guildId, DISCORD_BOT_TOKEN:'test', NP_MJ_OPENAI_API_KEY:'test' });
+  const sync = app.panel.require('./_shared/mj-sync');
+  const store = app.panel.require('./_shared/mj-store');
+  const staff = await app.cookie('mj'), user = await app.cookie('alice');
+  const list = async () => (await app.call('mj-panel',{action:'list'}, staff)).data;
+  await store.dossiers.manage({ action:'dossier_link', playerId:'p_alice', discordId:alice },'admin');
+  await store.dossiers.manage({ action:'dossier_watch', channelId, channelName:'quai', cursor:id(10), enabled:true },'admin');
+  async function run() {
+    await app.sql`UPDATE np_mj_channels SET next_poll=now()`;
+    await sync.dispatch();
+    await sync.handle(new Request('https://test.invalid/', {method:'POST', body:JSON.stringify(jobs.shift())}),async () => {});
+  }
+  const elapsed = async () => {
+    await app.sql`UPDATE np_mj_dossiers SET scene_due=now()-interval '2 seconds' WHERE scene_due IS NOT NULL`;
+    await run();
+  };
+  const say = (n, content, other = {}) => history.push({
+    id:id(n), channel_id:channelId, type:0, author:{id:alice}, content, timestamp:new Date().toISOString(), ...other
+  });
+  say(20, 'Je tends la main. ((Hors jeu))');
+  say(21, '// Hors jeu');
+  say(22, 'Inconnu', {author:{id:bob}});
+  say(23, 'Automate', {author:{id:alice,bot:true}});
+  await run();
+  const first = await list();
+  assert.equal(first.configuration.tracking.enabled, true);
+  assert.equal(first.configuration.tracking.pending, 1);
+  assert.equal(first.drafts.length, 0);
+  await elapsed();
+  const wait = (await list()).drafts[0];
+  assert.equal(wait.status, 'waiting', wait.error);
+  assert.equal((await store.get(wait.id)).sources[0].excerpt, 'Je tends la main.');
+  assert.doesNotMatch(wait.error, /\/mj/);
+  assert.equal(requests.filter(r => r.task === 'brouillon_mj').length, 0);
+  say(24, 'Je pousse la porte.', {type:19, message_reference:{channel_id:channelId, message_id:id(20)}});
+  decision = 'intervenir';
+  await run();
+  await elapsed();
+  await run();
+  assert.equal(requests.filter(r => r.task === 'analyse_mj').length, 2);
+  assert.equal(requests.filter(r => r.task === 'brouillon_mj').length, 1);
+  const ready = (await list()).drafts[0];
+  assert.equal(ready.status, 'ready', ready.error);
+  assert.equal(ready.automatic.messageCount, 2);
+  const detail = (await app.call('mj-panel', {action:'get',id:ready.id}, staff)).data.draft;
+  assert.equal(detail.sources[1].replyTo, id(20));
+  assert.match(detail.text,/craquement/);
+  assert.equal((await app.call('mj-panel', {action:'list'}, user)).status, 403);
+  assert.equal((await app.call('mj-panel', {action:'publish',id:ready.id,text:detail.text,revision:ready.revision}, user)).status, 403);
+  const approval = {id:ready.id, revision:ready.revision, text:'Le battant grince sur ses gonds.'};
+  assert.equal((await app.call('mj-panel', {action:'preview_effects', ...approval}, staff)).status, 200);
+  assert.deepEqual(simulatedDeliveries, []);
+  const approved = await app.call('mj-panel', {action:'publish', ...approval, effects:[]}, staff);
+  assert.equal(approved.status, 200, approved.data.error);
+  assert.equal(approved.data.draft.status, 'sent');
+  assert.equal((await app.call('mj-panel', {action:'publish', ...approval, effects:[]}, staff)).status, 409);
+  assert.equal(simulatedDeliveries.length, 1);
+  assert.equal(simulatedDeliveries[0].content, approval.text);
+  assert.deepEqual(simulatedDeliveries[0].allowed_mentions.parse, []);
+  assert.doesNotMatch(JSON.stringify(requests), /Hors jeu|Inconnu|Automate|8200000000000000|p_alice/);
+  assert.deepEqual(forbidden, []);
+});

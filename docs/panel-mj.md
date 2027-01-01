@@ -1,6 +1,20 @@
 # Activer le panel MJ de Nuages Polaires
 
-Dans **Équipe → Panel MJ**, les MJ et administrateurs suivent les personnages et préparent les réponses du Veilleur. Les dossiers peuvent recevoir les contributions RP des salons choisis, même sans `/mj`. Pour demander un brouillon, un administrateur lance `/mj` dans le salon. Discord lui répond en privé avec un lien de relecture. Seule la validation humaine déclenche la publication.
+Dans **Équipe → Panel MJ**, les MJ et administrateurs suivent les personnages et relisent les propositions du Veilleur. La préparation des scènes est automatique pour les comptes liés dans les salons et fils suivis. La commande `/mj` reste disponible pour intervenir immédiatement, préciser une consigne ou choisir un groupe. Seule la validation humaine déclenche une publication.
+
+## Veille des scènes
+
+1. Dans **Dossiers → Suivi Discord**, un administrateur lie les comptes et sélectionne chaque salon ou fil RP. Le suivi déjà configuré continue au prochain message admissible. Les anciens messages ne déclenchent aucune génération lors de la mise à jour.
+2. Le Veilleur regroupe les fragments. Une lecture réussie doit confirmer au moins **90 secondes de calme** depuis la collecte du dernier RP admissible dans le salon. Une file chargée, les limites de Discord ou une panne peuvent allonger le délai.
+3. Si un PNJ doit répondre, qu’une action demande un résultat observable ou qu’un arbitrage est attendu, le Veilleur prépare un passage privé. Si un autre joueur doit décider, il laisse la scène **En suspens**. La prochaine contribution RP relance l’examen. Une minute sans nouveau message ne déclenche aucun nouvel appel IA pour cette scène.
+4. Dans **À traiter**, filtre les états, recherche un personnage ou un salon, puis vérifie la provenance et le dernier RP. Déplie **Veille des scènes** pour consulter la dernière lecture et les salons en attente. L’indicateur de configuration ne garantit pas la disponibilité des services externes.
+5. Relis le passage, les messages et le repère privé. Tu peux modifier, demander une variante, sauvegarder ou archiver. **Vérifier l’envoi** présente le texte et les effets prévus. **Valider et envoyer sur Discord** est la seule action qui autorise la publication. Le repère, les sources et les scores restent privés.
+
+Une nouvelle contribution du même groupe rend le brouillon automatique précédent obsolète. La nouvelle proposition le remplace dans la file et le texte déjà enregistré reste dans **Historique**. En cas de modification locale, copie ta version avant de changer de scène. Si la liaison change, si le suivi s’arrête ou si un message source est supprimé du dossier, la publication de la proposition concernée est bloquée. Juste avant d’envoyer un passage automatique validé, le serveur relit aussi les messages arrivés depuis le dernier relevé. En cas de doute, vérifie le salon. Les modifications et suppressions de messages sur Discord après collecte restent à corriger manuellement dans le dossier.
+
+La détection utilise les groupes déjà établis et respecte une demande manuelle ciblée. Dans un salon où deux scènes s’entremêlent, le Veilleur peut demander de préciser le groupe. Utilise alors des fils distincts ou `/mj groupe:Iris, Nils`. Une demande manuelle plus récente pour la même scène garde la priorité. Une annonce de Serment conserve son propre parcours de validation.
+
+**En cas d’erreur**, vérifie l’accès du bot et la configuration IA. **Relancer la préparation** permet de reprendre une génération échouée. Après un envoi incertain, vérifie Discord avant toute nouvelle demande manuelle. Le Veilleur ne rejoue jamais automatiquement cet envoi.
 
 ## Essayer le panel
 
@@ -27,7 +41,7 @@ Quand le panel est vide, **Essayer une scène** ouvre une conversation fictive a
 
    `https://nuages-polaires.netlify.app/.netlify/functions/discord-mj`
 
-6. Connecte-toi au compagnon avec ton compte **admin**. Dans **Équipe → Panel MJ**, ouvre les réglages Discord et IA. Si la configuration est incomplète, le panel indique les variables à corriger. Une fois les réglages appliqués, clique sur **Enregistrer /mj sur Discord**. La commande est limitée au serveur configuré.
+6. Connecte-toi au compagnon avec ton compte **admin**. Dans **Équipe → Panel MJ**, ouvre les réglages Discord et IA. Si la configuration est incomplète, le panel indique les variables à corriger. Pour disposer de la commande manuelle facultative, clique sur **Enregistrer /mj sur Discord**. La commande est limitée au serveur configuré. La veille automatique peut fonctionner sans son enregistrement.
 
 Si la commande était déjà installée, enregistre-la à nouveau après le déploiement pour afficher l’option `groupe`.
 
@@ -47,7 +61,7 @@ Le suivi démarre sans salon ni compte sélectionné. **Seul un administrateur d
 2. Configure le serveur, le jeton du bot et **Message Content Intent**. Pour la lecture seule, le bot a besoin de voir le salon et son historique. L’envoi et l’enregistrement de `/mj` sont indépendants du suivi. Le site doit avoir sa base, son adresse de production `NP_SITE_URL` et son secret de session `NP_JWT_SECRET` d’au moins 32 caractères.
 3. Dans le dossier, ouvre **Suivi Discord**. Copie l’identifiant du compte avec le mode développeur de Discord et choisis **Lier le compte** sur la bonne fiche. Un compte correspond à un personnage et réciproquement. Un pseudo, même identique, ne suffit pas pour la collecte.
 4. Copie l’identifiant de chaque salon textuel ou fil RP, puis choisis **Suivre le salon**. Le serveur vérifie l’accès du bot et fixe le début de la lecture au dernier message présent, ou à l’heure actuelle si le salon est vide. Sélectionne chaque fil séparément. Le choix vaut pour tous les personnages liés du serveur.
-5. Après déploiement, utilise **Actualiser** et consulte **Suivi Discord** pour contrôler la dernière lecture et les erreurs. Aucun historique antérieur à l’activation ou à la liaison n’est importé. Le suivi peut préparer des annonces de Serment. Chaque publication demande une validation humaine.
+5. Après déploiement, utilise **Actualiser** et consulte **Suivi Discord** pour contrôler la dernière lecture et les erreurs. Aucun historique antérieur à l’activation ou à la liaison n’est importé. Le suivi peut préparer des narrations et des annonces de Serment. Chaque publication demande une validation humaine.
 
 ### Ce que garde le dossier
 
@@ -92,7 +106,7 @@ Une correction ou une suppression est prise en compte à la relecture et lors d�
 
 ## Première scène
 
-Écris quelques lignes de RP dans le salon, puis lance par exemple `/mj consigne:Décris ce qu’Iris découvre derrière la porte.` Tu peux nommer les personnages dans la consigne si les pseudos Discord diffèrent des noms des fiches. Le lien du bot ouvre le brouillon sur le site.
+Un personnage lié peut écrire « Je pousse la porte du phare et regarde à l’intérieur. » dans un salon suivi. Au prochain passage après le délai de calme, consulte **À traiter**. Pour une direction précise, lance par exemple `/mj consigne:Décris ce qu’Iris découvre derrière la porte.` Le lien privé de cette commande ouvre le brouillon sur le site.
 
 - Dans **Contexte de la scène**, relis les messages, les extraits des fiches et la dernière réponse du MJ. Les notes en italique expliquent quels éléments ont guidé la proposition initiale. Clique sur le nom d’un intervenant pour ouvrir son message sur Discord.
 - Modifie le passage puis utilise **Enregistrer le brouillon** ou le raccourci Cmd+S sur Mac, Ctrl+S sur PC. Pour comparer une autre formulation, ouvre **Proposer une variante avec l’IA**, indique la modification souhaitée puis clique sur **Générer une variante**. Tu gardes la main sur le choix du texte et son enregistrement.
@@ -106,7 +120,7 @@ Une correction ou une suppression est prise en compte à la relecture et lors d�
 - Après publication d’un groupe, `/mj` seul recherche la dernière composition attestée pour l’auteur du dernier message RP. Le bot consulte jusqu’à 100 publications du salon et ne reprend aucune composition remplacée. Pour réunir, séparer ou réorienter les participants, précise la nouvelle composition. Le texte de la scène précédente reste à l’écart quand la composition change. Pour un personnage engagé simultanément dans deux scènes, utilise des fils Discord distincts.
 - Les fragments successifs d’une prise de parole se lisent ensemble. Les réponses Discord et les mentions renvoient uniquement aux contributions retenues. Le Veilleur tient également compte des réponses implicites, des gestes et des lieux. Il laisse les joueurs décider de leur ordre et de leurs réactions.
 
-**En suspens** signifie qu’un joueur peut encore répondre, que le groupe reste incertain ou que l’échange semble hors jeu. Le panel donne le motif en privé. Aucun passage à envoyer n’est préparé. Archive cette demande et relance `/mj` une fois la scène prête, avec le groupe ou la consigne utile. Aucune relance automatique ne joue pour un absent.
+**En suspens** signifie qu’un joueur peut encore répondre, que le groupe reste incertain ou que l’échange semble hors jeu. Le panel donne le motif en privé. Aucun passage à envoyer n’est préparé. Le suivi reprend automatiquement les échanges des personnages liés au prochain RP. Pour une scène manuelle hors suivi, relance `/mj` une fois la scène prête. Le Veilleur ne joue jamais pour un absent.
 
 ## Conséquences visibles sur la fiche
 
@@ -160,7 +174,7 @@ Dans **Équipe → Panel MJ → Mémoire**, les MJ et administrateurs peuvent ch
 
 Sur la version publiée, [la fonction planifiée](https://docs.netlify.com/build/functions/scheduled-functions/) `mj-collect-schedule` est configurée pour chaque minute. Avec les paramètres du bot et du site, elle adresse une demande signée à [la fonction de fond](https://docs.netlify.com/build/functions/background-functions/) `mj-collect-background`. Si le suivi est actif, celle-ci vise deux lectures espacées de 30 secondes. Chaque lecture couvre au plus dix salons à tour de rôle et une page de 100 messages par salon. Les statuts sont traités dès la lecture, indépendamment du classement IA qui traite au plus trois lots de six messages par déclenchement. La fréquence des lectures, la durée de la fonction de fond et les consultations de la fiche peuvent augmenter la consommation Netlify et de la base même sans nouveau message.
 
-La préparation d’un brouillon démarre à la demande. Elle parcourt jusqu’à trois pages de 50 messages du salon avant la commande pour retrouver au plus 40 contributions humaines, dans une limite de 12 000 caractères de RP. Les messages des bots et des webhooks sont ignorés. Sur une scène déjà traitée, la préparation reprend la dernière réponse publiée et les nouveaux messages depuis la commande correspondante. Une longue scène peut dépasser cette fenêtre de lecture.
+La veille examine au plus trois fenêtres de RP par déclenchement. Elle utilise les messages filtrés des comptes liés dans le salon suivi, avec un maximum de 40 contributions et 12 000 caractères de RP pour le modèle. La commande manuelle parcourt jusqu’à trois pages de 50 messages avant la commande et applique les mêmes limites de contexte. Les messages des bots et des webhooks sont ignorés. La préparation reprend la dernière réponse publiée du groupe et les nouveaux messages depuis la demande correspondante. Une longue scène peut dépasser cette fenêtre de lecture.
 
 Quand l’historique omet les pseudos du serveur, le bot les demande à Discord pour les huit auteurs les plus récents au maximum. Si Discord ne répond pas à temps, le compagnon utilise les noms disponibles dans les messages.
 
@@ -175,7 +189,7 @@ Les deux modèles utilisent la même clé API, conservée dans les fonctions Net
 | Classer automatiquement les messages RP des comptes liés | Un appel au modèle d’analyse par lot de un à six textes, avec nouvelles tentatives possibles |
 | Détecter les décisions de Serment | Jusqu’à trois appels supplémentaires par déclenchement, chacun sur un à six nouveaux textes du même personnage et du même salon, avec jusqu’à trois extraits de contexte. Les lots en échec sont repris ultérieurement. |
 | Calculer les affinités, relire les preuves, préparer ou valider une annonce de Serment | Aucun appel IA supplémentaire |
-| Préparer un brouillon ou le relancer sur une scène lisible | Une analyse avec Luna, puis une rédaction avec Terra seulement si une intervention est indiquée |
+| Examiner une scène automatique, demander un brouillon ou le relancer | Une analyse avec Luna, puis une rédaction avec Terra seulement si une intervention est indiquée |
 | Repérer les statuts, vérifier les effets, actualiser la fiche | Aucun |
 | Demander une variante | Une réécriture avec Terra à partir du texte en cours et des sources enregistrées |
 | Valider un texte avec au moins un participant reconnu | Une extraction avec Luna avant la tentative d’envoi, même si Discord refuse ensuite le message |

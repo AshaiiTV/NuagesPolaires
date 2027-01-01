@@ -1,0 +1,167 @@
+'use strict';
+
+// Scènes fictives exclusivement. La file varie pendant la relecture.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const {engine} = require('./helpers/ux-browser');
+const {createLocalApp} = require('./helpers/local-app');
+const button = (view, name) => view.getByRole('button', {name,exact:true});
+
+async function capture(page, label) {
+  const overflows = await page.locator('#panel-mj, .mj-layout, .mj-main, .mj-watch, .mj-stage, .mj-item, .mj-sidebar, .mj-confirm[open]')
+    .evaluateAll(rows => rows.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className));
+  assert.deepEqual(overflows, [], label);
+  if (process.env.MJ_SCREENSHOT_DIR) {
+    const name = 'panel-mj-' + label + '-' + page.viewportSize().width + '.png';
+    await page.screenshot({path:path.join(process.env.MJ_SCREENSHOT_DIR,name), animations:'disabled'});
+  }
+}
+
+async function check(ctx, app, width) {
+  const page = await ctx.newPage();
+  page.on('pageerror',err => app.errors.push(err.message));
+  page.setDefaultTimeout(10000);
+  const now = new Date().toISOString();
+  await page.clock.install({time:new Date(now)});
+  const ready = {
+    id:'1410000000000000001', guildId:'810000000000000011', channelId:'810000000000000010',
+    channelName:'le-passage', status:'ready', revision:3, createdAt:now, hasLinkedActors:true,
+    text:'La lanterne vacille. Sur la rive opposée, un second feu lui répond, puis un troisième.\n\nUne voix monte de la brume.\n— Qui vous a donné ce signal ?',
+    automatic:{lastAt:now, participants:['Iris','Soren'], messageCount:3,
+      reason:'Iris reproduit le signal du passeur. Les voyageurs attendent une réponse de l’autre rive.'},
+    sources:[
+      {kind:'message',id:'810000000000000021',turn:1,label:'Iris',excerpt:'Je lève la lanterne et j’en couvre la flamme trois fois.'},
+      {kind:'message',id:'810000000000000022',turn:1,label:'Iris',excerpt:'Exactement comme le passeur hier soir.'},
+      {kind:'message',id:'810000000000000023',turn:2,label:'Soren',excerpt:'Je guette la rive opposée.'},
+      {kind:'character',id:'iris',label:'Iris',excerpt:'Mizu · Niveau 4 · 18 PV sur 24'},
+      {kind:'character',id:'soren',label:'Soren',excerpt:'Duelliste · Niveau 3 · 16 PV sur 20'}
+    ]
+  };
+  const waiting = {...ready, id:'1410000000000000002', channelName:'la-clairière', status:'waiting',
+    text:'',error:'Nils a tendu la main à Élise. Elle peut encore lui répondre.',
+    sources:[{kind:'message',id:'810000000000000028',turn:1,label:'Nils',excerpt:'Je tends la main à Élise.'}],
+    automatic:{lastAt:now,participants:['Nils','Élise'],messageCount:1}};
+  const manual = {...ready, id:'1410000000000000003', channelId:'810000000000000030', channelName:'les-ruines', automatic:undefined, group:['Aël','Sven']};
+  const work = {...waiting, id:'1410000000000000004', channelName:'la-jetée', status:'generating', error:null};
+  const failed = {...waiting, id:'1410000000000000005', channelName:'les-confins', status:'failed',error:'Préparation interrompue.'};
+  const drafts = [waiting,ready,manual,work,failed];
+  const tracking = {enabled:true, watched:7,linked:12,errors:0,pending:2,lastSync:now};
+  const actions = [];
+  await page.route('**/*',route => route.request().url().startsWith(app.origin + '/') ? route.continue() : route.abort());
+  await page.route('**/.netlify/functions/mj-panel', route => {
+    const params = route.request().postDataJSON();
+    actions.push(params.action);
+    // The scene watcher also works without the optional /mj command credentials.
+    if (params.action === 'list') return route.fulfill({json:{ok:true,drafts,configuration:{ai:true,discord:width > 760,tracking}}});
+    if (params.action === 'preview_effects') {
+      assert.deepEqual(params, {action:'preview_effects',id:ready.id,revision:ready.revision,text:edited});
+      return route.fulfill({json:{ok:true,effects:[],statuses:[{id:'gel',label:'Gel'}],
+        players:[{playerId:'iris',name:'Iris',blocked:[]},{playerId:'soren',name:'Soren',blocked:[]}]}});
+    }
+    assert.equal(params.action,'get');
+    return route.fulfill({json:{ok:true,draft:drafts.find(row => row.id === params.id)}});
+  });
+  await page.goto(app.origin + '/#panel-mj');
+  const main = page.locator('.mj-main');
+  const editor = page.getByLabel('Réponse du MJ');
+  const search = page.getByRole('searchbox',{name:'Salon ou personnage'});
+  const watch = page.locator('.mj-watch');
+  const filters = page.locator('.mj-stage-filters');
+  const verify = button(main,'Vérifier l’envoi');
+  await main.getByText(ready.automatic.reason).waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await capture(page,'scenes');
+  if (width === 390) {
+    await main.locator('h2').evaluate(el => el.scrollIntoView({block:'start'}));
+    await capture(page,'lecture');
+  }
+  await watch.locator('summary').press('Enter');
+  await watch.getByText(/Dernière lecture/).waitFor();
+  await watch.locator('summary').press('Enter');
+  await filters.locator('[data-stage=wait]').press('Enter');
+  await main.getByText(waiting.error).waitFor();
+  assert.equal(await main.locator('textarea').count(),0);
+  assert.equal(await page.locator('.mj-item').count(),1);
+  await capture(page,'suspens');
+  await filters.locator('[data-stage=issue]').press('Enter');
+  await button(main,'Relancer la préparation').waitFor();
+  await filters.locator('[data-stage=review]').press('Enter');
+  await editor.waitFor();
+  await page.locator('.mj-item').filter({hasText:'Commande /mj'}).waitFor();
+  await search.fill('Soren');
+  assert.equal(await page.locator('.mj-item').count(),1);
+  await search.fill('');
+  // An untouched draft can be replaced without jumping to the history tab.
+  drafts.splice(drafts.indexOf(ready),1,{...ready, status:'archived', revision:ready.revision + 1});
+  Object.assign(ready,{id:'1410000000000000007',revision:1,text:'Un troisième signal apparaît près du ponton.'});
+  drafts.push(ready);
+  await page.clock.fastForward(6000);
+  await page.waitForFunction(text => document.querySelector('#mj-response')?.value === text,ready.text);
+  assert.equal(await page.locator('.mj-item[aria-pressed=true]').getAttribute('data-id'),ready.id);
+  assert.equal(await button(page,'Historique').getAttribute('aria-pressed'),'false');
+  const edited = 'Une voix vient de l’autre rive.';
+  await editor.fill(edited);
+  drafts.unshift({...ready,id:'1410000000000000006',channelId:'810000000000000060',channelName:'les-arches',automatic:{...ready.automatic,participants:['Nora']}});
+  await page.clock.fastForward(6000);
+  await page.locator('.mj-item').filter({hasText:'les-arches'}).waitFor();
+  assert.equal(await editor.inputValue(),edited);
+  assert.equal(await main.locator('h2').innerText(),'#le-passage');
+  await verify.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByText('Iris et Soren',{exact:true}).waitFor();
+  assert.equal(await dialog.locator('.mj-preview').innerText(),edited);
+  assert(!((await dialog.innerText()).includes(ready.automatic.reason)));
+  await dialog.getByText('Aucun changement prévu').waitFor();
+  await button(dialog,'Valider et envoyer sur Discord').waitFor();
+  await capture(page,'confirmation');
+  ready.outdated = true;
+  await page.clock.fastForward(6000);
+  await dialog.waitFor({state:'hidden'});
+  await page.getByText(/La scène a évolué/).waitFor();
+  assert.equal(await editor.inputValue(),edited);
+  assert(await verify.isHidden());
+  await page.evaluate(() => {
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text => {window.copied = text;}}});
+  });
+  const copy = button(main,'Copier mon texte');
+  await copy.click();
+  await main.getByText('Texte copié',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(() => window.copied),edited);
+  await page.evaluate(() => Object.defineProperty(navigator,'clipboard',{value:undefined}));
+  await copy.click();
+  await main.getByText(/Texte sélectionné/).waitFor();
+  assert.equal(await editor.evaluate(el => el.value.slice(el.selectionStart,el.selectionEnd)),edited);
+  if (width === 390) {
+    await page.setViewportSize({width:320,height:730});
+    await main.locator('.mj-recovery').evaluate(el => el.scrollIntoView({block:'center'}));
+    await capture(page,'conflit');
+  }
+  tracking.errors = 1;
+  await page.clock.fastForward(6000);
+  await watch.getByText('Lecture à vérifier').waitFor();
+  Object.assign(tracking, {errors:0,linked:0,enabled:false});
+  await page.clock.fastForward(6000);
+  await watch.getByText('Veille en pause').waitFor();
+  await watch.getByText('Aucun personnage lié').waitFor();
+  assert.equal(await editor.inputValue(),edited);
+  assert.deepEqual([...new Set(actions)],['list','get','preview_effects']);
+}
+
+(async () => {
+  const app = await createLocalApp({httpPreview:engine.name() === 'webkit'});
+  let browser;
+  try {
+    browser = await engine.launch();
+    for (const [user,width,height] of [['mj',1440,960],['admin',390,844]]) {
+      const ctx = await browser.newContext({viewport:{width,height},reducedMotion:'reduce',hasTouch:width < 760});
+      await ctx.addCookies([{name:'np_session',value:(await app.cookie(user)).slice('np_session='.length),url:app.origin,httpOnly:true}]);
+      await check(ctx,app,width);
+      await ctx.close();
+      console.log('Veille MJ, relecture et confirmation privées vérifiées à',width,'px');
+    }
+    assert.deepEqual(app.errors,[]);
+  } finally {
+    if (browser) await browser.close();
+    await app.close();
+  }
+})().catch(err => { console.error(err); process.exitCode = 1; });

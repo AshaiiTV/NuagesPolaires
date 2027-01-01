@@ -49,13 +49,14 @@
   const groupNames = new Intl.ListFormat('fr');
 
   function appendGroup(parent, draft, describe) {
-    if (!Array.isArray(draft.group)) return;
-    const names = draft.group.filter(name => typeof name === 'string' && name.trim());
+    const roster = draft.group?.length ? draft.group : draft.automatic?.participants;
+    if (!Array.isArray(roster)) return;
+    const names = roster.filter(name => typeof name === 'string' && name.trim());
     if (!names.length) return;
     const group = create('span', null, 'mj-group');
     if (describe) {
       group.id = describe === parent ? 'mj-confirm-group' : 'mj-scene-group';
-      group.append(create('span', 'Groupe ', 'mj-group-label'));
+      group.append(create('span', draft.group?.length ? 'Groupe ' : 'En scène ', 'mj-group-label'));
       describe.setAttribute('aria-describedby', group.id);
     }
     group.append(create('bdi', groupNames.format(names)));
@@ -75,6 +76,110 @@
 
   function inHistory(draft) {
     return draft.status === 'sent' || draft.status === 'archived';
+  }
+
+  // The filters cover the whole review queue, including manual requests
+  // and Serment announcements. The watch counts only concern RP channels.
+  const stages = {
+    review:'À relire', issue:'À vérifier', work:'En cours', wait:'En suspens'
+  };
+  function stage(draft) {
+    if (inHistory(draft)) return 'past';
+    if (draft.outdated || ['uncertain','failed'].includes(draft.status)) return 'issue';
+    if (draft.status === 'ready') return 'review';
+    return draft.status === 'waiting' ? 'wait' : 'work';
+  }
+
+  // Les envois incertains passent en premier. Le tri stable garde l'ordre
+  // chronologique de l'API dans chaque catégorie.
+  function priority(row) {
+    if (inHistory(row)) return 6;
+    if (row.outdated) return 5;
+    return {uncertain:0,ready:1,failed:2,waiting:4}[row.status] ?? 3;
+  }
+
+  function amount(n, one, several = one + 's') {
+    return n + ' ' + (n === 1 ? one : several);
+  }
+
+  function watchView(p) {
+    const bar = create('div', null, 'mj-watch');
+    const info = create('details');
+    const summary = create('summary');
+    const eye = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    eye.setAttribute('viewBox','0 0 32 32');
+    eye.setAttribute('aria-hidden','true');
+    eye.innerHTML = '<path d="M2 17Q16 1 30 17Q16 33 2 17ZM16 2V6M7 5L9 8M25 5L23 8"/><circle cx="16" cy="17" r="4.3"/>';
+    p.watchTitle = create('strong');
+    p.watchNote = create('small');
+    summary.append(eye, p.watchTitle, p.watchNote);
+    p.watchInfo = create('div', null, 'mj-watch-info');
+    info.append(summary, p.watchInfo, button('Ouvrir les dossiers', () => p.dossiers.click(), 'mj-link'));
+    p.stageFilters = create('div', null, 'mj-stage-filters');
+    p.stageFilters.setAttribute('role','group');
+    p.stageFilters.setAttribute('aria-label','Filtrer les scènes à traiter');
+    for (const [key,label] of Object.entries(stages)) {
+      const filter = button('', () => {
+        if (p.writing) return;
+        const next = p.stage === key ? null : key;
+        p.stage = next;
+        p.search.value = '';
+        p.past = false;
+        renderRows(p, true);
+        // Filtering the list must never discard a local edit.
+        if (!dirty(p) && !p.detail.querySelector('details.mj-rewrite[open]') &&
+            !p.list.querySelector('[aria-pressed=true]')) {
+          const first = p.list.querySelector('button');
+          if (first) select(p, first.dataset.id);
+        }
+      }, 'mj-stage');
+      filter.dataset.stage = key;
+      filter.append(create('b'), create('span',label));
+      p.stageFilters.append(filter);
+    }
+    bar.append(info, p.stageFilters);
+    return bar;
+  }
+
+  function renderWatch(p, pending) {
+    const t = p.configuration.tracking;
+    const hasAuto = p.rows.some(row => row.automatic);
+    p.watch.hidden = Boolean(p.demo || !t && !hasAuto);
+    if (p.watch.hidden) return;
+    const key = JSON.stringify(t || {});
+    if (key !== p.watchKey) {
+      p.watchKey = key;
+      const issue = t && (!t.enabled || t.errors);
+      p.watch.classList.toggle('mj-watch-issue', Boolean(issue));
+      p.watchTitle.textContent = !t ? 'Veille des scènes' : !t.enabled ? 'Veille en pause' :
+        t.errors ? 'Lecture à vérifier' : 'Veille des scènes';
+      p.watchNote.textContent = !t ? 'Détection automatique' :
+        !t.watched ? 'Aucun salon suivi' : !t.linked ? 'Aucun personnage lié' :
+        t.errors ? amount(t.errors,'salon en erreur','salons en erreur') :
+        amount(t.watched,'salon suivi','salons suivis') + (t.pending ? ' · ' + t.pending + ' à analyser' : '');
+      p.watchInfo.replaceChildren();
+      if (t) {
+        p.watchInfo.append(create('p', amount(t.watched,'salon suivi','salons suivis') + ' · ' +
+          amount(t.linked,'personnage lié','personnages liés') + ' · ' +
+          (t.lastSync ? 'Dernière lecture le ' + date(t.lastSync) : 'Aucune lecture enregistrée')));
+        if (t.pending) p.watchInfo.append(create('p', amount(t.pending,'salon en attente d’analyse','salons en attente d’analyse') + '.'));
+        if (issue) p.watchInfo.append(create('p', t.errors ? 'Vérifie les accès du bot dans le suivi Discord.' :
+          !t.linked || !t.watched ? 'Un administrateur doit lier les personnages et choisir les salons dans le suivi Discord des dossiers.' :
+          'Vérifie la connexion à Discord et à l’IA avec un administrateur.', 'mj-warning'));
+      }
+      p.watchInfo.append(create('p', 'Après environ 90 secondes de calme, le Veilleur examine les nouveaux messages RP au prochain passage. Il prépare un brouillon privé si le monde doit réagir. Un MJ ou un administrateur doit valider chaque envoi sur Discord.'));
+    }
+    const counts = {review:0,issue:0,work:0,wait:0};
+    for (const row of pending) counts[stage(row)]++;
+    if (!counts[p.stage]) p.stage = null;
+    p.stageFilters.hidden = !pending.length;
+    for (const filter of p.stageFilters.children) {
+      const type = filter.dataset.stage;
+      filter.hidden = !counts[type];
+      filter.disabled = Boolean(p.writing);
+      filter.setAttribute('aria-pressed', String(p.stage === type));
+      filter.firstChild.textContent = counts[type];
+    }
   }
 
   async function request(action, params) {
@@ -202,7 +307,7 @@
       section.append(list);
       context.append(section);
     }
-    if (!sources.some(source => source.kind === 'character')) {
+    if (!draft.automatic && !sources.some(source => source.kind === 'character')) {
       context.append(create('p', 'Aucune fiche reconnue. Pour la prochaine commande, précise le nom du personnage dans la consigne.', 'mj-note'));
     }
     p.detail.append(context);
@@ -513,6 +618,7 @@
     p.sequence++;
     clearTimeout(timer);
     p.demo = true;
+    p.watch.hidden = true;
     p.sampleMemories = sampleMemories();
     p.draft = sampleScene(p.sampleMemories);
     p.selected = null;
@@ -547,11 +653,11 @@
   }
 
   function emptyView(p) {
-    const incomplete = !p.configuration.discord || !p.configuration.ai;
+    const incomplete = (!p.configuration.discord && !p.configuration.tracking?.enabled) || !p.configuration.ai;
     const welcome = create('section', null, 'mj-welcome');
     welcome.append(create('h2', 'Aucun brouillon en attente'));
     if (!incomplete) {
-      welcome.append(create('p', 'Lance /mj dans un salon de jeu. Ouvre ensuite le lien privé reçu sur Discord pour relire la réponse ici.'));
+      welcome.append(create('p', 'Les scènes des salons suivis apparaissent ici quand le Veilleur détecte une intervention à préparer. Tu peux aussi guider une scène avec /mj sur Discord.'));
     }
     const sample = create('div', null, 'mj-sample');
     sample.append(create('h3', 'S’entraîner sans publier'),
@@ -562,29 +668,40 @@
 
   function renderRows(p, revealSelection = false) {
     const query = p.search.value.trim().toLocaleLowerCase('fr');
-    const pending = p.rows.filter(draft => !inHistory(draft)).length;
-    p.todo.textContent = 'À traiter (' + pending + ')';
+    const pending = p.rows.filter(draft => !inHistory(draft));
+    if (p.past) p.stage = null;
+    renderWatch(p, pending);
+    p.todo.textContent = 'À traiter (' + pending.length + ')';
     p.history.textContent = 'Historique';
     p.todo.setAttribute('aria-pressed', String(!p.past));
     p.history.setAttribute('aria-pressed', String(p.past));
     p.search.hidden = p.rows.length < 5 && !query;
-    const rows = p.rows.filter(draft => inHistory(draft) === p.past &&
-      [channel(draft),draft.recognition?.displayName,draft.recognition?.title].join(' ').toLocaleLowerCase('fr').includes(query));
+    const rows = p.rows.filter(draft => inHistory(draft) === p.past && (!p.stage || stage(draft) === p.stage) &&
+      [channel(draft),draft.recognition?.displayName,draft.recognition?.title, ...(draft.group || []),
+        ...(draft.automatic?.participants || [])].join(' ').toLocaleLowerCase('fr').includes(query));
+    const focused = p.list.contains(document.activeElement) && document.activeElement.dataset.id;
+    const {scrollTop, scrollLeft} = p.list;
     p.list.replaceChildren();
     if (!rows.length) {
-      const message = query ? 'Aucun salon trouvé.' : (p.past ? 'Aucune scène terminée.' : 'Toutes les scènes sont traitées.');
+      const message = query ? 'Aucune scène trouvée.' : (p.past ? 'Aucune scène terminée.' : 'Toutes les scènes sont traitées.');
       p.list.append(create('p', message, 'mj-note'));
     }
     for (const draft of rows) {
       const item = button('', () => select(p, draft.id, true), 'mj-item');
       item.disabled = p.writing;
+      item.dataset.id = draft.id;
+      item.dataset.stage = stage(draft);
       item.setAttribute('aria-pressed', String(draft.id === p.selected));
       if (draft.recognition) item.append(create('span','✧ Résonance · ' + draft.recognition.displayName,'mj-award-label'));
+      else item.append(create('small',draft.automatic ? 'Détection auto' : 'Commande /mj','mj-origin'));
       item.append(create('strong', channel(draft)));
       appendGroup(item, draft);
-      item.append(create('span', statusLabel(draft)), create('small', date(draft.createdAt)));
+      item.append(create('span', statusLabel(draft), 'mj-stage-label'), create('small', date(draft.automatic?.lastAt || draft.createdAt)));
       p.list.append(item);
+      if (focused === draft.id) item.focus({preventScroll:true});
     }
+    p.list.scrollTop = scrollTop;
+    p.list.scrollLeft = scrollLeft;
     const selected = p.list.querySelector('[aria-pressed="true"]');
     if (revealSelection && selected && p.list.scrollWidth > p.list.clientWidth) {
       p.list.scrollLeft = selected.offsetLeft - p.list.firstElementChild.offsetLeft;
@@ -596,9 +713,15 @@
     aside.setAttribute('aria-label', 'Scènes Discord');
     const filters = create('div', null, 'mj-filters');
     function showGroup(past) {
+      if (!past && !p.past && p.stage) {
+        p.stage = null;
+        renderRows(p, true);
+        return;
+      }
       if (p.past === past || p.writing || !allowChange(p)) return;
       p.sequence++;
       p.search.value = '';
+      p.stage = null;
       p.past = past;
       p.selected = null;
       p.draft = null;
@@ -614,7 +737,7 @@
     filters.append(p.todo, p.history);
     p.search = create('input');
     p.search.type = 'search';
-    p.search.placeholder = 'Chercher un salon';
+    p.search.placeholder = 'Salon ou personnage';
     p.search.setAttribute('aria-label', p.search.placeholder);
     p.search.addEventListener('input', () => renderRows(p));
     p.list = create('div', null, 'mj-list');
@@ -832,6 +955,7 @@
           p.editor.readOnly = false;
           direction.disabled = false;
           controls();
+          poll(p);
         }
       }
     });
@@ -873,7 +997,8 @@
       save.disabled = invalid || !dirty(p) || p.writing || p.stale;
       const missing = p.draft.recognition && (!editor.value.includes(p.draft.recognition.displayName) ||
         !editor.value.includes(p.draft.recognition.title));
-      publish.disabled = invalid || missing || p.writing || p.stale || (!p.demo && !p.configuration.discord);
+      const connected = p.configuration.discord || (p.draft.automatic && p.configuration.tracking?.enabled);
+      publish.disabled = invalid || missing || p.writing || p.stale || (!p.demo && !connected);
       archive.disabled = p.writing || p.stale || (dirty(p) && invalid);
       state.textContent = missing ? 'Le nom du personnage et celui de la reconnaissance sont requis.' :
         dirty(p) ? 'Modifications non enregistrées' : '';
@@ -908,10 +1033,23 @@
     main.append(heading);
     appendGroup(main, draft, name);
     const meta = create('div', null, 'mj-meta');
-    meta.append(create('time', date(draft.createdAt)));
+    if (draft.automatic) {
+      meta.append(create('span','Détection automatique','mj-origin'),
+        create('span',amount(draft.automatic.messageCount,'message RP','messages RP')),
+        create('time','Dernier RP le ' + date(draft.automatic.lastAt || draft.createdAt)));
+    } else meta.append(create('time', date(draft.createdAt)));
     const jump = discordLink(draft, draft.messageId, draft.messageId ? 'Voir la réponse sur Discord' : 'Ouvrir le salon Discord');
     if (jump) meta.append(jump);
     main.append(meta);
+    if (draft.automatic) {
+      main.dataset.stage = stage(draft);
+      if (draft.status === 'ready' && !draft.outdated) {
+        const note = create('div',null,'mj-instruction mj-advice');
+        note.append(create('h3',draft.automatic.reason ? 'Repère du Veilleur · privé' : 'À relire avant envoi'),
+          create('p',draft.automatic.reason || 'Ce brouillon reste privé. Vérifie le passage et ses effets avant de le publier sur Discord.'));
+        main.append(note);
+      }
+    }
     if (draft.recognition) {
       const summary = awardSummary(draft);
       summary.append(button('Voir le dossier · ' + draft.recognition.displayName,
@@ -931,27 +1069,58 @@
       main.append(advice);
     } else if (draft.error) main.append(create('p', draft.error, 'mj-warning'));
     if (!draft.error && hints[draft.status]) main.append(create('p', hints[draft.status], 'mj-prose'));
-    if (draft.outdated) main.append(create('p', 'Une autre réponse a été envoyée ou reste à vérifier dans ce salon. Consulte Discord avant de relancer /mj.', 'mj-warning'));
+    if (draft.outdated) main.append(create('p', draft.automatic
+      ? 'Cette scène a changé ou son suivi a été interrompu. Consulte les derniers messages et la file des scènes avant de poursuivre.'
+      : 'Une autre réponse a été envoyée ou reste à vérifier dans ce salon. Consulte Discord avant de relancer /mj.', 'mj-warning'));
     if (draft.status === 'ready' && !draft.outdated) {
       editorView(p, main);
     } else {
       if (!waiting && draft.text) main.append(create('h3', 'Réponse du MJ'), create('p', draft.text, 'mj-prose mj-preview'));
       if (draft.status === 'failed' && !draft.outdated) {
         const retry = button('Relancer la préparation', () => change(p, 'retry'));
-        retry.disabled = !p.configuration.ai || !p.configuration.discord;
+        retry.disabled = !p.configuration.ai || !(p.configuration.discord || (draft.automatic && p.configuration.tracking?.enabled));
         main.append(retry);
       }
-      if (waiting || draft.status === 'failed' || draft.outdated) main.append(button('Archiver', () => reviewDialog(p, 'archive'), 'mj-link'));
+      if (!inHistory(draft) && (waiting || draft.status === 'failed' || draft.outdated)) main.append(button('Archiver', () => reviewDialog(p, 'archive'), 'mj-link'));
     }
     detail.append(main);
     showSources(p, draft);
   }
 
   function conflict(p) {
+    if (p.stale) return;
     p.stale = true;
     p.controls?.();
     const reload = button('Recharger le brouillon', () => select(p, p.draft.id));
-    p.detail.querySelector('.mj-main').append(reload);
+    const editor = p.editor;
+    if (!editor || !p.draft.automatic) {
+      p.detail.querySelector('.mj-main').append(reload);
+      return;
+    }
+    // Le texte reste sélectionnable même après l'archivage du brouillon.
+    const main = p.detail.querySelector('.mj-main');
+    main.dataset.stage = 'issue';
+    main.querySelector('.mj-state').textContent = 'Envoi bloqué';
+    main.querySelector('.mj-advice')?.replaceChildren(create('h3','Brouillon modifié'),
+      create('p','Copie ton texte avant de recharger la scène. Les changements locaux ne seront pas enregistrés.'));
+    const recovery = create('div',null,'mj-actions mj-recovery');
+    const result = create('span');
+    result.setAttribute('role','status');
+    const copy = button('Copier mon texte', async () => {
+      const text = editor.value;
+      try {
+        await navigator.clipboard.writeText(text);
+        if (editor.value === text) result.textContent = 'Texte copié';
+      } catch {
+        if (!active(p) || p.editor !== editor) return;
+        editor.focus();
+        editor.select();
+        result.textContent = 'Texte sélectionné. Utilise la commande Copier de ton appareil.';
+      }
+    },'mj-button mj-primary');
+    editor.addEventListener('input', () => { result.textContent = ''; });
+    recovery.append(copy, reload, result);
+    editor.after(recovery);
   }
 
   async function select(p, id, focus = false) {
@@ -984,7 +1153,7 @@
     clearTimeout(timer);
     if (!active(p) || p.demo || document.hidden || !p.layout.closest('.tab-content').classList.contains('active')) return;
     const pending = p.rows.some(row => ['queued','generating','sending'].includes(row.status));
-    if (!pending && !p.configuration.discord) return;
+    if (!pending && !p.configuration.discord && !p.configuration.tracking?.enabled) return;
     timer = setTimeout(() => refresh(p, true), pending ? 5000 : 30000);
   }
 
@@ -997,29 +1166,48 @@
     try {
       const {drafts, configuration} = await request('list');
       if (!active(p) || p.sequence !== sequence) return;
+      if (drafts.some(row => row.automatic)) drafts.sort((a,b) => priority(a) - priority(b));
       const unchanged = drafts.length === p.rows.length && drafts.every((row, i) =>
         p.rows[i].id === row.id && p.rows[i].revision === row.revision && p.rows[i].outdated === row.outdated
       );
       if (!p.rows.length && !p.selected && drafts.length) p.past = drafts.every(inHistory);
+      const current = drafts.find(row => row.id === p.selected);
+      if (p.stage && current && p.draft && stage(p.draft) === p.stage && stage(current) !== p.stage) p.stage = null;
       p.rows = drafts;
       p.configuration = configuration;
       configurationView(p);
       p.layout.hidden = false;
       p.layout.classList.toggle('mj-first', !drafts.length && !p.selected);
       if (!quiet || !unchanged) renderRows(p);
+      else renderWatch(p, drafts.filter(row => !inHistory(row)));
       const target = p.selected || drafts.find(row => inHistory(row) === p.past)?.id;
       if (!target) {
-        if (!drafts.length) emptyView(p);
-        else p.detail.replaceChildren();
+        if (drafts.length) p.detail.replaceChildren();
+        else if (!p.layout.querySelector('.mj-welcome')) emptyView(p);
         feedback(p, '');
         return;
       }
-      const current = drafts.find(row => row.id === target);
       if (p.draft && current && (current.revision !== p.draft.revision || Boolean(current.outdated) !== Boolean(p.draft.outdated))) {
-        if (dirty(p) || p.detail.querySelector('details.mj-rewrite[open],dialog[open]')) {
+        if (p.stale || dirty(p) || p.detail.querySelector('details.mj-rewrite[open],dialog[open]')) {
           p.detail.querySelector('dialog[open]')?.close();
           if (!p.stale) conflict(p);
-          feedback(p, 'Ce brouillon a changé. Copie tes modifications avant de recharger.', true);
+          feedback(p, p.draft.automatic && (current.outdated || current.status === 'archived')
+            ? 'La scène a évolué. L’envoi est bloqué. Copie ton texte avant de changer de scène.'
+            : 'Ce brouillon a changé. Copie tes modifications avant de recharger.', true);
+          return;
+        }
+        // A new RP turn can retire the selected automatic draft. Keep the
+        // reviewer in the active queue and respect the current search.
+        if (p.draft.automatic && !p.past && current.status === 'archived') {
+          const visible = new Set(Array.from(p.list.querySelectorAll('.mj-item'), item => item.dataset.id));
+          const next = drafts.find(row => visible.has(row.id) && row.channelId === current.channelId && row.automatic)
+            || drafts.find(row => visible.has(row.id));
+          if (next) await select(p, next.id);
+          else {
+            p.selected = p.draft = null;
+            detailView(p);
+            feedback(p,'La scène précédente a rejoint l’historique.');
+          }
           return;
         }
       } else if (p.draft && (quiet || dirty(p) || p.detail.querySelector('details.mj-rewrite[open],dialog[open]'))) {
@@ -1094,10 +1282,10 @@
   }
 
   function configurationView(p) {
-    const {ai, discord, missing = [], models} = p.configuration;
-    const incomplete = !ai || !discord;
+    const {ai, discord, missing = [], models, tracking} = p.configuration;
+    const incomplete = !ai || (!discord && !tracking?.enabled);
     const admin = roleKey(CU) === 'admin';
-    const key = JSON.stringify([admin, ai, discord, missing, models]);
+    const key = JSON.stringify([admin, ai, discord, missing, models, tracking?.enabled]);
     if (p.configKey === key) return;
     p.configKey = key;
     p.config.replaceChildren();
@@ -1114,7 +1302,8 @@
       setup.append(roles);
     }
     if (missing.length) {
-      setup.append(create('p', 'Variables de production à renseigner ou corriger dans Netlify'));
+      setup.append(create('p', !discord && tracking?.enabled ? 'Pour utiliser aussi la commande /mj, complète ces variables dans Netlify.' :
+        'Variables de production à renseigner ou corriger dans Netlify'));
       const keys = create('ul');
       for (const name of missing) keys.append(create('li', name));
       setup.append(keys, link('Ouvrir les variables Netlify', 'https://app.netlify.com/projects/nuages-polaires/configuration/env'));
@@ -1191,11 +1380,13 @@
     p.trial.hidden = true;
     p.status = create('p', 'Chargement des brouillons…', 'mj-status');
     p.status.setAttribute('role','status');
+    p.watch = watchView(p);
+    p.watch.hidden = true;
     p.layout = create('div', null, 'mj-layout');
     p.layout.hidden = true;
     p.detail = create('section', null, 'mj-detail');
     p.layout.append(sidebar(p), p.detail);
-    root.replaceChildren(heading, p.trial, p.status, p.layout, p.config);
+    root.replaceChildren(heading, p.trial, p.watch, p.status, p.layout, p.config);
     return p;
   }
 

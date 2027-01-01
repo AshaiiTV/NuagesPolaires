@@ -418,7 +418,9 @@ async function generateDraft(input, options) {
   const scene = { consigne: prose(input.instruction, 500), sources: references };
   const { decision, appuis } = await requestJSON({
     name: 'analyse_mj', input: scene, budget: 800,
-    instructions: analysisInstructions + (sources.some(s => s.kind === 'memory') ? '\n' + recallInstructions : ''),
+    instructions: analysisInstructions + (input.automatic ?
+      '\nCette lecture est automatique. Le délai écoulé ne justifie aucune intervention. Si le monde doit répondre, donne comme premier appui le geste ou la parole en attente de résolution, avec sa référence de message.' : '') +
+      (sources.some(s => s.kind === 'memory') ? '\n' + recallInstructions : ''),
     schema: {
       type: 'object', additionalProperties: false, required: ['decision', 'appuis'],
       properties: { decision: { type: 'string', enum: ['intervenir', ...Object.keys(pauses)] },
@@ -430,7 +432,14 @@ async function generateDraft(input, options) {
   }, options);
 
   if (typeof decision === 'string' && Object.hasOwn(pauses, decision)) {
-    throw Object.assign(generationError(pauses[decision]), { waiting: true });
+    const automatic = {
+      laisser_jouer: 'Un joueur peut encore répondre. Le Veilleur reprendra la scène au prochain échange RP.',
+      groupes_distincts: 'Plusieurs scènes se croisent. Précise les participants avec /mj groupe ou poursuis dans des fils séparés.',
+      hors_jeu: 'Échange hors jeu. Le Veilleur attend la reprise du RP.'
+    };
+    throw Object.assign(generationError((input.automatic ? automatic : pauses)[decision]), {
+      waiting: true, messages: input.automatic ? sources.filter(s => s.kind === 'message') : []
+    });
   }
   if (decision !== 'intervenir') throw generationError(INVALID_RESPONSE);
   // The writer only receives verified reference IDs and short, plain notes as data.

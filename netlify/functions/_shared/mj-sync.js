@@ -116,7 +116,14 @@ async function handle(request, wait = ms => new Promise(resolve => setTimeout(re
   };
   // Give the second collection a chance to join fragments of the same
   // decision before scoring. No waiting for an inactive configuration.
-  await Promise.all([classify(dossiers), secondRead().then(() => resonate(dossiers.resonance))]);
+  await Promise.all([classify(dossiers), secondRead().then(async () => {
+    const prepare = async () => {
+      if (!aiConfigured()) return;
+      try { await store.syncScenes(); }
+      catch { console.error('Préparation des scènes interrompue. Vérifie la file du panel MJ.'); }
+    };
+    await Promise.all([resonate(dossiers.resonance), prepare()]);
+  })]);
   if (active) {
     try {
       await store.syncRecognitions();
