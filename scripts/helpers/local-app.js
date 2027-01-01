@@ -81,7 +81,7 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
         }catch(e){errors.push(e.stack);res.writeHead(500,{'Content-Type':'application/json'});res.end('{"ok":false,"error":"local fixture error"}');}
       });return;
     }
-    if(['/reglement/','/confidentialite/'].includes(url.pathname)){
+    if(['/reglement/','/confidentialite/','/mentions-legales/','/cookies/'].includes(url.pathname)){
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
       res.end(require('../public-documents')()[url.pathname.slice(1,-1)]);return;
     }

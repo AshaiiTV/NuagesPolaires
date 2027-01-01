@@ -1,0 +1,91 @@
+/* Keep these links in the document flow, above the app's mobile tab bar. */
+.np-legal-links {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  align-items:center;
+  gap:0 clamp(16px,2.2vw,28px);
+  max-width:100%;
+}
+.np-legal-links a,
+#s-home .np-colophon .np-legal-links a {
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  color:inherit;
+  font:500 14px/1.5 var(--au-sans, sans-serif);
+  font-variation-settings:"wght" 500;
+  text-decoration:underline;
+  text-decoration-color:color-mix(in srgb,currentColor 48%,transparent);
+  text-underline-offset:.25em;
+  overflow-wrap:anywhere;
+  scroll-margin-block:96px 130px;
+}
+.np-legal-links a:is(:hover,:focus-visible),
+#s-home .np-colophon .np-legal-links a:is(:hover,:focus-visible),
+.np-data-note a:is(:hover,:focus-visible) {
+  text-decoration-color:currentColor;
+  text-decoration-thickness:2px;
+}
+.np-legal-links a:focus-visible,
+.np-data-note a:focus-visible {
+  outline:2px solid currentColor;
+  outline-offset:3px;
+  border-radius:4px;
+}
+#s-home .np-colophon .np-legal-links { justify-content:flex-start }
+
+/* These screens share one footer so the forms keep their full viewport. */
+.np-access-footer { display:none }
+:is(#s-first-steps,#s-hrp,#s-register,#s-login,#s-reset,#s-pending).active ~ .np-access-footer {
+  position:relative;
+  display:block;
+  padding:12px 18px calc(18px + env(safe-area-inset-bottom));
+  background:#070f18;
+  color:#d2dfef;
+}
+body[data-np-authenticated="true"][data-theme-engine] .np-access-footer {
+  background:var(--tm-bg);
+  color:var(--tm-text-soft);
+}
+.np-access-footer .np-legal-links {
+  max-width:820px;
+  margin-inline:auto;
+  padding-top:8px;
+  border-top:1px solid color-mix(in srgb,currentColor 25%,transparent);
+}
+#s-app .np-app-footer {
+  margin-top:clamp(24px,4vw,48px);
+  padding:12px 16px;
+  color:var(--tm-text-soft);
+  background:var(--au-wash);
+  border-top:1px solid var(--tm-border-strong);
+  border-radius:0 0 16px 16px;
+}
+.screen .login-card p.np-data-note {
+  margin:0 0 16px;
+  font:500 14px/1.55 var(--public-body);
+  color:var(--dim);
+}
+#s-login #np-oauth-login .np-data-note + .np-oauth-list { padding-top:12px }
+.np-data-note a {
+  display:inline-block;
+  max-width:100%;
+  font-variation-settings:"wght" 600;
+  color:var(--text);
+  text-decoration:underline;
+  text-underline-offset:.2em;
+}
+
+#s-app #np-account-delete-warning a,
+.screen .premium-doc-rules a {
+  color:inherit;
+  text-decoration:underline;
+  text-underline-offset:.2em;
+  overflow-wrap:anywhere;
+}
+#s-app #np-account-delete-warning a:focus-visible,
+.screen .premium-doc-rules a:focus-visible {
+  outline:2px solid currentColor;
+  outline-offset:3px;
+}

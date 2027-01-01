@@ -310,7 +310,7 @@ function normalizeStoreValue(key, value, serments = {}) {
       out.inventory = Array.isArray(out.inventory) ? out.inventory.slice(0, 500) : [];
       out.history = Array.isArray(out.history) ? out.history.slice(-200) : [];
       out.statuts = Array.isArray(out.statuts) ? out.statuts.slice(0, 64) : [];
-      out.equipment = out.equipment && typeof out.equipment === "object" && !Array.isArray(out.equipment) ? { helmet: out.equipment.helmet || null, chest: out.equipment.chest || null, legs: out.equipment.legs || null } : { helmet: null, chest: null, legs: null };
+      out.equipment = progression.normalizeEquipment(out.equipment);
       const player = progression.normalizePlayer(out, progression.effectiveDefinition(out.classe, serments));
       // Rebuild on every authoritative read and save, including legacy imports.
       // Never trust a profile submitted by the browser.
@@ -418,6 +418,10 @@ function validatePlayerWrite(caller, previous, next) {
   for (const oldPlayer of previous) {
     const newPlayer = incoming.get(oldPlayer.id);
     if (!newPlayer) throw new Error("La suppression d'un personnage est réservée à l'admin.");
+    // Une arme portée explicite ne doit pas contourner les droits du champ « arme ».
+    if (JSON.stringify(stableValue(oldPlayer.equipment?.weapon)) !== JSON.stringify(stableValue(newPlayer.equipment?.weapon))) {
+      throw new Error("Modification réservée à l'admin : arme.");
+    }
     for (const field of new Set([...Object.keys(oldPlayer), ...Object.keys(newPlayer)])) {
       if (field === "mjProfile" || MJ_PLAYER_FIELDS.has(field)) continue;
       if (oldPlayer.id === caller.pid && ["avatar", "journal"].includes(field)) continue;

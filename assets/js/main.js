@@ -294,10 +294,9 @@ function _normalizePlayerRecord(player, idx){
   out.emMax = Math.max(0, Math.floor(_safeFiniteNumber(out.emMax, _safeFiniteNumber(out.emCur, 20))));
   out.emCur = Math.max(0, Math.floor(_safeFiniteNumber(out.emCur, out.emMax)));
   out.avatar = _normalizeImageDataUrl(out.avatar);
-  out.arme = String(out.arme || '').trim();
+  if(!out.arme || typeof out.arme!=="object" || Array.isArray(out.arme)) out.arme = String(out.arme || '').trim();
   out.branch = String(out.branch || 'Aucune').trim();
-  var eq = _ensurePlainObject(out.equipment);
-  out.equipment = { helmet:eq.helmet || null, chest:eq.chest || null, legs:eq.legs || null };
+  out.equipment = NPProgression.normalizeEquipment(out.equipment);
   out.inventory = _ensureArray(out.inventory).slice(0, 500);
   out.history = _ensureArray(out.history).slice(-200);
   out.statuts = _ensureArray(out.statuts).slice(0, 64);
@@ -3003,7 +3002,8 @@ function renderProfil(){
       h+='<p>Le compte administrateur ne peut pas être supprimé.</p>';
     }else{
       var deletesCharacter=role==='joueur' && hasPerso;
-      h+='<p id="np-account-delete-warning">'+(deletesCharacter?'Ton compte, ton personnage et son historique seront supprimés définitivement.':'La suppression de ton compte est définitive.')+'</p>';
+      h+='<p id="np-account-delete-warning">'+(deletesCharacter?'Ton compte et ta fiche seront supprimés définitivement.':'La suppression de ton compte est définitive.')+
+        ' Les messages Discord, les dossiers RP et les archives peuvent rester. <a href="/confidentialite/#droits" target="_blank" rel="noopener">Demander leur effacement (nouvel onglet)</a></p>';
       h+='<button type="button" class="btn np-account-danger-action" id="del-account-open" aria-expanded="false" aria-controls="del-account-form" aria-describedby="np-account-delete-warning" onclick="toggleDeleteAccount();this.setAttribute(\'aria-expanded\',this.dataset.open===\'1\')">Supprimer mon compte</button>';
       h+='<div id="del-account-form" class="np-account-delete-form" style="display:none;"><label class="flbl" for="del-account-pass">Mot de passe actuel</label><input type="password" id="del-account-pass" autocomplete="current-password" aria-describedby="np-account-delete-warning" onkeydown="if(event.key===\'Enter\')deleteMyAccount()"><p class="errmsg" id="del-account-err" role="status"></p><button type="button" class="btn np-account-danger-confirm" onclick="deleteMyAccount()">Confirmer la suppression définitive</button></div>';
     }
@@ -3101,6 +3101,13 @@ function spawnToggleStars(chk){
 // ── MODALES STAFF — injectées au login ───────────────────
 // Ces modales nécessitent des IDs DOM qui n'existent pas en HTML statique.
 // Elles sont construites une seule fois après auth staff confirmée.
+function characterSexField(id){
+  return '<div class="frow"><label class="flbl" for="'+id+'">Sexe du personnage (facultatif)</label>'+
+    '<select id="'+id+'" aria-describedby="'+id+'-hint">'+
+    '<option value="">Non précisé</option><option value="feminin">Féminin</option>'+
+    '<option value="masculin">Masculin</option><option value="neutre">Neutre</option></select>'+
+    '<small id="'+id+'-hint">La silhouette de l’inventaire s’adapte automatiquement.</small></div>';
+}
 function _buildStaffModals(){
   var root = ge("staff-modal-root");
   if(!root || ge("m-edits")) return; // déjà construit
@@ -3112,6 +3119,7 @@ function _buildStaffModals(){
   +'<div class="modal" style="max-width:520px;">'
   +'<button class="mclose" onclick="closeModal(\'m-edits\')">✕</button>'
   +'<div class="mtit" id="m-edits-n">Modifier les statistiques</div>'
+  +characterSexField('es-sexe')
   +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">'
     +'<div class="frow"><label class="flbl">PV actuels</label><input type="number" id="es-pvc" min="0"></div>'
     +'<div class="frow"><label class="flbl">PV max</label><input type="number" id="es-pvm" min="0"></div>'
@@ -3122,10 +3130,12 @@ function _buildStaffModals(){
     +'<div class="frow"><label class="flbl">Niveau</label><input type="number" id="es-niv" min="1"></div>'
     +'<div class="frow"><label class="flbl">XP</label><input type="number" id="es-xp" min="0"></div>'
   +'</div>'
-  +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px;">'
+  +'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px;">'
     +'<div class="frow"><label class="flbl">Casque</label><input type="text" id="es-hel" placeholder="—"></div>'
     +'<div class="frow"><label class="flbl">Torse</label><input type="text" id="es-che" placeholder="—"></div>'
     +'<div class="frow"><label class="flbl">Jambes</label><input type="text" id="es-leg" placeholder="—"></div>'
+    +'<div class="frow"><label class="flbl" for="es-weapon">Arme portée</label><input type="text" id="es-weapon" maxlength="160" placeholder="Par défaut" aria-describedby="es-weapon-help"></div>'
+    +'<small id="es-weapon-help" style="grid-column:1/-1">Laissez le champ vide pour reprendre l’arme de la fiche. Écrivez « Sans arme » pour désarmer le personnage.</small>'
   +'</div>'
   +'<div class="frow"><label class="flbl">Branche</label><div id="es-bropts" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;"></div></div>'
   +'<div class="factions">'
@@ -3250,6 +3260,7 @@ function _buildStaffModals(){
   +'<button class="mclose" onclick="closeModal(\'m-addp\')">✕</button>'
   +'<div class="mtit">Nouveau joueur</div>'
   +'<div class="frow"><label class="flbl" for="np-n">Nom du personnage</label><input type="text" id="np-n" placeholder="Nom IRP" oninput="previewMJProfile()"></div>'
+  +characterSexField('np-sexe')
   +'<div class="frow"><label class="flbl" for="np-c">Serment</label><select id="np-c" onchange="previewMJProfile()"></select></div>'
   +'<section id="np-mj-profile" class="mj-character-profile" hidden></section>'
   +'<div class="frow"><label class="flbl">Avatar (URL ou import)</label><input type="text" id="np-av" placeholder="https://i.imgur.com/..." oninput="renderNewPlayerAvatarDraft()"></div>'
@@ -6525,12 +6536,13 @@ function branchMatchesLabel(branch,label){
   return !!(nr&&nb&&(nr===nb||nr.indexOf(nb)>-1||nb.indexOf(nr)>-1));
 }
 function getPlayerSermentBundle(p){
+  const legacyWeapon=typeof p?.arme==="string"?p.arme:p?.arme?.name||p?.arme?.nom||p?.arme?.id||"";
   var fallback={
     nom:(p&&p.classe)||"",
     def:null,
     branches:[],
     branch:null,
-    weapon:(p&&p.arme)||"",
+    weapon:legacyWeapon,
     icon:(p&&WEAPON_ICONS[p.classe])||"✦",
     cat:(p&&SERM_CATS[p.classe])||"melee"
   };
@@ -6553,7 +6565,7 @@ function getPlayerSermentBundle(p){
     def:s,
     branches:branches,
     branch:chosen,
-    weapon:s.arme||p.arme||"",
+    weapon:s.arme||legacyWeapon,
     icon:(s&&s.icon)||WEAPON_ICONS[p.classe]||"✦",
     cat:(s&&s.cat)||SERM_CATS[p.classe]||"melee",
     sermLevel:getSermLevelLabel(p.classe,s)
@@ -8129,6 +8141,11 @@ function renderCombat(tid){
   h+='<div class="hlbox"><strong>Note importante :</strong> Se déplacer (10 EP) place le personnage hors de portée de frappe au corps à corps. Pour les porteurs d\'un Serment à arme non-mêlée (Flécheur, Arcaniste), la frappe de base représente un coup de poing.</div>';
   h+='</div>';
 
+  h+='<div class="rsec"><h4>Armure et soutien en combat</h4>';
+  h+='<p>Le casque et les jambières réduisent chacun les dégâts reçus de 5 %. Le plastron en retire 10 %. Les pièces portées protègent jusqu’à 20 %. Une pièce rangée dans le sac ne protège pas.</p>';
+  h+='<p><strong>Inspiré</strong> augmente les dégâts infligés de 10 %. <strong>Renforcé</strong> réduit les dégâts reçus de 10 %. Ces effets suivent leur porteur et profitent à ses alliés dans la même zone. Ils cessent à son départ ou à sa mise KO. Chaque effet identique compte une seule fois.</p>';
+  h+='<p><strong>Fragilisé</strong> augmente de 10 % les dégâts subis par le personnage concerné. Après la parade ou le blocage, les pourcentages s’additionnent et le résultat est arrondi au plus proche. Un coup qui touche encore inflige au moins 1 dégât. Une esquive complète reste à zéro. Le poison et le saignement ignorent cette protection.</p></div>';
+
   // ── VI. SURCADENÇAGE ──
   h+='<div class="rsec">';
   h+='<h3>VI. Surcadençage</h3>';
@@ -8881,6 +8898,8 @@ async function addPlayer(){
   if(!n||!c){ge("np-err").textContent="Nom et Serment obligatoires.";return;}
   var s=getAllSD()[c]||SD[c];
   var p={id:"p"+Date.now(),name:n,classe:c,level:1,xp:0,xpMax:30,pvCur:30,pvMax:30,epCur:50,epMax:50,emCur:20,emMax:20,avatar:av||"",arme:s?s.arme:"",progressionVersion:1,branch:"Aucune",equipment:{helmet:null,chest:null,legs:null},inventory:[],history:[]};
+  var sexe=ge("np-sexe").value;
+  if(["feminin","masculin","neutre"].includes(sexe)) p.sexe=sexe;
   var prev=gp().slice();
   var next=prev.concat([p]);
   try{
@@ -8893,7 +8912,7 @@ async function addPlayer(){
   }
   sysLog("personnage_cree","Personnage '"+n+"' ("+c+") créé",CU?CU.name:"Staff");
   closeModal("m-addp");ge("np-n").value="";ge("np-av").value="";ge("np-err").textContent="";renderNewPlayerAvatarDraft();
-  ge("np-c").value="";previewMJProfile();
+  ge("np-c").value="";ge("np-sexe").value="";previewMJProfile();
   renderSPList();notif(n+" ajouté.","ok");
 }
 
@@ -8965,6 +8984,11 @@ function oES(pid){
   ePid=pid;var p=gpid(pid);if(!p)return;
   var s=getAllSD()[p.classe]||SD[p.classe];
   ge("m-edits-n").textContent=p.name+" — "+p.classe;
+  var sexField=ge("es-sexe");
+  var variant=window.NPCharacterSkins?.variant(p);
+  sexField.value=["feminin","masculin","neutre"].includes(p.sexe)?p.sexe:
+    variant==="f"?"feminin":variant==="m"?"masculin":"";
+  sexField.dataset.initial=sexField.value;
   ge("es-pvc").value=p.pvCur;
   ge("es-epc").value=p.epCur;
   ge("es-emc").value=p.emCur;
@@ -8974,7 +8998,15 @@ function oES(pid){
   ge("es-emm").value=p.emMax;ge("es-emm").readOnly=true;ge("es-emm").style.opacity=".6";ge("es-emm").title="Calculé automatiquement selon le niveau";
   ge("es-niv").value=p.level;ge("es-xp").value=p.xp;
   var eq=p.equipment||{helmet:null,chest:null,legs:null};
-  ge("es-hel").value=eq.helmet||"";ge("es-che").value=eq.chest||"";ge("es-leg").value=eq.legs||"";
+  for(const [slot,id] of [["helmet","es-hel"],["chest","es-che"],["legs","es-leg"]]){
+    const field=ge(id), piece=eq[slot];
+    field.value=typeof piece==="string"?piece:piece?.name||piece?.nom||piece?.id||"";
+    field.dataset.initial=field.value;
+  }
+  const weaponField=ge("es-weapon");
+  weaponField.value=!Object.hasOwn(eq,"weapon")?"":typeof eq.weapon==="string"?eq.weapon:eq.weapon?.name||eq.weapon?.nom||eq.weapon?.id||"Sans arme";
+  weaponField.dataset.initial=weaponField.value;
+  weaponField.placeholder=NPCombatEffects.activeName(p.arme || s?.arme)||"Par défaut";
   var sd=SD[p.classe];var opts=ge("es-bropts");
   if(sd&&sd.bA&&sd.bB){
     var ch=[{v:"Aucune",l:"Aucune"},{v:sd.bA.nom,l:"A — "+sd.bA.style},{v:sd.bB.nom,l:"B — "+sd.bB.style}];
@@ -8986,6 +9018,16 @@ function selBr(btn){document.querySelectorAll(".bropt").forEach(function(b){b.cl
 async function saveStats(){
   if(!can("manage_stats")){notif("Réservé à l'Admin.","err");return;}
   var p=_npClone(gpid(ePid));if(!p)return;
+  // Conserver les anciens formats tant que ce champ n’a pas changé.
+  var sexField=ge("es-sexe");
+  if(sexField?.dataset && sexField.value!==sexField.dataset.initial){
+    if(["feminin","masculin","neutre"].includes(sexField.value)) p.sexe=sexField.value;
+    else if(!sexField.value){
+      delete p.sexe;
+      // Sur les fiches importées, « Non précisé » doit primer sur les anciens champs.
+      if(["f","m"].includes(window.NPCharacterSkins?.variant(p))) p.sexe="non_precise";
+    }
+  }
   var newLevel=Math.max(1,parseInt(ge("es-niv").value)||1);
   var s=getAllSD()[p.classe]||SD[p.classe];
 
@@ -9008,7 +9050,18 @@ async function saveStats(){
   p.level=newLevel;p.xp=Math.max(0,parseInt(ge("es-xp").value)||0);p.xpMax=xpReq(p.level);
   doLvlUp(p);
   var sb2=document.querySelector(".bropt.sel");p.branch=sb2?sb2.getAttribute("data-val"):(p.branch||"Aucune");
-  p.equipment={helmet:ge("es-hel").value.trim()||null,chest:ge("es-che").value.trim()||null,legs:ge("es-leg").value.trim()||null};
+  // Une modification d’identité seule conserve les objets équipés, y compris leur état.
+  p.equipment=p.equipment||{};
+  for(const [slot,id] of [["helmet","es-hel"],["chest","es-che"],["legs","es-leg"]]){
+    const field=ge(id);
+    if(field.value!==field.dataset?.initial) p.equipment[slot]=field.value.trim()||null;
+  }
+  const weaponField=ge("es-weapon");
+  if(weaponField?.dataset && weaponField.value!==weaponField.dataset.initial){
+    const value=weaponField.value.trim();
+    if(!value) delete p.equipment.weapon;
+    else p.equipment.weapon=/^sans arme$/i.test(value)?null:value;
+  }
   p.history=p.history||[];p.history.push({ts:Date.now(),type:"stat",text:"Stats mises à jour — Niveau "+p.level+" (PV:"+p.pvMax+" EP:"+p.epMax+" EM:"+p.emMax+")",by:CU.name});
   if(!await saveProgressionPlayer(p)) return false;
   sysLog("stats_modif","Stats de '"+esc(p.name)+"' modifiées — Niv."+p.level+" PV:"+p.pvCur+"/"+p.pvMax+" EP:"+p.epCur+"/"+p.epMax+" EM:"+p.emCur+"/"+p.emMax,CU.name);
@@ -10205,18 +10258,52 @@ function getAllCombatArchives(){
 
 
 // ── Polling ───────────────────────────────────────────────────────────────────
+// Le combat conserve ses ressources, ses positions et les saisies du MJ.
+// Seuls les effets et l'aperçu dépendent de la dernière lecture des fiches.
+let _combatEffectsRead=null;
+async function cReadCombatSheets(){
+  if(!can('manage_players') || !_cs.active || _DB_WRITE_QUEUE.players || combatEnd._pending) return false;
+  if(!_cs.fighters.some(f=>f.type==="player" && !f.isSummon && f.pid)) return true;
+  const state=_cs, generation=_dbSessionGeneration;
+  if(_combatEffectsRead?.state===state && _combatEffectsRead.generation===generation) return _combatEffectsRead.promise;
+  const read={state,generation};
+  _combatEffectsRead=read;
+  read.promise=(async()=>{
+    try{
+      const payload={action:"get",key:"players"};
+      if(CU.accountId) payload.journalAccount=CU.accountId;
+      const response=await _dbCall(payload,{recheck:true,silent:true});
+      if(generation!==_dbSessionGeneration || _cs!==state || !_cs.active || !can('manage_players') ||
+          response.skipped || response.status!==200 || !Array.isArray(response.value) || _DB_WRITE_QUEUE.players) return false;
+      if(ge("combat-mj")?.classList.contains("active")) cRefreshCombatEffects();
+      return true;
+    } catch(e) {
+      return false;
+    } finally {
+      if(_combatEffectsRead===read) _combatEffectsRead=null;
+    }
+  })();
+  return read.promise;
+}
 function _startCombatMJPoll(){
   if(_csPollId) clearInterval(_csPollId);
+  if(_cs.active) cReadCombatSheets();
+  let tick=0;
   _csPollId=setInterval(function(){
     var tab=ge("combat-mj");
     if(!tab||!tab.classList.contains("active")){ clearInterval(_csPollId);_csPollId=null;return; }
-    if(_cs.active) return;
+    if(document.hidden || !can("manage_players") || combatEnd._pending) return;
+    if(_cs.active){ cReadCombatSheets(); return; }
+    if(++tick%2) return;
     var previousPlayers=JSON.stringify(_dbCache.players),previousBeasts=JSON.stringify(_dbCache.beasts);
-    Promise.all([_loadSessionBundle(),_dbCall({action:"get",key:"beasts"})]).then(function(r){
+    Promise.all([_loadSessionBundle(),_dbCall({action:"get",key:"beasts"})]).then(function(){
       var changed=previousPlayers!==JSON.stringify(_dbCache.players)||previousBeasts!==JSON.stringify(_dbCache.beasts);
-      if(changed) rCombat("p-combat-mj-c");
+      if(changed && tab.classList.contains("active")){
+        if(_cs.active) cRefreshCombatEffects();
+        else rCombat("p-combat-mj-c");
+      }
     }).catch(function(){});
-  },30000);
+  },15000);
 }
 
 // ── Log ───────────────────────────────────────────────────────────────────────
@@ -10349,7 +10436,8 @@ function cParseDescMechanics(desc){
   };
 }
 function cSerializeOpts(obj){
-  return JSON.stringify(obj||{}).replace(/</g,'\u003c').replace(/>/g,'\u003e').replace(/'/g,'&#39;');
+  // L'attribut HTML est lu par JSON.parse, sans intermédiaire JavaScript.
+  return escAttr(JSON.stringify(obj||{}));
 }
 function cActiveSummonForOwner(ownerPid){
   return (_cs.fighters||[]).find(function(x){ return x&&x.isSummon&&x.ownerPid===ownerPid&&x.pvCur>0; }) || null;
@@ -10614,7 +10702,7 @@ function cRenderAbilityButtons(fi, actLeft, accent, accentDim, accentBorder){
     if(op.targetType==='ally') guard="var _ht=parseInt((document.getElementById('decl-htgt-"+fi+"')&&document.getElementById('decl-htgt-"+fi+"').value)||csGet('h',"+fi+")||-1);if(isNaN(_ht)||_ht<0){return;}window.__cDeclHealTarget=_ht;";
     if(op.targetType==='enemy'&&op.healTargetType==='ally') guard+="var _hel=document.getElementById('decl-htgt-"+fi+"');var _htv=_hel&&_hel.value?parseInt(_hel.value):-1;if(!isNaN(_htv)&&_htv>=0)window.__cDeclHealTarget=_htv;";
     var onclick=guard+"var _o=JSON.parse(this.getAttribute('data-opts'));if(window.__cDeclTarget!==undefined){_o.target=window.__cDeclTarget;window.__cDeclTarget=undefined;}if(window.__cDeclHealTarget!==undefined){_o.healTarget=window.__cDeclHealTarget;window.__cDeclHealTarget=undefined;}cDeclareAction("+fi+",_o.action||'capacite',_o);";
-    h+='<button data-opts=\''+jsesc(payload)+'\' onclick="'+onclick+'" style="width:100%;padding:8px 8px;background:'+bg+';border:1px solid '+bd+';cursor:pointer;text-align:left;transition:all .15s;margin-bottom:6px;" onmouseover="this.style.opacity=\'0.84\'" onmouseout="this.style.opacity=\'1\'">';
+    h+='<button data-opts=\''+payload+'\' onclick="'+onclick+'" style="width:100%;padding:8px 8px;background:'+bg+';border:1px solid '+bd+';cursor:pointer;text-align:left;transition:all .15s;margin-bottom:6px;" onmouseover="this.style.opacity=\'0.84\'" onmouseout="this.style.opacity=\'1\'">';
     h+='<div style="font-size:10px;color:'+col+';display:flex;justify-content:space-between;gap:8px;align-items:flex-start;"><span>'+esc(op.label||op.palNom||'Capacité')+'</span>'+(op.value?'<span style="color:var(--text);">'+op.value+' dmg</span>':(op.healAmt?'<span style="color:var(--green);">+'+op.healAmt+' PV</span>':''))+'</div>';
     if(op.descText) h+='<div style="font-size:9px;color:rgba(255,255,255,0.45);margin-top:3px;line-height:1.45;">'+esc(op.descText)+'</div>';
     h+='<div style="font-family:var(--fm);font-size:7px;color:rgba(255,255,255,0.22);margin-top:3px;">'+esc(sub.join(' · '))+'</div>';
@@ -10623,10 +10711,38 @@ function cRenderAbilityButtons(fi, actLeft, accent, accentDim, accentBorder){
   h+='</div>';
   return h;
 }
-function cFindAutoInterpose(target){
-  return (_cs.fighters||[]).find(function(x){
-    return x&&x.isSummon&&x.autoInterpose&&x.ownerPid&&target&&target.pid===x.ownerPid&&x.type===target.type&&x.pvCur>0;
+function cFindAutoInterpose(target,fighters=_cs.fighters){
+  return fighters.find(function(x){
+    return x&&x.isSummon&&x.autoInterpose&&x.ownerPid&&target&&x!==target&&NPCombatRange.distance(x,target)===0&&target.pid===x.ownerPid&&x.type===target.type&&x.pvCur>0;
   })||null;
+}
+// Les effets permanents sont lus sur les fiches à chaque calcul. On ne les
+// recopie ni dans le compteur de tours ni dans les archives du combat.
+const COMBAT_PASSIVES=['inspire','renforce','fragilise'];
+function cManualStatusSheet(player){
+  if(!player) return null;
+  return {...player,statuts:(player.statuts||[]).filter(s=>!COMBAT_PASSIVES.includes(s?.id))};
+}
+function cEffectRoster(fighters){
+  const sheets=new Map(gp().map(p=>[p.id,p]));
+  return fighters.map(f=>{
+    if(f.isSummon || f.type!=="player" || !f.pid) return f;
+    const player=sheets.get(f.pid);
+    const local=(f.statuts||[]).filter(st=>!st.fromSheet || !COMBAT_PASSIVES.includes(st.id));
+    const passives=(player?.statuts||[]).filter(s=>COMBAT_PASSIVES.includes(s?.id));
+    return {...f,equipment:player?.equipment,statuts:local.concat(passives)};
+  });
+}
+function cHitModifiers(result){
+  const parts=[];
+  if(result.attack.inspire.length) parts.push("Inspiré +10 %");
+  if(result.defense.armor.pct) parts.push("Armure −"+result.defense.armor.pct+" %");
+  if(result.defense.renforce.length) parts.push("Renforcé −10 %");
+  if(result.defense.fragilise) parts.push("Fragilisé +10 %");
+  return parts;
+}
+function cResourceSnapshot(p){
+  return [p.pvMax,p.pvCur,p.epMax,p.epCur,p.emMax,p.emCur];
 }
 function cEnsureFighterCid(f){
   if(!f) return "";
@@ -10704,51 +10820,86 @@ function cTickShieldCallTaunts(){
     }
   });
 }
-function cGetDeclaredTargetActionBonus(fi){
-  var f=_cs.fighters[fi]; if(!f||f.isSummon) return 0;
-  var decls=cDecl(fi);
-  var best=0;
-  decls.forEach(function(a){
-    if(!a) return;
-    var ti=parseInt(a.target,10);
-    if(!Number.isFinite(ti)) return;
-    var target=_cs.fighters[ti];
-    if(!target||target.pvCur<=0||target.type===f.type) return;
-    best=Math.max(best, Math.max(0,(f.level||1)-(target.level||1)));
-  });
-  return best;
-}
-
-function cGetFighterActionDebuff(fi){
-  var f=_cs.fighters[fi]; if(!f) return 0;
-  var malus=0;
-  (f.statuts||[]).forEach(function(st){
-    if(!st||!st.id) return;
-    if(st.id==='etourdi') malus=Math.max(malus,2);
-    else if(st.id==='entrave') malus=Math.max(malus,1);
-  });
-  return malus;
-}
-
-function cGetFighterActionBonus(fi){
-  return cGetDeclaredTargetActionBonus(fi);
-}
-
-// Calcul actions disponibles pour un combattant
+function cDecl(fi){return _cs.decl?.[fi]||[];}
+function cDeclCount(fi){return cDecl(fi).reduce((sum,a)=>sum+NPCombatTurn.cost(a),0);}
 function cActionsMax(fi){
-  var f=_cs.fighters[fi]; if(!f) return 3;
-  if(f.isSummon) return f.actionsMax||2;
-  var baseActions=3;
-  var debuff=cGetFighterActionDebuff(fi);
-  var effectiveBase=Math.max(1, baseActions-debuff);
-  return effectiveBase + cGetFighterActionBonus(fi);
+  return NPCombatTurn.plan(_cs.fighters,fi,cDecl(fi),_cs.round,true).max;
+}
+function cActionsLeft(fi){
+  return Math.max(0,cActionsMax(fi)-cDeclCount(fi));
 }
 
-// Déclarations du combattant actuel
-function cDecl(fi){ return (_cs.decl=_cs.decl||{})[fi]||[]; }
-function cDeclCount(fi){ return cDecl(fi).reduce(function(sum,a){ return sum + (a&&a.consumeActions?a.consumeActions:1); },0); }
-function cActionsLeft(fi){
-  return Math.max(0, cActionsMax(fi) - cDeclCount(fi));
+// Le MJ voit les déplacements déjà annoncés. Les effets conditionnels
+// (par exemple un recul après impact) seront revérifiés à la résolution.
+function cProjectedFighters(fi){
+  const projections=_cs.fighters.slice();
+  for(const other of _cs.order){
+    if(other===fi) break;
+    const steps=cDecl(other).filter(a=>a.action==='deplacer');
+    if(!steps.length) continue;
+    const actor=projections[other]={...projections[other]};
+    for(const step of steps) NPCombatRange.move(actor,step.zone);
+  }
+  return projections;
+}
+function cTurnPlan(fi,entry){
+  const moves=entry ? cDecl(fi).concat(entry) : cDecl(fi);
+  return NPCombatTurn.plan(cProjectedFighters(fi),fi,moves,_cs.round);
+}
+function cSetZone(fi,value){
+  if(!can('manage_players') || _cs.active || !_cs.fighters[fi]) return false;
+  const zone=Number(value);
+  if(![0,1,2].includes(zone)) return false;
+  combatSnapshot();
+  _cs.fighters[fi].zone=zone;
+  rCombat("p-combat-mj-c");
+}
+function cImportStatus(fi){
+  if(!can('manage_players') || _cs.active) return false;
+  const f=_cs.fighters[fi];
+  if(!f?.pid || f.isSummon) return false;
+  const id=ge('sim-import-id-'+fi)?.value, turns=ge('sim-import-turns-'+fi)?.value;
+  const draft={...f};
+  if(!NPCombatStatus.importStatus(draft,cManualStatusSheet(gpid(f.pid)),id,turns,STATUT_EFFECTS)){
+    notif("Vérifie le statut et sa durée de 1 à 10 tours.","err");
+    return false;
+  }
+  combatSnapshot();
+  draft.statuts.at(-1).fromSheet=true;
+  f.statuts=draft.statuts;
+  rCombat("p-combat-mj-c");
+  return true;
+}
+function cHydrateCombatState(state){
+  state.fighters=state.fighters||[];
+  state._iv=state._iv||{};
+  state.decl=state.decl||{};
+  state.order=state.order||[];
+  state.log=state.log||[];
+  for(const f of state.fighters){
+    f.zone=NPCombatRange.position(f);
+    if(f.pid && f.type==='player' && !f.isSummon && !f.sheetResources){
+      const player=gpid(f.pid);
+      if(player) f.sheetResources=cResourceSnapshot(player);
+    }
+    f.statuts=f.statuts||[];
+    cEnsureFighterCid(f);
+  }
+  if(!state.active) return;
+  // Les anciennes archives peuvent omettre l'ordre ou les invocations.
+  const order=new Set(state.order.filter(i=>Number.isInteger(i) && state.fighters[i]));
+  state.fighters.forEach((f,i)=>order.add(i));
+  state.order=Array.from(order);
+  if(state.phase==="resolution") state.turn=state.order.length;
+  else {
+    state.phase="declaration";
+    state.turn=state.order.findIndex(i=>state.fighters[i].pvCur>0 &&
+      NPCombatTurn.plan(state.fighters,i,state.decl[i]||[],state.round,true).left>0);
+    if(state.turn<0){
+      state.turn=state.order.length;
+      state.phase="resolution";
+    }
+  }
 }
 
 // ── Démarrer ──────────────────────────────────────────────────────────────────
@@ -10756,12 +10907,13 @@ function combatStart(){
   if(!can('manage_players')) return false;
   if(_cs.active){ notif("Combat déjà en cours.","inf"); return; }
   if(!_cs.fighters.length){ notif("Ajoute des combattants.","err"); return; }
+  cHydrateCombatState(_cs);
   _cs.active=true; _cs.round=1;
   _cs.log=[]; _cs.decl={}; _cs._iv={};
   _cs.phase="declaration";
   _cs.turn=0;
   // Ordre : initiateur en premier
-  var initFi=typeof _cs.initiative==="number"?_cs.initiative:0;
+  var initFi=Number.isInteger(_cs.initiative)&&_cs.fighters[_cs.initiative]?_cs.initiative:0;
   var all=_cs.fighters.map(function(_,i){return i;});
   _cs.order=[initFi].concat(all.filter(function(i){return i!==initFi;}));
   if(!_cs.id) _cs.id="c"+Date.now();
@@ -10790,6 +10942,9 @@ function _nextDeclarant(){
   }
 }
 
+function cCanShoot(f,sd){
+  return f.rangeType==='distance' || /^arc\b/i.test(sd?.arme||'');
+}
 // ── Déclarer une action ───────────────────────────────────────────────────────
 function cDeclareAction(fi, action, opts){
   if(!can('manage_players')) return false;
@@ -10817,7 +10972,7 @@ function cDeclareAction(fi, action, opts){
   var dmg=dmgBase+(f.level||1);
   var claymoreHeavy=f.claymorePosture||null;
   if(action==="frappe"&&claymoreHeavy&&claymoreHeavy.damage) dmg=claymoreHeavy.damage;
-  var pugDmg=4+(f.level||1);
+  var pugDmg=3+(f.level||1);
 
   var entry={action:action, label:opts.label||"", target:opts.target, defenseOf:opts.defenseOf, consumeActions:consume, kind:opts.kind||"utility"};
 
@@ -10826,6 +10981,9 @@ function cDeclareAction(fi, action, opts){
       entry.kind="attack"; entry.value=dmg; entry.label=entry.label||(claymoreHeavy?("🗡 Frappe Haute ("+dmg+")"):("⚔ Frappe ("+dmg+")")); entry.epCost=claymoreHeavy?(claymoreHeavy.epCost||10):6;
       if(claymoreHeavy){ entry.blockEpDrain=claymoreHeavy.blockEpDrain||0; entry.defenseExtraEp=claymoreHeavy.defenseExtraEp||0; entry.defenseChipPct=claymoreHeavy.defenseChipPct||0; entry.noReposition=!!claymoreHeavy.noReposition; entry.consumeClaymorePosture=true; }
       break;
+    case "tir":
+      if(!cCanShoot(f,sd)){ notif("Cette arme ne permet pas de tirer.","err"); return false; }
+      entry.kind="attack"; entry.value=dmg; entry.label="Tir ("+dmg+")"; entry.epCost=4; break;
     case "pugilat":
       entry.kind="attack"; entry.value=pugDmg; entry.label=entry.label||("👊 Pugilat ("+pugDmg+")"); entry.epCost=6; break;
     case "esquive":
@@ -10850,13 +11008,15 @@ function cDeclareAction(fi, action, opts){
         entry.blockPct=25;
       } else {
         entry.label=entry.label||"🤜 Parer −25%";
-        entry.epCost=0;
+        entry.epCost=2;
       }
       break;
     case "subit":
       entry.kind="defense"; entry.value=0; entry.label=entry.label||"🩸 Subit"; entry.epCost=0; break;
     case "deplacer":
-      entry.kind="utility"; entry.value=0; entry.label=entry.label||"🏃 Déplacement"; entry.epCost=10; break;
+      if(!Number.isInteger(opts.zone)){ notif("Choisis la zone de destination.","err"); return false; }
+      entry.kind="utility"; entry.value=0; entry.zone=opts.zone;
+      entry.label="Déplacement vers "+NPCombatRange.label(entry); entry.epCost=10; break;
     case "capacite":
       entry.kind=opts.kind||((opts.value||opts.hits||opts.aoe)?"attack":"utility");
       entry.label=entry.label||("✨ "+(opts.palNom||"Capacité"));
@@ -10899,7 +11059,15 @@ function cDeclareAction(fi, action, opts){
     case "frappe_dechainees":
       entry.kind="attack"; entry.label=entry.label||("⚔💚 Frappe Déchaînée ("+(opts.value||dmg)+")"); entry.emCost=opts.emCost||0; entry.value=opts.value||dmg; entry.healAmt=opts.healAmt||0; entry.healTarget=opts.healTarget; break;
     case "passer":
-      entry.kind="utility"; entry.label=entry.label||"⏭ Passer"; entry.epCost=0; break;
+      entry.kind="utility"; entry.label="Passer"; entry.epCost=0; break;
+    default: return false;
+  }
+  if(opts.rangeType) entry.rangeType=opts.rangeType;
+  if(entry.aoe){
+    const aim=Number.isInteger(opts.zone) ? opts.zone : Number(csGet('zone',fi)||cTurnPlan(fi).zone);
+    if(![0,1,2].includes(aim)) return false;
+    entry.zone=aim;
+    entry.label+=' · zone '+NPCombatRange.label(entry);
   }
 
   var forced=cGetForcedTargetInfo(fi);
@@ -10912,12 +11080,12 @@ function cDeclareAction(fi, action, opts){
     }
   }
   if(action==="passer"){
-    var toFill=left;
-    for(var i=0;i<toFill;i++) _cs.decl[fi].push({action:"passer",label:"—",value:0,epCost:0,consumeActions:1,kind:"utility"});
+    entry.consumeActions=left;
   } else {
-    _cs.decl[fi].push(entry);
+    const plan=cTurnPlan(fi,entry);
+    if(plan.error){ notif(plan.error,"err"); return false; }
   }
-
+  _cs.decl[fi].push(entry);
   var newLeft=cActionsLeft(fi);
   if(newLeft<=0||action==="passer"){
     _cs.turn++;
@@ -10930,7 +11098,7 @@ function cDeclareAction(fi, action, opts){
 // Retirer la dernière déclaration du combattant actuel
 function cUndoLastDecl(fi){
   if(!can('manage_players')) return false;
-  if(!_cs.decl||!_cs.decl[fi]||!_cs.decl[fi].length) return;
+  if(_cs.phase!=="declaration" || _cs.order[_cs.turn]!==fi || !cDecl(fi).length) return;
   _cs.decl[fi].pop();
   rCombat("p-combat-mj-c");
 }
@@ -10941,7 +11109,7 @@ function cEditDecl(fi){
   if(_cs.phase!=="declaration"&&_cs.phase!=="resolution") return;
   // Vider les déclarations de tous les combattants APRÈS fi dans l'ordre
   var pos=_cs.order.indexOf(fi);
-  if(pos<0) return;
+  if(pos<0 || pos>_cs.turn || _cs.fighters[fi].pvCur<=0) return;
   combatSnapshot();
   for(var i=pos;i<_cs.order.length;i++){
     var f2=_cs.order[i];
@@ -10955,13 +11123,17 @@ function cEditDecl(fi){
 }
 
 // ── RÉSOLUTION ────────────────────────────────────────────────────────────────
-function cApplyRawDamage(target,dmg){
+function cApplyRawDamage(target,dmg,attacker){
   dmg=Math.max(0,Math.ceil(dmg||0));
   if((target.briseArmureBonus||0)>0){
     dmg+=target.briseArmureBonus;
     cLog("💔 "+target.name+" subit +"+target.briseArmureBonus+" dégâts (Brise-Armure)","damage");
     target.briseArmureBonus=0;
   }
+  const result=NPCombatEffects.hit(cEffectRoster(_cs.fighters),_cs.fighters.indexOf(attacker),_cs.fighters.indexOf(target),dmg);
+  const applied=cHitModifiers(result);
+  if(applied.length && dmg>0) cLog(target.name+" · "+applied.join(" · ")+" · "+dmg+" → "+result.damage+" dégâts","info");
+  dmg=result.damage;
   var old=target.pvCur;
   if((target.pvMaxBonus||0)>0){
     var sa=Math.min(target.pvMaxBonus,dmg), rd=dmg-sa;
@@ -10976,7 +11148,7 @@ function cAddOrRefreshStatut(target, sid, tours){
   if(!sid||!target) return;
   target.statuts=target.statuts||[];
   var ex=target.statuts.find(function(s){ return s.id===sid; });
-  if(ex) ex.tours=Math.max(ex.tours||0,tours||2);
+  if(ex){ ex.tours=Math.max(ex.tours||0,tours||2); delete ex.fromSheet; }
   else target.statuts.push({id:sid,tours:tours||2});
   var def=STATUT_EFFECTS[sid]||{label:sid};
   cLog("⚠ "+target.name+" : "+def.label+" ("+(tours||2)+"T)", (sid==="saignement"||sid==="empoisonne"||sid==="brulure")?"damage":"info");
@@ -10995,7 +11167,7 @@ function cApplyElementalLogic(attacker, atk, target, baseDmg){
   } else {
     if(state.last&&state.count>=2&&target){
       if(state.last==="ice" && atk.elementKey==="fire" && atk.comboDamage){
-        var burst=cApplyRawDamage(target, atk.comboDamage);
+        var burst=cApplyRawDamage(target, atk.comboDamage, attacker);
         cLog("🔥❄ Givre-Brûlure : "+target.name+" subit −"+burst.dmg+" PV bonus ("+burst.old+"→"+burst.newPv+")","damage");
       } else if(state.last==="fire" && atk.elementKey==="ice" && atk.briseArmure){
         target.briseArmureBonus=atk.briseArmure;
@@ -11015,18 +11187,30 @@ function cApplyElementalLogic(attacker, atk, target, baseDmg){
   return {dmg:dmg};
 }
 function cGetAttackTargets(fi, attacker, atk){
-  if(atk.aoe){
-    return _cs.fighters.map(function(t,ti){ return {target:t,ti:ti}; }).filter(function(x){
-      if(!x.target||x.target.pvCur<=0||x.ti===fi) return false;
-      if(atk.aoeIncludesAllies) return true;
-      return x.target.type!==attacker.type;
-    });
+  return NPCombatRange.targets(_cs.fighters,fi,atk);
+}
+function cPayCombatCost(f,action,extra=0){
+  const failed=NPCombatTurn.funds(f,action,extra);
+  if(failed){
+    if((action.epCost||0)+extra>f.epCur) f.epCur=0;
+    cLog(f.name+" — "+(action.label||action.action)+" annulé. "+failed,"info");
+    return false;
   }
-  var ti=atk.target;
-  if(ti===undefined||ti===null||ti===""||isNaN(parseInt(ti,10))) return [];
-  ti=parseInt(ti,10);
-  var target=_cs.fighters[ti];
-  return target?[{target:target,ti:ti}]:[];
+  f.epCur-=(action.epCost||0)+extra;
+  f.emCur=(f.emCur||0)-(action.emCost||0);
+  if(f.epCur===0) cLog(f.name+" épuise ses EP avec cette action.","info");
+  return true;
+}
+function cResolveMove(f,action){
+  action._attempted=true;
+  if(f.noFreeRepositionRound===_cs.round || !NPCombatRange.move({...f},action.zone)){
+    cLog(f.name+" reste en zone "+NPCombatRange.label(f)+". Déplacement impossible.","info");
+    return;
+  }
+  if(!cPayCombatCost(f,action)) return;
+  NPCombatRange.move(f,action.zone);
+  combatQueueFx({kind:'dodge',fromCid:cEnsureFighterCid(f),toCid:cEnsureFighterCid(f),text:'DÉPLACEMENT'});
+  cLog(f.name+" rejoint la zone "+NPCombatRange.label(f)+".","info");
 }
 function cResolveAttackInstance(attacker, fi, atk){
   var targets=cGetAttackTargets(fi, attacker, atk);
@@ -11044,25 +11228,14 @@ function cResolveAttackInstance(attacker, fi, atk){
     var elem=cApplyElementalLogic(attacker, atk, target, dmg); dmg=elem.dmg;
     var defDesc="";
     if(!atk.undefendable){
-      var tgtDefenses=((_cs.decl||{})[ti]||[]).filter(function(d){ return d.action==="esquive"||d.action==="bloquer"||d.action==="parer"; });
-      var usedDefs=_cs._usedDefs=_cs._usedDefs||{};
-      var defKey=ti+"_def";
-      if(!usedDefs[defKey]) usedDefs[defKey]=0;
-      var def=null, defIdx=-1;
-      for(var di=usedDefs[defKey]; di<tgtDefenses.length; di++){
-        var cand=tgtDefenses[di];
-        if(atk.onlyDodge && cand.action!=="esquive") continue;
-        def=cand; defIdx=di; break;
-      }
-      if(def){
-        usedDefs[defKey]=defIdx+1;
-        var extraDefEp=(atk.defenseExtraEp||0)+(target.defenseTaxNext||0);
-        if(extraDefEp>0){
-          var oldDefEp=target.epCur||0;
-          target.epCur=Math.max(0,oldDefEp-extraDefEp);
-          target.defenseTaxNext=0;
-          cLog("⚡ "+target.name+" paie +"+extraDefEp+" EP pour défendre "+(atk.palNom||atk.label||"l'attaque"),"info");
-        }
+      var def=cDecl(ti).find(d=>NPCombatTurn.reaction(d) && !d._attempted &&
+        (!atk.onlyDodge || d.action==="esquive" || d.action==="subit"));
+      if(def) def._attempted=true;
+      var extraDefEp=(atk.defenseExtraEp||0)+(target.defenseTaxNext||0);
+      if(def && def.action==="subit") defDesc=" (subit)";
+      else if(def && cPayCombatCost(target,def,extraDefEp)){
+        target.defenseTaxNext=0;
+        if(extraDefEp>0) cLog(target.name+" paie "+extraDefEp+" EP supplémentaires pour se défendre.","info");
         if(def.action==="esquive"){
           if(atk.defenseChipPct){
             dmg=Math.ceil(rawDmg*(atk.defenseChipPct/100));
@@ -11094,23 +11267,20 @@ function cResolveAttackInstance(attacker, fi, atk){
             dmg=Math.ceil(dmg*0.75); defDesc=" (paré −25%)";
           }
         }
-        else if(def.action==="subit"){
-          defDesc=" (subit)";
-        }
         if(atk.guardBonusDmg){ dmg+=atk.guardBonusDmg; defDesc+=" + brise-garde"; }
         if(atk.defenseChipPct) dmg=Math.max(dmg,Math.ceil(rawDmg*(atk.defenseChipPct/100)));
         if(atk.noReposition){ target.noFreeRepositionRound=_cs.round+1; cLog("↔ "+target.name+" ne peut pas se déplacer au prochain round.","info"); }
         if(atk.nextDefenseTax){ target.defenseTaxNext=(target.defenseTaxNext||0)+atk.nextDefenseTax; cLog("⚡ Prochaine défense de "+target.name+" : +"+atk.nextDefenseTax+" EP","info"); }
       }
     }
-    var res=cApplyRawDamage(target,dmg);
+    var res=cApplyRawDamage(target,dmg,attacker);
     combatQueueFx({kind:res.ko?'ko':'hit',fromCid:cEnsureFighterCid(attacker),toCid:cEnsureFighterCid(target),text:(res.ko?'KO · ':'−')+res.dmg+' PV'});
     cLog("💥 "+attacker.name+" → "+target.name+" : −"+res.dmg+" PV"+defDesc+" ("+res.old+"→"+res.newPv+")"+(res.ko?" 💀 KO!":""),"damage");
     if(atk.statusToTarget) cAddOrRefreshStatut(target, atk.statusToTarget, 2);
     if(atk.epDrain){ var oldEp=target.epCur; target.epCur=Math.max(0,(target.epCur||0)-atk.epDrain); cLog("⚡ "+target.name+" perd "+(oldEp-target.epCur)+" EP","info"); }
     if(atk.selfEpGain){ var oldSEp=attacker.epCur; attacker.epCur=Math.min(attacker.epMax||999,(attacker.epCur||0)+atk.selfEpGain); cLog("⚡ "+attacker.name+" regagne +"+(attacker.epCur-oldSEp)+" EP","heal"); }
     if(atk.briseArmure && !atk.elementKey){ target.briseArmureBonus=atk.briseArmure; cLog("💔 "+target.name+" est fragilisé : prochain coup +"+atk.briseArmure+" dégâts","info"); }
-    if(atk.repulse) cLog("↔ "+target.name+" est repoussé par "+attacker.name,"info");
+    if(atk.repulse && NPCombatRange.push(attacker,target)) cLog(target.name+" est repoussé en zone "+NPCombatRange.label(target)+".","info");
     if(atk.disarm) cLog("🪓 "+attacker.name+" a lancé son arme — à récupérer ou réinvoquer IRP","info");
     if(atk.selfPvMaxBonus){ attacker.pvMaxBonus=(attacker.pvMaxBonus||0)+atk.selfPvMaxBonus; attacker.pvMax+=atk.selfPvMaxBonus; attacker.pvCur=Math.min(attacker.pvCur+atk.selfPvMaxBonus, attacker.pvMax); cLog("🛡 "+attacker.name+" gagne +"+atk.selfPvMaxBonus+" PV max","heal"); }
     if(res.ko&&target.type==="beast") setTimeout(function(){openDropModal(target,ti);},1400);
@@ -11129,49 +11299,68 @@ function cResolveAttackInstance(attacker, fi, atk){
     cLog("🗡 "+attacker.name+" quitte Posture Haute après la Frappe Haute.","info");
   }
 }
-function combatResolve(){
+async function combatResolve(){
+  if(!can('manage_players') || !_cs.active || _cs.phase!=="resolution" || combatResolve.busy) return false;
+  const state=_cs, round=state.round, generation=_dbSessionGeneration;
+  combatResolve.busy=true;
+  const button=ge("sim-resolve");
+  if(button) button.disabled=true;
+  try {
+    const fresh=await cReadCombatSheets();
+    if(generation!==_dbSessionGeneration || state!==_cs || state.round!==round || !state.active ||
+        state.phase!=="resolution" || !ge("combat-mj")?.classList.contains("active") || !can('manage_players')) return false;
+    if(!fresh){
+      notif("Lecture des fiches indisponible. Les actions sont conservées. Réessaie la résolution.","err");
+      return false;
+    }
+    return cResolveRound();
+  } finally {
+    combatResolve.busy=false;
+    if(button) button.disabled=false;
+  }
+}
+function cResolveRound(){
   if(!can('manage_players')) return false;
   if(_cs.phase!=="resolution"){ notif("Les déclarations ne sont pas complètes.","inf"); return; }
   combatSnapshot();
   cLog("— Résolution Round "+_cs.round+" —","round");
 
-  var decl=_cs.decl||{};
-  var order=_cs.order||[];
-
+  // Revalider aussi les tours chargés depuis une ancienne sauvegarde.
+  const decl={}, order=_cs.order.slice();
   order.forEach(function(fi){
-    var f=_cs.fighters[fi]; if(!f||f.pvCur<=0) return;
-    var actions=decl[fi]||[];
-    var epSpent=0, emSpent=0;
-    actions.forEach(function(a){ epSpent+=(a.epCost||0); emSpent+=(a.emCost||0); });
-    if(epSpent>f.epCur){
-      cLog("⚡ "+f.name+" : EP insuffisant ("+f.epCur+" dispo, "+epSpent+" requis) — actions réduites","info");
-      epSpent=f.epCur;
-    }
-    if(emSpent>f.emCur){
-      cLog("⚡ "+f.name+" : EM insuffisante ("+f.emCur+" dispo, "+emSpent+" requis) — capacités annulées","info");
-      var emAcc=0;
-      actions.forEach(function(a){
-        if((a.emCost||0)>0){ emAcc+=(a.emCost||0); if(emAcc>f.emCur){ a.action="annule"; a.label="[Annulé — EM]"; } }
-      });
-    }
-    f.epCur=Math.max(0,f.epCur-epSpent);
-    f.emCur=Math.max(0,f.emCur-emSpent);
+    const f=_cs.fighters[fi];
+    if(!f || f.pvCur<=0) return;
+    const plan=NPCombatTurn.plan(_cs.fighters,fi,cDecl(fi),_cs.round,true);
+    decl[fi]=plan.accepted;
+    if(plan.error) cLog(f.name+" — fin de série ignorée. "+plan.error,"info");
   });
+  _cs.decl=decl;
 
+  // Chaque dépense est contrôlée au moment de son effet. Une défense est
+  // résolue lors de l'impact, quelle que soit l'initiative du défenseur.
   order.forEach(function(fi){
-    var attacker=_cs.fighters[fi]; if(!attacker||attacker.pvCur<=0) return;
-    (decl[fi]||[]).forEach(function(atk){
-      if(atk.action==="annule") return;
-      if(!(atk.kind==="attack" || atk.action==="frappe" || atk.action==="pugilat" || atk.action==="frappe_dechainees" || (atk.action==="capacite" && ((atk.value||0)>0 || atk.hits || atk.aoe)))) return;
-      var hits=Math.max(1, atk.hits||1);
-      for(var h=0; h<hits; h++) cResolveAttackInstance(attacker, fi, atk);
-    });
-  });
-
-  order.forEach(function(fi){
-    var f=_cs.fighters[fi]; if(!f||f.pvCur<=0) return;
+    const f=_cs.fighters[fi];
+    if(!f || f.pvCur<=0) return;
     (decl[fi]||[]).forEach(function(a){
-      if(a.action==="annule") return;
+      if(f.pvCur<=0 || a._attempted || a.action==="passer" || NPCombatTurn.reaction(a)) return;
+      if(a.action==="deplacer") return cResolveMove(f,a);
+      if(NPCombatTurn.attack(a) && !cGetAttackTargets(fi,f,a).length){
+        cLog(f.name+" — "+a.label+" sans cible vivante à portée.","info");
+        return;
+      }
+      if(!cPayCombatCost(f,a)) return;
+      if(NPCombatTurn.attack(a)){
+        // Un déplacement déclaré en première action peut faire sortir de
+        // la zone avant l'impact. Il n'est ni rejoué ni facturé deux fois.
+        if(a.aoe && a.zone!=null){
+          for(const {target,ti} of cGetAttackTargets(fi,f,a)){
+            const first=cDecl(ti)[0];
+            if(first?.action==="deplacer" && !first._attempted && first.zone!==a.zone) cResolveMove(target,first);
+          }
+        }
+        for(let hit=0;hit<Math.max(1,a.hits||1);hit++) cResolveAttackInstance(f,fi,a);
+        return;
+      }
       if((a.action==="soin" || (a.action==="capacite"&&a.healAmt>0))&&a.healAmt>0){
         var healIdx=(a.healTarget!==undefined&&a.healTarget!==null&&a.healTarget!=="")?parseInt(a.healTarget,10):fi;
         var ht2=_cs.fighters[healIdx];
@@ -11192,18 +11381,17 @@ function combatResolve(){
       if(a.action==="capacite"&&a.kind==="summon"&&a.summon){
         var sum=a.summon;
         if(cActiveSummonForOwner(sum.ownerPid) || cHasUsedSummon(sum.ownerPid, sum.name)) return;
-        _cs.fighters.push({type:f.type,isSummon:true,ownerPid:sum.ownerPid,pid:sum.ownerPid,name:f.name+" · "+sum.name,classe:f.classe+" — Invocation",level:f.level||1,pvCur:sum.pv,pvMax:sum.pv,epCur:999,epMax:999,emCur:0,emMax:0,dmgBase:sum.dmg,statuts:[],actionsMax:2,autoInterpose:!!sum.autoInterpose,rangeType:sum.rangeType||"cac",img:""});
+        _cs.order.push(_cs.fighters.length);
+        _cs.fighters.push({type:f.type,zone:NPCombatRange.position(f),isSummon:true,ownerPid:sum.ownerPid,pid:sum.ownerPid,name:f.name+" · "+sum.name,classe:f.classe+" — Invocation",level:f.level||1,pvCur:sum.pv,pvMax:sum.pv,epCur:999,epMax:999,emCur:0,emMax:0,dmgBase:sum.dmg,statuts:[],actionsMax:2,autoInterpose:!!sum.autoInterpose,rangeType:sum.rangeType||"cac",img:""});
         combatQueueFx({kind:'heal',fromCid:cEnsureFighterCid(f),toCid:cEnsureFighterCid(_cs.fighters[_cs.fighters.length-1]),text:'INVOCATION'});
         cLog("🌀 "+f.name+" invoque "+sum.name+" ["+sum.ownerPid+":"+sum.name+"]","summon");
       }
       if(a.action==="capacite") cLog("✨ "+f.name+" : "+(a.palNom||a.label||"Capacité")+(a.emCost?" (−"+a.emCost+" EM)":""),"spell");
-      if(a.action==="deplacer"){ combatQueueFx({kind:'dodge',fromCid:cEnsureFighterCid(f),toCid:cEnsureFighterCid(f),text:'DÉPLACEMENT'}); cLog("🏃 "+f.name+" se déplace","info"); }
     });
   });
 
   order.forEach(function(fi){ var f=_cs.fighters[fi]; if(!f||f.pvCur<=0) return; cTickStatuts(f,fi); });
 
-  _cs._usedDefs={};
   _cs.decl={};
   _cs.round++;
   cTickShieldCallTaunts();
@@ -11232,6 +11420,17 @@ async function combatEnd(){
   var sessionGeneration=_dbSessionGeneration;
   var playersVersion=_dbVersions.players;
   var originalPlayers=_cloneForDb(gp());
+  // La lecture des armures peut avoir avancé la version des fiches pendant
+  // le tour. Les modifications concurrentes de ressources restent protégées.
+  const changed=_cs.fighters.find(f=>{
+    if(!f.sheetResources || f.isSummon || f.type!=='player') return false;
+    const player=originalPlayers.find(p=>p.id===f.pid);
+    return !player || JSON.stringify(cResourceSnapshot(player))!==JSON.stringify(f.sheetResources);
+  });
+  if(changed){
+    notif("Les ressources de "+changed.name+" ont changé sur la fiche. Archive le combat et vérifie la fiche avant de le clôturer.","err");
+    return false;
+  }
   cLog("🏁 Combat terminé — Round "+_cs.round,"round");
   var players=_cloneForDb(originalPlayers);
   _cs.fighters.forEach(function(f){
@@ -11240,7 +11439,7 @@ async function combatEnd(){
     var realPvMax=f.pvMax-(f.pvMaxBonus||0);
     p.pvMax=realPvMax; p.pvCur=Math.min(f.pvCur,realPvMax);
     p.epCur=f.epCur; p.emCur=f.emCur;
-    if(f.statuts&&f.statuts.length){ p.statuts=p.statuts||[]; f.statuts.forEach(function(st){ if(!p.statuts.find(function(s){return s.id===st.id;})) p.statuts.push({id:st.id,desc:"",posedBy:CU?CU.name:"MJ",posedAt:Date.now()}); }); }
+    if(f.statuts&&f.statuts.length){ p.statuts=p.statuts||[]; f.statuts.forEach(function(st){ if(st.fromSheet || COMBAT_PASSIVES.includes(st.id)) return; if(!p.statuts.find(function(s){return s.id===st.id;})) p.statuts.push({id:st.id,desc:"",posedBy:CU?CU.name:"MJ",posedAt:Date.now()}); }); }
     p.history=p.history||[];
     p.history.push({ts:Date.now(),type:"combat",text:"⚔ "+_cs.name+" — "+_cs.round+"R · PV:"+f.pvCur+"/"+f.pvMax+" EP:"+f.epCur+"/"+f.epMax,by:"MJ "+(CU?CU.name:"Staff"),combatId:_cs.id});
 
@@ -11277,7 +11476,7 @@ function combatToggleFighter(id,type){
     else {
       var p=gpid(id); if(!p) return;
       var sd=getAllSD()[p.classe]||{};
-      _cs.fighters.push({type:"player",pid:p.id,name:p.name,classe:p.classe,level:p.level||1,
+      _cs.fighters.push({type:"player",pid:p.id,name:p.name,classe:p.classe,level:p.level||1,sheetResources:cResourceSnapshot(p),
         pvCur:p.pvCur,pvMax:p.pvMax,epCur:p.epCur,epMax:p.epMax,emCur:p.emCur,emMax:p.emMax,
         dmgBase:sd.dmg||6,statuts:[],img:p.avatar||"",_cid:"cf"+Date.now().toString(36)+Math.random().toString(36).slice(2,8)});
     }
@@ -11309,15 +11508,23 @@ function combatAddBeast(id){
   rCombat("p-combat-mj-c");
 }
 
+function cRestartDeclarations(){
+  _cs._iv={}; _cs.decl={}; _cs.turn=0;
+  if(!_cs.active) return;
+  if(!_cs.fighters.length){ _cs.active=false; _cs.phase="idle"; return; }
+  _cs.phase="declaration";
+  cLog("Formation modifiée. Reprise des déclarations du tour.","info");
+  _nextDeclarant();
+}
+
 function combatRemoveFighter(fi){
-  if(!can('manage_players')) return false;
+  if(!can('manage_players') || !_cs.fighters[fi]) return false;
   combatSnapshot();
   _cs.fighters.splice(fi,1);
-  _cs._iv={}; _cs.decl={};
-  if(_cs.active){
-    _cs.order=_cs.fighters.map(function(_,i){return i;});
-    if(_cs.turn>=_cs.fighters.length) _cs.turn=0;
-  }
+  _cs.order=_cs.order.filter(i=>i!==fi).map(i=>i>fi?i-1:i);
+  if(_cs.initiative===fi) _cs.initiative=0;
+  else if(_cs.initiative>fi) _cs.initiative--;
+  cRestartDeclarations();
   rCombat("p-combat-mj-c");
 }
 
@@ -11333,12 +11540,9 @@ function combatMovePos(fi,newPos){
   var o=_cs.order, cur=o.indexOf(fi); if(cur<0) return;
   newPos=Math.max(0,Math.min(o.length-1,newPos-1));
   if(newPos===cur) return;
+  combatSnapshot();
   o.splice(cur,1); o.splice(newPos,0,fi);
-  var ct=_cs.turn;
-  if(ct===cur) _cs.turn=newPos;
-  else if(cur<ct&&newPos>=ct) _cs.turn=ct-1;
-  else if(cur>ct&&newPos<=ct) _cs.turn=ct+1;
-  _cs._iv={}; _cs.decl={};
+  cRestartDeclarations();
   var f=_cs.fighters[fi]; if(f) cLog("↕ "+f.name+" → pos "+(newPos+1),"info");
   rCombat("p-combat-mj-c");
 }
@@ -11364,14 +11568,20 @@ window.STATUT_EFFECTS = STATUT_EFFECTS;
 
 // ── Statuts de combat ─────────────────────────────────────────────────────────
 function combatAddStatut(fi){
-  if(!can('manage_players')) return false;
-  var f=_cs.fighters[fi]; if(!f) return;
+  if(!can('manage_players') || !_cs.active) return false;
+  var f=_cs.fighters[fi]; if(!f || f.pvCur<=0) return false;
   var sel=ge("cst-sel-"+fi), toursEl=ge("cst-t-"+fi);
   if(!sel||!sel.value) return;
-  var tours=toursEl?Math.max(1,parseInt(toursEl.value)||2):2;
+  var tours=toursEl?Number(toursEl.value):2;
+  if(!Object.hasOwn(STATUT_EFFECTS,sel.value) || !Number.isInteger(tours) || tours<1 || tours>10){
+    notif("Choisis un effet et une durée de 1 à 10 tours.","err");
+    return false;
+  }
+  if(!can('manage_stats') && !COMBAT_PASSIVES.includes(sel.value)) return false;
+  combatSnapshot();
   f.statuts=f.statuts||[];
   var ex=f.statuts.find(function(s){return s.id===sel.value;});
-  if(ex) ex.tours=tours; else f.statuts.push({id:sel.value,tours:tours});
+  if(ex){ ex.tours=tours; delete ex.fromSheet; } else f.statuts.push({id:sel.value,tours:tours});
   cLog("⚠ "+f.name+" : "+(STATUT_EFFECTS[sel.value]||{}).label+" ("+tours+"T)",(sel.value==="saignement"||sel.value==="empoisonne")?"damage":"info");
   rCombat("p-combat-mj-c");
 }
@@ -11410,6 +11620,7 @@ function cAdj(fi,stat,delta){
   } else {
     f[stat+"Cur"]=Math.max(0,Math.min(f[stat+"Max"]||999,(f[stat+"Cur"]||0)+delta));
   }
+  if(f.pvCur<=0 && _cs.phase==="declaration" && _cs.order[_cs.turn]===fi) _nextDeclarant();
   rCombat("p-combat-mj-c");
 }
 
@@ -12119,7 +12330,7 @@ var _playerStatusSync = (function(){
        base!==current.version || data.version!==version || !Array.isArray(data.value) ||
        data.value.length!==1 || data.value[0]?.id!==player.id) return;
     const latest=_normalizePlayerRecord(data.value[0],0);
-    const fields=['inventory','equipment','arme','history'];
+    const fields=['inventory','equipment','arme','history','classe','sexe','sex','genre','gender'];
     if(fields.some(key=>JSON.stringify(player[key])!==JSON.stringify(latest[key]))){
       fields.forEach(key=>{player[key]=latest[key];});
       renderInv(player,getPlayerSermentBundle(latest).weapon);
@@ -12284,6 +12495,136 @@ function addNotifToPlayer(pid,text,by){
 }
 
 // ── rCombat — RENDU v2 (Déclaration / Résolution) ────────────────────────────
+function cZoneOptions(selected){
+  return ['A','B','C'].map((name,zone)=>'<option value="'+zone+'"'+(zone===selected?' selected':'')+'>Zone '+name+'</option>').join('');
+}
+function cEffectsMarkup(roster,fi){
+  const f=roster[fi], profile=NPCombatEffects.profile(roster,fi);
+  if(f.pvCur<=0) return '';
+  const badges=[], details=[];
+  if(profile.armor.pct){
+    badges.push("Armure −"+profile.armor.pct+" %");
+    for(const piece of profile.armor.parts) details.push(piece.label+" · "+piece.name+" · −"+piece.pct+" %");
+  }
+  for(const [key,label,benefit] of [['inspire','Inspiré','+10 % infligés'],['renforce','Renforcé','−10 % reçus']]){
+    if(!profile[key].length) continue;
+    badges.push(label+" "+benefit);
+    const names=profile[key].map(i=>i===fi?"soi":roster[i].name);
+    details.push(label+" · "+names.join(", ")+" · zone "+NPCombatRange.label(f));
+  }
+  if(profile.fragilise){
+    badges.push("Fragilisé +10 % reçus");
+    details.push("Fragilité personnelle");
+  }
+  if(!badges.length) return '';
+  const moved=NPCombatRange.distance(_cs.fighters[fi],f)!==0;
+  return '<details><summary>'+(moved?'En zone '+NPCombatRange.label(f)+' · ':'')+badges.map(esc).join(' · ')+
+    '</summary><ul>'+details.map(d=>'<li>'+esc(d)+'</li>').join('')+'</ul></details>';
+}
+function cRefreshCombatEffects(){
+  const roster=cEffectRoster(_cs.active?cProjectedFighters(-1):_cs.fighters);
+  roster.forEach((f,fi)=>{
+    const node=ge("sim-effects-"+fi);
+    if(!node) return;
+    const html=cEffectsMarkup(roster,fi);
+    if(node._effectsHtml===html) return;
+    const opened=node.querySelector('details')?.open;
+    node.innerHTML=html;
+    node._effectsHtml=html;
+    if(opened && node.firstElementChild) node.firstElementChild.open=true;
+  });
+  if(_cs.active && _cs.phase==="declaration") cRefreshCombatTarget(_cs.order[_cs.turn]);
+}
+function cImpactPreview(fi,ti,budget,panel){
+  const node=ge("sim-impact-"+fi);
+  if(!node) return;
+  const buttons=Array.from(panel.querySelectorAll('button[data-combat-action][data-damage]'));
+  for(const button of buttons){
+    button.lastElementChild.textContent="Base "+button.dataset.damage+" · "+button.dataset.ep+" EP";
+  }
+  const available=buttons.filter(button=>!button.disabled);
+  node.hidden=true;
+  node.textContent='';
+  if(ti===undefined || !available.length) return;
+  const roster=cEffectRoster(cProjectedFighters(fi));
+  const actor=roster[fi];
+  roster[fi]={...actor,zone:budget.zone};
+  const guard=cFindAutoInterpose(roster[ti],roster);
+  if(guard) ti=roster.indexOf(guard);
+  const impacts=available.map(button=>{
+    const base=Number(button.dataset.damage)+(roster[ti].briseArmureBonus||0);
+    const hit=NPCombatEffects.hit(roster,fi,ti,base);
+    button.lastElementChild.textContent=hit.damage+" dégâts · "+button.dataset.ep+" EP";
+    return hit;
+  });
+  const result=impacts[0], extra=cHitModifiers(result);
+  const action=available[0].dataset.combatAction;
+  const title=action==='tir'?'Tir estimé':action==='pugilat'?'Pugilat estimé':'Frappe estimée';
+  node.innerHTML='<strong>'+title+' · '+result.damage+' dégâts</strong>'+
+    '<span>'+esc([guard?guard.name+" s’interpose":"",...extra].filter(Boolean).join(" · "))+'</span>'+
+    '<small>Avant esquive, parade ou blocage.</small>';
+  node.hidden=false;
+}
+function cCombatPositionUI(fi,f,active){
+  if(active || !can('manage_players')) return '<div class="sim-position">Zone '+NPCombatRange.label(f)+'</div>';
+  let html='<label class="sim-position">Départ<select id="sim-zone-'+fi+'" onchange="cSetZone('+fi+',this.value)">'+
+    cZoneOptions(NPCombatRange.position(f))+'</select></label>';
+  if(f.type==="player" && f.pid && !f.isSummon) html+=NPCombatStatus.render(f,fi,cManualStatusSheet(gpid(f.pid)),STATUT_EFFECTS);
+  return html;
+}
+function cTurnBudgetUI(plan){
+  const count=plan.left, normal=Math.max(0,plan.base-plan.used);
+  let html='<div class="sim-turn-budget" role="status"><strong>'+count+' action'+(count>1?'s':'')+
+    ' · zone '+NPCombatRange.label(plan)+'</strong><span>Disponibles après réservation</span><b>'+
+    plan.epCur+' EP · '+plan.emCur+' EM</b>';
+  if(plan.error) html+='<span>'+esc(plan.error)+'</span>';
+  else if(plan.epCur===0) html+='<span>Épuisement physique. Passe le tour.</span>';
+  else if(count>normal){
+    const names=Array.from(plan.bonusTargets).filter(([,gap])=>gap>plan.used-plan.base)
+      .map(([ti])=>esc(_cs.fighters[ti].name));
+    html+='<span>'+normal+' libre'+(normal===1?'':'s')+' · '+(count-normal)+' bonus contre '+names.join(', ')+'</span>';
+  }
+  return html+'</div>';
+}
+function cRefreshCombatTarget(fi){
+  const select=ge("decl-tgt-"+fi);
+  if(!select) return;
+  const panel=select.closest(".sim-declare-panel");
+  const hint=ge("sim-target-hint-"+fi);
+  const target=select.value==="" ? undefined : Number(select.value);
+  const errors=new Set();
+  const budget=cTurnPlan(fi);
+  for(const button of panel.querySelectorAll("button[data-ep],button[data-opts]")){
+    const entry=button.hasAttribute("data-opts") ? JSON.parse(button.dataset.opts) :
+      {action:button.dataset.combatAction,epCost:Number(button.dataset.ep)};
+    const needsTarget=NPCombatTurn.attack(entry) && !entry.aoe;
+    if(needsTarget) entry.target=target;
+    const error=cTurnPlan(fi,entry).error;
+    button.disabled=!!error;
+    button.setAttribute("aria-disabled",String(!!error));
+    button.title=error;
+    if(error && needsTarget && target!==undefined && !NPCombatTurn.funds(budget,entry)) errors.add(error);
+  }
+  hint.textContent=Array.from(errors).join(" ");
+  hint.hidden=!hint.textContent;
+  cImpactPreview(fi,target,budget,panel);
+}
+function cMovementUI(fi,plan,area){
+  let html='<div class="sim-movement">';
+  const f=_cs.fighters[fi];
+  for(const zone of [0,1,2]){
+    if(Math.abs(zone-plan.zone)!==1) continue;
+    const locked=plan.used>=plan.base || plan.epCur<10 || f.noFreeRepositionRound===_cs.round;
+    html+='<button type="button" data-combat-move="'+zone+'"'+(locked?' disabled':'')+
+      ' onclick="cDeclareAction('+fi+',\'deplacer\',{zone:'+zone+'})">Aller en '+NPCombatRange.label({zone})+' · 10 EP</button>';
+  }
+  html+='</div>';
+  if(area){
+    const selected=Number(csGet('zone',fi)||plan.zone);
+    html+='<label class="sim-position">Zone visée<select id="sim-aim-'+fi+'" onchange="csSet(\'zone\','+fi+',this.value)">'+cZoneOptions(selected)+'</select></label>';
+  }
+  return html;
+}
 function rCombat(tid){
   if(!CU||CU.type!=="staff"){ return; }
   var el=ge(tid); if(!el) return;
@@ -12760,7 +13101,7 @@ body .nav-group-menu .nav-section-header{
   if(!active){
     h+='<button onclick="combatStart()" style="padding:8px 22px;font-family:var(--fd);font-size:9px;letter-spacing:3px;background:rgba(90,170,122,0.1);border:1px solid rgba(90,170,122,0.4);color:var(--green);cursor:pointer;transition:all .2s;" onmouseover="this.style.background=\'rgba(90,170,122,0.2)\'" onmouseout="this.style.background=\'rgba(90,170,122,0.1)\'">▶ DÉMARRER</button>';
   } else if(phase==="resolution"){
-    h+='<button onclick="combatResolve()" style="padding:8px 22px;font-family:var(--fd);font-size:10px;letter-spacing:3px;background:rgba(126,184,212,0.12);border:2px solid var(--glacier);color:var(--glacier);cursor:pointer;transition:all .2s;font-weight:700;" onmouseover="this.style.background=\'rgba(126,184,212,0.22)\'" onmouseout="this.style.background=\'rgba(126,184,212,0.12)\'">⚡ RÉSOUDRE LE ROUND</button>';
+    h+='<button id="sim-resolve" onclick="combatResolve()" style="padding:8px 22px;font-family:var(--fd);font-size:10px;letter-spacing:3px;background:rgba(126,184,212,0.12);border:2px solid var(--glacier);color:var(--glacier);cursor:pointer;transition:all .2s;font-weight:700;" onmouseover="this.style.background=\'rgba(126,184,212,0.22)\'" onmouseout="this.style.background=\'rgba(126,184,212,0.12)\'">⚡ RÉSOUDRE LE ROUND</button>';
   }
   h+='<button onclick="combatUndo()" title="Annuler" style="padding:7px 10px;background:transparent;border:1px solid rgba(255,255,255,0.08);color:rgba(255,255,255,0.25);cursor:pointer;font-size:12px;transition:all .15s;" onmouseover="this.style.borderColor=\'rgba(255,255,255,0.2)\';this.style.color=\'var(--faint)\'" onmouseout="this.style.borderColor=\'rgba(255,255,255,0.08)\';this.style.color=\'rgba(255,255,255,0.25)\'">↩</button>';
   if(active) h+='<button onclick="if(confirm(\'Terminer le combat ?\')) combatEnd()" style="padding:7px 12px;font-family:var(--fd);font-size:8px;letter-spacing:2px;background:rgba(201,74,74,0.06);border:1px solid rgba(201,74,74,0.2);color:rgba(201,74,74,0.5);cursor:pointer;transition:all .15s;" onmouseover="this.style.borderColor=\'rgba(201,74,74,0.4)\';this.style.color=\'var(--red)\'" onmouseout="this.style.borderColor=\'rgba(201,74,74,0.2)\';this.style.color=\'rgba(201,74,74,0.5)\'">■ FIN</button>';
@@ -12773,8 +13114,8 @@ body .nav-group-menu .nav-section-header{
   var koCount=Math.max(0,_cs.fighters.length-aliveCount);
   var playerCount=_cs.fighters.filter(function(f){return f.type==="player";}).length;
   var enemyCount=Math.max(0,_cs.fighters.length-playerCount);
-  var declaredCount=active?_cs.fighters.filter(function(_,fi){ return (((_cs.decl||{})[fi]||[]).length >= cActionsMax(fi)); }).length:0;
-  var hud4=active ? (phase==="declaration" ? declaredCount+" / "+_cs.fighters.length : "PRÊT") : (_cs.fighters.length?"SÉLECTION OK":"EN ATTENTE");
+  var declaredCount=active?_cs.fighters.filter(function(f,fi){ return f.pvCur>0 && cActionsLeft(fi)===0; }).length:0;
+  var hud4=active ? (phase==="declaration" ? declaredCount+" / "+aliveCount : "PRÊT") : (_cs.fighters.length?"SÉLECTION OK":"EN ATTENTE");
   h+='<div class="sim-hud-strip">';
   h+='<div class="sim-hud-cell"><div class="sim-hud-k">COMBATTANTS</div><div class="sim-hud-v">'+_cs.fighters.length+'</div><div class="sim-hud-sub">'+playerCount+' joueurs · '+enemyCount+' adversaires</div></div>';
   h+='<div class="sim-hud-cell"><div class="sim-hud-k">STATUT</div><div class="sim-hud-v">'+aliveCount+'</div><div class="sim-hud-sub">'+koCount+' KO sur le terrain</div></div>';
@@ -12866,10 +13207,10 @@ body .nav-group-menu .nav-section-header{
       var pvC=pvPct>60?"var(--green)":pvPct>30?"var(--gold)":"var(--red)";
       var decls=((_cs.decl||{})[fi]||[]).filter(function(d){return d.action!=="passer";});
       var maxActs=cActionsMax(fi);
-      var declared=(_cs.decl||{})[fi]?(_cs.decl[fi]||[]).length:0;
+      var declared=cDeclCount(fi);
       var done=declared>=maxActs;
 
-      h+='<div onclick="'+(isCurDecl||done?"":"cEditDecl("+fi+")")+'" title="'+esc(f.name)+'" style="flex-shrink:0;width:84px;cursor:'+(isCurDecl?"default":"pointer")+';transition:transform .15s;opacity:'+(ko?".35":"1")+';transform:'+(isCurDecl?"scale(1.05)":"scale(1)")+'" onmouseover="if(!'+isCurDecl+'&&!'+ko+') this.style.transform=\'scale(1.02)\'" onmouseout="this.style.transform=\''+(isCurDecl?"scale(1.05)":"scale(1)")+'\'">';
+      h+='<div onclick="'+(pos>=_cs.turn||ko?"":"cEditDecl("+fi+")")+'" title="'+esc(f.name)+'" style="flex-shrink:0;width:84px;cursor:'+(pos>=_cs.turn||ko?"default":"pointer")+';transition:transform .15s;opacity:'+(ko?".35":"1")+';transform:'+(isCurDecl?"scale(1.05)":"scale(1)")+'" onmouseover="if(!'+isCurDecl+'&&!'+ko+') this.style.transform=\'scale(1.02)\'" onmouseout="this.style.transform=\''+(isCurDecl?"scale(1.05)":"scale(1)")+'\'">';
       h+='<div style="background:'+(isCurDecl?accentRaw+",0.1)":"linear-gradient(160deg,#0f1022,#0d0e18)")+';border:1px solid '+(isCurDecl?accent:(done?accentRaw+",0.3)":"rgba(255,255,255,0.07)"))+';padding:7px 5px;text-align:center;position:relative;">';
       if(isCurDecl) h+='<div style="position:absolute;top:0;left:0;right:0;height:2px;background:'+accent+';"></div>';
       if(done&&!ko) h+='<div style="position:absolute;top:0;left:0;right:0;height:2px;background:rgba(90,170,122,0.6);"></div>';
@@ -12882,7 +13223,7 @@ body .nav-group-menu .nav-section-header{
       // Déclarations faites (petits points)
       h+='<div style="display:flex;justify-content:center;gap:2px;margin-top:4px;">';
       for(var aa=0;aa<maxActs;aa++){
-        var fil=aa<((_cs.decl||{})[fi]||[]).length;
+        var fil=aa<declared;
         h+='<div style="width:5px;height:5px;border-radius:50%;background:'+(fil?(done?"rgba(90,170,122,0.7)":accent):"rgba(255,255,255,0.08)")+';transition:background .2s;"></div>';
       }
       h+='</div>';
@@ -12900,7 +13241,7 @@ body .nav-group-menu .nav-section-header{
     h+='<div class="sim-fighter-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px;margin-bottom:18px;">';
     _cs.fighters.forEach(function(f,fi){
       var isCurDecl=active&&phase==="declaration"&&_cs.order[_cs.turn]===fi;
-      var isDone=active&&((_cs.decl||{})[fi]||[]).length>=cActionsMax(fi);
+      var isDone=active&&cActionsLeft(fi)===0;
       var isJ=f.type==="player";
       var isDead=f.pvCur<=0;
       var pvPct=Math.max(0,Math.min(100,Math.round(f.pvCur/f.pvMax*100)));
@@ -12919,7 +13260,7 @@ body .nav-group-menu .nav-section-header{
       var shieldFillPct=Math.round(shieldCur/totalMax*100);
       var decls=(_cs.decl||{})[fi]||[];
       var maxActs=active?cActionsMax(fi):3;
-      var actLeft=Math.max(0,maxActs-decls.length);
+      var actLeft=active?cActionsLeft(fi):maxActs;
       var borderStyle=isCurDecl?accent:(isDone&&active?"rgba(90,170,122,0.4)":(isDead?"rgba(201,74,74,0.3)":"rgba(255,255,255,0.07)"));
       var leftBorder=isCurDecl?accent:(isJ?"rgba(126,184,212,0.2)":"rgba(201,74,74,0.2)");
       var incomingTaunt=cGetForcedTargetInfo(fi);
@@ -12943,7 +13284,7 @@ body .nav-group-menu .nav-section-header{
       else h+='<div style="width:42px;height:42px;flex-shrink:0;border:1px solid '+(isCurDecl?accent:accentBorder)+';display:flex;align-items:center;justify-content:center;font-size:'+(isJ?15:20)+'px;">'+(isJ?'<span style="font-family:var(--fd);color:'+accent+';font-size:13px;">'+f.name[0]+'</span>':'👾')+'</div>';
       h+='<div>';
       h+='<div style="font-family:var(--fd);font-size:12px;letter-spacing:1.5px;color:'+(isCurDecl?accent:"var(--text)")+';">'+esc(f.name)+'</div>';
-      h+='<div style="font-size:10px;color:rgba(255,255,255,0.25);margin-top:1px;">'+(isJ?f.classe+" · Niv. "+f.level:"Créature · Niv. "+f.level)+(canM&&active&&!isCurDecl&&!isDone?'<span onclick="cEditDecl('+fi+')" style="cursor:pointer;color:rgba(126,184,212,0.4);margin-left:6px;">✏ Modifier</span>':'')+'</div>';
+      h+='<div style="font-size:10px;color:rgba(255,255,255,0.25);margin-top:1px;">'+(isJ?f.classe+" · Niv. "+f.level:"Créature · Niv. "+f.level)+(canM&&active&&!isCurDecl&&isDone&&!isDead?'<span onclick="cEditDecl('+fi+')" style="cursor:pointer;color:rgba(126,184,212,0.4);margin-left:6px;">✏ Modifier</span>':'')+'</div>';
       if(!isJ&&f.beh) h+='<div style="margin-top:5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">'+bTag(f.beh,'full')+'</div>';
       if(incomingTaunt){
         h+='<div style="margin-top:5px;display:inline-flex;align-items:center;gap:5px;padding:3px 6px;background:rgba(201,74,74,0.08);border:1px solid rgba(201,74,74,0.18);font-family:var(--fd);font-size:7px;letter-spacing:1px;color:rgba(201,74,74,0.85);">🎯 '+esc(incomingTaunt.source.name)+' · '+(incomingTaunt.permanent?'verrou permanent':'bloqué 1 tour')+'</div>';
@@ -12956,6 +13297,8 @@ body .nav-group-menu .nav-section-header{
       }
       h+='</div></div>';
 
+      h+=cCombatPositionUI(fi,f,active);
+      h+='<div class="sim-effects" id="sim-effects-'+fi+'"></div>';
       // Barres PV
       h+='<div style="margin-bottom:5px;">';
       h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">';
@@ -13015,26 +13358,27 @@ body .nav-group-menu .nav-section-header{
           h+='<span style="font-size:10px;">'+def.icon+'</span>';
           h+='<span>'+def.label+'</span>';
           if(st.tours) h+='<span style="font-family:var(--fm);font-size:8px;opacity:.7;background:rgba(0,0,0,0.3);padding:0 3px;border-radius:2px;">'+st.tours+'T</span>';
-          if(canM) h+='<button onclick="combatRemoveStatut('+fi+','+si+')" style="background:rgba(0,0,0,0.3);border:none;cursor:pointer;font-size:9px;padding:1px 3px;color:'+sc+';border-radius:2px;line-height:1;transition:background .15s;" onmouseover="this.style.background=\'rgba(201,74,74,0.4)\'" onmouseout="this.style.background=\'rgba(0,0,0,0.3)\'">✕</button>';
+          if(canM || (can("manage_players") && COMBAT_PASSIVES.includes(st.id))) h+='<button onclick="combatRemoveStatut('+fi+','+si+')" style="background:rgba(0,0,0,0.3);border:none;cursor:pointer;font-size:9px;padding:1px 3px;color:'+sc+';border-radius:2px;line-height:1;transition:background .15s;" onmouseover="this.style.background=\'rgba(201,74,74,0.4)\'" onmouseout="this.style.background=\'rgba(0,0,0,0.3)\'">✕</button>';
           h+='</div>';
         });
         h+='</div>';
       }
       // Ajouter statut (MJ seulement)
-      if(active&&canM){
-        var sopts=Object.keys(STATUT_EFFECTS).map(function(k){return'<option value="'+k+'">'+STATUT_EFFECTS[k].icon+' '+STATUT_EFFECTS[k].label+'</option>';}).join("");
-        h+='<div style="display:flex;gap:2px;margin-bottom:8px;">';
-        h+='<select id="cst-sel-'+fi+'" style="flex:1;font-size:9px;padding:2px 4px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.07);color:rgba(255,255,255,0.3);"><option value="">+ Statut…</option>'+sopts+'</select>';
-        h+='<input id="cst-t-'+fi+'" type="number" min="1" max="10" value="2" title="Tours" style="width:30px;font-size:9px;padding:2px 3px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.07);color:var(--text);text-align:center;">';
-        h+='<button onclick="combatAddStatut('+fi+')" style="font-size:9px;padding:2px 6px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.07);color:rgba(255,255,255,0.25);cursor:pointer;transition:all .15s;" onmouseover="this.style.borderColor=\'var(--glacier-dim)\'" onmouseout="this.style.borderColor=\'rgba(255,255,255,0.07)\'">+</button>';
+      if(active&&can("manage_players")&&!isDead){
+        var sopts=(canM?Object.keys(STATUT_EFFECTS):COMBAT_PASSIVES).map(function(k){return'<option value="'+k+'">'+STATUT_EFFECTS[k].icon+' '+STATUT_EFFECTS[k].label+'</option>';}).join("");
+        h+='<div class="sim-status-editor">';
+        h+='<select aria-label="Effet temporaire" id="cst-sel-'+fi+'" style="flex:1;font-size:9px;padding:2px 4px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.07);color:rgba(255,255,255,0.3);"><option value="">+ Statut…</option>'+sopts+'</select>';
+        h+='<input aria-label="Durée en tours" id="cst-t-'+fi+'" type="number" min="1" max="10" value="2" title="Tours" style="width:30px;font-size:9px;padding:2px 3px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.07);color:var(--text);text-align:center;">';
+        h+='<button aria-label="Appliquer le statut" onclick="combatAddStatut('+fi+')" style="font-size:9px;padding:2px 6px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.07);color:rgba(255,255,255,0.25);cursor:pointer;transition:all .15s;" onmouseover="this.style.borderColor=\'var(--glacier-dim)\'" onmouseout="this.style.borderColor=\'rgba(255,255,255,0.07)\'">+</button>';
         h+='</div>';
       }
 
       // ── PANNEAU DÉCLARATION (si c'est le tour de ce combattant) ──
       if(isCurDecl&&!isDead){
         h+='<div class="sim-declare-panel" style="border-top:1px solid '+accent.replace("var","rgba").replace(")",",0.2)")+';padding-top:10px;margin-top:4px;">';
-        h+='<div style="font-family:var(--fd);font-size:7px;letter-spacing:4px;color:'+accent+';margin-bottom:8px;opacity:.7;">DÉCLARER LES ACTIONS — '+actLeft+' restante'+(actLeft>1?"s":"")+'</div>';
-
+        var plan=cTurnPlan(fi);
+        h+=cTurnBudgetUI(plan);
+        var projected=cProjectedFighters(fi);
         var sd=isJ?(getAllSD()[f.classe]||null):null;
         var dmgBase=sd?sd.dmg:(f.dmgBase||6);
         var dmg=dmgBase+(f.level||1);
@@ -13054,38 +13398,38 @@ body .nav-group-menu .nav-section-header{
         h+='<div style="margin-bottom:7px;">';
         h+='<div style="font-family:var(--fd);font-size:7px;letter-spacing:2px;color:rgba(255,255,255,0.2);margin-bottom:4px;">CIBLE</div>';
         if(forcedEnemyInfo) h+='<div style="margin-bottom:5px;padding:5px 6px;background:rgba(201,74,74,0.08);border:1px solid rgba(201,74,74,0.18);font-family:var(--fd);font-size:7px;letter-spacing:1px;color:rgba(201,74,74,0.85);">🎯 Cible forcée : '+esc(forcedEnemyInfo.source.name)+' · '+(forcedEnemyInfo.permanent?'appui permanent':'blocage 1 tour')+'</div>';
-        h+='<select id="decl-tgt-'+fi+'" '+(forcedEnemyInfo?'disabled':'')+' onchange="csSet(\'t\','+fi+',this.value)" style="width:100%;font-size:11px;padding:4px 6px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.1);color:var(--dim);margin-bottom:2px;">';
+        h+='<select aria-label="Cible de l’attaque" id="decl-tgt-'+fi+'" '+(forcedEnemyInfo?'disabled':'')+' aria-describedby="sim-target-hint-'+fi+'" onchange="csSet(\'t\','+fi+',this.value);cRefreshCombatTarget('+fi+')" style="width:100%;font-size:11px;padding:4px 6px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.1);color:var(--dim);margin-bottom:2px;">';
         h+='<option value="">— Sélectionner —</option>';
         _cs.fighters.forEach(function(t,ti){
-          var isSelf=ti===fi;
-          var label=t.name+(t.pvCur<=0?" [KO]":"")+(isSelf?" (moi-même)":t.type===f.type?" (allié)":"");
-          h+='<option value="'+ti+'"'+(prevTgt===String(ti)?" selected":"")+'>'+label+'</option>';
+          if(ti===fi || t.pvCur<=0) return;
+          var label=t.name+' · zone '+NPCombatRange.label(projected[ti])+(t.type===f.type?" (allié)":"");
+          h+='<option value="'+ti+'"'+(prevTgt===String(ti)?" selected":"")+'>'+esc(label)+'</option>';
         });
-        h+='</select></div>';
+        h+='</select><div class="sim-target-hint" role="status" id="sim-target-hint-'+fi+'" hidden></div></div>';
+        h+='<div class="sim-impact" id="sim-impact-'+fi+'" role="status" hidden></div>';
+        var areaOptions=isJ&&sd?cGetAbilityOptions(fi,actLeft):(!isJ&&f.comp?cGetMobAbilityOptions(fi,actLeft):[]);
+        h+=cMovementUI(fi,plan,areaOptions.some(op=>op.aoe));
 
         // Grille actions
         h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">';
         var declBtns=[
-          {a:"frappe",   l:claymoreHeavy?"🗡 Frappe Haute":"⚔ Frappe",    sub:claymoreHeavy?(dmg+" dmg · "+(claymoreHeavy.epCost||10)+" EP"):(dmg+" dmg"),   col:"rgba(201,74,74"},
+          {a:"frappe", l:claymoreHeavy?"Frappe haute":"Frappe", sub:dmg+" dégâts", ep:claymoreHeavy?(claymoreHeavy.epCost||10):6, col:"rgba(201,74,74"}
         ];
-        if(isJ){
-          declBtns.push({a:"pugilat",  l:"👊 Pugilat",   sub:pugDmg+" dmg",col:"rgba(201,74,74"});
-        }
+        if(isJ) declBtns.push({a:"pugilat", l:"Pugilat", sub:pugDmg+" dégâts", ep:6, col:"rgba(201,74,74"});
+        if(cCanShoot(f,sd)) declBtns.push({a:"tir", l:"Tir", sub:dmg+" dégâts", ep:4, col:"rgba(201,74,74"});
         declBtns.push(
-          {a:"esquive",  l:"🛡 Esquive",   sub:"annule",      col:"rgba(126,184,212"},
-          {a:"subit",    l:"🩸 Subit",     sub:"0%",          col:"rgba(255,255,255"},
-          {a:"bloquer",  l:"🛡 Bloquer",   sub:(f.type==="beast"?"corps −25%":"−50%"), col:"rgba(126,184,212"},
+          {a:"esquive", l:"Esquive", sub:"Éviter", ep:8, col:"rgba(126,184,212"},
+          {a:"subit", l:"Subir", sub:"Encaisser", ep:0, col:"rgba(255,255,255"},
+          {a:"bloquer", l:"Bloquer", sub:f.type==="beast"?"−25%":"−50%", ep:f.type==="beast"?2:5, col:"rgba(126,184,212"}
         );
-        if(f.type!=="beast"){
-          declBtns.push({a:"parer",    l:"🤜 Parer",     sub:"−25%",        col:"rgba(126,184,212"});
-        }
-        declBtns.push(
-          {a:"deplacer", l:"🏃 Déplacement",sub:(f.noFreeRepositionRound===_cs.round?"bloqué":""), col:"rgba(255,255,255", disabled:f.noFreeRepositionRound===_cs.round, disabledReason:"Déplacement bloqué par Posture Haute"},
-        );
+        if(f.type!=="beast") declBtns.push({a:"parer", l:"Parer", sub:"−25%", ep:2, col:"rgba(126,184,212"});
         declBtns.forEach(function(btn){
-          var needsTgt=btn.a==="frappe"||btn.a==="pugilat";
-          var val=btn.a==="frappe"?dmg:btn.a==="pugilat"?pugDmg:0;
-          var isDisabled=!!btn.disabled;
+          var needsTgt=["frappe","pugilat","tir"].includes(btn.a);
+          var val=btn.a==="pugilat"?pugDmg:needsTgt?dmg:0;
+          btn.sub+=" · "+btn.ep+" EP";
+          if(plan.epCur<btn.ep) btn.disabledReason="Énergie physique insuffisante";
+          else if(!needsTgt && plan.used>=plan.base) btn.disabledReason="Bonus réservé aux attaques sur la cible de niveau inférieur";
+          var isDisabled=!!btn.disabledReason;
           var baseBg=isDisabled?"rgba(255,255,255,0.025)":(btn.col+",0.07)");
           var hoverBg=isDisabled?"rgba(255,255,255,0.025)":(btn.col+",0.14)");
           var borderCol=isDisabled?"rgba(255,255,255,0.08)":(btn.col+",0.2)");
@@ -13096,7 +13440,7 @@ body .nav-group-menu .nav-section-header{
             :needsTgt
             ?"var _t=parseInt(document.getElementById('decl-tgt-"+fi+"').value);if(isNaN(_t)){var _s=document.getElementById('decl-tgt-"+fi+"');_s.style.borderColor='var(--red)';_s.style.boxShadow='0 0 0 2px rgba(201,74,74,0.4)';setTimeout(function(){_s.style.borderColor='';_s.style.boxShadow='';},1500);return;}cDeclareAction("+fi+",'"+(btn.a)+"',{target:_t,value:"+val+"})"
             :"cDeclareAction("+fi+",'"+(btn.a)+"',{target:undefined,value:"+val+"})";
-          h+='<button '+(isDisabled?'disabled aria-disabled="true" title="'+esc(btn.disabledReason||'Action indisponible')+'" ':'')+'onclick="'+onclickCode+'" style="padding:7px 4px;background:'+baseBg+';border:1px solid '+borderCol+';cursor:'+(isDisabled?'not-allowed':'pointer')+';text-align:center;transition:all .15s;opacity:'+(isDisabled?'.55':'1')+';" onmouseover="this.style.background=\''+jsesc(hoverBg)+'\'" onmouseout="this.style.background=\''+jsesc(baseBg)+'\'">'
+          h+='<button data-combat-action="'+btn.a+'" '+(needsTgt?'data-ep="'+btn.ep+'" data-damage="'+val+'" ':'')+(isDisabled?'disabled aria-disabled="true" title="'+esc(btn.disabledReason||'Action indisponible')+'" ':'')+'onclick="'+onclickCode+'" style="padding:7px 4px;background:'+baseBg+';border:1px solid '+borderCol+';cursor:'+(isDisabled?'not-allowed':'pointer')+';text-align:center;transition:all .15s;opacity:'+(isDisabled?'.55':'1')+';" onmouseover="this.style.background=\''+jsesc(hoverBg)+'\'" onmouseout="this.style.background=\''+jsesc(baseBg)+'\'">'
             +'<div style="font-size:11px;color:'+textCol+';">'+btn.l+'</div>'
             +(btn.sub?'<div style="font-family:var(--fm);font-size:8px;color:'+subCol+';margin-top:1px;">'+btn.sub+'</div>':"")
             +'</button>';
@@ -13126,7 +13470,7 @@ body .nav-group-menu .nav-section-header{
               if(op.targetType==='enemy') guard="var _s=document.getElementById('decl-tgt-"+fi+"');var _t=parseInt(((_s&&_s.value)||csGet('t',"+fi+")||-1),10);if(isNaN(_t)||_t<0){if(_s){_s.style.borderColor='var(--red)';_s.style.boxShadow='0 0 0 2px rgba(201,74,74,0.4)';setTimeout(function(){_s.style.borderColor='';_s.style.boxShadow='';},1500);}return;}window.__cDeclTarget=_t;";
               if(op.targetType==='ally') guard="var _hs=document.getElementById('decl-htgt-"+fi+"');var _ht=parseInt(((_hs&&_hs.value)||csGet('h',"+fi+")||-1),10);if(isNaN(_ht)||_ht<0){if(_hs){_hs.style.borderColor='var(--green)';_hs.style.boxShadow='0 0 0 2px rgba(90,170,122,0.35)';setTimeout(function(){_hs.style.borderColor='';_hs.style.boxShadow='';},1500);}return;}window.__cDeclHealTarget=_ht;";
               var onclick=guard+"var _o=JSON.parse(this.getAttribute('data-opts'));if(window.__cDeclTarget!==undefined){_o.target=window.__cDeclTarget;window.__cDeclTarget=undefined;}if(window.__cDeclHealTarget!==undefined){_o.healTarget=window.__cDeclHealTarget;window.__cDeclHealTarget=undefined;}cDeclareAction("+fi+",_o.action||'capacite',_o);";
-              h+='<button data-opts=\''+jsesc(payload)+'\' onclick="'+onclick+'" style="width:100%;padding:8px;background:rgba(201,74,74,0.06);border:1px solid rgba(201,74,74,0.2);cursor:pointer;text-align:left;transition:all .15s;margin-bottom:6px;" onmouseover="this.style.background=\'rgba(201,74,74,0.12)\'" onmouseout="this.style.background=\'rgba(201,74,74,0.06)\'">';
+              h+='<button data-opts=\''+payload+'\' onclick="'+onclick+'" style="width:100%;padding:8px;background:rgba(201,74,74,0.06);border:1px solid rgba(201,74,74,0.2);cursor:pointer;text-align:left;transition:all .15s;margin-bottom:6px;" onmouseover="this.style.background=\'rgba(201,74,74,0.12)\'" onmouseout="this.style.background=\'rgba(201,74,74,0.06)\'">';
               h+='<div style="font-size:10px;color:var(--red);display:flex;justify-content:space-between;gap:8px;align-items:flex-start;"><span>'+esc(op.label||'⚡ Compétence')+'</span>'+(op.value?'<span style="color:var(--text);">'+op.value+' dmg</span>':(op.healAmt?'<span style="color:var(--green);">+'+op.healAmt+' PV</span>':''))+'</div>';
               if(op.descText) h+='<div style="font-size:9px;color:rgba(255,255,255,0.45);margin-top:3px;line-height:1.45;">'+esc(op.descText)+'</div>';
               h+='<div style="font-family:var(--fm);font-size:7px;color:rgba(255,255,255,0.22);margin-top:3px;">'+esc(sub.join(' · '))+'</div>';
@@ -13136,7 +13480,7 @@ body .nav-group-menu .nav-section-header{
           }
         }
         h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">';
-        h+='<button onclick="cDeclareAction('+fi+',\'passer\')" style="padding:5px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.07);color:rgba(255,255,255,0.25);cursor:pointer;font-family:var(--fd);font-size:8px;letter-spacing:1px;transition:all .15s;" onmouseover="this.style.borderColor=\'rgba(255,255,255,0.15)\'" onmouseout="this.style.borderColor=\'rgba(255,255,255,0.07)\'">⏭ PASSER</button>';
+        h+='<button data-combat-action="passer" onclick="cDeclareAction('+fi+',\'passer\')" style="padding:5px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.07);color:rgba(255,255,255,0.25);cursor:pointer;font-family:var(--fd);font-size:8px;letter-spacing:1px;transition:all .15s;" onmouseover="this.style.borderColor=\'rgba(255,255,255,0.15)\'" onmouseout="this.style.borderColor=\'rgba(255,255,255,0.07)\'">⏭ PASSER</button>';
         h+='<button onclick="cUndoLastDecl('+fi+')" style="padding:5px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.07);color:rgba(255,255,255,0.25);cursor:pointer;font-family:var(--fd);font-size:8px;letter-spacing:1px;transition:all .15s;" onmouseover="this.style.borderColor=\'rgba(255,255,255,0.15)\'" onmouseout="this.style.borderColor=\'rgba(255,255,255,0.07)\'">↩ ANNULER</button>';
         h+='</div>';
         h+='</div>'; // fin panneau déclaration
@@ -13152,12 +13496,12 @@ body .nav-group-menu .nav-section-header{
           var tgtName=d.target!==undefined&&d.target!==null&&!isNaN(parseInt(d.target))?(_cs.fighters[parseInt(d.target)]?(" → "+_cs.fighters[parseInt(d.target)].name):""):"";
           h+='<div style="display:flex;align-items:center;gap:6px;padding:3px 6px;background:rgba(255,255,255,0.02);border-left:2px solid '+dc+';">';
           h+='<span style="font-family:var(--fm);font-size:8px;color:rgba(255,255,255,0.2);min-width:12px;">'+(di+1)+'</span>';
-          h+='<span style="font-size:11px;color:'+dc+';">'+d.label+'</span>';
-          if(tgtName) h+='<span style="font-size:10px;color:rgba(255,255,255,0.2);">'+tgtName+'</span>';
+          h+='<span style="font-size:13px;color:#e3edf6;">'+esc(d.label)+'</span>';
+          if(tgtName) h+='<span style="font-size:13px;color:#bed3e3;">'+esc(tgtName)+'</span>';
           h+='</div>';
         });
         h+='</div>';
-        if(!isDone&&isCurDecl===false) h+='<button onclick="cEditDecl('+fi+')" style="margin-top:5px;font-size:8px;padding:2px 8px;background:transparent;border:1px solid rgba(255,255,255,0.08);color:rgba(255,255,255,0.2);cursor:pointer;font-family:var(--fd);letter-spacing:1px;transition:all .15s;" onmouseover="this.style.borderColor=\'rgba(255,255,255,0.2)\'" onmouseout="this.style.borderColor=\'rgba(255,255,255,0.08)\'">✏ Modifier</button>';
+        if(!isCurDecl&&!isDead) h+='<button onclick="cEditDecl('+fi+')" style="margin-top:5px;font-size:8px;padding:2px 8px;background:transparent;border:1px solid rgba(255,255,255,0.08);color:rgba(255,255,255,0.2);cursor:pointer;font-family:var(--fd);letter-spacing:1px;transition:all .15s;" onmouseover="this.style.borderColor=\'rgba(255,255,255,0.2)\'" onmouseout="this.style.borderColor=\'rgba(255,255,255,0.08)\'">✏ Modifier</button>';
         h+='</div>';
       }
 
@@ -13191,9 +13535,9 @@ body .nav-group-menu .nav-section-header{
     h+='<div style="max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:1px;" id="clog-inner">';
     (_cs.log||[]).slice().reverse().forEach(function(l){
       var cfg={damage:{c:"rgba(201,74,74,0.85)",bg:"rgba(201,74,74,0.04)",bd:"rgba(201,74,74,0.2)"},heal:{c:"rgba(90,170,122,0.85)",bg:"rgba(90,170,122,0.04)",bd:"rgba(90,170,122,0.2)"},round:{c:"rgba(126,184,212,0.65)",bg:"rgba(126,184,212,0.05)",bd:"rgba(126,184,212,0.2)"},turn:{c:"rgba(201,168,76,0.7)",bg:"rgba(201,168,76,0.03)",bd:"rgba(201,168,76,0.15)"},spell:{c:"rgba(154,116,196,0.8)",bg:"rgba(154,116,196,0.04)",bd:"rgba(154,116,196,0.2)"},info:{c:"rgba(255,255,255,0.3)",bg:"transparent",bd:"transparent"}}[l.type]||{c:"rgba(255,255,255,0.25)",bg:"transparent",bd:"transparent"};
-      h+='<div style="display:flex;gap:8px;align-items:baseline;padding:3px 6px;background:'+cfg.bg+';'+(cfg.bd!=="transparent"?"border-left:2px solid "+cfg.bd+";":"")+'">';
+      h+='<div data-combat-log="'+escAttr(l.type||'info')+'" style="display:flex;gap:8px;align-items:baseline;padding:3px 6px;background:'+cfg.bg+';'+(cfg.bd!=="transparent"?"border-left:2px solid "+cfg.bd+";":"")+'">';
       h+='<span style="font-family:var(--fm);font-size:7px;color:rgba(255,255,255,0.15);flex-shrink:0;min-width:14px;">'+l.round+'</span>';
-      h+='<span style="font-size:'+(l.type==="round"?10:11)+'px;color:'+cfg.c+';'+(l.type==="round"?"font-family:var(--fd);letter-spacing:2px;":"")+'">'+l.text+'</span>';
+      h+='<span style="font-size:'+(l.type==="round"?10:11)+'px;color:'+cfg.c+';'+(l.type==="round"?"font-family:var(--fd);letter-spacing:2px;":"")+'">'+esc(l.text)+'</span>';
       h+='</div>';
     });
     h+='</div></div>';
@@ -13282,6 +13626,7 @@ body .nav-group-menu .nav-section-header{
 
   h+='</div>';
   el.innerHTML=h;
+  cRefreshCombatEffects();
   if(typeof renderArcFiltered==="function") renderArcFiltered();
   var clog=ge("clog-inner"); if(clog) clog.scrollTop=0;
 }

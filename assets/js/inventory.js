@@ -2,9 +2,9 @@
 window.NPInventory = (() => {
   'use strict';
   const slots = [
-    {key:'helmet', label:'Casque', x:52, y:11},
-    {key:'chest', label:'Plastron', x:52, y:28},
-    {key:'weapon', label:'Arme', x:79, y:50},
+    {key:'helmet', label:'Casque', x:60, y:11},
+    {key:'chest', label:'Plastron', x:60, y:31},
+    {key:'weapon', label:'Arme', x:78, y:53},
     {key:'legs', label:'Jambières', x:63, y:79}
   ];
   const byId = id => document.getElementById(id);
@@ -42,16 +42,38 @@ window.NPInventory = (() => {
     return text(item?.desc) || text(item?.description);
   }
 
-  function entryForSlot(slot,player,weapon) {
-    const entry = slot.key === 'weapon' ? weapon : player.equipment?.[slot.key];
-    const label = text(entry) || text(entry?.name) || text(entry?.nom) || text(entry?.id);
-    const name = /^(aucun[e]?|non renseignée?|sans arme|—)$/i.test(label) ? '' : label;
+  function entryForSlot(slot,player,weapon,worn) {
+    const eq=player.equipment || {};
+    const isWeapon=slot.key==='weapon';
+    const entry=isWeapon && !Object.hasOwn(eq,'weapon') ? (player.arme || weapon) : eq[slot.key];
+    const label=text(entry) || text(entry?.name) || text(entry?.nom) || text(entry?.id);
+    const name=worn?.name || NPCombatEffects.activeName(label);
+    let status='';
+    if(!worn && name) {
+      status=entry?.broken || (entry?.durability!=null && +entry.durability<=0) ? 'Hors d’usage' : 'Inactif';
+    }
     const matches = name ? player.inventory?.filter(i => i?.name === name && i.qty > 0) : [];
     const source = matches?.length === 1 ? matches[0] : null;
     return {
-      ...slot, name, kind:slot.key, category:slot.label,
+      ...slot, name, status, worn, kind:slot.key, category:slot.label,
+      unarmed:isWeapon && !name && (Object.hasOwn(eq,'weapon') || !!label),
       desc:description(entry) || description(source), effect:text(entry?.effect) || text(source?.effect)
     };
+  }
+
+  // Une base manquante ne doit jamais réintroduire une tenue pré-équipée.
+  function showSkin(root,outfit) {
+    const skin=outfit.skin;
+    NPMannequin.draw(root.querySelector('.np-inv-outfit'),outfit);
+    const old=root.querySelector('.np-inv-figure');
+    if(old.dataset.skin===skin.key) return;
+    const figure=old.cloneNode(false);
+    figure.dataset.skin=skin.key;
+    figure.addEventListener('error',()=>{
+      if (figure.isConnected && skin.key!=='base-n') figure.src='./assets/images/silhouettes/base-n.webp';
+    },{once:true});
+    figure.src='./assets/images/silhouettes/'+skin.key+'.webp';
+    old.replaceWith(figure);
   }
 
   function equipment(model) {
@@ -61,10 +83,11 @@ window.NPInventory = (() => {
     for (const [index,slot] of model.entries()) {
       const {key,x,y,label,name} = slot;
       const end = 12.5+25*index;
-      const caption = name || (key==='weapon' ? 'Non renseignée' : 'Aucun équipement');
-      const empty = name ? '' : ' is-empty';
+      const caption = slot.status ? slot.status+' · '+name :
+        name || (slot.unarmed ? 'Sans arme' : key==='weapon' ? 'Non renseignée' : 'Aucun équipement');
+      const empty = name && !slot.status ? '' : ' is-empty';
       const aria = ' aria-label="Voir les détails · '+label+' · '+escAttr(caption)+'"';
-      paths.push('<path data-line="'+key+'" class="'+empty+'" d="M'+x+' '+y+' H'+(x+6)+' L91 '+end+' H101"/>');
+      paths.push('<path data-line="'+key+'" class="'+empty+'" d="M'+x+' '+y+' H'+(x+6)+' L91 '+end+' H170"/>');
       const bottom = index+1<model.length ? (y+model[index+1].y)/2 : 100;
       const offset = (y-top)*100/(bottom-top);
       nodes.push('<button '+reading+' data-inv-point="'+key+'" tabindex="-1"'+aria+
@@ -72,7 +95,7 @@ window.NPInventory = (() => {
         '<span style="left:'+x+'%;top:'+offset+'%"></span></button>');
       top=bottom;
       labels.push('<button '+reading+' data-inv-slot="'+key+'"'+aria+' class="np-inv-slot'+empty+'">'+
-        '<span class="np-inv-icon">'+pictures(key)+'</span><span class="np-inv-label">'+label+'</span>'+
+        '<span class="np-inv-icon">'+(slot.worn?NPMannequin.icon(key,slot.worn):pictures(key))+'</span><span class="np-inv-label">'+label+'</span>'+
         '<span class="np-inv-value">'+esc(caption)+'</span>'+chevron+'</button>');
     }
     byId('np-inv-points').innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+paths.join('')+'</svg>'+nodes.join('');
@@ -138,9 +161,12 @@ window.NPInventory = (() => {
     const detail = byId('np-inv-detail-body');
     const scroll = keepScroll ? detail.scrollTop : 0;
     const label = item.key ? item.category : item.category+' · ×'+item.qty;
-    const missing = item.key==='weapon' ? 'Arme non renseignée' : 'Aucun équipement';
-    detail.innerHTML = '<div class="np-inv-portrait">'+pictures(item.kind)+'</div>'+
+    const missing = item.unarmed ? 'Sans arme' : item.key==='weapon' ? 'Arme non renseignée' : 'Aucun équipement';
+    const art=item.worn ? NPMannequin.icon(item.key,item.worn,true) : pictures(item.kind);
+    detail.innerHTML = '<div class="np-inv-portrait">'+art+'</div>'+
       '<p class="np-inv-type">'+esc(label)+'</p><h2 id="np-inv-name">'+esc(item.name || missing)+'</h2>'+
+      (item.status ? '<p class="np-inv-effect">'+esc(item.status)+' · objet sans effet sur la tenue.</p>' : '')+
+      (item.armorPct ? '<p class="np-inv-effect"><strong>Protection</strong> −'+item.armorPct+' % de dégâts reçus en combat.</p>' : '')+
       (item.desc ? '<p class="np-inv-desc">'+esc(item.desc)+'</p>' : '')+
       (item.effect ? '<p class="np-inv-effect"><strong>Effet</strong> '+esc(item.effect)+'</p>' : '')+
       (movement && text(movement.text) ? '<section class="np-inv-origin"><h3>Dernier mouvement</h3><p>'+
@@ -174,9 +200,9 @@ window.NPInventory = (() => {
     function highlight(target) {
       const sel=target?.closest?.('[data-inv-point],[data-inv-slot]');
       const key=sel?.dataset.invPoint||sel?.dataset.invSlot;
-      loadout.querySelectorAll('[data-inv-point],[data-inv-slot],[data-line]').forEach(node=>{
+      loadout.querySelectorAll('[data-inv-point],[data-inv-slot],[data-line],[data-worn]').forEach(node=>{
         const d=node.dataset;
-        node.classList.toggle('is-lit',!!key && key===(d.invPoint||d.invSlot||d.line));
+        node.classList.toggle('is-lit',!!key && key===(d.invPoint||d.invSlot||d.line||d.worn));
       });
     }
     loadout.addEventListener('pointerover',e=>highlight(e.target));
@@ -227,7 +253,13 @@ window.NPInventory = (() => {
     const state=current();
     if (!state) return;
     close(state,false);
-    for (const key of ['p-equip','np-inv-points','np-inv-filters','np-inv-total','p-inv-c','p-gems']) byId(key)?.replaceChildren();
+    const figure=byId('np-sheet-inventory').querySelector('.np-inv-figure');
+    figure.removeAttribute('src');
+    delete figure.dataset.skin;
+    const outfit=byId('np-sheet-inventory').querySelector('.np-inv-outfit');
+    outfit.replaceChildren();
+    delete outfit.dataset.outfit;
+    for (const key of ['p-equip','np-inv-points','np-inv-armor','np-inv-filters','np-inv-total','p-inv-c','p-gems']) byId(key)?.replaceChildren();
     Object.assign(state,{pid:null,category:null,items:[],history:[],rows:[],equipment:[],categories:[]});
   }
 
@@ -265,6 +297,8 @@ window.NPInventory = (() => {
     const root=byId('np-sheet-inventory');
     const state=current() || bind(root);
     if (state.pid!==player.id || state.session!==_dbSessionGeneration) reset();
+    const outfit=NPCharacterSkins.outfit(player,weapon);
+    showSkin(root,outfit);
     const counts=new Map();
     const items=(player.inventory||[]).filter(i=>i && Number.isFinite(+i.qty) && +i.qty>0).map(i=>{
       const name=text(i.name)||'Objet sans nom', category=text(i.category)||'Divers';
@@ -272,7 +306,11 @@ window.NPInventory = (() => {
       return {id:i.id,name,category,qty:+i.qty,kind:pictureKind(name,category),desc:description(i),effect:text(i.effect)};
     });
     for (const item of items) item.ambiguous=counts.get(item.name)>1;
-    const model=slots.map(slot=>entryForSlot(slot,player,weapon));
+    const armor=NPCombatEffects.armor(player.equipment);
+    const model=slots.map(slot=>({
+      ...entryForSlot(slot,player,weapon,outfit[slot.key]),
+      armorPct:armor.parts.find(piece=>piece.slot===slot.key)?.pct || 0
+    }));
     const history=player.history||[];
     const changedHistory=JSON.stringify(history)!==JSON.stringify(state.history);
     state.history=history;
@@ -286,6 +324,9 @@ window.NPInventory = (() => {
     const scroll=byId('p-inv-c').scrollTop;
     Object.assign(state,{pid:player.id,session:_dbSessionGeneration,items,equipment:model,categories:Array.from(new Set(items.map(i=>i.category)))});
     equipment(model);
+    byId('np-inv-armor').textContent=armor.pct
+      ? 'Armure portée · −'+armor.pct+' % de dégâts reçus'
+      : 'Aucune protection d’armure active';
     bag(state);
     byId('p-inv-c').scrollTop=scroll;
     restoreReading(state,entry,focus);

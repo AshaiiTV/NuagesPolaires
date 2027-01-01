@@ -1,0 +1,244 @@
+/* Après les feuilles des écrans, relier l'identité visuelle au thème appliqué ou prévisualisé.
+   Seuls les fonds illustrés sont recolorés, jamais la page entière ou les portraits. */
+html[data-np-design] body[data-np-authenticated="true"][data-theme-engine] {
+  --np-ink:color-mix(in srgb,var(--tm-link) 72%,var(--tm-text));
+  --np-sheen:color-mix(in srgb,var(--tm-text) 8%,transparent);
+  --np-tint:color-mix(in srgb,var(--tm-accent) 15%,transparent);
+  --np-tint-soft:color-mix(in srgb,var(--tm-accent) 7%,transparent);
+  --np-paper:linear-gradient(128deg,var(--np-tint-soft),transparent 82%),var(--tm-bg2);
+  --np-secondary:rgb(var(--tm-accent-2-rgb));
+  --np-line:color-mix(in srgb,var(--tm-link) 28%,var(--tm-bg3));
+  --np-scene:var(--tm-accent);
+  --np-horizon:var(--np-secondary);
+  --np-daylight:transparent;
+  --np-scrim:color-mix(in srgb,var(--tm-bg) 76%,transparent);
+  --np-wash:color-mix(in srgb,var(--tm-bg) 11%,transparent);
+  --np-scene-position:50% 52%;
+  --np-landscape:url('../images/passage-nord.svg');
+}
+html[data-np-design] body[data-np-authenticated="true"][data-theme-tone="light"] {
+  --np-daylight:color-mix(in srgb,var(--tm-bg) 47%,transparent);
+  --np-scrim:color-mix(in srgb,var(--tm-bg) 90%,transparent);
+  --np-wash:color-mix(in srgb,var(--tm-bg) 14%,transparent);
+}
+html[data-np-design] body[data-np-authenticated="true"][data-theme-engine][data-theme-active="violet"] {
+  --np-landscape:url('../images/portail/aurore.webp?v=lune');
+}
+html[data-np-design] body[data-np-authenticated="true"][data-theme-engine][data-theme-active="green"],
+html[data-np-design] body[data-np-authenticated="true"][data-theme-engine][data-theme-active="easter"] {
+  --np-landscape:url('../images/portail/falaises.webp?v=cristal');
+}
+html[data-np-design] body[data-np-authenticated="true"][data-theme-engine][data-theme-active="halloween"] {
+  --np-landscape:url('../images/portail/falaises.webp?v=cristal');
+  --np-scene-position:65% 58%;
+}
+html[data-np-design] body[data-np-authenticated="true"][data-theme-engine][data-theme-active="bloodmoon"] {
+  --np-landscape:url('../images/portail/aurore.webp?v=lune');
+  --np-horizon:var(--tm-accent-bright);
+}
+html[data-np-design] body[data-np-authenticated="true"][data-theme-engine][data-theme-active="aquaris"] {
+  --np-horizon:color-mix(in srgb,var(--tm-accent) 77%,#09c6a9);
+  --np-scene:color-mix(in srgb,var(--tm-accent) 67%,#009ca0);
+}
+html[data-np-design] body[data-np-authenticated="true"][data-theme-engine][data-theme-active="noel"] {
+  --np-scene:var(--np-secondary);
+  --np-horizon:var(--tm-accent);
+}
+html[data-np-design] body[data-np-authenticated="true"][data-theme-engine] #s-app.screen {
+  --au-photo:var(--tm-text);
+  --au-edge:var(--np-line);
+  --au-glass:inset 0 1px var(--np-sheen),0 6px 24px #0002;
+  --au-shadow:var(--tm-shadow-soft);
+  --au-panel:color-mix(in srgb,var(--tm-bg2) 96%,var(--tm-accent));
+  --np-dye:linear-gradient(130deg,var(--np-scene) 14%,var(--np-horizon) 58%,var(--np-scene) 88%);
+  --np-veil:linear-gradient(95deg,var(--np-scrim),var(--np-wash) 86%);
+  --np-base:linear-gradient(180deg,var(--np-daylight),var(--np-daylight));
+  --rose-lumiere:var(--tm-text);
+  --rose-ombre:var(--tm-link);
+  background:radial-gradient(ellipse at 98% 56%,var(--np-tint-soft),transparent 48%),var(--tm-bg)!important;
+  color:var(--tm-text);
+  scrollbar-color:var(--tm-link) var(--tm-bg);
+}
+html[data-np-design] body[data-np-authenticated="true"][data-theme-engine] #s-app.screen:not(:has(#accueil.active)) {
+  --np-veil:linear-gradient(98deg,var(--np-scrim),color-mix(in srgb,var(--tm-bg) 55%,transparent) 44%,var(--np-wash) 92%);
+}
+/* La luminosité du dessin donne le relief, les deux couleurs du pack donnent le ciel.
+   Le dégradé inférieur rejoint exactement le fond de la page, même après un changement de palette. */
+html[data-np-design] body[data-np-authenticated="true"][data-theme-engine]:not([data-theme-active="dark"]) #s-app.screen.active::before {
+  --au-sky:var(--np-landscape);
+  content:""!important;display:block!important;position:absolute!important;
+  inset:0 0 auto!important;z-index:-1!important;width:100%!important;
+  transform:none!important;animation:none!important;filter:none!important;pointer-events:none;
+  mask:linear-gradient(black 80%,transparent 100%)!important;
+  -webkit-mask:linear-gradient(black 80%,transparent 100%)!important;
+  background:
+    linear-gradient(180deg,var(--np-scrim) 0%,transparent 34%,transparent 62%,var(--tm-bg) 99%),
+    var(--np-veil),var(--np-base),
+    var(--au-sky) var(--np-scene-position)/cover no-repeat,
+    var(--np-dye)!important;
+  background-blend-mode:normal,normal,normal,luminosity,normal!important;
+  opacity:1!important;
+}
+/* Les anciens effets plein écran masquaient le ciel ou le découpaient en colonnes. */
+html[data-np-design] body[data-np-authenticated="true"][data-theme-engine] #s-app.screen.active::after {
+  content:none!important;display:none!important;
+}
+html[data-np-design] body[data-np-authenticated="true"][data-theme-engine] #s-app #app-root {
+  color:var(--tm-text);
+  background:transparent!important;
+}
+@media (max-width:620px) {
+  html[data-np-design] body[data-np-authenticated="true"][data-theme-engine] #s-app.screen {
+    --np-scene-position:42% 50%;
+    --np-veil:linear-gradient(95deg,var(--np-scrim),var(--np-wash));
+  }
+}
+
+/* Accueil personnel et accueil de l’équipe. */
+html[data-np-design] body[data-theme-engine] #s-app #p-accueil-c :is(.au-hero,.au-hero h1,.au-intro p,.au-overview,.au-kicker,.au-spot,.au-tile,.au-tile .au-meta,.au-tile strong) {
+  color:var(--tm-text)!important;
+  text-shadow:none!important;
+}
+#s-app #p-accueil-c .au-hero :is(.au-intro,.au-personal) {
+  text-shadow:0 1px 9px var(--tm-bg);
+  background:radial-gradient(ellipse closest-side at 43% 54%,color-mix(in srgb,var(--tm-bg) 29%,transparent),transparent);
+}
+html[data-np-design] body[data-theme-engine] #s-app #p-accueil-c .au-hero .au-primary {
+  background:var(--tm-primary-bg)!important;
+  color:var(--tm-primary-text)!important;
+  box-shadow:inset 0 1px var(--np-sheen),0 5px 25px var(--np-tint)!important;
+  border-color:var(--tm-primary-bg)!important;
+}
+#s-app #p-accueil-c .au-primary .au-ball {
+  background:var(--tm-primary-text);color:var(--tm-primary-bg);box-shadow:none;
+}
+html[data-np-design] body[data-theme-engine] #s-app #p-accueil-c :is(.au-hero .au-spot,.au-row .au-tile) {
+  background:var(--np-paper)!important;
+  border-color:var(--np-line)!important;box-shadow:var(--au-glass)!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app #p-accueil-c :is(.au-hero,.au-row) button:is(:hover,:focus-visible) {
+  border-color:var(--np-ink)!important;
+  box-shadow:0 0 0 2px var(--np-line),0 0 24px var(--np-tint)!important;
+}
+#s-app #p-accueil-c :is(.au-tile,.au-spot) .au-ball {
+  color:var(--np-ink);background:var(--np-tint-soft);border-color:var(--np-line);box-shadow:none;
+}
+#s-app #p-accueil-c .au-spot .au-meta {color:var(--np-ink)!important}
+#s-app #p-accueil-c .au-spot-picture {
+  background:var(--np-base),url('../images/carte-col.svg') center/cover,var(--np-dye);
+  background-blend-mode:normal,luminosity,normal;
+}
+#s-app #p-accueil-c .au-tile .au-engraving {
+  --dye:color-mix(in srgb,var(--tm-link) 27%,var(--tm-bg3));
+  --ink:var(--np-ink);
+  background:radial-gradient(ellipse at 85% 30%,var(--dye),transparent 80%),var(--tm-bg2)!important;
+  color:var(--ink)!important;
+}
+#s-app #p-accueil-c .au-tile .au-engraving::before,
+#s-app #np-sheet-inventory :is(#np-sheet-equipment,.np-inv-portrait)::before {
+  background:var(--tm-link);
+  mask:url('../images/courbes.svg') center/cover;
+  opacity:.17;
+}
+#s-app #p-accueil-c .au-tile::after {
+  background:linear-gradient(24deg,var(--tm-bg) 5%,color-mix(in srgb,var(--tm-bg) 77%,transparent) 30%,transparent 75%)!important;
+}
+#s-app #p-accueil-c .au-tile .au-monogram,#s-app #p-accueil-c .au-monogram {
+  background:var(--tm-bg3);border-color:var(--tm-link);color:var(--np-ink);box-shadow:var(--au-glass);
+}
+#s-app #p-accueil-c .au-tile .au-monogram::after {color:var(--tm-link);text-shadow:none}
+#s-app #p-accueil-c .au-vitals::before {background:color-mix(in srgb,var(--tm-bg2) 93%,transparent)}
+#s-app #p-accueil-c .au-vital {color:var(--status-danger)}
+#s-app #p-accueil-c .au-vital-ep {color:var(--status-warning)}
+#s-app #p-accueil-c .au-vital-em {color:var(--status-info)}
+#s-app #p-accueil-c :is(.au-vital b,.au-gauge-value,.au-gauge-value small,.au-vital small) {color:var(--tm-text)!important}
+#s-app #p-accueil-c .au-condition:not([hidden]) {
+  background:var(--tm-bg2);border-color:var(--status-warning);color:var(--status-warning);
+}
+#s-app #p-accueil-c .au-condition:not([hidden])::before {background:currentColor;box-shadow:none}
+
+/* La fiche partage le ciel avec son en-tête. Les panneaux utiles restent opaques. */
+html[data-np-design] body[data-theme-engine] #s-app.screen.active #app-root.app-body #fiche.tab-content.active {
+  background:transparent!important;box-shadow:none!important;border-color:transparent!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app #app-root #fiche .np-sheet-hero :is(#p-cls,#p-nom,.plvl,.np-sheet-label,span) {
+  color:var(--tm-text)!important;text-shadow:0 1px 5px var(--tm-bg);
+}
+html[data-np-design] body[data-theme-engine] #s-app #app-root #fiche #p-cls {
+  color:color-mix(in srgb,var(--tm-text) 70%,var(--np-ink))!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app #app-root #fiche .np-sheet-nav {
+  background:var(--tm-bg2)!important;border-color:var(--np-line)!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app #app-root #fiche .np-sheet-nav button {
+  background:transparent!important;color:var(--tm-text-soft)!important;box-shadow:none!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app #app-root #fiche .np-sheet-nav button:is(:hover,[aria-pressed="true"],[aria-selected="true"],[aria-current="true"],.active) {
+  color:var(--np-ink)!important;background:var(--tm-bg3)!important;border-color:var(--tm-link)!important;
+}
+#s-app #app-root #fiche #np-sheet-inventory :is(.np-inv-label,.np-inv-muted,.iitype,.is-empty .np-inv-value) {
+  color:var(--tm-text-soft)!important;
+}
+#s-app #app-root #fiche #np-sheet-inventory :is(.np-inv-value,.iiname,.card-title) {color:var(--tm-text)!important}
+#s-app #app-root #fiche #np-sheet-inventory .np-inv-rose {--rose-lumiere:var(--tm-link);--rose-ombre:var(--np-ink)}
+#s-app #app-root #fiche #np-sheet-inventory .np-inv-figure {filter:grayscale(.84) drop-shadow(0 3px 6px #0005)}
+#s-app #app-root #fiche #np-sheet-inventory .np-inv-stage::before {
+  background:radial-gradient(ellipse at 48% 49%,var(--np-tint),transparent 74%);
+}
+#s-app #app-root #fiche #np-sheet-inventory .np-inv-doll::before {border-color:var(--tm-link)}
+#s-app #app-root #fiche #np-sheet-inventory #np-inv-armor {color:var(--np-ink)!important}
+
+/* Les en-têtes illustrés utilisent la même lumière que l'accueil. */
+html[data-np-design] body[data-theme-engine] #s-app #app-root :is(.np-steps-heading,.synopsis-hero,#evenements .np-agenda-date) {
+  background:linear-gradient(115deg,var(--tm-bg2) 12%,var(--np-scrim) 49%,var(--np-wash)),
+    var(--np-base),var(--book-image,url('../images/carte-col.svg')) center/cover,var(--np-dye)!important;
+  background-blend-mode:normal,normal,luminosity,normal!important;
+  color:var(--tm-text)!important;text-shadow:0 1px 6px var(--tm-bg);
+}
+html[data-np-design] body[data-theme-engine] #s-app #app-root :is(.np-steps-heading,.synopsis-hero,#evenements .np-agenda-date) :is(h1,p,span,div,strong,time) {
+  color:var(--tm-text)!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app #app-root :is(.np-agenda-card,.np-archive-detail,.np-steps-card,.np-steps-status) {
+  background:var(--np-paper)!important;border-color:var(--np-line)!important;
+}
+
+
+/* Formulaires et aide au jeu. Les états sémantiques possèdent leurs propres tokens. */
+html[data-np-design] body[data-theme-engine] #s-app #app-root :is(#p-combat-c,#p-regles-c) .rsec:first-child {
+  background-image:linear-gradient(100deg,var(--tm-bg2) 12%,var(--np-scrim)),
+    linear-gradient(transparent,var(--tm-bg2) 265px),var(--np-landscape),var(--np-dye)!important;
+  background-color:var(--tm-bg2)!important;
+  background-blend-mode:normal,normal,luminosity,normal!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app #app-root :is(#fiche,#archives,#evenements,#reglement,#synopsis,#serments,#bestiaire,#combat,#premiers-pas)
+ :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]),textarea,select) {
+  background:var(--tm-input-bg)!important;border-color:var(--np-line)!important;color:var(--tm-text)!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app #app-root :is(.np-sheet-story,.np-sheet-gems,.np-sheet-log,.np-inv-bag,.np-sheet-effects,.np-sheet-resources,.npc-card) {
+  background:var(--tm-bg2)!important;color:var(--tm-text)!important;border-color:var(--np-line)!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app #app-root :is(.np-archive-detail,.np-sheet-archives,.np-sheet-journal,.np-agenda-card,.np-inv-panel)
+ :is(.muted,.dim,.np-inv-muted) {color:var(--tm-text-soft)!important}
+
+/* Les commandes et les fiches de l'atlas suivent le thème. Le terrain et son
+   éclairage restent pilotés par le cycle jour/nuit du jeu. */
+html[data-np-design] body[data-theme-engine] #s-app #app-root #cartes [data-atlas] {
+  --glass:color-mix(in srgb,var(--tm-bg2) 95%,transparent);
+  --line:var(--np-line);
+  --night:var(--tm-bg);
+  color-scheme:inherit;
+}
+#s-app #app-root #cartes [data-atlas] :is(.np-at-zoom,.np-at-weather,.np-at-tools,.np-at-info,.np-at-journey,.np-at-directory,.np-at-clock,.np-at-search,.np-at-discovery) {
+  --gold:var(--np-ink);--ivory:var(--tm-text);
+  color:var(--tm-text)!important;border-color:var(--np-line)!important;
+}
+#s-app #app-root #cartes [data-atlas] :is(.np-at-zoom,.np-at-info,.np-at-journey,.np-at-directory,.np-at-clock,.np-at-search,.np-at-fields select,.np-at-tool) {
+  background:var(--glass)!important;color:var(--tm-text)!important;border-color:var(--np-line)!important;
+}
+#s-app #app-root #cartes [data-atlas] :is(.np-at-tool,.np-at-list [data-visit],.np-at-search li[role=option]):is([aria-pressed=true],[aria-selected=true],[aria-current],:hover,:focus-visible) {
+  background:var(--tm-primary-bg)!important;color:var(--tm-primary-text)!important;border-color:var(--tm-primary-bg)!important;
+}
+#s-app #app-root #cartes [data-atlas] .np-at-directions small {color:var(--tm-text-soft)}
+#s-app #app-root #cartes [data-atlas] .np-at-tool svg {color:inherit}
+#s-app #app-root #cartes [data-atlas] :is(button,input,select):focus-visible {outline-color:var(--tm-focus)!important}

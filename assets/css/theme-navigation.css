@@ -1,0 +1,114 @@
+/* La navigation repose sur le décor de la page. Seuls ses raccourcis ont
+   une surface propre, suffisamment dense pour les ciels clairs et sombres. */
+html[data-np-design] body[data-np-authenticated="true"][data-theme-engine] #s-app.screen.active .app-header {
+  color:var(--tm-text)!important;
+  background:none!important;
+  border:0!important;
+  box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app .app-header::after {display:none!important}
+html[data-np-design] body[data-theme-engine] #s-app .app-header #hdr-logo-svg {
+  --rose-lumiere:var(--tm-text);
+  --rose-ombre:var(--tm-link);
+  filter:drop-shadow(0 1px 3px var(--tm-bg))!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app .app-header .np-app-wordmark {
+  color:var(--tm-text)!important;
+  text-shadow:0 1px 6px var(--tm-bg),0 0 15px var(--tm-bg)!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app .app-header :is(#team-btn,#hdr-back,#notif-bell,#au-search-btn,#hdr-profile) {
+  color:var(--tm-text)!important;
+  background:linear-gradient(140deg,color-mix(in srgb,var(--tm-link) 10%,transparent),transparent 80%),
+    color-mix(in srgb,var(--tm-bg2) 89%,transparent)!important;
+  border-color:color-mix(in srgb,var(--tm-text) 28%,transparent)!important;
+  box-shadow:inset 0 1px 8px color-mix(in srgb,var(--tm-text) 6%,transparent),var(--tm-shadow-soft)!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app .app-header #hdr-profile .np-account-label {color:inherit}
+html[data-np-design] body[data-theme-engine] #s-app .app-header #hdr-av {
+  color:var(--tm-text)!important;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--tm-link) 24%,var(--tm-bg3)),var(--tm-bg2))!important;
+  border-color:var(--tm-border-strong)!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app .app-header #hdr-av > span {color:inherit!important}
+html[data-np-design] body[data-theme-engine] #s-app .app-header #au-search-btn::after {
+  color:var(--tm-text-soft);
+  background:var(--tm-bg)!important;
+  border-color:var(--tm-border-strong)!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app .app-header :is(#team-btn,#hdr-back,#notif-bell,#au-search-btn,#hdr-profile):is(:hover,[aria-expanded=true],[aria-current=page]) {
+  background:var(--tm-control-bg-hover)!important;
+  border-color:var(--tm-link)!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app .app-header :is(button,#hdr-logo-svg):focus-visible {
+  outline:2px solid var(--tm-focus)!important;
+  outline-offset:3px!important;
+}
+
+/* La barre latérale et la barre tactile partagent le même relief. */
+html[data-np-design] body[data-theme-engine] #s-app #main-tabs.hdr-nav {
+  color:var(--tm-text)!important;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--tm-link) 10%,transparent),transparent 65%),
+    color-mix(in srgb,var(--tm-bg2) 94%,transparent)!important;
+  box-shadow:inset 0 0 16px color-mix(in srgb,var(--tm-link) 8%,transparent),var(--tm-shadow-soft)!important;
+  border-color:var(--tm-border-strong)!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app #main-tabs.hdr-nav .au-nav-btn {
+  color:var(--tm-text)!important;
+  background:transparent!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app #main-tabs.hdr-nav .au-nav-btn:is(:hover,[aria-expanded=true]) {
+  background:var(--tm-control-bg-hover)!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app #main-tabs.hdr-nav .au-nav-btn.active {
+  color:var(--tm-text)!important;
+  background:color-mix(in srgb,var(--tm-link) 17%,var(--tm-bg2))!important;
+  border-color:color-mix(in srgb,var(--tm-link) 58%,var(--tm-bg2))!important;
+  box-shadow:inset 0 0 9px color-mix(in srgb,var(--tm-link) 10%,transparent)!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app #main-tabs.hdr-nav .au-nav-btn.active svg {
+  color:var(--tm-link)!important;
+  filter:none;
+}
+html[data-np-design] body[data-theme-engine] #s-app #main-tabs [data-app-tab=accueil].active svg {fill:currentColor}
+html[data-np-design] body[data-theme-engine] #s-app #main-tabs.hdr-nav #burger-btn::before {background:var(--tm-border-strong)}
+html[data-np-design] body[data-theme-engine] #s-app #main-tabs.hdr-nav .au-nav-btn:focus-visible {
+  outline-color:var(--tm-focus)!important;
+  box-shadow:inset 0 0 0 6px var(--tm-bg)!important;
+}
+
+/* Les fenêtres de navigation, y compris celles créées après connexion. */
+html[data-np-design] body[data-theme-engine] #s-app #mobile-drawer-overlay,
+html[data-np-design] body[data-theme-engine] #cmdk.open {background:var(--tm-overlay)!important}
+html[data-np-design] body[data-theme-engine] #s-app #mobile-drawer:not([inert]),
+html[data-np-design] body[data-theme-engine] #s-app .app-header #notif-panel,
+html[data-np-design] body[data-theme-engine] #cmdk.open .cmdk-modal {
+  color:var(--tm-text)!important;
+  background:var(--tm-bg2)!important;
+  border-color:var(--tm-border-strong)!important;
+  box-shadow:var(--tm-shadow)!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app #mobile-drawer .np-menu-head button,
+html[data-np-design] body[data-theme-engine] #s-app #mobile-drawer .np-menu-head h2 {color:var(--tm-text)!important}
+html[data-np-design] body[data-theme-engine] #s-app #mobile-drawer .drawer-item .au-icon {color:var(--tm-link)!important}
+html[data-np-design] body[data-theme-engine] #s-app #notif-panel {
+  --glacier:var(--tm-link);
+  --text:var(--tm-text);
+  --faint:var(--tm-text-muted);
+  --border:var(--tm-border);
+}
+html[data-np-design] body[data-theme-engine] #s-app #notif-panel [data-notices]>div:hover {
+  background:var(--tm-control-bg-hover)!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app #notif-panel > div:first-child button {
+  color:var(--status-danger)!important;
+  border-color:var(--status-danger-border)!important;
+}
+html[data-np-design] body[data-theme-engine] #cmdk.open :is(.cmdk-top,.cmdk-footer,.cmdk-item) {
+  border-color:var(--tm-border)!important;
+}
+html[data-np-design] body[data-theme-engine] #cmdk.open .cmdk-item:is(:hover,.active) {
+  border-color:var(--tm-focus)!important;
+  background:var(--tm-control-bg-hover)!important;
+}

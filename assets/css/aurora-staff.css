@@ -750,10 +750,10 @@
 #m-event .factions .btn { min-height: 44px; padding: 7px 12px !important; }
 /* Match the editor's mobile gutters so the pinned actions never widen the scroll area. */
 @media (max-width: 760px) {
-  #modal-root :is(#m-event,#m-editb,#m-addb,#m-addp) .factions { margin-inline: -16px; padding-inline: 16px; }
+  #modal-root :is(#m-event,#m-editb,#m-addb,#m-addp,#m-edits) .factions { margin-inline: -16px; padding-inline: 16px; }
 }
 @media (max-width: 560px) {
-  #modal-root :is(#m-event,#m-editb,#m-addb,#m-addp) .factions { margin-inline: -14px; padding-inline: 14px; }
+  #modal-root :is(#m-event,#m-editb,#m-addb,#m-addp,#m-edits) .factions { margin-inline: -14px; padding-inline: 14px; }
 }
 @media (max-width: 720px) {
   #m-event .modal, #m-addp .modal { max-height: calc(100dvh - 8px) !important; }

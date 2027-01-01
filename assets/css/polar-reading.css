@@ -41,16 +41,40 @@ html[data-np-design] #s-app #app-root #fiche .np-sheet-nav {
   border-radius:17px;
   scroll-margin-block:14px 110px;
 }
-/* Sur PC, la recherche doit rester à portée pendant la lecture du journal. */
+/* Le ciel reste continu jusqu’au bord supérieur de la fiche. */
 @media (min-width:1024px) and (min-height:700px) {
   html[data-np-design] #s-app:has(#fiche.active) {--au-head:78px}
-  html[data-np-design] body[data-np-authenticated] #s-app.screen.active:has(#fiche.active) .app-header {
-    position:sticky!important;top:0!important;
-    background:color-mix(in srgb,var(--tm-bg) 86%,transparent)!important;
-    -webkit-backdrop-filter:blur(16px)!important;backdrop-filter:blur(16px)!important;
+  /* Laisser respirer le contour du portrait sous les raccourcis. */
+  html[data-np-design] #s-app #app-root #fiche .np-sheet-summary {padding-block-start:12px}
+  @supports (animation-timeline:scroll(root block)) {
+    html[data-np-design] body[data-np-authenticated] #s-app.screen.active:has(#fiche.active) .app-header {
+      position:sticky!important;
+      top:0!important;
+    }
+    /* Pendant la lecture, masquer le texte qui passe sous les raccourcis.
+       Le dégradé suit le défilement et ne laisse aucun bandeau au repos. */
+    html[data-np-design] #s-app:has(#fiche.active) .app-header::before {
+      content:"";
+      position:absolute;
+      inset:0 0 -7px;
+      pointer-events:none;
+      z-index:-1;
+      background:linear-gradient(color-mix(in srgb,var(--tm-bg) 75%,transparent),
+        color-mix(in srgb,var(--tm-bg) 40%,transparent))!important;
+      -webkit-backdrop-filter:blur(16px);
+      backdrop-filter:blur(16px);
+      mask-image:linear-gradient(90deg,transparent 9%,#000 18% 97%,transparent),
+        linear-gradient(#000 0% 66%,transparent);
+      mask-composite:intersect;
+      opacity:0;
+      animation:np-sheet-reading-shade linear both;
+      animation-timeline:scroll(root block);
+      animation-range:0 72px;
+    }
+    html[data-np-design] #s-app #app-root #fiche .np-sheet-nav {top:var(--au-head)}
   }
-  html[data-np-design] #s-app #app-root #fiche .np-sheet-nav {top:var(--au-head)}
 }
+@keyframes np-sheet-reading-shade {to {opacity:1}}
 html[data-np-design] #s-app #app-root #fiche .np-sheet-nav button {
   display:flex;
   align-items:center;

@@ -10,6 +10,13 @@
     "./assets/js/atlas-inspection.js",
     "./assets/js/inventory-art.js",
     "./assets/js/inventory.js",
+    "./assets/js/combat-range.js",
+    "./assets/js/combat-effects.js",
+    "./assets/js/character-skins.js",
+    "./assets/js/mannequin-weapons.js",
+    "./assets/js/mannequin.js",
+    "./assets/js/combat-status.js",
+    "./assets/js/combat-turn.js",
     "./assets/js/main.js",
     "./assets/js/atlas-premiere.js",
     "./assets/js/first-steps.js",
@@ -76,6 +83,11 @@
     "./assets/css/polar-reading.css",
     "./assets/css/polar-navigation.css",
     "./assets/css/polar-icons.css",
-    "./assets/css/inventory.css"
+    "./assets/css/inventory.css",
+    "./assets/css/combat-turn.css",
+    "./assets/css/theme-landscape.css",
+    "./assets/css/theme-tools.css",
+    "./assets/css/theme-navigation.css",
+    "./assets/css/legal-footer.css"
   ]
 }
