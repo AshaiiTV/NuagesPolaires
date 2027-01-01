@@ -77,18 +77,12 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
 }
 #np-oath-tree .ot-sky {
   position:absolute;z-index:-1;inset:0;pointer-events:none;
+  /* Le thème choisit le paysage. L’aperçu autonome reprend le Passage du Nord. */
   background:
-    radial-gradient(ellipse at 50% 47%,#11273535 15%,#02111d65 65%,#030f19d9),
-    linear-gradient(#061a2eda 0%,#061a28a0 48%,#05111bbd),
-    url('../images/nuages-polaires-depths-v2.jpg') center 53%/cover;
-}
-#np-oath-tree .ot-sky:after {
-  content:"";position:absolute;inset:0;opacity:.7;
-  background:
-    radial-gradient(circle at 23% 60%,#f8f8dc65 .9px,transparent 1.4px) 0 0/233px 189px,
-    radial-gradient(circle at 56% 19%,#94dade8c .65px,transparent 1.35px) 0 0/123px 113px,
-    radial-gradient(circle at 85% 12%,#b5e3fc90 .7px,transparent 1.35px) 0 0/187px 143px,
-    radial-gradient(circle at 70% 41%,#91baee60 .85px,transparent 1.25px) 0 0/83px 109px;
+    radial-gradient(ellipse at 50% 47%,#0413284d 8%,transparent 55%,#010d1e73),
+    linear-gradient(#0513281a,#05152b54 44%,#04142436 75%,#041120cc),
+    var(--np-landscape,var(--au-sky,url('../images/passage-nord.svg')))
+      var(--np-scene-position,50% 52%)/cover no-repeat;
 }
 #np-oath-tree .ot-board {
   width:100%;min-height:505px;min-width:0;position:relative;display:grid;place-items:center;
@@ -155,8 +149,8 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
 #np-oath-tree .ot-name {
   position:absolute;top:calc(100% + 1px);left:50%;transform:translateX(-50%);
   max-width:min(23cqw,187px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  font:600 var(--caption)/1.2 var(--serif);letter-spacing:.015em;text-shadow:0 1px 3px #000;
-  background:linear-gradient(90deg,transparent,#06111ef5 15% 85%,transparent);padding:2px 13px 3px;
+  font:600 var(--caption)/1.2 var(--serif);letter-spacing:.015em;text-shadow:0 1px 2px #000,0 0 5px #020b19;
+  background:radial-gradient(ellipse 53% 67%,#041120ef 25%,#041120b8 62%,transparent);padding:2px 13px 3px;
   color:#f7f6f1;
 }
 #np-oath-tree .ot-node[aria-pressed=true],#np-oath-tree .ot-node.ot-pinned {z-index:2}
