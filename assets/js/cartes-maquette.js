@@ -157,7 +157,7 @@
     }
     return {paths,trail:(x,y)=>grid.has(floor(y/6)*256+floor(x/6))};
   }
-  function create(canvas,places,edges,forestOnly=false) {
+  function create(canvas,places,edges,central=Object.keys(window.NPAtlasLieux.regions)) {
     const T=window.THREE;
     const opts={alpha:true,antialias:true,powerPreference:'low-power'};
     const context=canvas.getContext('webgl2',opts)||canvas.getContext('webgl',opts);
@@ -697,19 +697,31 @@
     const vectors=()=>Array.from({length:5+Object.keys(parents).length},()=>new T.Vector4());
     const exits=vectors(), links=vectors();
     const heightOfView={value:0};
-    const weather=window.NPAtmosphere(T,renderer,scene,camera,time,night,dusk,opening,exits,links,heightOfView,noise,smooth,forestOnly);
+    const weather=window.NPAtmosphere(T,renderer,scene,camera,time,night,dusk,opening,exits,links,heightOfView,noise,smooth);
     streamShader.uniforms.aurora=weather.aurora;
     const climate=window.NPAtlasMeteo.create({T,scene,camera,renderer});
-    const districts=new Map();
+    const districts=new Map(),allowed=new Set();
     function district(key,[x,y,z],rx,rz){
-      if(forestOnly&&key!=='foret')return;
+      allowed.add(key);
       districts.set(key,{key,climateKey:weatherKey(key),x,y,z,rx,rz,amount:1,state:null});
     }
     district('cite',[-45,0,-12],39,33);
     district('foret',[13,0,0],39,28);
     district('marais',[8,0,-39],39,17);
     district('canyon',[4,-4,36],64,23);
+    const core=[...districts.keys()];
     let season,skyMode,still,pausedAt,nextWeather=0;
+    // Une nouvelle lecture du serveur ne doit pas interrompre un fondu en cours.
+    function setCentral(keys){
+      for(const key of core){
+        const visible=key==='foret'||keys.includes(key);
+        if(visible===allowed.has(key))continue;
+        if(visible)allowed.add(key);else allowed.delete(key);
+        districts.get(key).amount=+visible;
+        nextWeather=0;
+      }
+    }
+    setCentral(central);
     function setClimate(period,mode,reducedMotion,freezeTime){
       season=period; skyMode=mode; still=reducedMotion; pausedAt=freezeTime; nextWeather=0;
     }
@@ -836,6 +848,10 @@
       rimDirty=true;
     }
     function reveal(key,amount){
+      if(core.includes(key)){
+        if(allowed.has(key)&&key!=='foret')districts.get(key).amount=clamp(amount);
+        return;
+      }
       const entry=chapters.get(key);
       if(!entry)return;
       const progress=clamp(amount);
@@ -849,7 +865,11 @@
     }
     // Cadrer ensemble les régions atteintes sans changer l'échelle de chaque itinéraire.
     function frameWorld(angle,pitch){
-      const extents=[[0,0,0,77,55,18]];
+      const extents=core.every(key=>allowed.has(key))?[[0,0,0,77,55,18]]:
+        core.filter(key=>allowed.has(key)).map(key=>{
+          const {x,y,z,rx,rz}=districts.get(key);
+          return [x,y,z,rx,rz,18];
+        });
       if(north)extents.push([5,2,-121,92,73,29]);
       for(const {origin,small,scale} of chapters.values()) extents.push(small?[...origin,20*scale,19*scale,12*scale]:[...origin,51,43,21]);
       return frameExtents(angle,pitch,extents);
@@ -1088,13 +1108,14 @@
       scene.traverse(o=>{if(o.geometry&&o.material){o.geometry.dispose();o.material.dispose();}});
       sun.shadow.dispose(); renderer.dispose();
     }
-    const falls=[westPool,southPool,{x:X(river(632)),z:Z(632)}];
+    const falls=[{x:westPool.x,z:westPool.z,region:'cite'},
+      {x:southPool.x,z:southPool.z,region:'canyon'},{x:X(river(632)),z:Z(632),region:'canyon'}];
     function soundFrame(){
       return {x:center.x,z:center.z,span:min(w,h)/unit,azimuth,night:night.value,dusk:dusk.value,
-        zones:visibleZones,falls,seconds:time.value,still,aurora:weather.auroraPresence(visibleZones),
+        zones:visibleZones,falls,allowed,seconds:time.value,still,aurora:weather.auroraPresence(visibleZones),
         weatherFade:1-smooth(.035,.46,heightOfView.value)};
     }
-    return {soundFrame,setClimate,scout:weather.scout,draw,animate,setLight,project,pan,pick,navigate,fit,fitSites,trail:showTrail,dispose,paths,extend,attach,reveal,worldPoint,opening,revision:T.REVISION};
+    return {soundFrame,setCentral,setClimate,scout:weather.scout,draw,animate,setLight,project,pan,pick,navigate,fit,fitSites,trail:showTrail,dispose,paths,extend,attach,reveal,worldPoint,opening,revision:T.REVISION};
   }
   window.NPAtlas3D={create,makePaths,noise,smooth};
 })();

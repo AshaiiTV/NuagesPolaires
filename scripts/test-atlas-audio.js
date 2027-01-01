@@ -124,27 +124,104 @@ test('Atlas · la lumière des voiles module le célesta et l’orage prend la p
 const regions=['cite','foret','marais','canyon','nord','z1','z2','z3','z4','z5'];
 const tunes=regions.map(zone=>themeFor(zone,siteParents));
 test('Atlas · la forêt seule conserve son thème et son climat partout sous la brume',()=>{
-  const context={module:{exports:{}},NPAtlasLieux:{forestOnly:true,siteParents}};
-  const audioFile=require.resolve('../assets/js/atlas-audio');
-  require('node:vm').runInNewContext(require('node:fs').readFileSync(audioFile,'utf8'),context);
-  const audio=context.module.exports;
   const forest={...zones[0],key:'foret'};
   const masked=[...sky('storm').slice(1),{...sky('storm')[0],key:'s03'},{...sky('storm')[0],climateKey:'north'}];
-  const frame={span:32,night:0,dusk:0,azimuth:0,falls,zones:[forest,...masked]};
+  const frame={span:32,night:0,dusk:0,azimuth:0,falls,zones:[forest,...masked],allowed:new Set(['foret'])};
   for(const {x,z} of [...zones,...falls,{x:180,z:-210}]){
-    const sound=audio.mix({...frame,x,z,discovery:{theme:'nord',amount:.9}});
+    const sound=mix({...frame,x,z,discovery:{theme:'nord',amount:.9}});
     assert.ok(sound.sylve>.7&&sound.feuilles>.5&&sound.oiseaux>.5);
     for(const key of [...tunes.filter(k=>k!=='sylve'),'cascade','pan','roseaux','pluie','canopee','tempete'])
       assert.equal(sound[key],0,key);
   }
-  for(const id of ['s03','cite','z2','north','nord'])assert.equal(audio.themeFor(id),undefined);
-  assert.equal(audio.themeFor('foret'),'sylve');
-  const storm=audio.mix({...frame,x:13,z:0,zones:sky('storm')});
+  const storm=mix({...frame,x:13,z:0,zones:sky('storm')});
   assert.ok(storm.tempete>1&&storm.canopee>0);
-  const night=audio.mix({...frame,x:13,z:0,night:1});
+  const night=mix({...frame,x:13,z:0,night:1});
   assert.ok(night.nuit>.5&&night.oiseaux===0);
-  assert.equal(audio.strike({...frame,weatherFade:1},{impulse:()=>assert.fail('Éclair caché')}),null);
+  assert.equal(strike({...frame,weatherFade:1},{impulse:()=>assert.fail('Éclair caché')}),null);
 });
+test('Atlas · le son des régions suit les révélations et les corrections en direct',()=>{
+  const allowed=new Set(['foret']);
+  const environment=sky('clear').map(a=>({...a,key:a.climateKey}));
+  const falls=[{region:'canyon',x:1,z:14},{region:'cite',x:-66.6,z:28}];
+  for(const [key,theme] of [['cite','vestiges'],['marais','brumes'],['canyon','canyon']]){
+    const {x,z}=environment.find(area=>area.key===key);
+    const snapshot=()=>hear({allowed,zones:environment,x,z,falls,discovery:{key,theme,amount:.7}});
+    const before=snapshot();
+    assert.equal(before[theme],0);
+    allowed.add(key);
+    const open=snapshot();
+    assert.equal(open[theme],crescendo(.7).gain);
+    assert.equal(open.roseaux>0,key==='marais');
+    assert.equal(open.cascade>0,key!=='marais');
+    allowed.delete(key);
+    assert.deepEqual(snapshot(),before);
+  }
+  const frame={allowed,zones:environment,falls};
+  const discovery={key:'s03',theme:'sylve',amount:1};
+  assert.deepEqual(hear({...frame,discovery}),hear(frame));
+  allowed.add('s03');
+  assert.equal(hear({...frame,discovery}).sylve,crescendo(1).gain);
+  allowed.delete('s03');
+  assert.deepEqual(hear({...frame,discovery}),hear(frame));
+});
+test('Atlas · aucun chargement anticipé et abandon du thème si le MJ corrige pendant le décodage',async()=>{
+  const requested=[],playing=new Set(),tick=()=>new Promise(resolve=>setImmediate(resolve));
+  let release,frame;
+  const param=()=>({setTargetAtTime(){}});
+  const node=()=>({connect(){},disconnect(){},gain:param(),Q:param(),frequency:param(),threshold:param(),knee:param(),ratio:param()});
+  class AudioContext{
+    currentTime=1;
+    createGain=node;
+    createBiquadFilter=node;
+    createDynamicsCompressor=node;
+    async resume(){}
+    async close(){}
+    async decodeAudioData(key){
+      if(key==='vestiges'&&!release)await new Promise(resolve=>{release=resolve;});
+      return {key,length:120,sampleRate:10,numberOfChannels:0,duration:12};
+    }
+    createBufferSource(){
+      return {...node(),start(){playing.add(this.buffer.key);},stop(){playing.delete(this.buffer.key);}};
+    }
+  }
+  const context={window:{NPAtlasMeteo:meteo},document:{currentScript:{src:'https://atlas.test/js/atlas-audio.js'}},
+    URL,AudioContext,AbortController,clearTimeout,fetch:async url=>{
+      const key=new URL(url).pathname.split('/').pop().replace('.mp3','');
+      requested.push(key);
+      return {ok:true,arrayBuffer:async()=>key};
+    }};
+  require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../assets/js/atlas-audio'),'utf8'),context);
+  const root={querySelectorAll:()=>[],dataset:{},isConnected:true};
+  const audio=context.window.NPAtlasAudio.create(root,()=>frame);
+  audio.visible(true);
+  audio.toggle();
+  await tick();
+  const allowed=new Set(['foret']);
+  frame={allowed,zones,falls,x:13,z:0,span:36,night:0,dusk:0,azimuth:0,still:true};
+  audio.update(true);
+  await tick();
+  assert.ok(playing.has('sylve'));
+  for(const key of ['cascade','roseaux','vestiges','brumes','canyon'])assert.ok(!requested.includes(key),key);
+  allowed.add('cite');
+  frame.discovery={key:'cite',theme:'vestiges',amount:.3};
+  audio.update(true);
+  await tick();
+  assert.ok(playing.has('cascade')&&requested.includes('vestiges'));
+  audio.conceal('cite');
+  allowed.delete('cite');
+  release();
+  await tick();
+  assert.ok(!playing.has('vestiges')&&!playing.has('cascade'));
+  allowed.add('cite');
+  audio.update(true);
+  await tick();
+  assert.ok(playing.has('vestiges')&&playing.has('cascade'));
+  allowed.delete('cite');
+  audio.update(true);
+  assert.ok(!playing.has('vestiges')&&!playing.has('cascade'));
+  audio.dispose();
+});
+
 test('Atlas · dix thèmes de région hérités par tous les lieux, y compris les dix du Marais',()=>{
   assert.equal(new Set(tunes).size,10);
   for(const key of regions){

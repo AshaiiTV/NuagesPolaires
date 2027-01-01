@@ -3,7 +3,7 @@ const { neon } = require("@neondatabase/serverless");
 const crypto = require("crypto");
 const progression = require("../../assets/js/progression");
 const mjProfile = require("../../assets/js/mj-profile");
-const { places, regions, siteParents, forestOnly } = require("../../assets/js/atlas-lieux");
+const { places, regions, siteParents, origins, regionalFog, requiredRegions, discoveryKey: atlasKey } = require("../../assets/js/atlas-lieux");
 
 let _npSqlClient = null;
 function _getDatabaseUrl() {
@@ -81,23 +81,20 @@ const PUBLIC_KEYS = new Set([
 const CRITICAL_COLLECTION_KEYS = new Set(["accounts", "players", ...PUBLIC_KEYS, "spawn_lab_staff", "np_syslog", "np_syslog_archive"]);
 const AUDIT_KEY = "np_audit_log";
 // État commun de la campagne, inaccessible aux lectures et écritures génériques.
-const ATLAS_NORTH_KEY = "np_atlas_nord";
+const ATLAS_CENTRAL = regionalFog ? Object.keys(regions).filter(id => id !== "foret") : [];
 const ATLAS_ZONES = ["z1", "z2", "z3", "z4", "z5"];
 const ATLAS_SITES = Object.keys(siteParents).sort();
 const ATLAS_TARGETS = [...ATLAS_ZONES, ...ATLAS_SITES];
-const ATLAS_SCENES = ["nord", ...ATLAS_TARGETS];
-const atlasKey = zone => zone === undefined ? ATLAS_NORTH_KEY : "np_atlas_" + zone;
-const ATLAS_KEYS = ATLAS_SCENES.map(atlasKey);
-const ATLAS_PROGRESS_KEY = "np_atlas_progress";
-const ATLAS_START = { nord: "marais", z1: "cite", z2: "foret", z3: "marais", z4: "canyon" };
-// Les terres centrales sont ouvertes dès le départ. Un site extérieur requiert
-// sa région et tous ses prérequis, même si une sauvegarde incomplète est importée.
-const ATLAS_REQUIRED = { z5: [ATLAS_NORTH_KEY] };
-for (const [site, parent] of Object.entries(siteParents)) {
-  if (Object.hasOwn(regions, parent)) ATLAS_START[site] = parent;
-  else ATLAS_REQUIRED[site] = [atlasKey(parent), ...(ATLAS_REQUIRED[parent] || [])];
-}
-const atlasReady = (open, zone) => !ATLAS_REQUIRED[zone] || ATLAS_REQUIRED[zone].every(key => open.has(key));
+// Les terres centrales ont un état et une cinématique, sans script de décor privé.
+const ATLAS_EXPEDITIONS = ["nord", ...ATLAS_TARGETS];
+const ATLAS_SCENES = [...ATLAS_CENTRAL, ...ATLAS_EXPEDITIONS];
+const ATLAS_BY_KEY = new Map(ATLAS_SCENES.map(zone => [atlasKey(zone), zone]));
+const ATLAS_KEYS = [...ATLAS_BY_KEY.keys()];
+const ATLAS_PROGRESS_KEY = atlasKey("progress");
+const ATLAS_START = Object.fromEntries(Object.entries({ ...origins, ...siteParents })
+  .filter(([, parent]) => Object.hasOwn(regions, parent)));
+const ATLAS_REQUIRED = Object.fromEntries(ATLAS_SCENES.map(zone => [zone, requiredRegions(zone).map(atlasKey)]));
+const atlasReady = (open, zone = "nord") => ATLAS_REQUIRED[zone].every(key => open.has(key));
 const MAX_REQUEST_BODY = 1024 * 1024;
 const MAX_VALUE_SIZE = 4 * 1024 * 1024;
 const MAX_ARRAY_ITEMS = 5000;
@@ -538,29 +535,28 @@ async function readAtlasSnapshot(forUpdate = false) {
       OR key = ${ATLAS_PROGRESS_KEY}
   `;
   const open = new Set(rows.map(row => row.key));
-  const discovered = open.has(ATLAS_NORTH_KEY);
   const visible = zone => open.has(atlasKey(zone)) && atlasReady(open, zone);
+  const central = regionalFog ? {central: ["foret", ...ATLAS_CENTRAL.filter(visible)]} : {};
+  const discovered = visible("nord");
   const zones = ATLAS_ZONES.filter(visible);
   const sites = ATLAS_SITES.filter(visible);
   const report = rows.find(row => row.key === ATLAS_PROGRESS_KEY)?.report;
   const routes = forUpdate ? report?.routes : report;
   const progress = {}, pending = [];
-  for (const zone of ATLAS_SCENES) {
+  for (const zone of ATLAS_EXPEDITIONS) {
     if (open.has(atlasKey(zone)) || !atlasReady(open, zone)) continue;
     const route = routes?.[zone];
     if (![0, 1, 2].includes(route?.stage)) continue;
     if (route.stage) progress[zone] = route.stage;
     if (ATLAS_START[zone] && route.pending === true) pending.push(zone);
   }
-  return { state: { discovered, zones, ...(sites.length ? {sites} : {}), progress, pending }, report, open };
+  return { state: { ...central, discovered, zones, ...(sites.length ? {sites} : {}), progress, pending }, report, open };
 }
 async function readAtlasDiscovery() {
   return (await readAtlasSnapshot()).state;
 }
 async function atlasDiscovered(zone) {
-  // Seuls les points d'entrée publics du décor et de sa musique passent ici.
-  // L'Atlas complet et le Panel MJ gardent l'état réel de la campagne.
-  if (forestOnly || (zone !== undefined && !ATLAS_TARGETS.includes(zone))) return false;
+  if (zone !== undefined && !ATLAS_TARGETS.includes(zone)) return false;
   const { open } = await readAtlasSnapshot();
   return open.has(atlasKey(zone)) && atlasReady(open, zone);
 }
@@ -572,10 +568,9 @@ function atlasResponse(headers, caller, state) {
 }
 // Une ligne privée par compte, indépendante du personnage et des clés de campagne.
 function atlasViewerKey(caller) {
-  return "np_atlas_seen_" + crypto.createHmac("sha256", SECRET).update("atlas-seen:" + caller.sub).digest("hex");
+  return atlasKey("seen_" + crypto.createHmac("sha256", SECRET).update("atlas-seen:" + caller.sub).digest("hex"));
 }
 async function atlasPremieres(headers, caller) {
-  if (forestOnly) return { statusCode: 200, headers, body: JSON.stringify({ ok: true, signedIn: !!caller, scenes: [] }) };
   const rows = await sql`
     SELECT scene.key, md5(scene.key || ':' || COALESCE(EXTRACT(EPOCH FROM scene.updated_at)::text, '')) AS revision,
       viewer.value->>scene.key AS viewed
@@ -587,7 +582,7 @@ async function atlasPremieres(headers, caller) {
   // Un site importé avant ses parents n'apparaît qu'à leur suite.
   const order = new Map(rows.map(({ key }, i) => [key, i]));
   const scenes = rows.flatMap(({key, revision, viewed}) => {
-    const zone = key.slice("np_atlas_".length);
+    const zone = ATLAS_BY_KEY.get(key);
     if (!atlasReady(order, zone)) return [];
     const parents = ATLAS_REQUIRED[zone] || [];
     const rank = Math.max(order.get(key), ...parents.map(parent => order.get(parent)));
@@ -596,7 +591,6 @@ async function atlasPremieres(headers, caller) {
   return { statusCode: 200, headers, body: JSON.stringify({ ok: true, signedIn: !!caller, scenes }) };
 }
 async function markAtlasSeen(headers, caller, body) {
-  if (forestOnly) return playerActionError(headers, 409, "Découverte indisponible.");
   const { zone, revision } = body;
   if (Object.keys(body).some(k => !["action", "zone", "revision"].includes(k)) ||
       !ATLAS_SCENES.includes(zone) || typeof revision !== "string" || !/^[a-f0-9]{32}$/.test(revision)) {
@@ -628,13 +622,12 @@ async function updateAtlasProgress(event, headers, caller, body, explore) {
   if (explore ? caller.role !== "joueur" || !caller.pid : !canRevealAtlas(caller)) {
     return playerActionError(headers, 403, explore ? "Un personnage joueur lié est requis." : "Décision réservée aux MJ et administrateurs.", "ATLAS_FORBIDDEN");
   }
-  if (Object.keys(body).some(field => !fields.includes(field)) || !ATLAS_SCENES.includes(zone) ||
+  if (Object.keys(body).some(field => !fields.includes(field)) || !ATLAS_EXPEDITIONS.includes(zone) ||
       ![0, 1, 2].includes(stage) || (!explore && !["advance", "dismiss"].includes(decision))) {
     return playerActionError(headers, 400, "Paramètres inattendus.");
   }
   let actor, position;
   if (explore) {
-    if (forestOnly) return playerActionError(headers, 409, "Les expéditions sont temporairement suspendues.", "ATLAS_CONFLICT");
     if (!ATLAS_START[zone]) return playerActionError(headers, 403, "Expédition réservée aux MJ.", "ATLAS_FORBIDDEN");
     const { ownPosition } = require("./_shared/mj-position");
     position = await ownPosition(sql, caller.pid, process.env.DISCORD_GUILD_ID);
@@ -831,9 +824,6 @@ exports.handler = async (event) => {
 
     if (action === "atlas_discovery") {
       if (Object.keys(body).length !== 1) return playerActionError(headers, 400, "Paramètres inattendus.");
-      if (forestOnly && !canRevealAtlas(caller)) {
-        return atlasResponse(headers, caller, { discovered: false, zones: [], progress: {}, pending: [] });
-      }
       return atlasResponse(headers, caller, await readAtlasDiscovery());
     }
 
@@ -1037,14 +1027,17 @@ exports.handler = async (event) => {
 
     if (action === "atlas_reveal") {
       if (!canRevealAtlas(caller)) return playerActionError(headers, 403, "Découverte réservée aux MJ et administrateurs.");
-      const zone = body.zone;
+      const { zone = "nord" } = body;
       if (Object.keys(body).some(field => field !== "action" && field !== "zone") ||
-          (zone !== undefined && !ATLAS_TARGETS.includes(zone))) {
+          body.zone === "nord" || !ATLAS_SCENES.includes(zone)) {
         return playerActionError(headers, 400, "Paramètres inattendus.");
+      }
+      if (ATLAS_CENTRAL.includes(zone) && caller.role !== "admin") {
+        return playerActionError(headers, 403, "Seul un administrateur peut ouvrir manuellement une région centrale.");
       }
       // Un paquet absent ou une clé de livraison erronée ne doivent jamais
       // enregistrer une découverte dont le décor ne peut pas être servi.
-      if (ATLAS_SITES.includes(zone)) {
+      if (ATLAS_EXPEDITIONS.includes(zone)) {
         try {
           require("./_shared/atlas-content").readScene(zone);
         } catch {
@@ -1062,7 +1055,7 @@ exports.handler = async (event) => {
         WHERE np_store.value IS DISTINCT FROM EXCLUDED.value
         RETURNING key
       `;
-      if (changed.length) await auditDb(event, caller, "atlas_reveal", zone ? { zone } : {});
+      if (changed.length) await auditDb(event, caller, "atlas_reveal", zone === "nord" ? {} : { zone });
       const {state, open} = await readAtlasSnapshot();
       if (!atlasReady(open, zone) || !open.has(atlasKey(zone))) {
         return playerActionError(headers, 409, "La région de départ doit d’abord être découverte.");

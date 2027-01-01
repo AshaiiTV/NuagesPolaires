@@ -9,7 +9,7 @@ Dans **Équipe → Suivi NP**, l’équipe retrouve les réponses de NP, les inc
 3. NP attend une lecture qui confirme au moins huit secondes de calme pour regrouper les fragments. Les délais de Discord et des services externes peuvent rallonger l’attente.
 4. Dans **Historique**, ouvre une réponse pour lire le résultat et revenir au salon. **Incidents** signale notamment un refus de Discord ou un envoi incertain. Vérifie le salon avant toute intervention. Un envoi incertain ne repart jamais automatiquement.
 
-**Exploration RP** reste replié sous l’en-tête. Le MJ confirme les découvertes de l’Atlas qui ouvrent une zone à toute la campagne. La position personnelle sur la carte est suivie séparément.
+**Exploration RP** reste replié sous l’en-tête. En mode autonome, NP peut ouvrir une zone à toute la campagne dès qu’une arrivée jouée en RP est confirmée et publiée. Le MJ peut toujours valider les pistes manuellement. Les administrateurs peuvent corriger la [brume de l’Atlas](atlas.md#brume-et-découvertes-automatiques) depuis la carte privée. La position personnelle sur la carte est suivie séparément.
 
 ## Ce que NP arbitre
 
@@ -31,7 +31,7 @@ Les procédures de rédaction, d’édition du monde et des PNJ, de relecture et
 
 ## Mémoire du monde
 
-Dans **Équipe → Suivi NP → Monde**, les MJ et administrateurs partagent un registre par serveur Discord. Les quinze lieux reprennent les identifiants de l’Atlas. Le Veilleur utilise en priorité le lieu associé au salon ou au fil dans **Dossiers → Suivi Discord**. En détection automatique, il reconnaît un nom entier comme « la-taverne ». « Près de la taverne » reste sans correspondance. On peut associer plusieurs fils au même lieu. Le registre laisse les positions, les découvertes de l’Atlas et les droits des joueurs inchangés.
+Dans **Équipe → Suivi NP → Monde**, les MJ et administrateurs partagent un registre par serveur Discord. Les quinze lieux reprennent les identifiants de l’Atlas. Le Veilleur utilise en priorité le lieu associé au salon ou au fil dans **Dossiers → Suivi Discord**. En détection automatique, il reconnaît un nom entier comme « la-taverne ». « Près de la taverne » reste sans correspondance. On peut associer plusieurs fils au même lieu. Associer un lieu au salon ne déclenche aucune découverte. Une action physique réussie sur place, avec une présence récente et une réponse publiée par NP en mode autonome, peut ensuite révéler la région centrale du salon.
 
 ### Faire vivre un lieu
 

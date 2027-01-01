@@ -9,6 +9,7 @@ const {gameProposals} = require('./mj-game-text');
 const {publishedEffects} = require('./mj-effects');
 const {words,prose} = require('./mj-ai');
 const {containsAnnotations} = require('./mj-narrator');
+const {atlasKeys,arrivalEligibility} = require('./mj-atlas');
 
 async function createAutonomySchema(sql) {
   await sql`CREATE TABLE IF NOT EXISTS np_mj_autonomy (
@@ -78,7 +79,8 @@ function createAutonomy({sql,guild,problem,ensureSchema}) {
     const locked=await sql`SELECT player_id FROM np_mj_reward_claims WHERE guild_id=${guild()}
       AND ${JSON.stringify(ids)}::jsonb ? player_id AND claimed_at>now()-interval '15 minutes'`;
     const limited=new Set(locked.map(r=>r.player_id));
-    const config=await sql`SELECT key,value FROM np_store WHERE key IN ('beasts','serments_custom')`;
+    const config=await sql`SELECT key,value FROM np_store WHERE key IN ('beasts','serments_custom')
+      OR key=ANY(${atlasKeys}::text[])`;
     const beasts=config.find(r=>r.key==='beasts')?.value;
     const serments=config.find(r=>r.key==='serments_custom')?.value||{};
     const prior=previous?.automatic;
@@ -120,7 +122,7 @@ function createAutonomy({sql,guild,problem,ensureSchema}) {
       if (basis(sheets)!==before || JSON.stringify(decide(sheets))!==JSON.stringify(result)) throw changed();
     };
     const speakers=new Set(messages.map(m=>m.authorId));
-    return {...result,checkSheets,party:[...party],incoming:encounter,
+    return {...result,checkSheets,party:[...party],incoming:encounter,allowArrival:arrivalEligibility(config),
       direct:Boolean(result.text && speakers.size===1 && current.length===messages.length)};
   }
 

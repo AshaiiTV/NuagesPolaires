@@ -5,7 +5,7 @@ const {createLocalApp}=require('./helpers/local-app');
 const {siteIds}=require('./pack-atlas');
 
 (async()=>{
-  const app=await createLocalApp({httpPreview:true,forestOnly:true});
+  const app=await createLocalApp({httpPreview:true,regionalFog:true});
   const campaign=()=>app.sql`SELECT key,value FROM np_store WHERE key LIKE 'np_atlas_%' ORDER BY key`;
   const errors=[];
   let browser;
@@ -29,12 +29,12 @@ const {siteIds}=require('./pack-atlas');
         if(/\/atlas-(musique|nord)$/.test(url.pathname)||(!inspecting&&url.pathname.endsWith('/atlas-admin')))errors.push(url.pathname);
         if(request.method()==='POST'&&url.pathname.endsWith('/db')){
           const action=request.postDataJSON().action;
-          if(!inspecting&&action.startsWith('atlas_'))errors.push(action);
+          if(!inspecting&&action.startsWith('atlas_')&&!['atlas_discovery','atlas_premieres'].includes(action))errors.push(action);
         }
         return route.continue();
       });
       await page.goto(app.origin+'/#cartes');
-      const sel='#cartes.active [data-engine=three][data-fog=foret]';
+      const sel='#cartes.active [data-engine=three][data-central=foret]';
       const root=page.locator(sel),click=name=>root.locator('[data-action="'+name+'"]').click();
       await root.waitFor();
       assert.equal(await root.getAttribute('data-active-region'),'foret');
@@ -70,7 +70,7 @@ const {siteIds}=require('./pack-atlas');
         await all.locator('[data-visit=s55]').waitFor({state:'attached'});
         assert.equal(await all.locator('[data-visit^=s]').count(),siteIds.length);
         assert.equal(await all.locator('[data-region]').count(),4);
-        assert.equal(await all.getAttribute('data-fog'),null);
+        assert.equal((await all.getAttribute('data-central')).split(' ').length,4);
       }
       await page.close();
     }

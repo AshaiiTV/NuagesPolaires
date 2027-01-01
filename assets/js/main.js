@@ -5258,7 +5258,7 @@ function switchTab(id, btn, _isBack, managedPid){
   if(id==="cartes") {
     window.NPCartes.render(document.getElementById('p-cartes-c'));
     _atlasPosition.open();
-    if(!window.NPAtlasLieux?.forestOnly)_atlasDiscovery.open();
+    _atlasDiscovery.open();
   }
   if(id==="synopsis"){
     var c=ge("p-synopsis-c");
@@ -11899,6 +11899,8 @@ var _atlasDiscovery=(function(){
   var siteGroups=window.NPAtlasLieux?.siteGroups||{};
   var sites=Object.values(siteGroups).flat();
   var keys=Object.keys(labels).concat(sites);
+  var central=Object.keys(window.NPAtlasLieux?.regions||{});
+  var adminKeys=keys.concat(central.filter(key=>key!=='foret'&&window.NPAtlasLieux.regionalFog));
   function current(){
     return (atlas||panel)?.isConnected && CU && session===CU && generation===_dbSessionGeneration &&
       !window.__logoutBusy && ge('s-app')?.classList.contains('active') &&
@@ -11953,11 +11955,10 @@ var _atlasDiscovery=(function(){
   function opened(data,key){
     if(key==='nord') return data.discovered;
     if(parents[key]) return data.sites?.includes(key);
-    return data.zones.includes(key) || Object.hasOwn(window.NPAtlasLieux.regions,key);
+    return data.zones.includes(key) || (data.central||central).includes(key);
   }
   function available(data,key){
-    var parent=key==='z5'?'nord':parents[key];
-    return !opened(data,key) && (!parent || opened(data,parent));
+    return !opened(data,key) && window.NPAtlasLieux.requiredRegions(key).every(parent=>opened(data,parent));
   }
   function started(key){
     return state.progress[key] || state.pending.includes(key);
@@ -12055,9 +12056,7 @@ var _atlasDiscovery=(function(){
     var prompt=decision && {
       advance:'Valider l’étape '+(level+1)+' pour toute la campagne ? La zone restera sous la brume.',
       dismiss:'Écarter cette demande ? Les étapes déjà validées seront conservées.',
-      reveal:window.NPAtlasLieux.forestOnly?
-        'Valider cette découverte en RP ? Elle restera masquée tant que seule la forêt est visible.':
-        'Le groupe a-t-il atteint cette zone en RP ? La brume sera levée pour toute la campagne.'
+      reveal:'Le groupe a-t-il atteint cette zone en RP ? La brume sera levée pour toute la campagne.'
     }[decision];
     select.disabled=!!decision || writing;
     control.setAttribute('aria-busy',String(writing));
@@ -12072,7 +12071,7 @@ var _atlasDiscovery=(function(){
       local(key) ? 'Cette activité a déjà été signalée. Poursuis le RP pour signaler une nouvelle avancée.' :
       'Tu peux suivre cette piste sans déplacer ton personnage.');
     if(field('.np-exp-info').textContent!==info) field('.np-exp-info').textContent=info;
-    var show={scout:!window.NPAtlasLieux.forestOnly&&started(key),report:canReport(key),advance:level<2,dismiss:pending,reveal:true};
+    var show={scout:started(key),report:canReport(key),advance:level<2,dismiss:pending,reveal:true};
     control.querySelectorAll('button').forEach(function(button){
       var action=button.dataset.expedition;
       button.hidden=decision ? !['confirm','cancel'].includes(action) : !key || !show[action];
@@ -12116,6 +12115,10 @@ var _atlasDiscovery=(function(){
        typeof result.canManage!=='boolean' || !Array.isArray(result.zones) ||
        !result.zones.every((key,i)=>zones.includes(key) && (!i || result.zones[i-1]<key)) ||
        (!result.discovered && result.zones.includes('z5'))) return false;
+    if(window.NPAtlasLieux.regionalFog && (!Array.isArray(result.central)||!result.central.includes('foret')||
+      !result.central.every(key=>central.includes(key))||new Set(result.central).size!==result.central.length))return false;
+    if([...result.zones,...(result.discovered?['nord']:[])].some(zone=>
+      !window.NPAtlasLieux.requiredRegions(zone).every(parent=>opened(result,parent))))return false;
     if(result.sites!==undefined && (!Array.isArray(result.sites) ||
       !result.sites.every((key,i)=>sites.includes(key) && (!i || result.sites[i-1]<key) && opened(result,parents[key])))) return false;
     var allowed=key=>keys.includes(key) && available(result,key);
@@ -12125,6 +12128,7 @@ var _atlasDiscovery=(function(){
   }
   function applySnapshot(target,result,removeOnly=false){
     target?.dispatchEvent(new CustomEvent('np:discovery',{detail:{discovered:result.discovered,zones:[...result.zones],
+      central:[...(result.central||central)],
       sites:[...(result.sites||[])],progress:{...result.progress},pending:[...result.pending],removeOnly}}));
   }
   async function sync(payload){
@@ -12193,7 +12197,7 @@ var _atlasDiscovery=(function(){
     var payload={action:'atlas_discovery'};
     if(change){
       var {action,zone}=change;
-      if(!keys.includes(zone)||!['atlas_reveal','atlas_conceal'].includes(action)) throw new Error('Destination inconnue');
+      if(!adminKeys.includes(zone)||!['atlas_reveal','atlas_conceal'].includes(action)) throw new Error('Destination inconnue');
       payload=action==='atlas_reveal'&&zone==='nord'?{action}:{action,zone};
     }
     var result=await _dbCall(payload,{silent:true,signal});
@@ -12202,7 +12206,7 @@ var _atlasDiscovery=(function(){
     // L’onglet Carte reste dans le DOM. En retirer immédiatement le décor
     // corrigé, sans y importer le contenu de l’aperçu administrateur.
     if(action==='atlas_conceal')applySnapshot(ge('p-cartes-c')?.querySelector('[data-atlas]'),result,true);
-    return keys.filter(key=>opened(result,key));
+    return adminKeys.filter(key=>opened(result,key));
   }
   // Les événements du navigateur et les nouvelles tentatives ne font que lire l’état.
   function refresh(){ sync(); }

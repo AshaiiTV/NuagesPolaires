@@ -4,6 +4,7 @@ const { createHash } = require('node:crypto');
 const { prose, words } = require('./mj-ai');
 const { roleplayOnly } = require('./mj-narrator');
 const { withStatusEffects } = require('./mj-status-store');
+const { withDiscoveries } = require('./mj-atlas');
 
 function fingerprint(text) {
   return createHash('sha256').update(text).digest('hex');
@@ -107,12 +108,13 @@ function createMemoryStore({ sql, guild, readPlayers, problem, dossiers }) {
 
   // The publish receipt and every character's new entries commit together.
   // Concurrent or repeated confirmations see zero rows in the first CTE.
-  async function confirm(row, messageId, entries, effects = [], world = null, game = null) {
+  async function confirm(row, messageId, entries, effects = [], world = null, game = null, discoveries = []) {
     // The location reservation spans only the Discord request. Advancing
     // state, the journal, character memories and statuses is one SQL commit.
     const worldLines = world ? row.sources.filter(s=>s.kind==='message').map(s=>s.id) : [];
     const npc=world?.npc || {scopes:[],writes:[],events:[]};
-    const [sent] = await withStatusEffects(sql, 'mj', effects, game)`
+    const receipt = withStatusEffects(sql, 'mj', effects, game);
+    const [sent] = await withDiscoveries(receipt, discoveries)`
       npc_locks AS (
         SELECT scope FROM np_mj_npc_scopes WHERE guild_id=${guild()} AND reserved_by=${row.id}
           AND scope IN (SELECT jsonb_array_elements_text(${JSON.stringify(npc.scopes)}::jsonb))

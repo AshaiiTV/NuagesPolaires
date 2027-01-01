@@ -1,10 +1,7 @@
 /* Atlas RP. Une même scène sonore suit le cadrage manuel et le survol. */
 (() => {
   'use strict';
-  const forestOnly=globalThis.NPAtlasLieux?.forestOnly===true;
-  const tracks=['vent','feuilles','cascade','oiseaux','nuit','roseaux','aurore','pluie','canopee','tonnerre']
-    .filter(key=>!forestOnly||(key!=='cascade'&&key!=='roseaux'));
-  const forestArea=area=>area.climateKey==='foret'&&(!area.key||area.key==='foret');
+  const tracks=['vent','feuilles','cascade','oiseaux','nuit','roseaux','aurore','pluie','canopee','tonnerre'];
   // « aurore » reste le thème commun de la vue d'ensemble.
   const regional={
     foret:'sylve',cite:'vestiges',marais:'brumes',canyon:'canyon',north:'nord',
@@ -12,9 +9,22 @@
   };
   const melodies=Object.values(regional);
   const themes=[...melodies,'tempete','boreale'];
+  const owners=Object.fromEntries(Object.entries(regional).map(([region,theme])=>[theme,region]));
+  const localNature=['cascade','roseaux'];
+  const localTracks=[...melodies,...localNature];
+  // La maquette transmet les clés autorisées, même au début du fondu,
+  // où le volume et la visibilité du nouveau territoire valent encore zéro.
+  function available(key,allowed){
+    if(!allowed)return true;
+    if(key==='roseaux')return allowed.has('marais')||allowed.has('z3');
+    if(key==='cascade')return ['cite','canyon','north','z1','z3','z4','z5'].some(k=>allowed.has(k));
+    return !owners[key]||allowed.has(owners[key]);
+  }
+  const openArea=(area,allowed)=>!allowed||allowed.has(area.key||area.climateKey);
+  const openCue=(cue,allowed)=>cue&&melodies.includes(cue.theme)&&available(cue.theme,allowed)&&
+    (!allowed||!cue.key||allowed.has(cue.key));
   const guarded=key=>/^(nord|z[1-5])$/.test(key);
   function themeFor(zone,parents=globalThis.NPAtlasLieux?.siteParents){
-    if(forestOnly&&zone!=='foret')return;
     const region=parents?.[zone]||zone;
     return region==='nord'?'nord':regional[region];
   }
@@ -66,12 +76,14 @@
   }
   // Les districts sont ceux du rendu météo, après application de la brume.
   // Les lieux secondaires héritent du milieu de leur région.
-  function mix({x,z,azimuth,span,night,dusk,zones,falls,seconds=0,weatherFade=1,aurora=0,discovery}){
+  function mix({x,z,azimuth,span,night,dusk,zones,falls,allowed,seconds=0,weatherFade=1,aurora=0,discovery}){
+    const forestOnly=allowed?.size===1&&allowed.has('foret');
+    const cascades=available('cascade',allowed);
     const sum=[0,0,0,0,0,0];
     const parts={};
     let total=0,water=0,pan=0,rain=0,drops=0,storm=0,wind=0,approach=0,cloud=0,mist=0,snow=0;
     for(const area of zones){
-      if(forestOnly&&!forestArea(area))continue;
+      if(!openArea(area,allowed))continue;
       const tone=colors[area.climateKey];
       if(!tone||area.amount<=0)continue;
       const dx=(x-area.x)/area.rx,dz=(z-area.z)/area.rz;
@@ -99,9 +111,11 @@
       }
       total+=weight;
     }
-    if(!forestOnly)for(const fall of falls){
+    if(cascades)for(const fall of falls){
+      if(allowed&&fall.region&&!allowed.has(fall.region))continue;
       const dx=fall.x-x,dz=fall.z-z;
-      const strength=Math.exp(-(dx*dx+dz*dz)/320);
+      const progress=fall.region?zones.find(area=>area.key===fall.region)?.amount||0:1;
+      const strength=progress*Math.exp(-(dx*dx+dz*dz)/320);
       if(strength<=water)continue;
       water=strength;
       pan=Math.tanh((dx*Math.cos(azimuth)-dz*Math.sin(azimuth))/15)*.47;
@@ -115,15 +129,15 @@
     const sound={
       vent:.19*(1-clamp(total/.24)*near)+.72*air*local*(1-.45*cover)+.31*breeze*near,
       feuilles:leaves*local*(.75+.32*breeze)*(1-.26*night)*(1-.61*wet-.45*cover),
-      cascade:forestOnly?0:Math.max(stream*local,.74*water*near),
+      cascade:cascades?Math.max(stream*local,.74*water*near):0,
       pluie:.78*rain*weather*near,canopee:.88*drops*weather*near,
       oiseaux:birds*local*(1-night)*(1-shelter),
-      nuit:owls*local*night*(1-.83*shelter),roseaux:forestOnly?0:pond*local*(.8+.2*night),
+      nuit:owls*local*night*(1-.83*shelter),roseaux:available('roseaux',allowed)?pond*local*(.8+.2*night):0,
       pan:pan*water,
       ...score({parts,norm,near,night,dusk,aurora,wet,storm:storm*weather,approach:approach*weather,
         cloud:cloud*weather,mist:mist*weather,snow:snow*weather})
     };
-    if(!forestOnly&&discovery&&melodies.includes(discovery.theme)){
+    if(openCue(discovery,allowed)){
       const cue=crescendo(discovery.amount);
       for(const key of themes)sound[key]=0;
       sound.aurore=.31*(1-discovery.amount);
@@ -139,7 +153,7 @@
     if(frame.still||!frame.weatherFade)return null;
     let best=null;
     for(const area of frame.zones){
-      if(forestOnly&&!forestArea(area))continue;
+      if(!openArea(area,frame.allowed))continue;
       if(!(area.amount>0 && area.state?.storm>.08))continue;
       const {age,index,cycle}=meteo.impulse(area.climateKey,frame.seconds);
       if(age<0||age>1.47)continue;
@@ -339,7 +353,7 @@
   function create(root,readFrame,icon){
     const buttons=root.querySelectorAll('[data-action=sound],[data-action=reel-sound]');
     if(!Audio)return null;
-    const layers=new Map(),pending=new Map(),failed=new Set(),privateSources=new Map();
+    const layers=new Map(),pending=new Map(),failed=new Set(),localSources=new Map();
     let context,master,nature,music,filter,pan,loading,stopTimer,last=-Infinity;
     let thunderBuffer,echo;
     let enabled=false,automatic=!muted,active=false,closed=false;
@@ -377,7 +391,7 @@
     }
     function thunder(frame,now){
       if(!thunderBuffer)return;
-      if(echo&&(frame.still||!frame.weatherFade||!frame.zones.includes(echo.area)||
+      if(echo&&(frame.still||!frame.weatherFade||!frame.zones.includes(echo.area)||!openArea(echo.area,frame.allowed)||
           !echo.area.amount||!echo.area.state?.storm))cancelThunder();
       if(!echo?.source){
         // Un éclair proche peut encore prendre le pas sur un grondement
@@ -416,18 +430,15 @@
       const frame=readFrame();
       if(!frame)return;
       const sound=mix(frame);
+      for(const key of localTracks)if(!available(key,frame.allowed))release(key);
+      for(const key of localNature)if(available(key,frame.allowed))requestLayer(key);
+      const cue=openCue(frame.discovery,frame.allowed)?frame.discovery:null;
       // Conserver la harpe pendant le décodage ou si un thème manque.
       // Un aller-retour sur la carte ne redémarre jamais une phrase à zéro.
       for(const key of themes){
-        if(layers.has(key)||(sound[key]<.025&&(forestOnly||frame.discovery?.theme!==key)))continue;
+        if(layers.has(key)||!available(key,frame.allowed)||(sound[key]<.025&&cue?.theme!==key))continue;
         sound.aurore=Math.max(sound.aurore,.76*sound[key]);
-        if(!pending.has(key)&&!failed.has(key)){
-          const request=new AbortController();
-          pending.set(key,request);
-          add(key,request.signal).catch(()=>{
-            if(!request.signal.aborted)failed.add(key);
-          }).finally(()=>{if(pending.get(key)===request)pending.delete(key);});
-        }
+        requestLayer(key);
       }
       if(layers.has('tempete')){
         const space=1-.15*sound.tempete;
@@ -435,12 +446,12 @@
       }
       for(const [key,gain] of layers){
         const musical=key==='aurore'||themes.includes(key);
-        const transition=frame.discovery?.theme===key ? .12 : frame.discovery ? .42 : 1.05;
+        const transition=cue?.theme===key ? .12 : cue ? .42 : 1.05;
         const fade=musical?transition:key==='vent'?1.1:.65;
         gain.setTargetAtTime(sound[key],now,fade);
       }
       thunder(frame,now);
-      filter.frequency.setTargetAtTime(sound.cutoff,now,frame.discovery ? .14 : 1.1);
+      filter.frequency.setTargetAtTime(sound.cutoff,now,cue ? .14 : 1.1);
       pan?.pan.setTargetAtTime(sound.pan,now,.55);
     }
     function open(){
@@ -457,9 +468,21 @@
       music.gain.value=musicLevel**2;
       nature.gain.value=natureLevel**2;
     }
+    function requestLayer(key){
+      if(layers.has(key)||pending.has(key)||failed.has(key))return;
+      const request=new AbortController();
+      pending.set(key,request);
+      return add(key,request.signal).catch(()=>{
+        if(!request.signal.aborted)failed.add(key);
+      }).finally(()=>{if(pending.get(key)===request)pending.delete(key);});
+    }
     async function add(key,signal){
       const buffer=await decode(context,key,signal);
       if(closed||signal?.aborted)return;
+      if(localTracks.includes(key)){
+        const frame=readFrame();
+        if(!frame||!available(key,frame.allowed))return;
+      }
       if(key==='tonnerre'){thunderBuffer=buffer;return;}
       const source=context.createBufferSource(),gain=context.createGain();
       if(key!=='aurore')crossfade(source,buffer,{boreale:2.6,brumes:3.2,vestiges:1.9,sylve:.45,
@@ -475,20 +498,31 @@
       }else if(key==='aurore'||themes.includes(key))gain.connect(filter);
       else gain.connect(key==='cascade'&&pan?pan:nature);
       layers.set(key,gain.gain);
-      if(guarded(key))privateSources.set(key,source);
+      if(localTracks.includes(key))localSources.set(key,source);
       const premiere=themes.includes(key)&&readFrame()?.discovery?.theme===key;
       source.start(0,premiere?entryOffset(key,buffer):source.loopStart);
       update(true);
     }
-    function conceal(zone){
-      if(!guarded(zone))return;
-      pending.get(zone)?.abort();pending.delete(zone);failed.delete(zone);
-      const source=privateSources.get(zone);
+    function release(key){
+      pending.get(key)?.abort();pending.delete(key);failed.delete(key);
+      const source=localSources.get(key);
       if(!source)return;
-      layers.get(zone).setTargetAtTime(0,context.currentTime,.009);
+      layers.get(key).setTargetAtTime(0,context.currentTime,.009);
       source.onended=()=>source.disconnect();
       source.stop(context.currentTime+.05);
-      privateSources.delete(zone);layers.delete(zone);
+      localSources.delete(key);layers.delete(key);
+    }
+    function conceal(zone){
+      const region=zone==='nord'?'north':zone;
+      if(echo?.area.key===region)cancelThunder();
+      if(!regional[region])return;
+      release(regional[region]);
+      const frame=readFrame();
+      if(frame?.allowed){
+        const remaining=new Set(frame.allowed);
+        remaining.delete(region);
+        for(const key of localNature)if(!available(key,remaining))release(key);
+      }
     }
     function failure(){
       if(!audible())return;
@@ -518,9 +552,12 @@
         master.gain.setTargetAtTime(masterGain(),context.currentTime,.09);
         state(layers.size?'playing':'loading');
         update(true);
-        const missing=tracks.filter(k=>k==='tonnerre'?!thunderBuffer:!layers.has(k));
+        // Le geste peut activer le son pendant la reconstruction du relief.
+        // Attendre la première vue avant de demander une ambiance régionale.
+        const allowed=readFrame()?.allowed??new Set();
+        const missing=tracks.filter(k=>available(k,allowed)&&(k==='tonnerre'?!thunderBuffer:!layers.has(k)));
         if(!loading&&missing.length){
-          loading=Promise.allSettled(missing.map(key=>add(key))).then(()=>{
+          loading=Promise.allSettled(missing.map(requestLayer)).then(()=>{
             loading=null;
             if(!audible())return;
             if(!layers.size)failure();
@@ -543,7 +580,7 @@
       dispose(){
         faders.dispose();
         for(const request of pending.values())request.abort();
-        pending.clear();privateSources.clear();
+        pending.clear();localSources.clear();
         closed=true;clearTimeout(stopTimer);cancelThunder();layers.clear();thunderBuffer=null;
         context?.close().catch(()=>{});
       }

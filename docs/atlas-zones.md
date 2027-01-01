@@ -35,6 +35,8 @@ Garder les noms, coordonnées, croquis et extraits inédits hors du dépôt publ
 
 ## 4. Protéger la découverte et les sauvegardes
 
+- **Avec NP**, enregistrer les parents de chaque destination dans `origins` ou `siteParents`. Vérifier que son titre unique est reconnu côté serveur, sans communiquer le catalogue au modèle. Tester sur une campagne fictive le refus, la confirmation d’arrivée avec reçu, la mise à jour sans rechargement et la priorité du masquage admin sur une nouvelle arrivée. Garder la Forêt calme accessible dès le départ.
+
 - **Avant confirmation**, seuls les indices autorisés peuvent apparaître. Aucun nom inédit, décor détaillé, épingle, résultat de recherche, itinéraire, bulletin, survol, cinématique ou son ne doit révéler la destination. La météo et le dézoom ne lèvent jamais la brume RP.
 - **Heure et météo.** Réserver l’horloge, le choix du jour et de la nuit, la saison, les commandes météo et le bulletin à **Administration → Atlas complet**. Vérifier que `#cartes` conserve le cycle automatique sans aucun outil de gestion, même pour les administrateurs et MJ. Les validations de piste restent dans **Équipe → Suivi NP**.
 - **À la confirmation**, vérifier côté serveur le rôle et tous les prérequis. Ouvrir tout le secteur en un fondu uniforme au rythme du thème, sans couloir ni trouée circulaire. Le relief et la brume suivent la même emprise. Contrôler le secteur isolé en dézoom maximal. Chaque lieu voisin conserve sa propre validation. Regarder, rejouer ou recentrer la carte ne déplace aucun personnage et ne valide aucune piste.

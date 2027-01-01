@@ -118,7 +118,7 @@
     }
     return {floats,texture,write,upload};
   }
-  window.NPAtmosphere=function(T,renderer,scene,camera,time,night,dusk,opening={value:0},exits=Array.from({length:exitSlots},()=>new T.Vector4()),links=Array.from({length:exitSlots},()=>new T.Vector4()),retreat={value:0},noise,smooth,forestOnly=false) {
+  window.NPAtmosphere=function(T,renderer,scene,camera,time,night,dusk,opening={value:0},exits=Array.from({length:exitSlots},()=>new T.Vector4()),links=Array.from({length:exitSlots},()=>new T.Vector4()),retreat={value:0},noise,smooth) {
     const gl2=renderer.capabilities.isWebGL2;
     const useDepth=gl2 || renderer.extensions.has('WEBGL_depth_texture');
     const target=new T.WebGLRenderTarget(1,1,{
@@ -137,13 +137,14 @@
       depthTest:false,depthWrite:false,transparent:false,
       uniforms:{
         atlasData:{value:table.texture},season:{value:new T.Vector4()},bogExit:{value:exits[2]},
+        central:{value:new T.Vector4(0,0,0,0)},
         areaCount:{value:0},trailCount:{value:0},exitCount:{value:0},arriving:{value:new T.Vector4()},
         terrain:{value:target.texture}, sceneDepth:{value:target.depthTexture},
         vapour:{value:fogNoise}, clock:time, night, dusk, opening, size:{value:size},
         inverseView:{value:inverse}, eye:{value:eye},retreat,skyline:{value:1.},
         distantSky:{value:fogNoise},aurora:{value:sky.texture}
       },
-      defines:{FOREST_ONLY:+forestOnly,INSPECTION:+(window.NPAtlasAdminReady===true&&window!==window.top),TABLE_FLOAT:+table.floats,TABLE_SIZE:columns,HAS_DEPTH:+useDepth,MIP_BLUR:+gl2,LENS_VIEW:+!!camera.isPerspectiveCamera},
+      defines:{INSPECTION:+(window.NPAtlasAdminReady===true&&window!==window.top),TABLE_FLOAT:+table.floats,TABLE_SIZE:columns,HAS_DEPTH:+useDepth,MIP_BLUR:+gl2,LENS_VIEW:+!!camera.isPerspectiveCamera},
       vertexShader:`
         varying vec2 coord;
         void main(){
@@ -159,7 +160,7 @@
         uniform float clock, night, dusk, opening, retreat, skyline;
         uniform int trailCount,exitCount,areaCount;
         uniform sampler2D atlasData;
-        uniform vec4 season,bogExit,arriving;
+        uniform vec4 season,bogExit,arriving,central;
         vec4 entry(int i,float row){
           vec2 uv=vec2((float(i)+.5)/float(TABLE_SIZE),(row+.5)/6.);
           #if TABLE_FLOAT
@@ -178,6 +179,13 @@
           vec2 q=abs(vec2((2.*uv.x+extent.x-forward)/(extent.x+forward),uv.y/extent.y));
           float corner=min(q.x,q.y);
           return max(q.x,q.y)+.29*corner*corner*corner;
+        }
+        float clearing(vec2 local,vec2 size,float ripple){
+          vec2 q=abs(local)/size;
+          float corner=min(q.x,q.y);
+          float rim=max(q.x,q.y)+.22*corner*corner*corner;
+          rim+=.055*sin(local.x*.22+local.y*.09)*smoothstep(.59,1.,rim);
+          return 1.-smoothstep(.74,1.025,rim+ripple);
         }
         vec3 noiseAt(vec2 uv) { return texture2D(vapour,uv).rgb; }
         vec3 blurredGround(float falloff) {
@@ -218,9 +226,11 @@
           vec3 banks=noiseAt((plane+drift-wind*.34)/97.);
           vec2 d=abs(pos.xz/vec2(82.,58.));
           float edge=pow(pow(d.x,2.4)+pow(d.y,2.4),1./2.4);
+          float mainland=edge,lakeEdge=2.;
           if(opening>0.) {
             float ridge=sector(pos.xz-vec2(5.,-122.),vec2(0.,1.),vec2(78.,93.),71.);
-            edge=min(edge,max(ridge,1.19-.5*opening));
+            lakeEdge=max(ridge,1.19-.5*opening);
+            edge=min(edge,lakeEdge);
           }
           // Seuls les secteurs autorisés par le serveur ont une emprise.
           float frontier=2.,distantEdge=2.;
@@ -260,15 +270,26 @@
             float glow=.6+.4*cos(t*1.25+3.*banks.r);
             track=max(track,glow*(.17+.28*banks.b)*exp(-dot(offset,offset)/62.));
           }
-          #if FOREST_ONLY
-            // La clairière suit le sol de la forêt, de la rive ouest aux
-            // premiers rochers du sud. Les volutes restent sur la lisière.
+          float ripple=.103*(banks.g-.5)+.052*(banks.r-.5);
+          float centralFog=0.;
+          float sharedOpen=min(min(central.x,central.y),min(central.z,central.w));
+          if(sharedOpen<1.){
+            // Chaque accord RP découvre son bassin en entier. La nappe ne
+            // se retire au raccord des quatre régions que si toutes sont ouvertes.
             vec2 grove=pos.xz-vec2(13.,-4.);
-            vec2 q=abs(grove)/vec2(grove.x<0.?31.:39.,grove.y<0.?24.:22.);
-            edge=max(q.x,q.y)+.22*pow(min(q.x,q.y),3.);
-            edge+=.055*sin(grove.x*.22+grove.y*.09)*smoothstep(.59,1.,edge);
-          #endif
-          edge+=.103*(banks.g-.5)+.052*(banks.r-.5);
+            float woods=clearing(grove,vec2(grove.x<0.?31.:39.,grove.y<0.?24.:22.),ripple);
+            vec2 ruins=pos.xz-vec2(-47.,-10.);
+            float city=clearing(ruins,vec2(39.,33.+14.*smoothstep(0.,21.,-ruins.x)),ripple);
+            float bog=clearing(pos.xz-vec2(11.,-40.),vec2(41.,24.),ripple);
+            float gorge=clearing(pos.xz-vec2(4.,38.),vec2(65.,26.),ripple);
+            vec4 exposure=central*vec4(woods,city,bog,gorge);
+            float localOpen=max(max(exposure.x,exposure.y),max(exposure.z,exposure.w));
+            // Un secteur extérieur rejoint sa lisière sans percer le masque
+            // des terres centrales voisines en cas de superposition.
+            float outer=smoothstep(.86,1.12,mainland)*(1.-smoothstep(.76,1.1,min(frontier,lakeEdge)+ripple));
+            centralFog=1.-max(sharedOpen,max(localOpen,outer));
+          }
+          edge+=ripple;
           float haze=smoothstep(.78,1.18,edge);
           float blur=smoothstep(.79,1.14,edge);
           float dissolve=smoothstep(.81,1.049,frontier+.092*(banks.r-.5))*smoothstep(.76,.97,edge);
@@ -293,7 +314,7 @@
             haze=max(haze,layer);
             blur=max(blur,layer);
           }
-          vec3 ground=blurredGround(blur);
+          vec3 ground=blurredGround(max(blur,centralFog*.68));
           // Fronts en coordonnées du relief. Les ellipses se recouvrent, les
           // teintes de deux biomes contigus se fondent jusque dans leurs vallées.
           vec4 skyState=vec4(0.);
@@ -402,14 +423,6 @@
           #endif
           // La nappe du nord se dissipe sur les deux rives en même temps.
           float veil=0.;
-          #if FOREST_ONLY
-            // À pleine opacité, ni la couleur ni la silhouette des bâtiments
-            // voisins ne doivent réapparaître avec la rotation ou la nuit.
-            float billow=.54*cover+.28*b.g+.18*banks.r;
-            veil=smoothstep(.75,1.025,edge);
-            vec3 cloudTop=pearl*mix(.48,1.1,smoothstep(.21,.76,billow));
-            lit=mix(lit,cloudTop,veil);
-          #else
           if(opening<1.){
             float north=-pos.z;
             float billow=.54*cover+.28*b.g+.18*banks.r;
@@ -420,7 +433,13 @@
             cloudTop=mix(cloudTop,farColour,depthFog*.76);
             lit=mix(lit,cloudTop,veil);
           }
-          #endif
+          // Occulter aussi le halo nocturne et les silhouettes lumineuses.
+          if(centralFog>0.){
+            float billow=.54*cover+.28*b.g+.18*banks.r;
+            vec3 cloudTop=pearl*mix(.48,1.1,smoothstep(.21,.76,billow));
+            lit=mix(lit,cloudTop,centralFog);
+            veil=max(veil,centralFog);
+          }
           #if LENS_VIEW
             // À ras du sol, les plans lointains se fondent dans le ciel.
             // Le soleil couchant et les étoiles restent visibles au-dessus.
@@ -503,7 +522,7 @@
         // Même plan de référence que la brume du shader (y = 2).
         const {x,z}=nearPoint.lerp(farPoint,(2-nearPoint.y)/(farPoint.y-nearPoint.y));
         const edge=(Math.abs(x/82)**2.4+Math.abs(z/58)**2.4)**(1/2.4);
-        let visible=smooth(.78,1.18,edge);
+        let visible=central.value.lengthSq()===4?smooth(.78,1.18,edge):1;
         for(const zone of zones){
           const r=Math.hypot((x-zone.x)/zone.rx,(z-zone.z)/zone.rz);
           visible=Math.min(visible,1-zone.amount*(1-smooth(.78,1.18,r)));
@@ -516,7 +535,8 @@
       sky.dispose();panorama?.dispose();
       table.texture.dispose(); target.dispose(); fogNoise.dispose(); screen.geometry.dispose(); material.dispose();
     }
-    const {areaCount,exitCount,trailCount,season}=material.uniforms;
+    const {areaCount,exitCount,trailCount,season,central}=material.uniforms;
+    const channels={foret:'x',cite:'y',marais:'z',canyon:'w'};
     const tracks=new Map(),pulses=new Float32Array(columns);
     function scout(index,points,value){
       if(value>0)tracks.set(index,{points,value});
@@ -538,8 +558,10 @@
       const s=zones[0].state.season;
       season.value.set(+(s==='spring'),+(s==='summer'),+(s==='autumn'),+(s==='winter'));
       areaCount.value=zones.length;
+      central.value.set(0,0,0,0);
       for(let i=0;i<zones.length;i++){
-        const {climateKey,x,z,rx,rz,amount,state}=zones[i];
+        const {key,climateKey,x,z,rx,rz,amount,state}=zones[i];
+        if(channels[key])central.value[channels[key]]=amount;
         table.write(2,i,x,z,rx,rz);
         table.write(3,i,state.cloud*amount,state.rain*amount,state.snow*amount,state.mist*amount);
         pulses[i]=still?0:window.NPAtlasMeteo.lightning(climateKey,seconds)*state.storm*amount;

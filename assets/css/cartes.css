@@ -525,7 +525,7 @@
 [data-atlas] .np-at-sky-panel [data-action=live-weather] {width:100%;padding-top:8px;font:600 12px/1.5 var(--sans);text-align:center;text-decoration:underline;color:var(--gold)}
 
 [data-atlas] .np-at-list {display:grid;grid-template-columns:1fr 44px;align-items:center}
-[data-atlas] .np-at-list [data-visit=world],[data-atlas] .np-at-list [data-visit=home] {grid-column:1/-1}
+[data-atlas] .np-at-list :is([data-visit=world],[data-visit=home],[data-visit=foret]) {grid-column:1/-1}
 [data-atlas] .np-at-list [data-replay],#s-app #app-root #cartes [data-atlas] .np-at-list [data-replay] {
   display:grid;place-items:center;min-height:44px!important;padding:0!important;border-radius:50%!important;
 }

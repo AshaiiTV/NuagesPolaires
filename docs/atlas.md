@@ -6,25 +6,29 @@ La vue d’ensemble et les futurs terrains rapprochés partagent les altitudes d
 
 ## Découvertes
 
-### Brume temporaire autour de la Forêt calme
+### Brume et découvertes automatiques
 
-Le réglage `forestOnly` de `assets/js/atlas-lieux.js` limite la carte ordinaire à la Forêt calme et à ses cinq repères. La lisière du canyon porte provisoirement le nom de **Lisière sud**. Le survol, les trajets, la recherche, la position affichée et le son respectent cette limite. La diffusion des découvertes et les signalements joueurs sont suspendus. Les validations de l’équipe restent enregistrées et consultables dans les outils privés.
+La campagne commence dans la **Forêt calme**, avec ses cinq repères. La lisière du canyon s’appelle **Lisière sud** tant que le Canyon est caché. Chaque autre région et chacun des 55 petits lieux se découvrent séparément. La carte, les trajets, la recherche, le survol, les sons et les cinématiques suivent les découvertes de la campagne sans nouvelle publication du Compagnon.
 
-Pour retrouver la campagne normale, repasser `forestOnly` à `false`, reconstruire et publier. Cette opération ne demande aucune réécriture des sauvegardes. Avant la publication, tester les deux modes avec une campagne fictive.
+Dans un salon suivi en mode autonome, NP peut arbitrer une arrivée explicite d’un personnage lié. Par exemple, « J’entre dans le Marais crasseux. » permet un arbitrage si le trajet est établi. Le nom de la destination doit correspondre à un lieu connu du serveur. Dans un salon associé à un repère central, une action physique réussie sur place peut aussi confirmer la présence. La découverte prend effet quand le serveur enregistre le reçu de la réponse positive de NP. Une mention, une question, un essai technique, une réponse incertaine ou la relecture d’une scène passée ne suffisent pas.
+
+Les régions d’accès doivent être ouvertes. Un lieu voisin reste sous la brume tant que sa propre découverte n’est pas validée. **Remettre la brume** bloque la réouverture automatique de la cible. Pour annuler cette correction, la rouvrir manuellement. Les découvertes qui en dépendent réapparaissent alors si elles étaient déjà validées.
+
+Le registre `assets/js/atlas-lieux.js` définit les dépendances dans `origins` et `siteParents`. Les fonctions du Compagnon et NP utilisent `requiredRegions` et `discoveryKey`. La campagne commencée en forêt utilise `np_atlas_rp_*`. L’absence de clé autorise la première découverte, `true` indique une validation et `false` une correction manuelle. Les anciennes sauvegardes restent séparées, sans reprise automatique des ouvertures antérieures. L’export hors ligne reste en forêt.
 
 ### Progression de la campagne
 
 Dans **Exploration RP**, un joueur peut signaler une avancée depuis sa dernière position RP confirmée. Le serveur vérifie la région de départ. Une même activité ne peut servir qu’une fois, même si deux pistes partent de cette région ou si une demande est écartée. Une seule demande peut être en attente par piste.
 
-Dans **Équipe → Suivi NP → Exploration RP**, le MJ peut valider deux étapes, **Premiers indices** puis **Passage repéré**. Un reflet dans la brume indique la progression sans ouvrir de passage. La confirmation révèle tout le secteur en un seul fondu. Le cadrage se resserre ensuite sur le lieu. Les commandes **Voir sur la carte** et **Régions** déplacent seulement la caméra. Le MJ peut aussi confirmer directement une arrivée jouée en RP. La seconde piste au nord dépend de la première découverte et reste pilotée par le MJ.
+Dans **Équipe → Suivi NP → Exploration RP**, le MJ peut valider deux étapes, **Premiers indices** puis **Passage repéré**. Un reflet dans la brume indique la progression sans ouvrir de passage. La confirmation révèle tout le secteur en un seul fondu. Le cadrage se resserre ensuite sur le lieu. Les commandes **Voir sur la carte** et **Régions** déplacent seulement la caméra. Le MJ peut aussi confirmer directement une arrivée jouée en RP. La seconde piste au nord dépend de la première découverte.
 
-Une confirmation MJ ou administrateur ouvre une scène pour la campagne. La fonction `atlas-nord` vérifie la découverte côté serveur avant de déchiffrer le seul script demandé. Les lectures ne modifient aucune découverte. Ne jamais valider une découverte sur le site en ligne pour tester une livraison.
+Une confirmation de NP ou de l’équipe ouvre une scène pour la campagne. La fonction `atlas-nord` vérifie la découverte côté serveur avant de déchiffrer le seul script demandé. Les lectures ne modifient aucune découverte. Ne jamais valider une découverte sur le site en ligne pour tester une livraison.
 
 ### Petits lieux
 
-Chaque région donne accès à au moins cinq pistes indépendantes. Les quatre régions centrales en proposent vingt-cinq dès le départ, dont dix au Marais crasseux. Les régions à découvrir n’ajoutent leurs pistes qu’après confirmation. Une région ouverte ne révèle jamais ses alentours par elle-même. La découverte d’un lieu laisse les autres pistes dans la brume.
+Chaque région donne accès à au moins cinq pistes indépendantes. Les quatre régions centrales en proposent vingt-cinq au total, dont dix au Marais crasseux. Les régions à découvrir n’ajoutent leurs pistes qu’après confirmation. La découverte d’un lieu laisse les autres pistes dans la brume.
 
-Dans **Exploration RP**, choisir le groupe de la région puis une piste numérotée. Les deux premières gardent leurs identifiants historiques `s01` à `s20`. Les trois suivantes occupent la série `s21` à `s50`. Les cinq pistes supplémentaires du Marais crasseux utilisent `s51` à `s55`. Une campagne existante conserve ses découvertes, ses étapes et ses demandes en attente. Les pistes centrales acceptent les signalements depuis une position RP reconnue. Le MJ pilote les pistes extérieures, dont les régions ne disposent pas encore de positions RP liées. Les lieux révélés se retrouvent dans **Régions**, dans la recherche et dans les cinématiques de l’accueil. Un filtre dans **Régions** regroupe les lieux par région d’origine et indique le nombre déjà découvert. Leur consultation ne déplace aucun personnage.
+Dans **Exploration RP**, choisir le groupe de la région puis une piste numérotée. Les deux premières gardent leurs identifiants historiques `s01` à `s20`. Les trois suivantes occupent la série `s21` à `s50`. Les cinq pistes supplémentaires du Marais crasseux utilisent `s51` à `s55`. Une correction conserve les étapes et les demandes en attente. Les pistes centrales acceptent les signalements depuis une position RP reconnue. Pour les pistes extérieures sans position RP liée, NP peut valider une arrivée explicite. Le MJ peut aussi intervenir. Les lieux révélés se retrouvent dans **Régions**, dans la recherche et dans les cinématiques de l’accueil. Un filtre dans **Régions** regroupe les lieux par région d’origine et indique le nombre déjà découvert. Leur consultation ne déplace aucun personnage.
 
 Les cartes ouvertes vérifient les changements toutes les 20 secondes. Une découverte en direct déclenche un survol de 7,2 secondes lorsque la vue est libre. **Passer** ou Échap termine la séquence. Le bouton de lecture dans **Régions** permet de la revoir sans modifier la campagne. Avec les animations en pause ou une préférence de mouvement réduit, une relecture cadre directement le lieu.
 

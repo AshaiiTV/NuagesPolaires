@@ -33,6 +33,38 @@ test('Survol · la forêt seule garde un circuit continu sur ses cinq lieux',()=
   assert.deepEqual(seen,new Set(forest.map(p=>p.key)));
 });
 
+test('Survol · chaque combinaison de régions centrales limite les destinations et le retour manuel',()=>{
+  const optional=['cite','canyon','marais'];
+  for(let mask=0;mask<8;mask++){
+    const keys=['foret',...optional.filter((_,bit)=>mask&(1<<bit))];
+    const central=Object.fromEntries(keys.map(key=>[key,regions[key]]));
+    const stops=itinerary(central,[]);
+    const tour=create(start,stops,'cite');
+    const seen=new Set();
+    for(let i=0;i<1000;i++){
+      const pose=tour.advance(.1);
+      assert.ok(Object.values(pose).every(Number.isFinite));
+      assert.ok(keys.includes(tour.nearest(pose).key));
+      seen.add(tour.destination);
+    }
+    assert.deepEqual(seen,new Set(keys));
+  }
+});
+
+test('Survol · rebrumer une région écarte aussi ses destinations encore chargées',()=>{
+  const central={foret:regions.foret};
+  const scenes=[...extra,{key:'north',origin:[5,2,-122]},{key:'z5',origin:[5,3,-180]}];
+  const circuit=()=>new Set(itinerary(central,scenes).map(s=>s.key));
+  assert.deepEqual(circuit(),new Set(['foret']));
+  central.cite=regions.cite;
+  assert.deepEqual(circuit(),new Set(['foret','cite','z1','s11']));
+  delete central.cite;
+  central.marais=regions.marais;
+  assert.deepEqual(circuit(),new Set(['foret','marais','north','z5']));
+  delete central.marais;
+  assert.deepEqual(circuit(),new Set(['foret']));
+});
+
 test('Survol · départ exact depuis la caméra manuelle, même à l’horizon',()=>{
   for(const initial of [start,{...start,horizon:.9,world:1,span:363,pitch:57,angle:-755}]){
     const tour=create(initial,itinerary(regions,extra),'z1');

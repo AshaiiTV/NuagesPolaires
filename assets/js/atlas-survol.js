@@ -19,8 +19,7 @@
   const focus={foret:[608,471],marais:[508,211],canyon:[526,722]};
   // En forêt seule, alterner les hauteurs de vue sans sortir du couvert.
   // La reprise à la main attend la région, même après un détour par un lieu.
-  function forestCircuit(){
-    const {places}=typeof module!=='undefined'&&module.exports?require('./atlas-lieux'):window.NPAtlasLieux;
+  function forestCircuit(places){
     const views={
       'arbre-geant':frames.foret,
       'foret-aux-arbres-sombres':[5,26,17,45],
@@ -34,12 +33,17 @@
     });
   }
   function itinerary(regions,extra=[]){
-    if(regions.foret&&Object.keys(regions).length===1&&!extra.length)return forestCircuit();
-    const stops=Object.entries(frames).filter(([key])=>regions[key]).map(([key,[lift,span,angle,pitch]])=>{
-      const [x,y]=focus[key]||regions[key].center;
-      return {key,x:x/1000,y:y/1000,lift,span,angle,pitch};
-    });
+    const {places,requiredRegions}=typeof module!=='undefined'&&module.exports?require('./atlas-lieux'):window.NPAtlasLieux;
+    const zone=key=>key==='north'?'nord':key;
+    const visible=new Set([...Object.keys(regions),...extra.map(({key})=>zone(key))]);
+    const stops=regions.foret&&Object.keys(regions).length===1?forestCircuit(places):
+      Object.entries(frames).filter(([key])=>regions[key]).map(([key,[lift,span,angle,pitch]])=>{
+        const [x,y]=focus[key]||regions[key].center;
+        return {key,x:x/1000,y:y/1000,lift,span,angle,pitch};
+      });
     for(const {key,origin,scale=1,small} of extra){
+      // Une scène peut rester en mémoire un instant après le retrait de sa région.
+      if(requiredRegions(zone(key)).some(parent=>!visible.has(parent)))continue;
       const [x,y,z]=origin;
       const lake=key==='north';
       const stop={key,x:.5+x/160,y:.5+z/112,lift:y+(small?3*scale:5),

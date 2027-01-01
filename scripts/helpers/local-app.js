@@ -12,14 +12,14 @@ const ROOT = path.resolve(__dirname, '../..');
 const hashPassword = value => 'sha256:' + crypto.createHash('sha256').update(value).digest('hex');
 const clone = value => JSON.parse(JSON.stringify(value));
 
-async function createLocalApp({ fetchImpl, httpPreview = false, forestOnly = false } = {}) {
-  // Rejouer la campagne ouverte ou la brume temporaire avec le même réglage
+async function createLocalApp({ fetchImpl, httpPreview = false, regionalFog = false } = {}) {
+  // Rejouer la campagne historique ou la brume régionale avec le même réglage
   // pour les fonctions en mémoire et le navigateur de cette seule simulation.
   const atlasFile=path.join(ROOT,'assets/js/atlas-lieux.js');
   function localSource(file,encoding){
     const source=fs.readFileSync(file,encoding);
-    if(file!==atlasFile || forestOnly===require(atlasFile).forestOnly)return source;
-    return source+'\n;(typeof module!=="undefined" ? module.exports : window.NPAtlasLieux).forestOnly='+Boolean(forestOnly)+';\n';
+    if(file!==atlasFile || regionalFog===require(atlasFile).regionalFog)return source;
+    return source+'\n;(typeof module!=="undefined" ? module.exports : window.NPAtlasLieux).regionalFog='+Boolean(regionalFog)+';\n';
   }
   const database = new PGlite();
   await database.exec('CREATE TABLE np_store (key TEXT PRIMARY KEY, value JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT now())');

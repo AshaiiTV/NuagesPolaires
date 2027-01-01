@@ -93,7 +93,7 @@
   }
   function bindCampaign(view,campaign,authorized,refuse){
     const doc=view.document,root=doc.querySelector('[data-atlas]');
-    const {siteParents,regions}=view.NPAtlasLieux;
+    const {siteParents,regions,origins,requiredRegions}=view.NPAtlasLieux;
     const zoneOf=key=>key==='north'?'nord':key;
     const name=key=>view.NPCartes.discoveredName(key);
     const selected=()=>zoneOf(root.dataset.activeRegion);
@@ -119,14 +119,11 @@
     const retry=panel.querySelector('[data-rp-refresh]'),label=panel.querySelector('span');
     const legend=doc.createElement('div');
     legend.className='np-rp-legend';
-    const forestOnly=window.NPAtlasLieux.forestOnly;
-    legend.innerHTML='<span>Sous la brume</span><span>'+(forestOnly?'Découvert en RP':'Visible en RP')+'</span>';
+    legend.innerHTML='<span>Sous la brume</span><span>Visible en RP</span>';
     root.querySelector('.np-at-list').before(legend);
     let visible,request,decision,failed=false,writing=false;
     function required(zone){
-      const owner=siteParents[zone];
-      if((zone==='z5'||owner==='z5')&&!visible.has('nord'))return 'nord';
-      if(owner&&!regions[owner]&&!visible.has(owner))return owner;
+      return view.NPAtlasLieux.requiredRegions(zone).find(key=>!visible.has(key));
     }
     function state(zone){
       if(failed)return 'error';
@@ -151,12 +148,12 @@
         parent.textContent='D’abord '+name(required(zone));
         parent.title='Découvre d’abord '+name(required(zone));
       }
-      label.textContent=writing?'Enregistrement…':now==='open'?(forestOnly?'Découvert en RP':'Visible en RP'):now==='error'?'État inconnu':now==='loading'?'Vérification…':'';
+      label.textContent=writing?'Enregistrement…':now==='open'?'Visible en RP':now==='error'?'État inconnu':now==='loading'?'Vérification…':'';
       label.hidden=!label.textContent;
     }
     function paint(){
-      for(const pin of root.querySelectorAll('[data-visit],[data-world-place],[data-site-pin]')){
-        const key=zoneOf(pin.dataset.visit||pin.dataset.worldPlace||pin.dataset.sitePin);
+      for(const pin of root.querySelectorAll('[data-visit],[data-world-place],[data-site-pin],[data-region]')){
+        const key=zoneOf(pin.dataset.visit||pin.dataset.worldPlace||pin.dataset.sitePin||pin.dataset.region);
         if(!name(key))continue;
         const status=state(key);
         pin.dataset.rpState=status;
@@ -204,12 +201,13 @@
       const note=prompt.querySelector('[data-rp-children]');
       if(site)note.textContent=hide?'La région et les autres lieux resteront inchangés.':'';
       else if(hide){
-        const nested=zone==='nord'&&visible.has('z5');
-        note.textContent=(nested?'La brume recouvrira aussi « '+name('z5')+' » et les lieux des deux régions. ':
+        const nested=Object.keys(origins).filter(key=>visible.has(key)&&requiredRegions(key).includes(zone));
+        note.textContent=(nested.length?'La brume recouvrira aussi '+nested.map(key=>'« '+name(key)+' »').join(', ')+
+          ' et tous les lieux de ces régions. ':
           'Les lieux de cette région seront aussi masqués. ')+
           'Les découvertes déjà validées réapparaîtront à la réouverture.';
       }else note.textContent='Seules les découvertes déjà validées réapparaîtront avec la région.';
-      if(forestOnly)note.textContent='La carte des joueurs reste limitée à la Forêt calme. '+note.textContent;
+      if(view.NPAtlasLieux.regionalFog&&hide)note.textContent+=' NP laissera cette zone sous la brume jusqu’à sa réouverture manuelle.';
       note.hidden=!note.textContent;
       confirm.textContent=hide?'Remettre la brume':'Lever la brume';
       prompt.showModal();

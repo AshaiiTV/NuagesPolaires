@@ -1,7 +1,6 @@
 /* Projeter les découvertes de la campagne sans changer d’écran ni ouvrir une zone. */
 (()=>{
   'use strict';
-  if(window.NPAtlasLieux?.forestOnly)return;
   const byId=id=>document.getElementById(id);
   const home=byId('s-home'), app=byId('s-app'), dashboard=byId('accueil');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -56,7 +55,7 @@
     music=null;
     musicButton.hidden=true;
   }
-  const validZone=zone=>/^(nord|z[1-5])$/.test(zone)||Object.hasOwn(window.NPAtlasLieux.siteParents,zone);
+  const validZone=zone=>/^(nord|z[1-5]|cite|marais|canyon)$/.test(zone)||Object.hasOwn(window.NPAtlasLieux.siteParents,zone);
   const keyOf=zone=>'np_atlas_premiere_'+zone;
   const active=el=>el.classList.contains('active');
   const screen=()=>active(home)?home:active(app)&&active(dashboard)?dashboard:null;
@@ -77,7 +76,7 @@
   }
   async function read(signal){
     const data=await window._dbCall({action:'atlas_premieres'},{silent:true,signal});
-    if(!data.ok||typeof data.signedIn!=='boolean'||!Array.isArray(data.scenes)||data.scenes.length>6+Object.keys(window.NPAtlasLieux.siteParents).length||
+    if(!data.ok||typeof data.signedIn!=='boolean'||!Array.isArray(data.scenes)||data.scenes.length>9+Object.keys(window.NPAtlasLieux.siteParents).length||
        data.scenes.some(s=>!s||!validZone(s.zone)||!/^[a-f0-9]{32}$/.test(s.revision)||typeof s.seen!=='boolean'))
       throw new Error('Liste des découvertes indisponible');
     return data;

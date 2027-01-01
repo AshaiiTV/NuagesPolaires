@@ -54,9 +54,23 @@
   });
   const siteParents=Object.freeze(Object.fromEntries(Object.entries(siteGroups)
     .flatMap(([parent,ids])=>ids.map(id=>[id,parent])).sort(([a],[b])=>a.localeCompare(b))));
-  // Masque public temporaire, indépendant des découvertes enregistrées en RP.
-  const forestOnly=true;
-  const api={regions,places,valid,resolve,siteParents,siteGroups,forestOnly};
+  // La campagne d'exploration commence en forêt. Les anciennes validations
+  // restent conservées séparément et ne rouvrent aucun secteur à la migration.
+  const regionalFog=true;
+  const origins=Object.freeze({nord:'marais',z1:'cite',z2:'foret',z3:'marais',z4:'canyon',z5:'nord'});
+  function requiredRegions(zone='nord'){
+    const result=[];
+    let parent=siteParents[zone]||origins[zone];
+    while(typeof parent==='string'&&parent!=='foret'&&(api.regionalFog||!Object.hasOwn(regions,parent))){
+      result.unshift(parent);
+      parent=origins[parent];
+    }
+    return result;
+  }
+  function discoveryKey(zone='nord'){
+    return (api.regionalFog?'np_atlas_rp_':'np_atlas_')+zone;
+  }
+  const api={regions,places,valid,resolve,siteParents,siteGroups,regionalFog,origins,requiredRegions,discoveryKey};
   if (typeof module!=='undefined' && module.exports) module.exports=api;
   else window.NPAtlasLieux=api;
 })();

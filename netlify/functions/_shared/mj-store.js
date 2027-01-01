@@ -15,6 +15,7 @@ const { createWorldStore, createWorldSchema, digest, stale: stalePlace } = requi
 const { createWorldReview, worldInput } = require('./mj-world-review');
 const { createGameReview } = require('./mj-game-review');
 const {createAutonomySchema,createAutonomy,suitable} = require('./mj-autonomy');
+const {discoveryPlan} = require('./mj-atlas');
 const { createNpcStore, createNpcSchema } = require('./mj-npcs');
 const { createNpcScenes } = require('./mj-npc-scenes');
 const { createNpcReview } = require('./mj-npc-review');
@@ -375,7 +376,7 @@ function createStore({
         ...(place ? {world:place.view} : {}),
         messages, bindings, players, scoped: scoped || Boolean(job.automatic), automatic: Boolean(job.automatic), instruction: job.instruction,
         previous: continuity?.draft_text || '',
-        autonomous:Boolean(turn),
+        autonomous:Boolean(turn),allowArrival:turn?.allowArrival,
         fresh:job.automatic?.fresh, resolved:turn?.resolved, encounter:turn?.incoming,
         readMemories: turn ? undefined : (ids, sources) => memory.recall(ids, sources, watchId ? linked : undefined),
         readResonance: !turn && watchId ? async ids => {
@@ -428,7 +429,8 @@ function createStore({
         sources = ${JSON.stringify(sources)}::jsonb, memory_plan = ${JSON.stringify(prepareMemory(result))}::jsonb,
         revision = revision + 1, updated_at = now()
         WHERE id = ${id} AND status = 'generating' AND revision = ${job.revision} RETURNING revision`;
-      if (turn && saved) automaticSend={id,revision:saved.revision,text:result.text,turn};
+      if (turn && saved) automaticSend={id,revision:saved.revision,text:result.text,
+        turn:{...turn,discoveries:result.discoveries}};
     } catch (err) {
       if (job.automatic && err.waiting) {
         try { await scenes.verify(job); }
@@ -610,7 +612,7 @@ function createStore({
 
     // A previous sender can have finished between the first read and our
     // exclusive claim. Recheck against a fresh snapshot before any Discord POST.
-    let entries, award, worldPlan, gamePlan, effects = [];
+    let entries, award, worldPlan, gamePlan, atlasPlan, effects = [];
     try {
       if (row.recognition) {
         if (game!==undefined) throw problem(400,'Une annonce de Serment ne modifie pas le sac.');
@@ -631,6 +633,7 @@ function createStore({
           turn.checkSheets(await readPlayers());
           await autonomy.reserve(row,turn.rewarded);
           await autonomy.assertActive(row);
+          atlasPlan = discoveryPlan(row,turn.discoveries);
         }
       }
     }
@@ -658,7 +661,7 @@ function createStore({
       return detail(failed);
     }
     const final = award ? await recognitions.confirm(row, sent.id, award)
-      : await memory.confirm(row, sent.id, entries, effects, worldPlan, gamePlan);
+      : await memory.confirm(row, sent.id, entries, effects, worldPlan, gamePlan, atlasPlan);
     if (!final) throw conflict();
     return detail(final);
   }
