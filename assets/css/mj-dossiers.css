@@ -149,3 +149,189 @@
   #p-mj-panel .mj-dossier-controls button { flex:1 0 auto; }
   #s-app #p-mj-panel .mj-dossiers :is(input,select) { font-size:16px !important; }
 }
+
+/* Résonance du Serment. La rosace et les barres suivent la palette active. */
+#p-mj-panel .mj-dossier-views {
+  display:flex;
+  align-items:stretch;
+  gap:10px;
+  margin:0 0 18px;
+  border-bottom:1px solid var(--mj-rule);
+}
+#s-app #panel-mj #p-mj-panel .mj-dossier-views .mj-filter {
+  flex:1;
+  min-width:0;
+  padding:0 !important;
+  font:650 13px/1.35 var(--fb) !important;
+  color:var(--mj-muted) !important;
+  border:0 !important;
+  border-bottom:2px solid transparent !important;
+}
+#s-app #panel-mj #p-mj-panel .mj-dossier-views .mj-filter[aria-pressed=true] {
+  color:var(--tm-link) !important;
+  border-color:currentColor !important;
+}
+#s-app #panel-mj #p-mj-panel .mj-dossier-views .mj-filter[aria-pressed=false]:hover {
+  color:var(--text) !important;
+}
+#s-app #panel-mj #p-mj-panel .mj-show-resonance h3[tabindex="-1"]:focus-visible {
+  outline:none !important;
+  color:var(--tm-link) !important;
+}
+#p-mj-panel .mj-show-resonance {
+  --res-ink:var(--tm-link,var(--mj-accent));
+  --res-warm:color-mix(in srgb,var(--gold) 70%,var(--text));
+  --res-track:color-mix(in srgb,var(--mj-muted) 20%,transparent);
+}
+#p-mj-panel .mj-res-feedback:not(:empty) {margin:8px 0 12px;font-size:14px;}
+#p-mj-panel .mj-res-feedback:not(.mj-warning) {color:var(--res-ink);}
+#p-mj-panel .mj-res-caption {
+  font:500 13px/1.5 var(--fb);
+  color:var(--mj-muted);
+  font-variant-numeric:tabular-nums;
+}
+#p-mj-panel .mj-res-alert {margin:6px 0 12px;color:var(--res-warm);font-size:14px;}
+#p-mj-panel .mj-res-alert button {display:none;}
+#p-mj-panel .mj-res-state, #p-mj-panel .mj-res-entry .mj-res-caption {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:2px 14px;
+}
+#p-mj-panel .mj-res-state {margin-bottom:14px;}
+#p-mj-panel .mj-res-state strong {display:flex;align-items:center;gap:8px;color:var(--res-ink);}
+#p-mj-panel .mj-res-state strong::before {
+  content:"";
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:currentColor;
+  box-shadow:0 0 0 3px color-mix(in srgb,currentColor 14%,transparent);
+}
+#p-mj-panel .mj-res-focus {
+  display:grid;
+  grid-template-columns:124px minmax(0,1fr);
+  gap:8px 22px;
+  align-items:center;
+  padding:18px 22px;
+  border-block:1px solid color-mix(in srgb,var(--res-ink) 32%,transparent);
+  background:radial-gradient(circle at 12% 40%,color-mix(in srgb,var(--res-ink) 12%,transparent),transparent 40%),
+    color-mix(in srgb,var(--res-ink) 4%,transparent);
+}
+#p-mj-panel .mj-res-rose {width:100%;grid-row:1/3;color:var(--res-ink);}
+#p-mj-panel .mj-res-label {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  font:650 12px/1.45 var(--fb);
+  color:var(--res-warm);
+  letter-spacing:.035em;
+}
+#p-mj-panel .mj-res-label::after {content:"";width:34px;border-top:1px solid currentColor;opacity:.5;}
+#p-mj-panel .mj-res-focus strong {
+  display:block;
+  margin:3px 0 5px;
+  font:600 36px/1.08 var(--mj-heading);
+  text-wrap:balance;
+}
+#p-mj-panel .mj-res-reason {font-size:14px;line-height:1.55;text-wrap:pretty;}
+#p-mj-panel .mj-res-manual {font-size:13px;margin-top:8px;color:var(--res-ink);}
+#p-mj-panel .mj-res-reason button {margin-top:12px;}
+#p-mj-panel .mj-res-content > h4 {display:flex;gap:10px;justify-content:space-between;margin:19px 0 10px;}
+#p-mj-panel .mj-res-meter {
+  display:grid;
+  grid-template-columns:max-content minmax(16px,1fr) max-content;
+  align-items:center;
+  gap:10px;
+  font-size:13px;
+  font-weight:550;
+  color:var(--text);
+}
+#p-mj-panel .mj-res-meter b {font-weight:650;font-variant-numeric:tabular-nums;color:var(--res-ink);}
+#p-mj-panel .mj-res-track {height:4px;background:var(--res-track);border-radius:8px;}
+#p-mj-panel .mj-res-track i {display:block;height:100%;border-radius:inherit;background:var(--res-ink);}
+#p-mj-panel .mj-res-paths {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;}
+#p-mj-panel .mj-res-paths .mj-res-meter {grid-template-columns:minmax(0,1fr) max-content;gap:6px;align-items:end;}
+#p-mj-panel .mj-res-paths .mj-res-track {height:6px;grid-row:2;grid-column:1/-1;}
+#p-mj-panel .mj-res-ranked .mj-res-meter:first-child {--res-ink:var(--res-warm);}
+#p-mj-panel .mj-res-content .mj-res-conditions {
+  border-bottom:1px solid var(--mj-rule);
+  color:var(--mj-muted);
+  margin:5px 0 0;
+  font-size:13px;
+}
+#p-mj-panel .mj-res-conditions summary {color:var(--res-ink);}
+#p-mj-panel .mj-res-conditions ul {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:4px 16px;
+  padding:10px 0 16px;
+  list-style:none;
+}
+#p-mj-panel .mj-res-conditions li {display:flex;gap:8px;}
+#p-mj-panel .mj-res-conditions li span {color:var(--res-ink);}
+#p-mj-panel .mj-res-traits {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 36px;}
+#p-mj-panel .mj-res-traits .mj-res-meter {grid-template-columns:105px minmax(8px,1fr) 3ch;}
+#p-mj-panel .mj-res-traits b {text-align:right;}
+#p-mj-panel .mj-res-log-head, #p-mj-panel .mj-res-actions {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  align-items:center;
+  gap:4px 16px;
+}
+#s-app #p-mj-panel .mj-res-log-head select {width:min(100%,240px);font-size:14px !important;}
+#p-mj-panel .mj-res-log-head h4 {margin:0;}
+#p-mj-panel .mj-res-log > .mj-res-caption {margin:6px 0 12px;}
+#p-mj-panel .mj-res-entry {border-top:1px solid var(--mj-rule);}
+#p-mj-panel .mj-res-entry summary {display:flex;align-items:center;gap:12px;font-size:14px;}
+#p-mj-panel .mj-res-entry summary::-webkit-details-marker {display:none;}
+#p-mj-panel .mj-res-entry summary::after {
+  content:"";
+  width:7px;
+  height:7px;
+  flex:none;
+  margin-right:5px;
+  transform:rotate(45deg);
+  border-right:1.5px solid var(--res-ink);
+  border-bottom:1.5px solid var(--res-ink);
+}
+#p-mj-panel .mj-res-entry[open] summary::after {transform:rotate(225deg);}
+#p-mj-panel .mj-res-entry summary > span {flex:1;min-width:0;}
+#p-mj-panel .mj-res-entry summary .mj-res-caption {margin:0 0 4px;}
+#p-mj-panel .mj-res-entry summary strong {color:var(--res-warm);}
+#p-mj-panel .mj-res-entry blockquote {max-height:12em;overflow:auto;white-space:pre-wrap;}
+#p-mj-panel .mj-res-actions {font-size:13px;padding:4px 0;}
+#p-mj-panel .mj-res-actions a {display:inline-flex;align-items:center;min-height:44px;}
+#p-mj-panel .mj-res-empty {color:var(--mj-muted);margin-top:24px;}
+@media (max-width:950px) {
+  #p-mj-panel .mj-res-focus {grid-template-columns:90px minmax(0,1fr);padding:16px;gap:12px;}
+  #p-mj-panel .mj-res-rose {grid-row:1;}
+  #p-mj-panel .mj-res-reason {grid-column:1/-1;}
+  #p-mj-panel .mj-res-paths {gap:12px;}
+  #p-mj-panel .mj-res-traits {column-gap:20px;}
+}
+@media (max-width:760px) {
+  #p-mj-panel .mj-dossier-views {margin-bottom:12px;}
+  #p-mj-panel .mj-show-resonance .mj-dossier-views {margin:0;border-bottom:0;}
+  #p-mj-panel .mj-show-resonance .mj-dossier-side {padding-bottom:0;}
+  #p-mj-panel .mj-show-resonance .mj-dossier-side :is(.mj-dossier-profile, .mj-dossier-sync, .mj-link) {display:none;}
+  #p-mj-panel .mj-show-resonance .mj-dossier-portrait {width:52px;}
+  #p-mj-panel .mj-res-alert button {display:inline-block;}
+  #p-mj-panel .mj-show-resonance .mj-scene-title {flex-wrap:nowrap;}
+}
+@media (max-width:560px) {
+  #p-mj-panel .mj-res-focus {grid-template-columns:75px minmax(0,1fr);padding:12px;gap:10px;}
+  #p-mj-panel .mj-res-focus strong {font-size:27px;}
+  #p-mj-panel .mj-res-paths, #p-mj-panel .mj-res-conditions ul, #p-mj-panel .mj-res-traits {grid-template-columns:1fr;}
+  #p-mj-panel .mj-res-paths .mj-res-meter {grid-template-columns:minmax(104px,37%) minmax(10px,1fr) max-content;align-items:center;}
+  #p-mj-panel .mj-res-paths .mj-res-track {grid-area:1/2;}
+  #p-mj-panel .mj-res-log-head {gap:12px;}
+  #s-app #p-mj-panel .mj-res-log-head select {width:100%;font-size:16px !important;}
+}
+@media (max-width:370px) {
+  #p-mj-panel .mj-show-resonance .mj-scene-title h3 {font-size:21px;}
+  #p-mj-panel .mj-res-focus {grid-template-columns:58px minmax(0,1fr);}
+  #p-mj-panel .mj-res-focus strong {font-size:24px;}
+  #p-mj-panel .mj-res-label::after {display:none;}
+}

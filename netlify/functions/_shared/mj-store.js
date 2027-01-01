@@ -9,6 +9,7 @@ const { publishedEffects } = require('./mj-effects');
 const { labels: statusLabels } = require('./mj-status-store');
 const { createMemoryStore, prepareMemory, approvedMemories } = require('./mj-memory');
 const { createDossierStore } = require('./mj-dossiers');
+const { createRecognitions } = require('./mj-recognitions');
 const outdatedMessage = 'Une autre réponse a déjà été publiée ou reste à vérifier pour cette scène. Vérifie Discord avant de relancer /mj.';
 const changedLink = 'La liaison d’un personnage a changé. Vérifie les participants et relance /mj.';
 
@@ -54,6 +55,10 @@ function present(row) {
     updatedAt: row.updated_at, messageId: row.message_id, error: row.error, outdated: Boolean(row.outdated)
   };
   if (Object.keys(row.scene || {}).length) result.group = groups.groupLabels(row.scene);
+  if (row.recognition) {
+    const { playerId, displayName, kind, title, from, style } = row.recognition;
+    result.recognition = { playerId, displayName, kind, title, from, style };
+  }
   if (row.draft_text != null) {
     if (row.status === 'ready' && actorLinks(row).size) result.hasLinkedActors = true;
     result.text = row.draft_text;
@@ -76,10 +81,32 @@ function createStore({
   let schemaReady;
   const dossiers = createDossierStore({ sql, guild, readPlayers, problem });
   const memory = createMemoryStore({ sql, guild, readPlayers, problem, dossiers });
+  const recognitions = createRecognitions({ sql, guild, readPlayers, dossiers, ensureSchema, problem });
 
   async function memories(body) {
     if (guild()) await ensureSchema();
     return memory.manage(body);
+  }
+
+  async function resonance(body) {
+    const ledger = dossiers.resonance;
+    const state = body.action === 'resonance'
+      ? await ledger.get(body.playerId)
+      : await ledger.exclude(body.playerId, body.eventId, body.excluded);
+    if (state.decision && guild()) {
+      await ensureSchema();
+      const [draft] = await sql`SELECT d.id FROM np_mj_drafts d
+        JOIN np_mj_bindings b ON b.guild_id=d.guild_id AND b.player_id=${body.playerId}
+          AND b.binding_id::text=d.recognition->>'bindingId'
+        JOIN np_mj_channels c ON c.guild_id=d.guild_id AND c.channel_id=d.channel_id
+          AND c.active AND c.watch_id::text=d.recognition->>'watchId'
+        WHERE d.guild_id=${guild()} AND d.recognition->>'playerId'=b.player_id
+          AND d.recognition->>'name'=${state.decision.name} AND d.status='ready'
+          AND d.channel_id=${state.latestChannelId}
+        ORDER BY d.created_at DESC LIMIT 1`;
+      if (draft) state.draftId = draft.id;
+    }
+    return state;
   }
 
   async function detail(row) {
@@ -95,6 +122,7 @@ function createStore({
         AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('np_mj_drafts')
           AND attname = 'scene' AND NOT attisdropped)
         AND to_regclass('np_mj_one_sender') IS NOT NULL AND to_regclass('np_mj_sent_history') IS NOT NULL
+        AND to_regclass('np_mj_recognition_scan') IS NOT NULL
         AND to_regclass('np_mj_memory_recency') IS NOT NULL AND to_regclass('np_mj_memory_search') IS NOT NULL`;
     if (existing) return;
     await sql`
@@ -107,6 +135,11 @@ function createStore({
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
       )`;
     await sql`ALTER TABLE np_mj_drafts ADD COLUMN IF NOT EXISTS scene JSONB NOT NULL DEFAULT '{}'::jsonb`;
+    await sql`ALTER TABLE np_mj_drafts ADD COLUMN IF NOT EXISTS recognition JSONB`;
+    await sql`CREATE TABLE IF NOT EXISTS np_mj_recognition_scan (
+      guild_id TEXT NOT NULL, player_id TEXT NOT NULL, revision BIGINT NOT NULL, fingerprint JSONB NOT NULL,
+      checked_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY(guild_id,player_id)
+    )`;
     // Two different drafts have independent revisions. Only one of them can
     // claim a Discord channel, across all concurrent Netlify instances.
     await sql`CREATE UNIQUE INDEX IF NOT EXISTS np_mj_one_sender
@@ -162,14 +195,14 @@ function createStore({
   }
 
   async function readDrafts(id = null, detail = false) {
-    return sql`SELECT d.id, d.guild_id, d.channel_id, d.channel_name, d.status, d.revision, d.scene,
+    return sql`SELECT d.id, d.guild_id, d.channel_id, d.channel_name, d.status, d.revision, d.scene, d.recognition,
         d.created_at, d.updated_at, d.message_id, d.error, d.dispatch_after <= now() OR d.dispatch_after IS NULL AS due,
         CASE WHEN ${detail} THEN d.draft_text END AS draft_text,
         CASE WHEN ${detail} THEN d.sources END AS sources,
         CASE WHEN ${detail} THEN d.instruction END AS instruction,
-        d.status IN ('ready', 'failed') AND EXISTS (
+        d.recognition IS NULL AND d.status IN ('ready', 'failed') AND EXISTS (
           SELECT 1 FROM np_mj_drafts published WHERE published.guild_id = d.guild_id
-            AND published.channel_id = d.channel_id
+            AND published.channel_id = d.channel_id AND published.recognition IS NULL
             AND (published.scene = '{}'::jsonb OR d.scene = '{}'::jsonb
               OR published.scene ?| ARRAY(SELECT jsonb_object_keys(d.scene))) AND (
               (published.status = 'sent' AND published.message_id::numeric >= d.id::numeric)
@@ -203,7 +236,7 @@ function createStore({
     // An uncertain POST also fences drafts already open at that point. A new
     // command launched after checking Discord remains possible in this channel.
     const [previous] = await sql`SELECT id, message_id, draft_text, status, scene FROM np_mj_drafts
-      WHERE guild_id = ${row.guild_id} AND channel_id = ${row.channel_id}
+      WHERE guild_id = ${row.guild_id} AND channel_id = ${row.channel_id} AND recognition IS NULL
         AND (scene = '{}'::jsonb OR ${JSON.stringify(row.scene)}::jsonb = '{}'::jsonb
           OR scene ?| ARRAY(SELECT jsonb_object_keys(${JSON.stringify(row.scene)}::jsonb))) AND (
         (status = 'sent' AND message_id IS NOT NULL) OR
@@ -218,7 +251,7 @@ function createStore({
   async function resumeScene(job) {
     if (Object.keys(job.scene).length) return;
     const history = await sql`SELECT scene FROM np_mj_drafts WHERE guild_id = ${job.guild_id}
-      AND channel_id = ${job.channel_id} AND status = 'sent' ORDER BY message_id::numeric DESC LIMIT 100`;
+      AND channel_id = ${job.channel_id} AND status = 'sent' AND recognition IS NULL ORDER BY message_id::numeric DESC LIMIT 100`;
     if (!history.length || !Object.keys(history[0].scene).length) return;
     // Look up the latest RP author without sending any unfiltered text to the model.
     const recent = await readScene({ guildId: job.guild_id, channelId: job.channel_id, before: job.id, latestAuthorOnly: true });
@@ -254,7 +287,18 @@ function createStore({
       const result = await generateDraft({
         messages, bindings, players, scoped, instruction: job.instruction,
         previous: previous && groups.sameGroup(job.scene, previous.scene) ? previous.draft_text : '',
-        readMemories: (ids, sources) => memory.recall(ids, sources, watchId ? linked : undefined)
+        readMemories: (ids, sources) => memory.recall(ids, sources, watchId ? linked : undefined),
+        readResonance: watchId ? async ids => {
+          // Only visible, pre-written manifestations. No scores, decisions,
+          // private quotes, inferred feelings or off-scene participants.
+          for (const pid of ids) {
+            if (!linked.has(pid)) continue;
+            const state = await dossiers.resonance.get(pid, players.find(p => String(p.id) === pid));
+            if (state.cue && state.latestChannelId === job.channel_id && !state.decision) {
+              return { playerId: pid, cue: state.cue };
+            }
+          }
+        } : undefined
       });
       const sources = result.sources.map(source => {
         if (source.kind === 'message' && linked.has(source.playerId)) {
@@ -406,11 +450,15 @@ function createStore({
 
     // A previous sender can have finished between the first read and our
     // exclusive claim. Recheck against a fresh snapshot before any Discord POST.
-    let entries, effects = [];
+    let entries, award, effects = [];
     try {
-      await lastPublished(row);
-      ({effects} = await statusPlan(row, row.draft_text, edited));
-      entries = await memoriesForPublication(row);
+      if (row.recognition) {
+        award = await recognitions.check(row);
+      } else {
+        await lastPublished(row);
+        ({effects} = await statusPlan(row, row.draft_text, edited));
+        entries = await memoriesForPublication(row);
+      }
     }
     catch (err) {
       await sql`UPDATE np_mj_drafts SET status = 'ready', revision = revision + 1, updated_at = now()
@@ -431,12 +479,13 @@ function createStore({
       if (!failed) throw conflict();
       return detail(failed);
     }
-    const final = await memory.confirm(row, sent.id, entries, effects);
+    const final = award ? await recognitions.confirm(row, sent.id, award)
+      : await memory.confirm(row, sent.id, entries, effects);
     if (!final) throw conflict();
     return detail(final);
   }
 
-  return { enqueue, generate, list, get, review, previewEffects, memories, dossiers };
+  return { enqueue, generate, list, get, review, previewEffects, memories, dossiers, resonance, syncRecognitions: recognitions.sync };
 }
 
 module.exports = { ...createStore(), createStore, validJob, signedJob, problem };

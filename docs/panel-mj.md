@@ -47,7 +47,7 @@ Le suivi démarre sans salon ni compte sélectionné. **Seul un administrateur d
 2. Configure le serveur, le jeton du bot et **Message Content Intent**. Pour la lecture seule, le bot a besoin de voir le salon et son historique. L’envoi et l’enregistrement de `/mj` sont indépendants du suivi. Le site doit avoir sa base, son adresse de production `NP_SITE_URL` et son secret de session `NP_JWT_SECRET` d’au moins 32 caractères.
 3. Dans le dossier, ouvre **Suivi Discord**. Copie l’identifiant du compte avec le mode développeur de Discord et choisis **Lier le compte** sur la bonne fiche. Un compte correspond à un personnage et réciproquement. Un pseudo, même identique, ne suffit pas pour la collecte.
 4. Copie l’identifiant de chaque salon textuel ou fil RP, puis choisis **Suivre le salon**. Le serveur vérifie l’accès du bot et fixe le début de la lecture au dernier message présent, ou à l’heure actuelle si le salon est vide. Sélectionne chaque fil séparément. Le choix vaut pour tous les personnages liés du serveur.
-5. Après déploiement, utilise **Actualiser** et consulte **Suivi Discord** pour contrôler la dernière lecture et les erreurs. Aucun historique antérieur à l’activation ou à la liaison n’est importé. Le suivi ne rédige et ne publie aucune réponse.
+5. Après déploiement, utilise **Actualiser** et consulte **Suivi Discord** pour contrôler la dernière lecture et les erreurs. Aucun historique antérieur à l’activation ou à la liaison n’est importé. Le suivi peut préparer des annonces de Serment. Chaque publication demande une validation humaine.
 
 ### Ce que garde le dossier
 
@@ -58,6 +58,31 @@ Si une clé IA est configurée, le modèle d’analyse reçoit les textes filtr�
 **Modifier** corrige une note ou son classement en gardant la citation d’origine. Le message RP importé reste en lecture seule. **Supprimer** sur un message le retire du dossier avec ses observations. Supprimer une observation seule conserve le message. Les suppressions et modifications faites directement sur Discord après la lecture ne sont pas synchronisées. Les opérations du dossier laissent les messages Discord, les passages déjà rédigés et les souvenirs validés intacts. Vérifie-les séparément si un retrait les concerne aussi.
 
 **Arrêter le suivi** suspend la lecture du salon pour tous. **Délier le compte** interrompt la collecte de ce personnage. L’historique reste consultable par le MJ. Les analyses en attente concernées sont annulées et les résultats tardifs ignorés. Une requête déjà transmise ne peut plus être retirée. Réactiver le salon repart du dernier message présent sans rattraper la pause.
+
+### Résonance du Serment
+
+Ouvre **Équipe → Panel MJ → Dossiers → Résonance** et sélectionne un personnage. Chaque nouveau message RP admissible d’un compte lié dans un salon ou un fil suivi entre dans l’analyse, même sans commande. Les salons déjà suivis continuent à partir de leur position actuelle. Les anciennes entrées du dossier ne sont pas réanalysées.
+
+Le Veilleur cherche les décisions observables, y compris les décisions sociales. Il peut réunir plusieurs messages pour un seul geste ou distinguer des choix dans une même contribution. Il conserve une citation vérifiable pour chaque choix retenu. Une parole rapportée ou un sujet ambigu peuvent être écartés. Le classement peut manquer un geste ou mal interpréter son contexte.
+
+- Les **dix traits** et les **trois affinités** restent privés. Chaque voie a son propre score sur 100. Les scores peuvent donc dépasser 100 une fois additionnés. Les dix choix les plus récents ont plus de poids. Les citations identiques ne comptent qu’une fois et les résumés répétitifs pèsent de moins en moins.
+- Dans **Décisions récentes**, filtre les 40 dernières entrées par voie, trait ou acte fondateur. Déplie une ligne pour lire l’extrait et ouvrir le message source. **Écarter du calcul** et **Réintégrer au calcul** recalculent les scores sur tout l’historique lié. Supprimer un message de la chronologie retire aussi les choix qui s’appuyaient sur ce message. Ces corrections laissent les acquis publiés intacts.
+- Le dossier ouvert consulte les changements toutes les 30 secondes quand il est visible. **Actualiser** force une nouvelle lecture. Une analyse en attente suspend la proposition. Les indices d’un style restent propres au Serment qui les a produits.
+
+| Étape | Conditions initiales | Effet après envoi confirmé |
+| --- | --- | --- |
+| Style | Niveau 2 ou plus, aucun style acquis, poids d’au moins 2 et avance d’au moins 1 | La branche reconnue devient le style du personnage. |
+| Évolution | Niveau 10 ou plus, style acquis, 20 décisions significatives, plusieurs scènes, acte fondateur pour la voie dominante, au moins 60 % et 10 points d’avance | Le personnage conserve sa technique, reçoit son arme et sa capacité de niveau 10. Une seconde capacité devient visible au niveau 13. |
+
+Une décision significative pèse au moins 2 sur 4. Un acte fondateur exige un coût ou un risque explicite et un poids d’au moins 3. Deux salons distincts ou un intervalle d’au moins 30 minutes entre décisions significatives servent de repère pour les scènes. Les deux styles de chacune des dix familles donnent accès aux trois voies. Les gains de caractéristiques et les règles du simulateur de combat restent ceux de la famille de départ.
+
+Une affinité nette peut suggérer au narrateur un signe discret, comme un reflet sur une lame. L’écriture de la scène reçoit uniquement ce signe pour un personnage présent. Le suivi prépare séparément un brouillon dans **À traiter**, destiné au dernier salon RP suivi du personnage. Une commande de scène ordinaire reste indépendante.
+
+1. **Relire l’annonce** ouvre le texte modifiable. Contrôle le salon, le personnage et l’effet annoncé. Garde son nom et celui de l’acquis dans le texte.
+2. **Vérifier l’envoi** montre le message public. **Retour** permet de le modifier. **Archiver** range le brouillon sans publication.
+3. **Valider et envoyer sur Discord** déclenche une dernière vérification de la fiche, du suivi et des choix. La fiche change après la confirmation de Discord. En cas d’envoi incertain, vérifie le salon. Une modification concurrente peut demander une correction manuelle, signalée dans le panel.
+
+Les décisions et leurs versions sont dans les tables privées `np_mj_resonance_events` et `np_mj_resonance_state`. Les données de reprise sont dans `np_mj_dossiers` et `np_mj_recognition_scan`. Les annonces restent dans `np_mj_drafts`. Inclure ces tables dans la sauvegarde de la campagne. Seuls les acquis officiels vont sur la fiche. Délier le compte écarte les décisions de cette liaison des calculs futurs.
 
 ### Utilisation dans un brouillon
 
@@ -148,6 +173,8 @@ Les deux modèles utilisent la même clé API, conservée dans les fonctions Net
 | Action | Appels à l’API OpenAI |
 | --- | --- |
 | Classer automatiquement les messages RP des comptes liés | Un appel au modèle d’analyse par lot de un à six textes, avec nouvelles tentatives possibles |
+| Détecter les décisions de Serment | Jusqu’à trois appels supplémentaires par déclenchement, chacun sur un à six nouveaux textes du même personnage et du même salon, avec jusqu’à trois extraits de contexte. Les lots en échec sont repris ultérieurement. |
+| Calculer les affinités, relire les preuves, préparer ou valider une annonce de Serment | Aucun appel IA supplémentaire |
 | Préparer un brouillon ou le relancer sur une scène lisible | Une analyse avec Luna, puis une rédaction avec Terra seulement si une intervention est indiquée |
 | Repérer les statuts, vérifier les effets, actualiser la fiche | Aucun |
 | Demander une variante | Une réécriture avec Terra à partir du texte en cours et des sources enregistrées |

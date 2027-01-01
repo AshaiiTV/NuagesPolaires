@@ -233,10 +233,28 @@
     {id:'nils', name:'Nils', classe:'Hikari', level:3, xp:27, pv:'16 PV sur 20'}
   ];
 
-  function openDossier(p, playerId) {
+  function openDossier(p, playerId, initialResonance = false) {
     if (!active(p) || p.demo) return;
+    p.lastDossierId = playerId;
     return window.npOpenMjDossiers({
-      create, button, request, channel, date, discordLink, playerId,
+      create, button, request, channel, date, discordLink, playerId, initialResonance,
+      openRecognition(id) {
+        if (!p.layout.closest('.tab-content').classList.contains('active')) {
+          if (p.draft?.id !== id) {
+            if (p.writing || !allowChange(p)) return;
+            p.draft = null;
+            p.selected = id;
+            p.sequence++;
+          }
+          switchTab('panel-mj');
+          return;
+        }
+        if (p.draft?.id === id && !p.stale) {
+          p.detail.querySelector('h2')?.focus();
+          return;
+        }
+        select(p, id, true);
+      },
       layout:p.layout, active:() => active(p), memories:id => memoryDialog(p, id),
       // Une source RP oubliée peut aussi avoir plusieurs observations. Relire
       // les références du serveur sans remplacer le texte en cours de rédaction.
@@ -550,7 +568,8 @@
     p.todo.setAttribute('aria-pressed', String(!p.past));
     p.history.setAttribute('aria-pressed', String(p.past));
     p.search.hidden = p.rows.length < 5 && !query;
-    const rows = p.rows.filter(draft => inHistory(draft) === p.past && channel(draft).toLocaleLowerCase('fr').includes(query));
+    const rows = p.rows.filter(draft => inHistory(draft) === p.past &&
+      [channel(draft),draft.recognition?.displayName,draft.recognition?.title].join(' ').toLocaleLowerCase('fr').includes(query));
     p.list.replaceChildren();
     if (!rows.length) {
       const message = query ? 'Aucun salon trouvé.' : (p.past ? 'Aucune scène terminée.' : 'Toutes les scènes sont traitées.');
@@ -560,6 +579,7 @@
       const item = button('', () => select(p, draft.id, true), 'mj-item');
       item.disabled = p.writing;
       item.setAttribute('aria-pressed', String(draft.id === p.selected));
+      if (draft.recognition) item.append(create('span','✧ Résonance · ' + draft.recognition.displayName,'mj-award-label'));
       item.append(create('strong', channel(draft)));
       appendGroup(item, draft);
       item.append(create('span', statusLabel(draft)), create('small', date(draft.createdAt)));
@@ -686,6 +706,20 @@
     return selected;
   }
 
+  function awardSummary(draft, preview = false) {
+    const { displayName, kind, from, title, style } = draft.recognition;
+    const evolution = kind === 'evolution';
+    const area = create('section', null, 'mj-award-summary');
+    const label = evolution ? 'Évolution' : 'Éveil du style';
+    area.append(create('span', '✧ Résonance du Serment · ' + label, 'mj-award-label'),
+      create('h3', displayName + ' · ' + from + ' → ' + title));
+    if (evolution) area.append(create('p', 'Technique héritée · ' + style.replace(/^Branche [AB] [—-] /u, '')));
+    if (draft.status === 'ready') area.append(create('p', preview
+      ? 'La fiche changera uniquement si Discord confirme cet envoi.'
+      : 'Garde le nom du personnage et « ' + title + ' » dans le texte. La fiche changera après confirmation de Discord.'));
+    return area;
+  }
+
   function reviewDialog(p, action) {
     if (p.writing || p.stale || !active(p)) return;
     const publish = action === 'publish';
@@ -704,7 +738,15 @@
     dialog.append(heading);
     appendGroup(dialog, p.draft, dialog);
     dialog.append(create('p', note, 'mj-note'));
-    if (text && p.draft.status !== 'waiting') dialog.append(create('p', text, 'mj-prose mj-preview'));
+    if (publish && draft.recognition) dialog.append(awardSummary(draft, true));
+    if (text && p.draft.status !== 'waiting') {
+      const preview = create('p', null, 'mj-prose mj-preview');
+      if (publish && draft.recognition) {
+        // Only the emphasis used by the announcement template. Never interpret HTML.
+        text.split(/\*\*([^*\n]+)\*\*/g).forEach((part, i) => preview.append(i % 2 ? create('strong',part) : part));
+      } else preview.textContent = text;
+      dialog.append(preview);
+    }
     const actions = create('div', null, 'mj-actions');
     const cancel = button('Retour', () => dialog.close());
     cancel.autofocus = true;
@@ -713,8 +755,8 @@
       if (withEffects && !selectedEffects) return;
       dialog.close();
       if (!active(p) || p.draft !== draft || !p.detail.contains(dialog)) return;
-      if (withEffects && p.editor.value !== text) {
-        feedback(p, 'Le texte a changé. Vérifie à nouveau les effets avant l’envoi.', true);
+      if (publish && p.editor && p.editor.value !== text) {
+        feedback(p, 'Le texte a changé. Vérifie à nouveau le message avant l’envoi.', true);
         return;
       }
       change(p, action, selectedEffects?.());
@@ -829,9 +871,12 @@
       count.classList.toggle('mj-warning', remaining < 0);
       const invalid = !editor.value.trim() || remaining < 0;
       save.disabled = invalid || !dirty(p) || p.writing || p.stale;
-      publish.disabled = invalid || p.writing || p.stale || (!p.demo && !p.configuration.discord);
+      const missing = p.draft.recognition && (!editor.value.includes(p.draft.recognition.displayName) ||
+        !editor.value.includes(p.draft.recognition.title));
+      publish.disabled = invalid || missing || p.writing || p.stale || (!p.demo && !p.configuration.discord);
       archive.disabled = p.writing || p.stale || (dirty(p) && invalid);
-      state.textContent = dirty(p) ? 'Modifications non enregistrées' : '';
+      state.textContent = missing ? 'Le nom du personnage et celui de la reconnaissance sont requis.' :
+        dirty(p) ? 'Modifications non enregistrées' : '';
       p.updateVariant?.();
     }
     p.controls = updateControls;
@@ -846,7 +891,7 @@
     footer.append(state);
     if (!p.demo) footer.append(archive);
     main.append(top, editor, actions, footer);
-    if (p.configuration.ai && !p.demo) main.append(rewriteTools(p, updateControls));
+    if (p.configuration.ai && !p.demo && !p.draft.recognition) main.append(rewriteTools(p, updateControls));
     updateControls();
   }
 
@@ -867,6 +912,13 @@
     const jump = discordLink(draft, draft.messageId, draft.messageId ? 'Voir la réponse sur Discord' : 'Ouvrir le salon Discord');
     if (jump) meta.append(jump);
     main.append(meta);
+    if (draft.recognition) {
+      const summary = awardSummary(draft);
+      summary.append(button('Voir le dossier · ' + draft.recognition.displayName,
+        () => openDossier(p, draft.recognition.playerId, true), 'mj-link'));
+      main.append(summary);
+      main.classList.add('mj-award-draft');
+    }
     if (draft.instruction) {
       const instruction = create('div', null, 'mj-instruction');
       instruction.append(create('h3', 'Consigne de l’admin'), create('p', draft.instruction, 'mj-prose'));
@@ -1019,6 +1071,9 @@
       if (action === 'save') message = p.demo ? 'Texte conservé pour cet essai.' : 'Brouillon enregistré.';
       if (action === 'archive') message = 'Scène archivée dans l’historique.';
       if (sent) message = p.demo ? 'Simulation terminée. Le texte est resté dans le panel.' : 'Réponse envoyée dans ' + channel(p.draft) + '.';
+      if (sent && p.draft.recognition && !p.draft.error) {
+        message += ' Fiche mise à jour · ' + p.draft.recognition.displayName + ' · ' + p.draft.recognition.title + '.';
+      }
       feedback(p, message);
       p.writing = false;
       detailView(p);
@@ -1106,13 +1161,13 @@
     const tools = create('div', null, 'mj-shortcuts');
     tools.setAttribute('role','group');
     tools.setAttribute('aria-label','Outils de la partie');
-    p.dossiers = button('Dossiers', () => openDossier(p, gpid(getViewPid())?.id), 'mj-button mj-open-dossiers');
+    p.dossiers = button('Dossiers', () => openDossier(p, gpid(p.lastDossierId)?.id || gpid(getViewPid())?.id), 'mj-button mj-open-dossiers');
     p.dossiers.setAttribute('aria-label','Dossiers des personnages');
-    p.dossiers.title = 'Consulter les personnages et les faits de jeu';
+    p.dossiers.title = 'Consulter les faits de jeu et la Résonance du Serment de chaque personnage';
     const memories = button('Mémoire', () => memoryDialog(p), 'mj-button mj-open-memory');
     memories.setAttribute('aria-label','Mémoire des personnages');
     memories.title = 'Choisir les souvenirs utilisés dans les réponses du MJ';
-    p.dossiers.append(create('small','Faits de jeu'));
+    p.dossiers.append(create('small','Faits et résonance'));
     memories.append(create('small','Souvenirs'));
     tools.append(p.dossiers, memories);
     heading.append(create('h1', 'Panel MJ'), p.refresh, tools);

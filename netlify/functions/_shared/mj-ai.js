@@ -442,7 +442,20 @@ async function generateDraft(input, options) {
     sources[index].reason = reason;
     return { ref: item.ref, fait: reason };
   });
-  const text = await requestPassage({ ...scene, analyse },
+  const sceneForWriter = { ...scene, analyse };
+  if (typeof input.readResonance === 'function') {
+    const speakers = [...new Set(sources.filter(s => s.kind === 'message' && s.playerId).map(s => s.playerId))];
+    let signal;
+    try { signal = await input.readResonance(speakers); }
+    catch { /* Une indisponibilité du suivi privé ne bloque pas la scène. */ }
+    if (signal && speakers.includes(signal.playerId)) {
+      // Unlike actor numbers, which exist only for homonyms, the sheet's
+      // local source reference is available for every identified speaker.
+      const sheet = sources.findIndex(s => s.kind === 'character' && s.id === signal.playerId);
+      if (sheet >= 0) sceneForWriter.manifestationPossible = { fiche: references[sheet].ref, signe: prose(signal.cue, 180) };
+    }
+  }
+  const text = await requestPassage(sceneForWriter,
     'Écris le prochain passage à partir des sources, dans le prolongement de la dernière seconde jouée.', options);
   return { text, sources };
 }

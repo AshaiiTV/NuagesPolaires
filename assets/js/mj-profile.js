@@ -37,6 +37,22 @@
     const strongest = labels.filter((_, i) => gains[i] === Math.max(...gains));
     return 'Ce Serment développe surtout ' + strongest.join(' et ') + '.';
   }
+  function awakening(player) {
+    const award = player?.sermentEveille;
+    if (!award || award.from !== player.classe || award.style !== player.branch || !(player.level >= 10) ||
+        !label(award.name) || !Array.isArray(award.skills)) return null;
+    return award;
+  }
+  // Keep the full progression on the server and on editable staff records.
+  // The player's session and live read must agree even before a level-up.
+  function earnedSheet(player) {
+    if (!player?.sermentEveille) return player;
+    const { sermentEveille, ...sheet } = player;
+    const award = awakening(player);
+    if (award) sheet.sermentEveille = { ...sermentEveille,
+      skills: award.skills.filter(skill => [10, 13].includes(skill?.level) && skill.level <= player.level) };
+    return sheet;
+  }
   function build(player, custom = {}) {
     const serment = label(player.classe || player.class);
     const base = Object.hasOwn(catalogue.native, serment) ? catalogue.native[serment] : null;
@@ -57,9 +73,19 @@
       const key = name.toLowerCase();
       if ((abilities.get(key)?.level || 0) < threshold) abilities.set(key, { name, level: threshold });
     }
+    const evolved = selected && awakening(player);
+    if (evolved) {
+      for (const step of evolved.skills) {
+        const name = label(step?.name, 64);
+        if (name && [10, 13].includes(step.level) && step.level <= level) {
+          abilities.set(name.toLowerCase(), { name, level: step.level });
+        }
+      }
+    }
     const focus = base ? cues[serment] : customCue(definition);
     return {
-      serment, rank: definition ? catalogue.rankLabel(serment, definition) : '',
+      serment: evolved ? label(evolved.name) : serment,
+      rank: evolved ? 'Aguerri' : definition ? catalogue.rankLabel(serment, definition) : '',
       level, xp, xpMax, focus: focus || '',
       branch: selected ? branchName(selected.nom) : '',
       branchUnknown: Boolean(requested && !selected), style: label(selected?.style, 50),
@@ -84,5 +110,5 @@
     return branch + ' · ' + profile.abilities.map(skill => skill.name + ' (niv. ' + skill.level + ')').join(', ');
   }
 
-  return { build, progress, training };
+  return { build, progress, training, awakening, earnedSheet };
 });
