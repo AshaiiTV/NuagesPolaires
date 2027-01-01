@@ -10,7 +10,7 @@ const fonts=(read('css/polar-identity.css').match(/@font-face\s*{[^}]*}/g)||[]).
   .replace(/\.\.\/fonts\/([\w-]+.woff2)/g,(_,n)=>embed('fonts/'+n));
 const parts=['vendor/three/three-0.160.1.min.js','js/atlas-lieux.js','js/atlas-itineraires.js','js/cartes-lisieres.js','js/cartes-meteo.js','js/cartes-maquette.js',
   'js/cartes-cite.js','js/cartes-arbres.js','js/cartes-lointains.js','js/cartes-horizon.js','js/cartes-aurores.js',
-  'js/cartes-atmosphere.js','js/cartes.js'].map(read);
+  'js/cartes-atmosphere.js','js/atlas-survol.js','js/cartes.js'].map(read);
 parts.push('NPCartes.render(document.querySelector("main"));');
 const html='<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
   '<title>Nuages Polaires · Atlas 3D</title><style>'+fonts+

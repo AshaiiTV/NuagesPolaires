@@ -359,7 +359,8 @@
           '<div class="np-at-head"><strong>Vue</strong>'+tool('close-view','close','Fermer les réglages')+'</div>'+
           '<div class="np-at-orientation">'+tool('rotate-left','left','Tourner à gauche','Gauche')+
           tool('tilt','tilt','Changer l’inclinaison','Incliner')+tool('rotate-right','right','Tourner à droite','Droite')+'</div>'+
-          tool('labels','labels','Repères','Repères de la carte',true)+'</div>'+
+          tool('labels','labels','Repères','Repères de la carte',true)+
+          tool('tour','fly','Survol automatique en plein écran','Survol automatique',true)+'</div>'+
         '<div class="np-at-directory" hidden><div class="np-at-head"><strong>Régions et lieux</strong>'+tool('close-regions','close','Fermer les régions')+'</div>'+
           '<select data-site-filter aria-label="Filtrer les lieux par région" hidden></select><div class="np-at-list"></div></div>'+
         '<div class="np-at-info" hidden></div>'+
@@ -387,11 +388,14 @@
     const modelCanvas=get('.np-at-three'), compassRose=get('.np-compass');
     const status=get('.np-at-status p'), retry=action('retry');
     let model=null, starting=false;
-    let north=null, panorama=false, synchronized=false, film=null,requestedVisit=null;
+    let north=null, panorama=false, synchronized=false, film=null,requestedVisit=null,tour=null;
     const discovered=new Map(), pending=new Map(), worldPins=[], sitePins=new Map();
     let permitted=new Set();
     const directory=get('.np-at-directory'), directoryList=get('.np-at-list');
     const options=get('.np-at-options'),viewToggle=action('view');
+    const tourToggle=action('tour');
+    tourToggle.hidden=inspection||!window.NPAtlasSurvol;
+    let autoTour=true;
     viewToggle.setAttribute('aria-expanded','false');
     function openOptions(show,restore=false){
       options.hidden=!show;
@@ -430,6 +434,7 @@
     function visitRequested(){
       const key=requestedVisit;
       requestedVisit=null;
+      activity();
       endDiscovery();
       openClock(false);openSearch(false);openDirectory(false);
       if(model)unveil(model,key,1);
@@ -555,6 +560,8 @@
       const removed=allKnown().filter(key=>!permitted.has(zoneOf(key)));
       if(requestedVisit&&!permitted.has(zoneOf(requestedVisit)))requestedVisit=null;
       if(!removed.length)return;
+      // Abandonner le parcours avant de retirer la géométrie et les repères.
+      stopTour(false);
       endDiscovery();
       pauseFlight();
       for(const key of removed){
@@ -614,9 +621,10 @@
         bulletin();
         if(!search.hidden) results();
         if(requestedVisit===key)visitRequested();
-        else if(firstVisit&&!requestedVisit&&visible&&!document.hidden&&search.hidden&&modes.hidden&&directory.hidden&&
+        else if(firstVisit&&!immersive&&!requestedVisit&&visible&&!document.hidden&&search.hidden&&modes.hidden&&directory.hidden&&
           !routes&&!film&&!chosen&&model&&motion&&!reduceMotion) playDiscovery(key);
         else if(model) unveil(model,key,1);
+        if(tour)tour.refresh=true;
         refresh();
       })().catch(()=>{
         // Une scène interrompue sera redemandée lors de la prochaine synchronisation.
@@ -799,8 +807,10 @@
     }
     function refresh() { dirty=true; wake(); }
     function setMotion(enabled) {
-      if(!enabled)endDiscovery();
+      if(!enabled){stopTour();endDiscovery();}
       motion=enabled;
+      tourToggle.disabled=!motion||reduceMotion;
+      tourToggle.setAttribute('aria-pressed',String(autoTour&&!tourToggle.disabled));
       pausedAt=motion?0:Date.now();
       applyClimate();
       const b=action('motion');
@@ -831,6 +841,7 @@
     function unavailable(message) {
       endDiscovery();
       clearTimeout(idleTimer);
+      stopTour(false);
       setImmersion(false);
       if(playing) pauseFlight();
       cancelAnimationFrame(frame);
@@ -862,12 +873,13 @@
         for(const [key,region] of discovered){model.attach(key,region);unveil(model,key,1);}
         trace(0);
         root.dataset.engine='three';
-        if(root.dataset.wide==='true')activity();
+        if(root.dataset.wide==='true'&&!immersive)activity();
         applyClimate();
         root.dataset.threeRevision=model.revision;
         if(inspection)visit('world');
         size();
         if(w && h) {updateLight(0);paint();}
+        if(immersive)startTour();
         if(routes) itinerary();
         if(focusAfterRetry) view.focus({preventScroll:true});
       } catch {
@@ -885,7 +897,7 @@
       if (!w || !h) return;
       titleOffsets=pins.map(pin=>10+(parseFloat(getComputedStyle(pin).marginTop)||0));
       if (!active && !target.free && target.z===1) { target.x=.5; target.y=.5; }
-      constrain(target); Object.assign(camera,target);
+      if(!tour){constrain(target);Object.assign(camera,target);}
       if(fitted&&model) {
         model.draw(camera,w,h,elapsed*.001);
         fitRoute();
@@ -1129,6 +1141,40 @@
       reel.style.setProperty('--fade',ramp(u,.555,.71)*(1-ramp(u,.89,1)));
       if(u===1)endDiscovery(true);
     }
+    // La carte d’inspection contient aussi les reliefs privés. Seul le modèle
+    // RP a une géométrie limitée aux découvertes du groupe, même pour un MJ.
+    function startTour(){
+      const rig=window.NPAtlasSurvol;
+      if(!rig||inspection||!autoTour||!model||!w||!h||!motion||reduceMotion||routes||film||!visible)return;
+      const extra=allKnown().filter(key=>permitted.has(zoneOf(key))).map(key=>{
+        const scene=known(key);
+        return {key,origin:scene.origin||[5,2,-122],scale:scene.scale||1,small:isSite(key)};
+      });
+      const stops=rig.itinerary(regions,extra);
+      const pose=model.navigate(camera,1,0,0,0,0,expanded());
+      const initial={...pose,world:camera.world,horizon:camera.horizon,
+        angle:camera.angle+camera.dx*2.6,pitch:camera.pitch-camera.dy*2.3};
+      tour=rig.create(initial,stops,tour?'':active);
+      root.dataset.tour=tour.destination;
+    }
+    function stopTour(keepView=true){
+      if(!tour)return;
+      const stopped=tour;
+      tour=null;
+      delete root.dataset.tour;
+      if(!keepView||!model||!w||!h)return;
+      // Reprendre à la dernière image affichée, sans relancer de cinématique,
+      // valider de visite ou rétablir brutalement l’ancien cadrage.
+      const pose=model.navigate(camera,1,0,0,0,0,expanded());
+      const far=camera.horizon>.08||pose.span>115||(!expanded()&&pose.z<1.3);
+      active=far?(expanded()?'world':''):stopped.nearest(pose).key;
+      chosen=null;
+      updateView();
+      Object.assign(target,camera);
+      orient(camera.angle,camera.pitch);
+      aim(pose.x,pose.y,pose.z,camera.horizon,pose);
+      Object.assign(camera,target);
+    }
     function tick(now) {
       frame=0;
       if (!model || !visible || !w || !h || document.hidden) return;
@@ -1142,6 +1188,18 @@
       if(film){
         flyIn(dt);
         paint();animated=now;wake();return;
+      }
+      if(tour){
+        if(tour.refresh)startTour();
+        // Échantillonner le mouvement au rythme du paysage. Ne pas recalculer
+        // les étiquettes invisibles ni les zones cliquables à chaque image.
+        if(dirty||now-animated>=33){
+          Object.assign(camera,tour.advance((elapsed-presented)*.001));
+          if(root.dataset.tour!==tour.destination)root.dataset.tour=tour.destination;
+          model.draw(camera,w,h,elapsed*.001);
+          presented=elapsed;animated=now;dirty=false;
+        }
+        wake();return;
       }
       let changed=dirty;
       for (const key of Object.keys(camera)) {
@@ -1478,8 +1536,13 @@
       if(hide&&root.contains(document.activeElement)&&document.activeElement!==view)
         view.focus({preventScroll:true});
       immersive=hide;
-      if(hide)root.dataset.immersive='true';
-      else delete root.dataset.immersive;
+      if(hide){
+        root.dataset.immersive='true';
+        startTour();
+      }else{
+        stopTour();
+        delete root.dataset.immersive;
+      }
       syncTrail();
       refresh();
     }
@@ -1557,6 +1620,7 @@
       'live-weather':()=>{skies='auto';seasonChoice.value='auto';applyClimate();seasonChoice.focus({preventScroll:true});},
       'day':()=>chooseLight('day'),'night':()=>chooseLight('night'),'auto':()=>chooseLight('auto'),
       'labels':()=>labels(root.dataset.labels!=='true'),
+      'tour':()=>{autoTour=!autoTour;tourToggle.setAttribute('aria-pressed',String(autoTour));},
       'rotate-left':()=>orient(target.angle-30,target.pitch),
       'rotate-right':()=>orient(target.angle+30,target.pitch),
       'tilt':()=>orient(target.angle,target.pitch<35?42:target.pitch<57?68:27),
@@ -1708,12 +1772,12 @@
     observer.observe(view);
     const visibility=new IntersectionObserver(entries=>{
       visible=entries[0].isIntersecting;
-      if(!visible)endDiscovery();
+      if(!visible){stopTour(false);endDiscovery();activity();}
       last=0;
       if (visible) { size(); wake(); }
     });
     visibility.observe(root);
-    root.addEventListener('np:show',()=>{requestedVisit=null;endDiscovery();overview(); size();});
+    root.addEventListener('np:show',()=>{requestedVisit=null;activity();endDiscovery();overview();size();});
     // The Compagnon keeps tabs in the DOM while switching between them.
     const resume=()=>{
       if(root.isConnected){activity();refresh();}

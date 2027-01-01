@@ -1,0 +1,53 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {regions}=require('../assets/js/atlas-lieux');
+const {itinerary,create}=require('../assets/js/atlas-survol');
+const start={x:.5,y:.5,lift:1.7,angle:711,pitch:42,span:96,minSpan:21,world:0,horizon:0};
+const extra=[
+  {key:'z1',origin:[-128,8,17]},
+  {key:'s11',origin:[-171,4,43],small:true,scale:.72}
+];
+const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,a+' ≠ '+b);
+
+test('Survol · départ exact depuis la caméra manuelle, même à l’horizon',()=>{
+  for(const initial of [start,{...start,horizon:.9,world:1,span:363,pitch:57,angle:-755}]){
+    const tour=create(initial,itinerary(regions,extra),'z1');
+    assert.equal(tour.destination,'z1');
+    const first=tour.advance(0);
+    for(const k of Object.keys(initial))close(first[k],initial[k]);
+  }
+});
+
+test('Survol · une boucle ne traverse que les étapes fournies et ne saute pas aux raccords',()=>{
+  const allowed=Object.keys(regions);
+  for(const added of [[],extra]){
+    const stops=itinerary(regions,added);
+    const tour=create(start,stops,'s11');
+    assert.equal(tour.destination,added.length?'s11':'foret');
+    const seen=new Set();
+    let prev=tour.advance(0);
+    for(let i=0;i<30*145;i++){
+      const current=tour.advance(1/30);
+      seen.add(tour.destination);
+      assert.ok(Object.values(current).every(Number.isFinite));
+      assert.ok(Math.abs(current.angle-prev.angle)<.65);
+      assert.ok(Math.abs(current.pitch-prev.pitch)<.5);
+      assert.ok(Math.abs(Math.log(current.span/prev.span))<.035);
+      assert.ok(Math.hypot((current.x-prev.x)*160,(current.y-prev.y)*112)/current.span<.014);
+      prev=current;
+    }
+    assert.deepEqual(seen,new Set([...allowed,...added.map(s=>s.key)]));
+  }
+});
+
+test('Survol · cadrage identique à 30 et 144 images par seconde sur plusieurs tours',()=>{
+  const run=fps=>{
+    const tour=create(start,itinerary(regions,extra));
+    let frame;
+    for(let i=0;i<fps*215;i++)frame=tour.advance(1/fps);
+    return frame;
+  };
+  const a=run(30),b=run(144);
+  for(const key of Object.keys(a))close(a[key],b[key]);
+});

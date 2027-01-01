@@ -122,14 +122,15 @@
   flex:1;display:flex;flex-direction:column;gap:5px;min-height:64px!important;background:#f7ecd20b!important;
   font-size:12px!important;
 }
-:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-options button[data-action=labels] {
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-options button[aria-pressed] {
   width:100%;padding-inline:13px!important;justify-content:flex-start;
 }
-[data-atlas][data-ui=polar] .np-at-options button[data-action=labels]::after {
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-options button.np-at-tool[data-action=tour] {margin-top:5px!important}
+[data-atlas][data-ui=polar] .np-at-options button[aria-pressed]::after {
   content:"";margin-left:auto;border-radius:20px;width:29px;height:16px;
   background:radial-gradient(circle at 8px 50%,#ddd 5px,transparent 6px),#50646c;
 }
-[data-atlas][data-ui=polar] .np-at-options button[data-action=labels][aria-pressed=true]::after {
+[data-atlas][data-ui=polar] .np-at-options button[aria-pressed=true]::after {
   background:radial-gradient(circle at 21px 50%,#102631 5px,transparent 6px),var(--at-gold)
 }
 [data-atlas][data-ui=polar] .np-at-sky-panel {
