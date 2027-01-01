@@ -77,7 +77,7 @@ async function layout(page, mobile) {
 async function registry(page, app, admin) {
   await page.goto(app.origin + '/#joueurs');
   const person=page.locator('#pr-p_alice');
-  const toggle=button(person, 'Gérer Alice');
+  const toggle=button(person, admin?'Gérer Alice':'Détails de Alice');
   await toggle.waitFor();
   await page.locator('#players-search-input').fill('Alice');
   assert.equal(await page.locator('#s-plist .player-card').count(),1);
@@ -85,7 +85,8 @@ async function registry(page, app, admin) {
   assert.equal(await person.locator('.player-tools').isVisible(),false);
   await toggle.press('Enter');
   assert.equal(await toggle.getAttribute('aria-expanded'),'true');
-  await button(person,'Ajouter un objet').waitFor();
+  await person.locator('.player-vitals').waitFor();
+  assert.equal(await button(person,'Ajouter un objet').count(),0);
   const shortcut=button(person, 'Dossier MJ · Alice');
   await shortcut.press('Enter');
   const view=dossier(page);

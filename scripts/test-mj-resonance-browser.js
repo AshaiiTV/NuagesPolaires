@@ -198,7 +198,8 @@ async function review(page, app, width, posts, sheet) {
       await page.setViewportSize({width,height});
       if (width===1440) {
         await page.goto(app.origin + '/#joueurs');
-        await button(page,'Gérer Alice').click();
+        // The dossier is now directly reachable, without opening account tools.
+        assert.equal(await page.locator('#pr-p_alice .player-manage').getAttribute('aria-expanded'),'false');
         await button(page,'Dossier MJ · Alice').click();
         await button(page,'Résonance').click();
         await button(page,'Relire l’annonce').click();
