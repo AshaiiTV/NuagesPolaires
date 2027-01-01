@@ -260,9 +260,15 @@
   [data-atlas][data-ui=polar] .np-at-window {grid-area:1/2}
   [data-atlas][data-ui=polar] .np-at-display .np-at-master {grid-area:2/1/3/-1}
   [data-atlas][data-ui=polar] .np-at-mast:not(:has(.np-at-clock)) .np-at-context {padding-right:150px}
+  [data-atlas][data-ui=polar] .np-at-context [data-action=locate] small {display:none}
+  [data-atlas][data-ui=polar] .np-at-context [data-position-label] {
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+    overflow:hidden;overflow-wrap:anywhere;line-height:1.26;
+  }
   [data-atlas][data-ui=polar] .np-at-mast:has(.np-at-clock) .np-at-context {padding-left:0;grid-area:3/1/4/-1}
 }
 @container atlas (max-width:314px){
+  [data-atlas][data-ui=polar] .np-at-context [data-action=locate] svg {display:none}
   [data-atlas][data-ui=polar] .np-at-caption:has(+.np-at-context) .np-compass {display:none}
   [data-atlas][data-ui=polar] .np-at-dock:has([data-action=world]) .np-at-tool span {display:none}
 }

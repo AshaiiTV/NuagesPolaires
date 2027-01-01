@@ -883,21 +883,22 @@
         lo=min(lo,u-a);hi=max(hi,u+a);top=min(top,v-b-rise*cp);bottom=max(bottom,v+b);
       }
       const portrait=w<620;
-      const t=local?(portrait?126:138):(portrait?106:99);
-      const b=local?(portrait?138:95):(portrait?115:72);
-      const l=local?37:portrait?7:47,r=local?(portrait?81:171):l;
+      const t=local?min(h*.36,portrait?166:161):(portrait?106:99);
+      const b=local?min(h*.24,portrait?107:116):(portrait?115:72);
+      const l=local?min(w*.13,100):portrait?7:47,r=l;
       const scale=min(max(w*.45,w-l-r)/(hi-lo),max(h*.42,h-t-b)/(bottom-top));
       const u=(lo+hi)/2+(r-l)/2/scale, v=((top+bottom)/2+(b-t)/2/scale)/sp;
       return {x:u*ca+v*sa,z:v*ca-u*sa,scale};
     }
     // Garder le centre de la région et les destinations de sa périphérie
     // dans le même cadre, en réservant la place des commandes de la carte.
-    function fitSites(origin,sites,angle,pitch){
+    function fitSites(origin,sites,angle,pitch,places=[]){
       const a=angle*PI/180,e=pitch*PI/180;
-      const bounds=[[...origin,25,24,12]];
+      const bounds=[[...origin,places.length?11:25,places.length?11:24,12]];
+      for(const {x,y} of places)bounds.push([X(x),deck(x,y)+.32,Z(y),2,2,1]);
       for(const key of sites){
-        const [x,y,z]=chapters.get(key).origin;
-        bounds.push([x,y+3,z,3,3,2]);
+        const {origin:[x,y,z],scale=1}=chapters.get(key);
+        bounds.push([x,y+3*scale,z,3,3,2]);
       }
       const area=frameExtents(a,e,bounds,true),low=frameWorld(a,e).scale;
       const high=baseScale(a,e,2)*4.5,scale=min(high,max(low,area.scale));
@@ -955,7 +956,7 @@
     }
     // La projection orthographique permet d’ancrer n’importe quel relief sans
     // lancer de rayons. Calculer sur la cible inclut les gestes entre deux images.
-    function navigate(cam,factor,px,py,dx,dy,extended) {
+    function navigate(cam,factor,px,py,dx,dy,extended,focus=null) {
       const a=(cam.angle+cam.dx*2.6)*PI/180,e=(cam.pitch-cam.dy*2.3)*PI/180;
       const before=framingOf(cam,a,e);
       const low=extended?frameWorld(a,e).scale:baseScale(a,e,1);
@@ -966,11 +967,17 @@
       const step=1-before.unit/scale;
       const u=((px-w*.5)*step-dx)/before.unit;
       const v=((py-h*.5)*step-dy)/(before.unit*sin(e));
+      let cx=before.x+u*cos(a)+v*sin(a),cz=before.z-u*sin(a)+v*cos(a),lift=before.y;
+      if(focus){
+        const [x,y,z]=Array.isArray(focus)?focus:[X(focus.x),deck(focus.x,focus.y)+.32,Z(focus.y)];
+        const amount=clamp(.34+.68*smooth(.42,1,scale/high));
+        cx=mix(cx,x,amount);cz=mix(cz,z,amount);lift=mix(lift,y,amount);
+      }
       return {
-        x:.5+(before.x+u*cos(a)+v*sin(a))/160,
-        y:.5+(before.z-u*sin(a)+v*cos(a))/112,
+        x:.5+cx/160,
+        y:.5+cz/112,
         z:1+3.5*clamp((scale-low)/(high-low)),span:min(w,h)/scale,minSpan:min(w,h)/high,
-        lift:before.y,free:1,world:1-smooth(1.04,1.5,scale/low)
+        lift,free:1,world:1-smooth(1.04,1.5,scale/low)
       };
     }
     function draw(cam,width,height,seconds=0) {

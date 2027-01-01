@@ -4,6 +4,12 @@
 
 La vue d’ensemble et les futurs terrains rapprochés partagent les altitudes de `assets/js/cartes-lointains.js`. Les voiles du ciel de `cartes-aurores.js` sont aussi utilisés pour la lumière diffuse et les reflets. L’export autonome produit par `node scripts/export-atlas.js` se limite aux terres initiales.
 
+## Lire la carte
+
+En ouvrant la carte, cliquer sur **Forêt calme** pour voir les cinq repères de la forêt. Dans **Monde**, seuls les grands noms sont affichés, même pendant le zoom. Cliquer sur le nom d’une région pour cadrer ses lieux. Sur téléphone, les noms qui se chevaucheraient laissent place à un repère tactile. Les autres régions restent accessibles en revenant à la vue d’ensemble par la flèche.
+
+Le bouton **+** rapproche la caméra du repère sélectionné ou du cœur de la région. La molette et le pincement suivent le point visé. Ces commandes ne modifient aucune découverte.
+
 ## Découvertes
 
 ### Brume et découvertes automatiques

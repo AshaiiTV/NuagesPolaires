@@ -532,7 +532,9 @@
         if(key==='world'||isSite(key)||(regionalFog&&key==='home'))continue;
         const pin=document.createElement('button');
         pin.type='button'; pin.hidden=true; pin.className='np-at-worldpin';
-        pin.dataset.worldPlace=key; pin.textContent=title;
+        pin.dataset.worldPlace=key;
+        const label=document.createElement('span');
+        label.textContent=title;pin.append(label);
         get('.np-at-pins').append(pin);
         worldPins.push(pin);
       }
@@ -733,7 +735,7 @@
       aim(.5+blend(x,u,fraction)/160,.5+blend(z,v,fraction)/112,w<620?2.45:2.1);
       view.focus({preventScroll:true});
     });
-    const pinsLayer=get('.np-at-pins');
+    const pinsLayer=get('.np-at-pins'),mast=get('.np-at-mast'),dock=get('.np-at-dock');
     let pins=all('.np-at-pin'), points=all('[data-place]'), lines=all('.np-at-lines path');
     let titleOffsets=[];
     const marker=get('[data-player-marker]'), locator=get('.np-at-position'), locate=action('locate');
@@ -744,6 +746,7 @@
       manual();
       const {x,y,region}=playerPlace;
       if (!routes) {
+        preview=false;fromWorld=panorama;
         active=region;
         chosen=null;
         updateView();
@@ -784,6 +787,7 @@
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     let reduceMotion=reduced.matches;
     let active='', chosen=null, routes=false, path=[];
+    let preview=false,fromWorld=false;
     let route=null, track=[], distances=[], steps=[], fraction=0, playing=false, fitted=false;
     let elapsed=0, presented=0, motion=!reduceMotion;
     const skyControls=get('.np-at-clock');
@@ -1018,78 +1022,126 @@
     function position(el,x,y) {
       el.style.transform='translate3d('+x.toFixed(1)+'px,'+y.toFixed(1)+'px,0) translate(-50%,-50%)';
     }
-    // En vue d'ensemble, déporter les noms de part et d'autre du relief,
-    // y compris lorsque la caméra tourne ou qu'un nouveau territoire arrive.
+    function regionAnchor(key){
+      const [x,y,z]=centralScenes[key]?.origin||known(key)?.origin||(key==='north'?[5,1.4,-121]:[0,3,0]);
+      return model.worldPoint(x,y+3,z);
+    }
+    // À l'échelle du monde, garder uniquement les grands noms. Même en
+    // zoom libre le choix d'une région reste explicite.
     function showWorldNames(){
-      const show=panorama && camera.world>.88;
-      for(const pin of worldPins) pin.hidden=!show;
-      leaders.style.display=show?'block':'none';
-      if(!show)return;
+      leaders.style.display=panorama?'block':'none';
+      if(!panorama){
+        for(const pin of worldPins)pin.hidden=true;
+        return;
+      }
+      const compact=w<620,margin=compact?5:22;
+      const top=Math.min(h*.25,compact?108:94),bottom=h-Math.min(h*.22,compact?73:91);
       const anchors=worldPins.map(pin=>{
-        const key=pin.dataset.worldPlace;
-        const [u,j,v]=centralScenes[key]?.origin||known(key)?.origin || (key==='north'?[5,1.4,-121]:[0,3,0]);
-        const [x,y]=model.worldPoint(u,j+3,v);
-        return {pin,x,y};
+        const [x,y]=regionAnchor(pin.dataset.worldPlace);
+        return {pin,x,y,d:Math.hypot(x-w/2,y-h/2)};
       }).sort((a,b)=>a.x-b.x);
-      const split=Math.ceil(anchors.length/2),compact=w<760;
-      const upper=compact?126:140, lower=h-(compact?108:102);
+      const closest=anchors.reduce((best,p)=>!best||p.d<best.d?p:best,null);
+      const close=camera.free>.9&&camera.world<.9;
+      const visible=anchors.filter(p=>{
+        p.pin.hidden=close&&p!==closest&&(p.x<0||p.x>w||p.y<0||p.y>h);
+        return !p.pin.hidden;
+      });
       const marks=[];
+      // Une seule destination à l'écran. Ancrer son nom près du relief.
+      if(visible.length===1){
+        const {pin,x,y}=visible[0],half=pin.offsetWidth/2;
+        const px=limit(x,margin+half,w-margin-half),py=limit(y-44,top+22,bottom-22);
+        position(pin,px,py);
+        leaders.firstElementChild.setAttribute('d','M'+x+' '+y+'L'+px+' '+py+'M'+x+' '+(y-3)+'l3 3-3 3-3-3Z');
+        return;
+      }
       for(const side of [-1,1]){
-        const rows=(side<0?anchors.slice(0,split):anchors.slice(split)).sort((a,b)=>a.y-b.y);
-        const size=Math.min(compact?54:69,(lower-upper)/Math.max(1,rows.length-1));
-        let prev=upper-size;
+        const mid=Math.ceil(visible.length/2);
+        const rows=(side<0?visible.slice(0,mid):visible.slice(mid)).sort((a,b)=>a.y-b.y);
+        if(!rows.length)continue;
+        const height=Math.max(...rows.map(p=>p.pin.offsetHeight));
+        const first=top+height/2,last=bottom-height/2;
+        const step=Math.min(compact?57:74,(last-first)/Math.max(1,rows.length-1));
+        const spread=w*(compact?.095:.21);
+        let prev=first-step;
         for(const [i,{pin,x,y}] of rows.entries()){
-          const py=limit(y,prev+size,lower-(rows.length-i-1)*size);
+          const half=pin.offsetWidth/2;
+          const py=limit(y,prev+step,last-(rows.length-i-1)*step);
           prev=py;
-          const half=pin.offsetWidth*.5;
-          const margin=compact?6:34;
-          const px=side===1 ? Math.min(w-margin-half,Math.max(w*.74,x+half+48)) :
-            Math.max(margin+half,Math.min(w*.26,x-half-48));
+          const gap=compact?12:34;
+          const gutter=Math.min(w/2-2*half-margin,close?w*.035:spread);
+          const px=limit(x+side*(half+gap),side<0?margin+half:w/2+gutter+half,side<0?w/2-gutter-half:w-margin-half);
           const end=px-side*(half-1);
           pin.dataset.side=side<0?'left':'right';
           position(pin,px,py);
-          if((end-x)*side<5)continue;
-          const middle=x+side*Math.min(Math.abs(end-x)*.78,Math.abs(y-py)+13);
+          if((end-x)*side<3&&Math.abs(py-y)<height*.55)continue;
+          const middle=end-side*Math.min(Math.abs(end-x)*.4,compact?12:33);
           marks.push('M'+x.toFixed(1)+' '+y.toFixed(1)+'L'+middle.toFixed(1)+' '+py.toFixed(1)+'H'+end.toFixed(1));
           marks.push('M'+x.toFixed(1)+' '+(y-3).toFixed(1)+'l3 3-3 3-3-3Z');
         }
       }
       leaders.firstElementChild.setAttribute('d',marks.join(' '));
     }
-    // Les repères viennent uniquement des scènes chargées. Le panorama reste
-    // dégagé, puis les lieux suivent la position réelle du relief au zoom.
-    function showSitePins(){
-      if(!sitePins.size)return;
-      const nearby=panorama&&camera.world<.88;
-      const parent=siteParents[active]||zoneOf(active);
-      const placed=[];
+    // Poser les repères d'une seule région, puis leurs titres, en réservant
+    // les cibles tactiles. Aucun autre secteur ne vient peupler le zoom.
+    function localNames(items,here){
+      const region=active&&!routes&&!preview&&!panorama&&!isSite(active)?zoneOf(active):'';
       for(const [key,pin] of sitePins){
-        if(routes||key===active||(!nearby&&siteParents[key]!==parent)){
-          if(!pin.hidden)pin.hidden=true;
-          continue;
-        }
+        if(!region||siteParents[key]!==region){pin.hidden=true;continue;}
         const {origin:[u,j,v],scale=1}=known(key);
         const [px,py]=model.worldPoint(u,j+3*scale,v);
+        if(px<0||px>w||py<0||py>h){pin.hidden=true;continue;}
+        pin.hidden=false;
+        items.push({pin,px,py,site:true});
+      }
+      if(!region)return;
+      const top=Math.min(h*.38,mast.offsetTop+mast.offsetHeight+6);
+      const bottom=(info.hidden?dock:info).offsetTop-6;
+      const spots=[],boxes=[];
+      const blocked=(x,y,a,b)=>boxes.some(r=>Math.abs(x-r.x)<a+r.a+3&&Math.abs(y-r.y)<b+r.b+3);
+      if(here)boxes.push({x:here[0],y:here[1]-19,a:16,b:23});
+      for(const item of items){
+        const {pin,px,py,site,player}=item;
+        const pad=site?22:17;
         let x=px,y=py;
-        const fits=()=>x>=22&&x<=w-22&&y>=(w<620?126:139)&&y<=h-(w<620?94:104)&&
-          !placed.some(p=>Math.abs(x-p.x)<44&&Math.abs(y-p.y)<44);
-        // En portrait deux sites peuvent se projeter au même endroit. Décaler
-        // uniquement le bouton, en le reliant à sa vraie position sur le sol.
-        if(!nearby&&px>=0&&px<w&&py>=0&&py<h&&!fits()){
-          outer:for(let radius=8;radius<=64;radius+=8){
-            for(let step=0;step<12;step++){
-              x=px+radius*Math.cos(step*Math.PI/6);y=py+radius*Math.sin(step*Math.PI/6);
+        const fits=()=>x>=pad+1&&x<=w-pad-1&&y>=top+pad*.65&&y<=bottom-pad*.65&&
+          !spots.some(p=>Math.abs(x-p.x)<pad+p.pad&&Math.abs(y-p.y)<pad+p.pad);
+        if(!player&&!fits()){
+          // En cas de chevauchement, raccorder le bouton décalé à son point au sol.
+          outer:for(let radius=7;radius<100;radius+=7){
+            for(let step=0;step<16;step++){
+              x=px+radius*Math.cos(step*Math.PI/8);y=py+radius*Math.sin(step*Math.PI/8);
               if(fits())break outer;
             }
           }
+          if(!fits()){
+            if(site)pin.hidden=true;
+            else {pin.dataset.live='no';pin.inert=true;}
+            continue;
+          }
         }
-        pin.hidden=!fits();
-        if(pin.hidden)continue;
         position(pin,x,y);
         pin.style.setProperty('--leader',Math.hypot(px-x,py-y)+'px');
         pin.style.setProperty('--bearing',Math.atan2(py-y,px-x)+'rad');
-        pin.style.setProperty('--shift',limit(x,80,w-80)-x+'px');
-        placed.push({x,y});
+        spots.push({pin,x,y,pad,player});
+        boxes.push({x,y,a:pad*.84,b:pad*.84});
+      }
+      for(const p of spots){
+        const label=p.pin.lastElementChild;
+        p.a=label.offsetWidth/2;p.b=label.offsetHeight/2;
+      }
+      for(const {pin,x,y,pad,a,b,player} of spots){
+        const tx=limit(x,a+5,w-a-5),left=x-a-pad-3,right=x+a+pad+3;
+        const above=y-b-(player?48:pad+3),below=y+b+pad+3;
+        const options=[[tx,above],[tx,below]];
+        for(const d of [.58,-.58,1,-1])options.push([x+d*a,above],[x+d*a,below]);
+        if(!player)options.push([right,y],[left,y]);
+        const ok=options.find(([u,v])=>u>=a+4&&u<=w-a-4&&v>=top+b&&v<=bottom-b&&!blocked(u,v,a,b));
+        const [u,v]=ok||[tx,above<top+b&&below<=bottom-b?below:above];
+        pin.classList.toggle('np-at-labelled',Boolean(ok||player));
+        pin.style.setProperty('--name-x',(u-x)+'px');
+        pin.style.setProperty('--name-y',(v-y)+'px');
+        if(ok||player)boxes.push({x:u,y:v,a,b});
       }
     }
     function paint() {
@@ -1103,14 +1155,16 @@
       root.toggleAttribute('data-distant',distant);
       if(pinsLayer.inert!==distant) pinsLayer.inert=distant;
       if(distant) return;
-      const overview=!active&&!routes&&!panorama;
+      const overview=(!active||preview)&&!routes&&!panorama;
       showWorldNames();
-      showSitePins();
+      const local=[];
       const here=playerPlace && model.project(playerPlace.x,playerPlace.y);
       pins.forEach((pin,index)=>{
         pin.hidden=!overview;
         if (!overview) return;
-        const [x,y]=model.project(...regions[pin.dataset.region].label);
+        const [u,v]=model.project(...regions[pin.dataset.region].label);
+        const x=preview?limit(u,82,w-122):u;
+        const y=preview?limit(v,90,h-138):camera.z<=1.05?Math.min(v,h-119-titleOffsets[index]):v;
         position(pin,x,y);
         pin.style.setProperty('--shift',limit(x,w<540?64:82,w-(w<540?64:82))-x+'px');
         // Réserver la place de la silhouette sans changer les coordonnées du lieu.
@@ -1127,20 +1181,13 @@
         pin.style.setProperty('--np-title-shift',lift+'px');
         pin.inert=x<0||x>w||y<0||y>h;
       });
-      // Réserver la silhouette, puis le nom du lieu avant les étiquettes voisines.
-      // Près du panneau inférieur, le nom passe au-dessus de la silhouette.
+      // Les itinéraires donnent la priorité aux haltes du trajet.
       const labels=[];
       const labelHalf=p=>Math.min(75,p.name.length*3.1+9);
       const above=here && here[1]>h-188 && here[1]>192;
-      const nameVisible=here && playerPlace.region===active && here[0]>47 && here[0]<w-48 &&
-        here[1]>94 && here[1]<h-(info.hidden?40:76);
-      if (here) {
+      if (routes&&here) {
         const [x,y]=here;
         labels.push({x,y,half:16},{x,y:y+26,half:16});
-        if (nameVisible) {
-          const half=labelHalf(playerPlace), offset=above?-32:57;
-          labels.push({x,y:y+offset,half},{x,y:y+offset+(above?-16:16),half});
-        }
       }
       points.forEach((point,index)=>{
         const p=visiblePlaces[index],i=p.id,[x,y]=model.project(p.x,p.y);
@@ -1149,26 +1196,37 @@
           marker.hidden=!Number.isFinite(x+y)||x<0||x>w||y<0||y>h;
           if (!marker.hidden) position(marker,x,y);
         }
-        const outside=x<8||x>w-8||y<10||y>h-8;
+        const outside=x<2||x>w-2||y<2||y>h-2;
         const important=path.includes(i)||chosen===i;
         const eligible=!panorama&&!overview&&!outside&&(routes||p.region===active);
         point.inert=!eligible;
         point.dataset.live=eligible?'yes':'no';
         point.dataset.spot=important?'yes':'no';
+        if(!routes){
+          if(eligible){
+            const item={pin:point,px:x,py:y,player:p===playerPlace};
+            if(item.player||important)local.unshift(item);else local.push(item);
+          }
+          return;
+        }
         const enoughRoom=y>94 && y<h-(info.hidden?40:76) && x>47 && x<w-48;
-        let show=p!==playerPlace&&eligible&&enoughRoom&&(p.region===active||important||camera.z>1.8);
-        if(routes && w<620 && camera.z<1.6) show=false;
+        let show=p!==playerPlace&&eligible&&enoughRoom&&(important||camera.z>1.8);
+        if(w<620 && camera.z<1.6) show=false;
         const half=labelHalf(p);
         if (show && labels.some(l=>Math.abs(x-l.x)<l.half+half && Math.abs(y-l.y)<33)) show=false;
         if (show) labels.push({x,y,half});
         if (p===playerPlace) point.dataset.playerLabel=above?'above':'below';
         else point.removeAttribute('data-player-label');
-        point.classList.toggle('np-at-labelled',p===playerPlace?!!nameVisible:show);
+        point.classList.toggle('np-at-labelled',show);
         point.style.setProperty('--shift',limit(x,half+6,w-half-6)-x+'px');
       });
+      localNames(local,here);
       lines.forEach((line,index)=>{
         const i=edgeIds[index];
         const [a,b]=edges[i];
+        const show=routes||!preview&&!panorama&&places[a].region===active&&places[b].region===active;
+        line.style.display=show?'':'none';
+        if(!show)return;
         const lit=route?.legs.some(l=>l.from===a&&l.to===b || l.from===b&&l.to===a)??false;
         const segments=model.paths[i];
         const coords=segments.filter((p,k)=>!(k%3)||k===segments.length-1)
@@ -1252,6 +1310,7 @@
       // valider de visite ou rétablir brutalement l’ancien cadrage.
       const pose=model.navigate(camera,1,0,0,0,0,expanded());
       const far=camera.horizon>.08||pose.span>115||(!expanded()&&pose.z<1.3);
+      preview=false;
       active=confined()?'foret':far?(expanded()?'world':''):stopped.nearest(pose).key;
       chosen=null;
       updateView();
@@ -1304,6 +1363,8 @@
 
     function updateView() {
       if(!routes) clearRoute();
+      if(active!=='foret'||!confined())preview=false;
+      root.toggleAttribute('data-preview',preview);
       root.dataset.activeRegion=active;
       panorama=active==='world';
       target.world=panorama?1:0;
@@ -1314,7 +1375,7 @@
       root.dataset.routes=String(routes);
       action('routes').setAttribute('aria-pressed',String(routes));
       journey.hidden=!routes;
-      heading.innerHTML=((active&&!confined())||routes?tool('back','back','Vue d’ensemble'):'')+
+      heading.innerHTML=((active&&!preview)||routes?tool('back','back','Vue d’ensemble'):'')+
         '<h1>'+(panorama?(inspection?'Atlas complet':'Monde exploré'):scope?scope.name:active?regions[active].name:routes?'Itinéraires':'Atlas du monde')+'</h1>';
       if(isSite(active)){
         const parent=siteParents[active],title=(regions[parent]||known(nameOf(parent))).name;
@@ -1327,6 +1388,7 @@
     }
     function overview() {
       openSearch(false);
+      preview=confined();fromWorld=false;
       active=confined()?'foret':''; routes=false; chosen=null; from.value=to.value=via.value='';
       orient(-7,view.clientWidth<620 ? 54 : 42);
       updateView(); homeView();
@@ -1339,9 +1401,12 @@
     function enterRegion(key) {
       const r=regions[key];
       if(!r)return;
+      preview=false;fromWorld=panorama||isSite(active)&&fromWorld;
       active=key; chosen=null; routes=false; path=[];
       updateView();
+      move(0,0);
       if(fitSites(key,[(r.center[0]-500)*.16,4,(r.center[1]-500)*.112]))return;
+      orient(-7,w<620?54:42);
       const scale=w<560?2.54:r.scale*1.1;
       aim(r.center[0]/1000,r.center[1]/1000,scale);
     }
@@ -1350,6 +1415,7 @@
       if(regions[key])return enterRegion(key);
       if(key==='north'){if(active!=='north')visitNorth();return;}
       if(key!=='world'&&!known(key))return;
+      if(!isSite(key))fromWorld=panorama||isSite(active)&&fromWorld;
       active=key; chosen=null; routes=false;
       updateView();move(0,0);
       if(panorama){orient(0,54);aim(.5,.5,1);return;}
@@ -1363,9 +1429,11 @@
     function fitSites(key,origin){
       if(!model||!w||!h)return false;
       const sites=siteGroups[zoneOf(key)].filter(known);
-      if(!sites.length)return false;
+      const local=visiblePlaces.filter(p=>p.region===key);
+      if(!sites.length&&!local.length)return false;
+      if(!sites.length&&!regionalFog)return false;
       const angle=-7,pitch=w<620?54:45;
-      const pose=model.fitSites(origin,sites,angle,pitch);
+      const pose=model.fitSites(origin,sites,angle,pitch,local);
       if(!camera.free&&!camera.horizon)Object.assign(camera,model.navigate(camera,1,0,0,0,0,true));
       move(0,0);orient(angle,pitch);aim(pose.x,pose.y,pose.z,0,pose);
       return true;
@@ -1373,6 +1441,7 @@
     function visitNorth() {
       if(!north) return;
       if(active==='north') return overview();
+      fromWorld=panorama||isSite(active)&&fromWorld;
       active='north'; chosen=null; routes=false; path=[];
       updateView();frameRegion('north');
     }
@@ -1487,7 +1556,7 @@
     }
     const expanded=()=>!routes&&!!(north||discovered.size);
     const atEdge=()=>target.z===1 && (panorama||!expanded());
-    function zoom(factor,px=w/2,py=h/2,dx=0,dy=0) {
+    function zoom(factor,px,py,dx=0,dy=0) {
       if(!model || !w || !h || (factor===1&&!dx&&!dy)) return;
       manual();
       // Cinq crans supplémentaires après le cadrage des terres connues.
@@ -1496,9 +1565,29 @@
         return homeView(1,target.horizon-Math.log(factor)/(5*Math.log(1.38)));
       }
       const wide=expanded();
-      const next=model.navigate(target,factor,px,py,dx,dy,wide);
+      // Le bouton + n’a pas de pointeur sur le sol. Rapprocher la caméra du
+      // repère choisi, ou du centre habité le plus proche dans le panorama.
+      // La molette, le pincement et le double-clic conservent leur ancrage.
+      let focus=null;
+      if(px===undefined&&factor>1&&!routes&&!tracking){
+        if(chosen!=null)focus=places[chosen];
+        else if(panorama||!active){
+          const keys=panorama?worldPins.map(p=>p.dataset.worldPlace):central;
+          const distance=key=>{
+            const [x,y]=regionAnchor(key);
+            return Math.hypot(x-w/2,y-h/2);
+          };
+          const nearest=keys.slice().sort((a,b)=>distance(a)-distance(b))[0];
+          if(nearest)focus=source(zoneOf(nearest))?.origin||(nearest==='north'?[5,2,-121]:[0,3,0]);
+        }else if(regions[active]){
+          const [u,v]=regions[active].center;
+          const distance=p=>Math.hypot(p.x-u,p.y-v);
+          focus=visiblePlaces.filter(p=>p.region===active).sort((a,b)=>distance(a)-distance(b))[0];
+        }else if(!isSite(active))focus=known(active)?.origin||[5,2,-121];
+      }
+      const next=model.navigate(target,factor,px??w/2,py??h/2,dx,dy,wide,focus);
       if(factor<1 && next.z<=1.00001){
-        if(confined())return homeView(1);
+        if(confined()){if(!preview&&!routes)return overview();return homeView(1);}
         if(wide)return visit('world');
         if(!routes && active)return overview();
         return aim(.5,.5,1);
@@ -1591,10 +1680,10 @@
       if(!model || target.horizon || camera.horizon>.08) return;
       if(!routes) {
         let near=null,closest=48;
-        for(const key of allKnown()){
-          if(panorama&&camera.world>.88&&isSite(key))continue;
-          const [u,j,v]=known(key).origin||[5,1.37,-121];
-          const [px,py]=model.worldPoint(u,j+3,v);
+        const keys=panorama?worldPins.map(p=>p.dataset.worldPlace):preview?['foret']:
+          [...sitePins.keys()].filter(k=>siteParents[k]===zoneOf(active)&&!sitePins.get(k).hidden);
+        for(const key of keys){
+          const [px,py]=regionAnchor(key);
           const distance=Math.hypot(x-px,y-py);
           if(distance<closest){near=key;closest=distance;}
         }
@@ -1605,6 +1694,7 @@
       if(!hit) return;
       const nearest=visiblePlaces.map(p=>({p,d:Math.hypot((p.x-hit[0])*.16,(p.y-hit[1])*.112)}))
         .sort((a,b)=>a.d-b.d)[0];
+      if(preview&&nearest.d<24)return enterRegion('foret');
       if(nearVisible(nearest.p,x,y) && nearest.d<9 && (active||routes)) {
         if(!routes && active!==nearest.p.region) enterRegion(nearest.p.region);
         showPlace(nearest.p.id);
@@ -1691,7 +1781,7 @@
       'world':()=>visit('world'),
       'reset':overview,'back':()=>{
         const parent=siteParents[active];
-        if(!parent)return overview();
+        if(!parent)return fromWorld&&!panorama&&!routes&&action('world')?visit('world'):overview();
         if(regions[parent])enterRegion(parent);else visit(nameOf(parent));
       },'zoom-in':()=>zoom(1.38),'zoom-out':()=>zoom(1/1.38),
       'routes':()=>routes ? overview() : openRoutes(), 'end':overview,
@@ -1762,7 +1852,7 @@
         e.stopPropagation(); if (!document.fullscreenElement) expand(); return;
       }
       if (e.key==='Escape' && (!info.hidden||active||routes||target.horizon)) {
-        e.stopPropagation(); info.hidden?overview():commands.dismiss(); view.focus({preventScroll:true}); return;
+        e.stopPropagation(); info.hidden?commands.back():commands.dismiss(); view.focus({preventScroll:true}); return;
       }
       if (!model || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.target!==view && !(e.target.closest('.np-at-scene button') && ['+','=','-','Home'].includes(e.key))) return;
