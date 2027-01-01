@@ -263,6 +263,8 @@
     snow:'M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l3-1-1-4m12 14-1-4 3-1M4 14l3 1-1 4M18 5l-1 4 3 1',
     mist:'M3 7h12m4 0h2M6 12h15M3 17h4m4 0h8',
     pause:'M8 5v14m8-14v14',play:'M7 4v16l13-8Z',
+    sound:'M3 9h4l5-4v14l-5-4H3ZM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9.2 9.2 0 0 1 0 13',
+    quiet:'M3 9h4l5-4v14l-5-4H3ZM16 9l6 6m0-6-6 6',
     left:'M8 7H3V2m0 5 4-3a9 9 0 1 1-3 13',
     right:'M16 7h5V2m0 5-4-3a9 9 0 1 0 3 13',
     tilt:'m2 15 11-5 9 4-11 6-9-5Zm1-3 6-9 5 4m4-4v7m-3-3 3 3 3-3',
@@ -341,7 +343,7 @@
             '<button type="button" data-action="auto" aria-pressed="true" title="Un jour en deux minutes">Cycle</button>'+
             '<button type="button" data-action="night" aria-pressed="false">Nuit</button>'+
           '</div>'+climateControls()+'</div></div>'+
-        '<div class="np-at-display">'+tool('motion','pause','Animations du paysage',null,true)+tool('expand','expand','Plein écran')+'</div></div></div>'+
+        '<div class="np-at-display">'+tool('sound','quiet','Activer le son',null,false)+tool('motion','pause','Animations du paysage',null,true)+tool('expand','expand','Plein écran')+'</div></div></div>'+
         '<div class="np-at-dock" role="group" aria-label="Explorer la carte">'+
           '<div class="np-at-browse">'+tool('find','find','Trouver un lieu','Trouver')+
           '<button class="np-at-tool" data-action="regions" type="button" aria-expanded="false" aria-label="Régions et lieux" title="Régions et lieux" hidden>'+icon('places')+'<span>Lieux</span></button>'+
@@ -360,7 +362,11 @@
           '<div class="np-at-orientation">'+tool('rotate-left','left','Tourner à gauche','Gauche')+
           tool('tilt','tilt','Changer l’inclinaison','Incliner')+tool('rotate-right','right','Tourner à droite','Droite')+'</div>'+
           tool('labels','labels','Repères','Repères de la carte',true)+
-          tool('tour','fly','Survol automatique en plein écran','Survol automatique',true)+'</div>'+
+          tool('tour','fly','Survol automatique en plein écran','Survol automatique',true)+
+          '<div class="np-at-volumes" role="group" aria-label="Volumes sonores">'+
+            '<label>Nature<input type="range" min="0" max="100" value="68" data-volume="nature"></label>'+
+            '<label>Musique<input type="range" min="0" max="100" value="59" data-volume="music"></label>'+
+          '</div></div>'+
         '<div class="np-at-directory" hidden><div class="np-at-head"><strong>Régions et lieux</strong>'+tool('close-regions','close','Fermer les régions')+'</div>'+
           '<select data-site-filter aria-label="Filtrer les lieux par région" hidden></select><div class="np-at-list"></div></div>'+
         '<div class="np-at-info" hidden></div>'+
@@ -388,6 +394,8 @@
     const modelCanvas=get('.np-at-three'), compassRose=get('.np-compass');
     const status=get('.np-at-status p'), retry=action('retry');
     let model=null, starting=false;
+    const sound=inspection?null:window.NPAtlasAudio?.create(root,()=>model?.soundFrame(),icon);
+    if(!sound)action('sound').hidden=get('.np-at-volumes').hidden=true;
     let north=null, panorama=false, synchronized=false, film=null,requestedVisit=null,tour=null;
     const discovered=new Map(), pending=new Map(), worldPins=[], sitePins=new Map();
     let permitted=new Set();
@@ -839,6 +847,7 @@
       refresh();
     }
     function unavailable(message) {
+      sound?.visible(false);
       endDiscovery();
       clearTimeout(idleTimer);
       stopTour(false);
@@ -873,6 +882,7 @@
         for(const [key,region] of discovered){model.attach(key,region);unveil(model,key,1);}
         trace(0);
         root.dataset.engine='three';
+        sound?.visible(visible);
         if(root.dataset.wide==='true'&&!immersive)activity();
         applyClimate();
         root.dataset.threeRevision=model.revision;
@@ -1014,6 +1024,7 @@
     }
     function paint() {
       model.draw(camera,w,h,elapsed*.001);
+      sound?.update(!motion);
       presented=elapsed;
       compassRose.style.transform='rotate('+camera.angle+'deg)';
       // À cette distance, les repères couvriraient le paysage. Leur choix
@@ -1197,6 +1208,7 @@
           Object.assign(camera,tour.advance((elapsed-presented)*.001));
           if(root.dataset.tour!==tour.destination)root.dataset.tour=tour.destination;
           model.draw(camera,w,h,elapsed*.001);
+          sound?.update();
           presented=elapsed;animated=now;dirty=false;
         }
         wake();return;
@@ -1211,7 +1223,7 @@
       }
       if (changed) { constrain(camera); paint(); dirty=false; }
       const advance=motion&&now-animated>=33;
-      if (advance && !changed) { model.animate(elapsed*.001); presented=elapsed; }
+      if (advance && !changed) { model.animate(elapsed*.001); sound?.update();presented=elapsed; }
       if (changed || advance) animated=now;
       if (changed||motion||playing) wake();
     }
@@ -1572,6 +1584,7 @@
     function expand() {
       if (document.fullscreenElement===root) { document.exitFullscreen(); return; }
       if (root.classList.contains('np-at-wide')) { root.classList.remove('np-at-wide'); syncExpand(); return; }
+      sound?.fullscreen(true);
       const wide=()=>{ root.classList.add('np-at-wide'); syncExpand(); };
       if (root.requestFullscreen && document.fullscreenEnabled) root.requestFullscreen().catch(wide);
       else wide();
@@ -1585,6 +1598,7 @@
       el.innerHTML=icon(open?'shrink':'expand');
       el.title=open?'Quitter le plein écran':'Plein écran'; el.setAttribute('aria-label',el.title);
       root.dataset.wide=String(open);
+      if(!open)sound?.fullscreen(false);
       wakeTap=false;
       if(open)view.focus({preventScroll:true});
       activity();
@@ -1616,6 +1630,7 @@
       'routes':()=>routes ? overview() : openRoutes(), 'end':overview,
       'retry':initModel,
       'motion':()=>setMotion(!motion),
+      'sound':()=>sound?.toggle(),
       'clock':()=>openClock(modes.hidden),
       'live-weather':()=>{skies='auto';seasonChoice.value='auto';applyClimate();seasonChoice.focus({preventScroll:true});},
       'day':()=>chooseLight('day'),'night':()=>chooseLight('night'),'auto':()=>chooseLight('auto'),
@@ -1772,6 +1787,8 @@
     observer.observe(view);
     const visibility=new IntersectionObserver(entries=>{
       visible=entries[0].isIntersecting;
+      if(root.isConnected)sound?.visible(visible&&!!model);
+      else sound?.dispose();
       if(!visible){stopTour(false);endDiscovery();activity();}
       last=0;
       if (visible) { size(); wake(); }
@@ -1780,8 +1797,8 @@
     root.addEventListener('np:show',()=>{requestedVisit=null;activity();endDiscovery();overview();size();});
     // The Compagnon keeps tabs in the DOM while switching between them.
     const resume=()=>{
-      if(root.isConnected){activity();refresh();}
-      else {clearTimeout(idleTimer);document.removeEventListener('visibilitychange',resume);}
+      if(root.isConnected){sound?.visible(visible&&!!model);activity();refresh();}
+      else {sound?.dispose();clearTimeout(idleTimer);document.removeEventListener('visibilitychange',resume);}
     };
     document.addEventListener('visibilitychange',resume);
     openSearch(false);

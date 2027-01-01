@@ -4,13 +4,20 @@ const fs=require('node:fs');
 const path=require('node:path');
 const root=path.resolve(__dirname,'..','assets');
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
-const embed=f=>'data:font/woff2;base64,'+fs.readFileSync(path.join(root,f)).toString('base64');
+const embed=(f,type)=>'data:'+type+';base64,'+fs.readFileSync(path.join(root,f)).toString('base64');
 const css=['cartes','atlas-panels','atlas-interface'].map(name=>read('css/'+name+'.css')).join('\n');
 const fonts=(read('css/polar-identity.css').match(/@font-face\s*{[^}]*}/g)||[]).join('\n')
-  .replace(/\.\.\/fonts\/([\w-]+.woff2)/g,(_,n)=>embed('fonts/'+n));
+  .replace(/\.\.\/fonts\/([\w-]+.woff2)/g,(_,n)=>embed('fonts/'+n,'font/woff2'));
+const tracks=fs.readdirSync(path.join(root,'audio','atlas'),{withFileTypes:true})
+  .filter(entry=>entry.isFile()&&/\.mp3$/i.test(entry.name))
+  .map(entry=>entry.name).sort();
+const audioFiles=Object.fromEntries(tracks.map(name=>[
+  path.parse(name).name,embed('audio/atlas/'+name,'audio/mpeg')
+]));
 const parts=['vendor/three/three-0.160.1.min.js','js/atlas-lieux.js','js/atlas-itineraires.js','js/cartes-lisieres.js','js/cartes-meteo.js','js/cartes-maquette.js',
   'js/cartes-cite.js','js/cartes-arbres.js','js/cartes-lointains.js','js/cartes-horizon.js','js/cartes-aurores.js',
-  'js/cartes-atmosphere.js','js/atlas-survol.js','js/cartes.js'].map(read);
+  'js/cartes-atmosphere.js','js/atlas-survol.js','js/atlas-audio.js','js/cartes.js'].map(read);
+parts.unshift('window.NPAtlasAudioFiles='+JSON.stringify(audioFiles)+';');
 parts.push('NPCartes.render(document.querySelector("main"));');
 const html='<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
   '<title>Nuages Polaires · Atlas 3D</title><style>'+fonts+

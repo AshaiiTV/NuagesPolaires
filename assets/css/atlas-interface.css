@@ -41,6 +41,17 @@
   grid-area:1/2;display:flex;align-items:center;gap:1px;padding:3px;pointer-events:auto;
 }
 [data-atlas][data-ui=polar] .np-at-display {display:flex;align-items:center}
+[data-atlas][data-ui=polar] .np-at-volumes {
+  display:grid;gap:4px;padding:8px 10px 0;margin-top:8px;border-top:1px solid var(--at-line);
+}
+[data-atlas][data-ui=polar] .np-at-volumes label {
+  display:grid;grid-template-columns:68px minmax(0,1fr);align-items:center;gap:8px;
+  color:var(--at-ink);font:600 13px/1.3 var(--sans);
+}
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-volumes input[type=range] {
+  appearance:auto!important;accent-color:var(--at-gold);cursor:pointer;min-width:0;width:100%;
+  margin:0;padding:0!important;min-height:36px;background:none!important;border:none!important;box-shadow:none!important;
+}
 [data-atlas][data-ui=polar] .np-at-clock {position:static;display:flex;gap:0;background:transparent}
 [data-atlas][data-ui=polar] :is(.np-at-timebar,.np-at-dock,.np-at-options) {
   color:var(--at-ink);background:var(--at-glass);border:1px solid var(--at-line);border-radius:16px;
@@ -186,7 +197,7 @@
     grid-area:1/2;align-self:start;border-radius:12px;border:1px solid var(--at-line);background:var(--at-glass);
   }
   [data-atlas][data-ui=polar] .np-at-display::before {content:"";width:1px;height:20px;background:var(--at-line)}
-  [data-atlas][data-ui=polar] .np-at-display [data-action=motion] {order:-1}
+  [data-atlas][data-ui=polar] .np-at-display :is([data-action=sound],[data-action=motion]) {order:-1}
   [data-atlas][data-ui=polar] .np-at-clock {grid-area:2/1/3/-1;align-self:start;justify-self:start}
   [data-atlas][data-ui=polar] .np-at-timebar>.np-at-clock::after {display:none}
   [data-atlas][data-ui=polar] .np-at-mast .np-at-context {padding-left:111px;grid-area:2/1/3/-1}
@@ -236,6 +247,7 @@
   :is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] [data-atlas-defog] {font-size:13px;padding:6px 10px!important}
 }
 @container atlas (max-width:314px){
+  [data-atlas][data-ui=polar] .np-at-caption:has(+.np-at-context) .np-compass {display:none}
   [data-atlas][data-ui=polar] .np-at-dock:has([data-action=world]) .np-at-tool span {display:none}
 }
 @container atlas (max-width:372px){

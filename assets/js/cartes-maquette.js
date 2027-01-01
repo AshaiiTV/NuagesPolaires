@@ -1068,7 +1068,12 @@
       scene.traverse(o=>{if(o.geometry&&o.material){o.geometry.dispose();o.material.dispose();}});
       sun.shadow.dispose(); renderer.dispose();
     }
-    return {setClimate,scout:weather.scout,draw,animate,setLight,project,pan,pick,navigate,fit,fitSites,trail:showTrail,dispose,paths,extend,attach,reveal,worldPoint,opening,revision:T.REVISION};
+    const falls=[westPool,southPool,{x:X(river(632)),z:Z(632)}];
+    function soundFrame(){
+      return {x:center.x,z:center.z,span:min(w,h)/unit,azimuth,night:night.value,dusk:dusk.value,
+        zones:visibleZones,falls};
+    }
+    return {soundFrame,setClimate,scout:weather.scout,draw,animate,setLight,project,pan,pick,navigate,fit,fitSites,trail:showTrail,dispose,paths,extend,attach,reveal,worldPoint,opening,revision:T.REVISION};
   }
   window.NPAtlas3D={create,makePaths,noise,smooth};
 })();
