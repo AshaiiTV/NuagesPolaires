@@ -46,7 +46,7 @@ const {createLocalApp} = require('./helpers/local-app');
     async function checkLayout(p,role,staff=false) {
       const linked=role==='admin'||role==='alice';
       const labels=await primary(p).evaluateAll(btns=>btns.map(b=>b.querySelector('span').textContent.trim()));
-      assert.deepEqual(labels,linked?['Accueil','Ma fiche','Carte','Agenda','Univers']:['Accueil','Carte','Agenda','Univers'],role);
+      assert.deepEqual(labels,linked?['Accueil','Ma fiche','Carte','Événements','Univers']:['Accueil','Carte','Événements','Univers'],role);
       const menu=drawer(p,staff);
       await menu.waitFor();
       assert.equal(await p.locator(staff?'#team-btn':menuButton).getAttribute('aria-expanded'),'true');

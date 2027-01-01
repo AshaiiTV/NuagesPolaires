@@ -304,6 +304,13 @@ body:has(.screen.active:not(#s-app)) #${BANNER_ID}{
     return error;
   }
 
+  function isNavigationAbort(signal, error){
+    // La lecture du corps peut remonter un AbortError générique même si
+    // fetch a reçu une raison précise. Un délai dépassé reste une panne.
+    return signal?.aborted && signal.reason?.code === 'NAVIGATION_CANCELLED' &&
+      (error === signal.reason || error?.name === 'AbortError');
+  }
+
   function wrapFetch(){
     if(!window.fetch || window.fetch.__npApiHardeningV259) return;
     var nativeFetch = window.fetch;
@@ -323,6 +330,7 @@ body:has(.screen.active:not(#s-app)) #${BANNER_ID}{
         }
         return res;
       }).catch(function(err){
+        if(isNavigationAbort(init?.signal || input?.signal, err)) throw err;
         if(service && !apiSessionIsStale(generation) && !(err && err.code === 'SESSION_CHANGED')){
           handleFailure(service, 0, err && err.message ? err.message : String(err));
         }
@@ -359,7 +367,7 @@ body:has(.screen.active:not(#s-app)) #${BANNER_ID}{
           var ctx = this;
           var args = Array.prototype.slice.call(arguments);
           var generation = apiSessionGeneration();
-          opts = opts || {};
+          opts = (name === '_jsonPost' ? args[2] : opts) || {};
           return Promise.resolve()
             .then(function(){
               if(apiSessionIsStale(generation)) throw apiSessionChangedError();
@@ -373,6 +381,7 @@ body:has(.screen.active:not(#s-app)) #${BANNER_ID}{
               // Session cancellations are expected, not a service failure in the new account.
               if(err && err.code === 'SESSION_CHANGED') throw err;
               if(apiSessionIsStale(generation)) throw apiSessionChangedError();
+              if(isNavigationAbort(opts.signal, err)) throw err;
               var message = err && err.message ? err.message : String(err);
               handleFailure(service, 0, message);
               if(opts && opts.throwOnError) throw err;

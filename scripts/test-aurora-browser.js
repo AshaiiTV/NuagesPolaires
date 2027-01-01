@@ -65,7 +65,11 @@ const { createLocalApp } = require('./helpers/local-app');
     assert.equal(await identity.locator('img, .au-art').count(), 0);
     const shortcuts = find('#p-accueil-c [data-au-route]');
     const routes = await shortcuts.evaluateAll(nodes => nodes.map(node => node.dataset.auRoute));
-    assert.deepEqual(routes.sort(), ['archives', 'evenements', 'fiche', 'inventory', 'journal']);
+    assert.deepEqual(routes.sort(), ['archives', 'cartes', 'evenements', 'evenements', 'fiche', 'inventory', 'journal']);
+    const links = find('.au-home-links [data-au-route]');
+    assert.deepEqual(await links.evaluateAll(bs=>bs.map(b=>[b.dataset.auRoute,b.lastChild.textContent])), [
+      ['fiche','Voir son perso'], ['cartes','Carte'], ['evenements','Événements']
+    ]);
     assert.equal(await find('#p-accueil-c .au-row').count(), 1);
     assert.equal(await find('#p-accueil-c .au-tile .au-engraving').count(), 3);
     async function compareIcon(route) {
@@ -85,7 +89,7 @@ const { createLocalApp } = require('./helpers/local-app');
       assert.equal(await button.textContent(), await tile.locator('strong').innerText());
     }
     assert.equal(drawings.size, 2, 'Illustrations distinctes pour le journal et l’inventaire');
-    for (const [width, height] of [[320,640], [390,844], [568,320], [667,320], [844,390], [1440,1000]]) {
+    for (const [width, height] of [[320,640], [390,844], [568,320], [667,320], [844,390], [820,1024], [1024,768], [1180,800], [1440,1000]]) {
       await page.setViewportSize({width,height});
       const bounds = await page.evaluate(async () => {
         await document.fonts.ready;
@@ -96,6 +100,10 @@ const { createLocalApp } = require('./helpers/local-app');
         const nav = document.querySelector('#main-tabs').getBoundingClientRect();
         const caption = document.querySelector('.au-overview span');
         const overlaps = [];
+        for (const button of document.querySelectorAll('.au-home-links button, #main-tabs [data-app-tab="evenements"]')) {
+          const box=button.getBoundingClientRect();
+          if (box.left < -1 || box.right > innerWidth+1 || button.scrollWidth > button.clientWidth+1) overlaps.push(button.innerText);
+        }
         for (const tile of document.querySelectorAll('#p-accueil-c .au-tile')) {
           const icon = tile.querySelector('.au-engraving svg').getBoundingClientRect();
           for (const label of tile.querySelectorAll('strong, .au-meta')) {
@@ -116,6 +124,12 @@ const { createLocalApp } = require('./helpers/local-app');
       assert.deepEqual(bounds, {overlaps:[], visible:true, clickable:true, legible:true, fits:true}, width + ' × ' + height);
     }
 
+    for (const route of ['cartes','evenements']) {
+      await find('.au-home-links [data-au-route="'+route+'"]').click();
+      await find('#'+route+'.active').waitFor();
+      if (route==='evenements') assert.equal(await find('#evenements h1').innerText(),'Événements');
+      await home();
+    }
     await find('.au-tile[data-au-route="journal"]').click();
     await find('#fiche.active #np-sheet-stories:focus').waitFor();
     assert.equal(await find('#p-journal-fiche-content .np-journal-reading').innerText(), alice.journal);

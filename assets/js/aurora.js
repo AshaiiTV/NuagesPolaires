@@ -48,9 +48,10 @@
       '<span class="au-ball">' + arrow + '</span></button>';
   }
 
-  function shelf(title, items) {
+  function shelf(title, items, teamAction) {
+    const teamLink = teamAction ? '<button type="button" class="au-shortcut au-team-link" data-au-route="'+teamAction[0]+'">'+teamAction[1]+arrow+'</button>' : '';
     return '<section class="au-row"><div class="au-section-head"><h2>' + esc(title) +
-      '</h2></div><div class="au-tiles">' + items.map(card).join('') + '</div></section>';
+      '</h2>'+teamLink+'</div><div class="au-tiles">' + items.map(card).join('') + '</div></section>';
   }
 
   // Compare calendar days in the same local time zone as the displayed hour.
@@ -66,7 +67,7 @@
     const candidate = event && new Date(Number(event.date));
     const date = candidate && Number.isFinite(candidate.getTime()) ? candidate : null;
     const when = date ? (eventDay(date) || date.toLocaleDateString('fr-FR', { day:'numeric', month:'short' })) +
-      ' · ' + date.toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }).replace(':',' h ') : 'Voir l’agenda';
+      ' · ' + date.toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }).replace(':',' h ') : 'Voir les événements';
     const detail = date && date.toLocaleString('fr-FR', {day:'numeric', month:'long', hour:'2-digit', minute:'2-digit'});
     const stamp = date
       ? '<time class="au-meta" datetime="' + date.toISOString() + '" title="' + esc(detail) + '" aria-label="' + esc([eventDay(date),detail].filter(Boolean).join(', ')) + '">' + esc(when) + '</time>'
@@ -119,32 +120,28 @@
     const hour = new Date().getHours();
     const greeting = hour < 6 ? 'Bonne nuit' : hour < 12 ? 'Bonjour' : hour < 18 ? 'Bon après-midi' : 'Bonsoir';
     const hello = greeting + (name ? ', ' + esc(name) : '') + '.';
-    let action, shortcuts;
+    let shortcuts;
     if (lead) {
-      action = ['panel-mj','Panel MJ'];
       const count = pendingCount ? pendingCount + (pendingCount > 1 ? ' comptes à lier' : ' compte à lier')
         : playerCount + (playerCount > 1 ? ' fiches' : ' fiche');
       shortcuts = shelf('Préparer une partie',[
         ['joueurs','Personnages',count],
         ['apparitions','Apparitions','Rencontres'],
         ['combat-mj','Simulation','Combat']
-      ]);
+      ],['panel-mj','Panel MJ']);
     } else if (staff) {
-      action = ['bestiaire-admin','Atelier bestiaire'];
       shortcuts = shelf('Mon atelier',[
         ['bestiaire','Bestiaire','Créatures'],
         ['serments','Serments','Héritages'],
         ['collection','Collection','Thèmes']
-      ]);
+      ],['bestiaire-admin','Atelier bestiaire']);
     } else if (character) {
-      action = ['fiche','Voir ma fiche'];
       shortcuts = shelf('Mon aventure',[
         ['inventory','Inventaire','Objets et tenue'],
         ['journal','Journal','Mes aventures'],
         ['archives','Archives','Mes combats']
       ]);
     } else {
-      action = ['premiers-pas','Comment lier ma fiche ?'];
       shortcuts = shelf('Premiers repères',[
         ['profil','Mon compte','Mes accès'],
         ['serments','Serments','Héritages'],
@@ -158,10 +155,19 @@
       '<div class="au-kicker">'+hello+'</div><h1>Nuages <br>Polaires</h1><p>'+
       (staff ? (lead ? 'Retrouve les scènes en cours et les dossiers des personnages.' : 'Prépare les créatures des prochaines rencontres.') : CU.pid ? 'Ta fiche est momentanément indisponible.' :
         'Pour relier ta fiche, transmets ton pseudo à un administrateur sur Discord.') + '</p>';
+    // La fiche suit uniquement la liaison du compte. Sans lien, ouvrir l’aide.
+    const profile = character || CU.pid ? 'fiche' : 'premiers-pas';
     const icon = character ? monogram(character) : '<span class="au-ball">'+arrow+'</span>';
+    const mapIcon = '<path d="M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21zM9 3v15.5M15 5.5V21"/>';
+    const calendarIcon = '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4m9-4v4M3 10h18m-13 5 2.5 2.5 5-5"/>';
+    const shortcut = (route,label,drawing) => '<button type="button" class="au-shortcut" data-au-route="'+route+'">'+
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+drawing+'</svg>'+label+'</button>';
     return '<section class="au-hero"><div class="au-intro'+(character?' au-personal':'')+'">'+intro+
-      '<div class="au-actions"><button type="button" class="au-primary" data-au-route="'+action[0]+'">'+
-      icon + action[1] + '</button></div></div>' + eventCard(event) + '</section>' + shortcuts;
+      '<div class="au-actions"><div class="au-home-links" role="group" aria-label="Accès rapides">'+
+      '<button type="button" class="au-primary" data-au-route="'+profile+'"'+
+      (profile==='premiers-pas'?' aria-label="Voir son perso · Comment lier ma fiche ?"':'')+'>'+icon+'Voir son perso</button>'+
+      shortcut('cartes','Carte',mapIcon)+shortcut('evenements','Événements',calendarIcon)+
+      '</div></div></div>' + eventCard(event) + '</section>' + shortcuts;
   }
 
   const home = document.getElementById('p-accueil-c');

@@ -286,6 +286,14 @@
       if(request===controller){request=null;schedule(20000);}
     }
   }
+  function stopReading(){
+    // Changer d’écran annule la lecture, sans masquer le délai de 10 s de refresh().
+    if(!request)return;
+    request.abort(Object.assign(new Error('Lecture interrompue par la navigation.'),{
+      name:'AbortError',code:'NAVIGATION_CANCELLED'
+    }));
+    request=null;
+  }
   function change(){
     const next=screen();
     if(validSession()&&menu===next){
@@ -293,8 +301,7 @@
       return;
     }
     clearTimeout(timer);
-    request?.abort();
-    request=null;
+    stopReading();
     leave(false);
     if(!validSession()){
       if(account)guestViews.clear();
@@ -325,7 +332,7 @@
   window.addEventListener('online',refresh);
   window.addEventListener('pagehide',()=>{
     clearTimeout(timer);
-    request?.abort();request=null;
+    stopReading();
     leave(false);
   });
   document.addEventListener('visibilitychange',()=>{

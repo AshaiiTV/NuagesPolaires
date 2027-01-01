@@ -93,7 +93,10 @@ async function _jsonPost(url, payload, opts){
     body: JSON.stringify(payload || {})
   });
   var data = {};
-  try { data = await res.json(); } catch(e) {}
+  try { data = await res.json(); } catch(e) {
+    // Une lecture interrompue après les en-têtes doit remonter jusqu’à l’appelant.
+    if(e?.name !== 'SyntaxError') throw e;
+  }
   _assertDbSessionGeneration(sessionGeneration, isLogout);
   if(!data || typeof data !== 'object' || Array.isArray(data)) data = {ok:false, error:'Réponse du serveur invalide.'};
   Object.defineProperty(data, '__npSessionGeneration', {value:sessionGeneration});
@@ -5894,7 +5897,7 @@ async function _recheckOwnPlayerAction(key,payload,operation){
     if(!event || event.hidden || !oldEvent || event.date!==oldEvent.date || event.nom!==oldEvent.nom ||
        !event.date || event.date<Date.now() || (payload.participating && event.max>0 && event.inscrits.length>=event.max)){
       renderEvents('p-events-c');
-      notif('Le rendez-vous a changé. Vérifie les informations dans l’agenda.','warn');
+      notif('Le rendez-vous a changé. Vérifie les informations dans Événements.','warn');
       return 'review';
     }
   }
@@ -14927,7 +14930,7 @@ function renderEvents(tid,confirmation){
 
   var h='<div class="np-events">';
   h+='<div class="np-events-intro">';
-  h+='<div class="np-events-intro-copy"><h1>Agenda</h1></div>';
+  h+='<div class="np-events-intro-copy"><h1>Événements</h1></div>';
   if(isStaff) h+='<button'+_eventStaffButtonAttrs()+' class="btn btn-sm btn-grn np-agenda-primary" onclick="openEventModal()"><span>+ Nouvel événement</span></button>';
   h+='</div>';
 
@@ -15092,7 +15095,7 @@ function updateEventActions(){
   ge('ev-publish').hidden=published;
   ge('ev-notify').hidden=!notify||!date||!!past;
   ge('ev-audience').textContent=past?'Date passée. L’archive sera visible dans les événements passés.':
-    published?'Déjà publié. Les joueurs verront les changements dans l’agenda.':
+    published?'Déjà publié. Les joueurs verront les changements dans Événements.':
     !date&&notify?'Choisis une date à venir pour pouvoir notifier les joueurs.':
     notify?'Brouillon réservé à l’équipe. Les joueurs reçoivent les alertes dans la cloche du Compagnon.':
     'Seule l’équipe voit les événements non publiés.';
@@ -16263,7 +16266,7 @@ function _runtimeViewLabel(id){
     "serments-admin":"Atelier serments",
     "bestiaire":"Bestiaire",
     "bestiaire-admin":"Atelier bestiaire",
-    "evenements":"Agenda",
+    "evenements":"Événements",
     "reglement":"Règlement du serveur",
     "profil":"Mon compte",
     "fiche":"Ma fiche",

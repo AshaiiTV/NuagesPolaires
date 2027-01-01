@@ -213,7 +213,7 @@ const hardeningSource = fs.readFileSync(path.join(__dirname, '../assets/js/api-h
 const hardeningFrom = hardeningSource.indexOf('  function apiSessionGeneration(){');
 const hardeningTo = hardeningSource.indexOf('  async function rawPost(', hardeningFrom);
 assert.ok(hardeningFrom >= 0 && hardeningTo > hardeningFrom);
-function hardeningFixture() {
+function hardeningFixture(withAtlas = false) {
   const requests = [], failures = [];
   const context = {
     Promise, _dbSessionGeneration: 1, WRAP_TIMER: null, STATE: { db: 'unknown', auth: 'unknown' },
@@ -222,13 +222,51 @@ function hardeningFixture() {
     handleFailure: (...args) => failures.push(args),
     safeErrorPayload: (status, error) => ({ ok: false, offline: true, status, error }),
     _dbCall: () => new Promise((resolve, reject) => requests.push({ resolve, reject })),
-    fetch: () => new Promise((resolve, reject) => requests.push({ resolve, reject }))
+    fetch: (_url, init) => new Promise((resolve, reject) => requests.push({ resolve, reject, signal:init?.signal }))
   };
   context.window = context;
   vm.createContext(context);
+  if (withAtlas) {
+    const atlas = fs.readFileSync(path.join(__dirname, '../assets/js/atlas-premiere.js'), 'utf8');
+    context.request = new AbortController();
+    vm.runInContext(section('function _dbSessionChangedError(){', 'async function apiAuth('), context);
+    vm.runInContext(atlas.slice(atlas.indexOf('  function stopReading(){'), atlas.indexOf('  function change(){')), context);
+  }
   vm.runInContext(hardeningSource.slice(hardeningFrom, hardeningTo), context);
   context.wrapApiFunctions(); context.wrapFetch();
   return { context, requests, failures };
+}
+
+// Traverse the three actual wrappers: _dbCall → _jsonPost → fetch.
+for (const stage of ['fetch','body']) {
+  for (const cause of ['navigation','deadline','network']) {
+    test(`Atlas premiere ${stage} interrupted by ${cause} preserves the correct network state`, async () => {
+      const {context,requests,failures} = hardeningFixture(true);
+      const controller = context.request;
+      const signal = controller.signal;
+      const pending = context._dbCall({action:'atlas_premieres'}, {silent:true,signal});
+      await tick();
+      assert.equal(requests[0].signal,signal);
+      let reject = requests[0].reject;
+      if (stage === 'body') {
+        requests[0].resolve({ok:true,status:200,json:()=>new Promise((_resolve,fail)=>{reject=fail;})});
+        await tick();
+      }
+      if (cause === 'navigation') context.stopReading();
+      if (cause === 'deadline') controller.abort();
+      const error = cause === 'network' ? new TypeError('Failed to fetch') :
+        stage === 'body' ? new DOMException('Aborted', 'AbortError') : signal.reason;
+      reject(error);
+      if (cause === 'navigation') {
+        await assert.rejects(pending, err => err === error);
+        assert.deepEqual(failures, []);
+      } else {
+        const result = await pending;
+        assert.equal(result.offline, true);
+        assert.ok(failures.some(([service])=>service==='db'));
+      }
+    });
+  }
 }
 
 test('API wrappers retain SESSION_CHANGED as a silent rejection', async () => {
