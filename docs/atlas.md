@@ -6,7 +6,7 @@ La vue d’ensemble et les futurs terrains rapprochés partagent les altitudes d
 
 ## Lire la carte
 
-En ouvrant la carte, cliquer sur **Forêt calme** pour voir les cinq repères de la forêt. Dans **Monde**, seuls les grands noms sont affichés, même pendant le zoom. Cliquer sur le nom d’une région pour cadrer ses lieux. Sur téléphone, les noms qui se chevaucheraient laissent place à un repère tactile. Les autres régions restent accessibles en revenant à la vue d’ensemble par la flèche.
+À l’ouverture, cliquer sur **Forêt calme** pour cadrer ses cinq repères. Dans **Monde**, le panorama reste dégagé au repos. Survoler une région affiche son nom. En zoomant, un seul nom de région apparaît près du point visé par la molette ou le pincement. Il s’efface ensuite au profit des mini-zones proches et découvertes de cette région. Pour les régions liées à Discord, le titre correspond au nom du forum RP et les lieux à ses fils, selon le référentiel NP. Les lieux sans fil suivent le même découpage par région. Cliquer sur une région cadre ses repères. Sur téléphone, les noms trop proches laissent place à un repère tactile. La flèche permet de revenir à la vue d’ensemble.
 
 Le bouton **+** rapproche la caméra du repère sélectionné ou du cœur de la région. La molette et le pincement suivent le point visé. Ces commandes ne modifient aucune découverte.
 

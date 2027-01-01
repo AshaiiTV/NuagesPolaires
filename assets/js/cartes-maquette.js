@@ -1122,7 +1122,10 @@
         zones:visibleZones,falls,allowed,seconds:time.value,still,aurora:weather.auroraPresence(visibleZones),
         weatherFade:1-smooth(.035,.46,heightOfView.value)};
     }
-    return {soundFrame,setCentral,setClimate,scout:weather.scout,draw,animate,setLight,project,pan,pick,navigate,fit,fitSites,trail:showTrail,dispose,paths,extend,attach,reveal,worldPoint,opening,revision:T.REVISION};
+    return {soundFrame,setCentral,setClimate,scout:weather.scout,draw,animate,setLight,project,pan,pick,navigate,fit,fitSites,trail:showTrail,dispose,paths,extend,attach,reveal,worldPoint,opening,revision:T.REVISION,
+      get mapZoom(){return unit/frameWorld(azimuth,elevation).scale;},
+      get span(){return Math.min(w,h)/unit;}
+    };
   }
   window.NPAtlas3D={create,makePaths,noise,smooth};
 })();

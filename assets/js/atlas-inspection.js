@@ -159,8 +159,8 @@
         pin.dataset.rpState=status;
         const hint=({open:'Visible en RP',locked:'Région à découvrir',hidden:'Sous la brume'})[status];
         const title=hint?name(key)+' · '+hint:name(key);
-        pin.title=title;
-        if(pin.hasAttribute('data-site-pin'))pin.setAttribute('aria-label',title);
+        if(pin.hasAttribute('data-visit'))pin.title=title;
+        else pin.setAttribute('aria-label',title);
       }
       render();
     }

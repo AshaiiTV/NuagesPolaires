@@ -331,9 +331,9 @@
           '<div class="np-at-sky" aria-hidden="true"></div>'+
           '<canvas class="np-at-three" aria-hidden="true"></canvas>'+
           '<svg class="np-at-lines" aria-hidden="true">'+edgeIds.map(()=>'<path/>').join('')+'</svg>'+
-          '<div class="np-at-pins"><svg class="np-at-leaders" aria-hidden="true"><path/></svg>'+Object.entries(regions).map(([key,r])=>
+          '<div class="np-at-pins">'+Object.entries(regions).map(([key,r])=>
             '<button type="button" class="np-at-pin" data-region="'+key+'"><i>'+icon(r.symbol)+'</i><span>'+r.name+'</span></button>').join('')+
-          places.map(p=>'<button type="button" data-place="'+p.id+'" title="'+p.name+'" aria-label="'+p.name+'"><span>'+p.name+'</span></button>').join('')+'</div>'+
+          places.map(p=>'<button type="button" data-place="'+p.id+'" aria-label="'+p.name+'"><span>'+p.name+'</span></button>').join('')+'</div>'+
           '<div data-player-marker hidden aria-hidden="true">'+
             '<svg viewBox="0 0 36 44" fill="none"><path d="M18 42C15 36 2 29 2 18a16 16 0 1 1 32 0c0 11-13 18-16 24Z" fill="#092536" stroke="#adfff2" stroke-width="2"/>'+
             '<circle cx="18" cy="18" r="12.5" stroke="#62e0d4" stroke-opacity=".52"/>'+
@@ -419,7 +419,7 @@
     const confined=()=>central.length===1&&!north&&!discovered.size;
     let permitted=new Set();
     const directory=get('.np-at-directory'), directoryList=get('.np-at-list');
-    const regionToggle=action('regions'),leaders=get('.np-at-leaders');
+    const regionToggle=action('regions');
     const reel=get('.np-at-reel'), skip=action('skip');
     const intro=discoveryIntro(reel);
     reel.setAttribute('aria-label',discoveryMessage);
@@ -512,7 +512,7 @@
           b.querySelector('span').prepend(legend);
           if(!sitePins.has(key)){
             const pin=document.createElement('button');
-            pin.type='button';pin.hidden=true;pin.dataset.sitePin=key;pin.title=title;
+            pin.type='button';pin.hidden=true;pin.dataset.sitePin=key;
             pin.setAttribute('aria-label',title);
             pin.innerHTML='<i aria-hidden="true"></i><span></span>';
             pin.lastElementChild.textContent=title;
@@ -1026,66 +1026,106 @@
       const [x,y,z]=centralScenes[key]?.origin||known(key)?.origin||(key==='north'?[5,1.4,-121]:[0,3,0]);
       return model.worldPoint(x,y+3,z);
     }
-    // À l'échelle du monde, garder uniquement les grands noms. Même en
-    // zoom libre le choix d'une région reste explicite.
-    function showWorldNames(){
-      leaders.style.display=panorama?'block':'none';
+    // Le point visé reste sous la molette ou entre les doigts. Un déplacement
+    // libre ou les boutons du clavier ramènent la lecture au centre de la vue.
+    let focusX=.5,focusY=.5,hoverRegion='';
+    const fade=(a,b,t)=>{
+      const k=limit((t-a)/(b-a),0,1);
+      return k*k*(3-2*k);
+    };
+    function reading(){
+      const x=w*focusX,y=h*focusY;
+      const radius=Math.min(w,h)*.52;
+      const distance=(u,v)=>Math.hypot(u-x,v-y)/radius;
+      const free=!routes&&(panorama||preview||!active);
+      const zoom=panorama?model.mapZoom:camera.z;
+      const near=!free?1:panorama?fade(2,3.55,zoom):preview?fade(2.16,3.1,zoom):fade(1.04,1.75,zoom);
+      const detail=fade(145,38,model.span);
+      let region=free||routes||isSite(active)?'':zoneOf(active);
+      let best=.84;
+      // Chercher dans la projection des seuls lieux autorisés, y compris les
+      // petites scènes éloignées du centre de leur région.
+      if(free&&near>0){
+        // Au centre d'un secteur, un lieu voisin sur l'autre rive ne doit
+        // pas voler la priorité au nom de la région que l'on vise.
+        let parentKey='',parentDistance=.55;
+        if(panorama)for(const pin of worldPins){
+          const key=pin.dataset.worldPlace;
+          const d=distance(...regionAnchor(key));
+          if(d<parentDistance){parentDistance=d;parentKey=zoneOf(key);}
+        }
+        function consider(parent,u,v){
+          const d=distance(u,v);
+          if(parentKey&&parent!==parentKey&&d+.06>=parentDistance)return;
+          if(d<best){best=d;region=parent;}
+        }
+        for(const p of visiblePlaces)consider(p.region,...model.project(p.x,p.y));
+        for(const key of sitePins.keys()){
+          const {origin:[u,j,v],scale=1}=known(key);
+          consider(siteParents[key],...model.worldPoint(u,j+3*scale,v));
+        }
+      }
+      return {distance,free,zoom,near,detail,region};
+    }
+    function ink(pin,value){
+      const amount=limit(value,0,1);
+      pin.style.setProperty('--ink',amount.toFixed(2));
+      pin.toggleAttribute('data-named',amount>.28);
+    }
+    function showWorldNames(here,lens){
       if(!panorama){
         for(const pin of worldPins)pin.hidden=true;
         return;
       }
-      const compact=w<620,margin=compact?5:22;
-      const top=Math.min(h*.25,compact?108:94),bottom=h-Math.min(h*.22,compact?73:91);
+      const top=Math.min(h*.25,mast.offsetTop+mast.offsetHeight+6),bottom=dock.offsetTop-5;
+      const {zoom,near,distance,region}=lens;
       const anchors=worldPins.map(pin=>{
         const [x,y]=regionAnchor(pin.dataset.worldPlace);
-        return {pin,x,y,d:Math.hypot(x-w/2,y-h/2)};
-      }).sort((a,b)=>a.x-b.x);
-      const closest=anchors.reduce((best,p)=>!best||p.d<best.d?p:best,null);
-      const close=camera.free>.9&&camera.world<.9;
-      const visible=anchors.filter(p=>{
-        p.pin.hidden=close&&p!==closest&&(p.x<0||p.x>w||p.y<0||p.y>h);
-        return !p.pin.hidden;
+        return {pin,x,y,d:distance(x,y)};
       });
-      const marks=[];
-      // Une seule destination à l'écran. Ancrer son nom près du relief.
-      if(visible.length===1){
-        const {pin,x,y}=visible[0],half=pin.offsetWidth/2;
-        const px=limit(x,margin+half,w-margin-half),py=limit(y-44,top+22,bottom-22);
-        position(pin,px,py);
-        leaders.firstElementChild.setAttribute('d','M'+x+' '+y+'L'+px+' '+py+'M'+x+' '+(y-3)+'l3 3-3 3-3-3Z');
-        return;
+      const visible=anchors.filter(p=>{
+        p.pin.hidden=p.x<0||p.x>w||p.y<0||p.y>h;
+        return !p.pin.hidden;
+      }).sort((a,b)=>a.d-b.d);
+      const boxes=lens.reserved=[];
+      if(here)boxes.push({x:here[0],y:here[1]-17,a:17,b:23});
+      // Un seul titre de région à la fois, puis les mini-zones de cette région.
+      const strength=fade(1.02,1.59,zoom)*(region?fade(.70,.20,near):1);
+      const hover=visible.find(p=>p.pin.dataset.worldPlace===hoverRegion)
+        ||visible.find(p=>p.pin.matches(':focus-visible'));
+      const target=hover||(region?visible.find(p=>zoneOf(p.pin.dataset.worldPlace)===region):visible[0]);
+      for(const p of visible){
+        const {pin,x,y,d}=p;
+        p.amount=p!==target?0:hover&&(!region||near<.20)?1:strength*fade(.86,.25,d);
+        // Éviter qu’un bouton transparent intercepte un clic sur son voisin.
+        // Le reste du terrain garde une portée tactile de 48 px (selectTerrain).
+        let size=28;
+        for(const q of visible)if(q!==p)size=Math.min(size,Math.max(Math.abs(q.x-x),Math.abs(q.y-y)));
+        pin.style.setProperty('--hit',Math.max(4,Math.floor(size))+'px');
+        pin.toggleAttribute('data-detail',!!region&&near>.55);
+        pin.inert=!!region&&near>.55;
+        position(pin,x,y);
       }
-      for(const side of [-1,1]){
-        const mid=Math.ceil(visible.length/2);
-        const rows=(side<0?visible.slice(0,mid):visible.slice(mid)).sort((a,b)=>a.y-b.y);
-        if(!rows.length)continue;
-        const height=Math.max(...rows.map(p=>p.pin.offsetHeight));
-        const first=top+height/2,last=bottom-height/2;
-        const step=Math.min(compact?57:74,(last-first)/Math.max(1,rows.length-1));
-        const spread=w*(compact?.095:.21);
-        let prev=first-step;
-        for(const [i,{pin,x,y}] of rows.entries()){
-          const half=pin.offsetWidth/2;
-          const py=limit(y,prev+step,last-(rows.length-i-1)*step);
-          prev=py;
-          const gap=compact?12:34;
-          const gutter=Math.min(w/2-2*half-margin,close?w*.035:spread);
-          const px=limit(x+side*(half+gap),side<0?margin+half:w/2+gutter+half,side<0?w/2-gutter-half:w-margin-half);
-          const end=px-side*(half-1);
-          pin.dataset.side=side<0?'left':'right';
-          position(pin,px,py);
-          if((end-x)*side<3&&Math.abs(py-y)<height*.55)continue;
-          const middle=end-side*Math.min(Math.abs(end-x)*.4,compact?12:33);
-          marks.push('M'+x.toFixed(1)+' '+y.toFixed(1)+'L'+middle.toFixed(1)+' '+py.toFixed(1)+'H'+end.toFixed(1));
-          marks.push('M'+x.toFixed(1)+' '+(y-3).toFixed(1)+'l3 3-3 3-3-3Z');
+      // Le texte se décale au besoin. La cible de clic reste sur le terrain.
+      if(target?.amount>.01){
+        const {pin,x,y}=target;
+        const a=pin.lastElementChild.offsetWidth*.5,b=pin.lastElementChild.offsetHeight*.5;
+        const u=limit(x,a+6,w-a-6);
+        const v=[y+20,y-22,y+45,y-47].find(v=>v>=top+b&&v<=bottom-b&&
+          !boxes.some(r=>Math.abs(u-r.x)<a+r.a+8&&Math.abs(v-r.y)<b+r.b+7));
+        if(v===undefined)target.amount=0;
+        else{
+          boxes.push({x:u,y:v,a,b});
+          pin.style.setProperty('--offset',(u-x)+'px');
+          pin.style.setProperty('--rise',(v-y)+'px');
         }
       }
-      leaders.firstElementChild.setAttribute('d',marks.join(' '));
+      for(const p of visible)ink(p.pin,p.amount);
     }
     // Poser les repères d'une seule région, puis leurs titres, en réservant
     // les cibles tactiles. Aucun autre secteur ne vient peupler le zoom.
-    function localNames(items,here){
-      const region=active&&!routes&&!preview&&!panorama&&!isSite(active)?zoneOf(active):'';
+    function localNames(items,here,lens){
+      const {region,near,free,distance,detail}=lens;
       for(const [key,pin] of sitePins){
         if(!region||siteParents[key]!==region){pin.hidden=true;continue;}
         const {origin:[u,j,v],scale=1}=known(key);
@@ -1095,13 +1135,23 @@
         items.push({pin,px,py,site:true});
       }
       if(!region)return;
+      for(const item of items)item.d=distance(item.px,item.py);
+      items.sort((a,b)=>Number(!!b.player)-Number(!!a.player)||a.d-b.d);
       const top=Math.min(h*.38,mast.offsetTop+mast.offsetHeight+6);
       const bottom=(info.hidden?dock:info).offsetTop-6;
-      const spots=[],boxes=[];
+      const spots=[],boxes=lens.reserved||[];
       const blocked=(x,y,a,b)=>boxes.some(r=>Math.abs(x-r.x)<a+r.a+3&&Math.abs(y-r.y)<b+r.b+3);
-      if(here)boxes.push({x:here[0],y:here[1]-19,a:16,b:23});
+      if(here&&!lens.reserved)boxes.push({x:here[0],y:here[1]-19,a:16,b:23});
       for(const item of items){
-        const {pin,px,py,site,player}=item;
+        const {pin,px,py,site,player,d}=item;
+        const opacity=free?fade(.30,.85,near)*fade(1,.32,d):1;
+        pin.style.setProperty('--pin',opacity.toFixed(2));
+        pin.inert=opacity<.22;
+        if(opacity<.02){
+          if(site)pin.hidden=true;
+          else pin.dataset.live='no';
+          continue;
+        }
         const pad=site?22:17;
         let x=px,y=py;
         const fits=()=>x>=pad+1&&x<=w-pad-1&&y>=top+pad*.65&&y<=bottom-pad*.65&&
@@ -1123,14 +1173,15 @@
         position(pin,x,y);
         pin.style.setProperty('--leader',Math.hypot(px-x,py-y)+'px');
         pin.style.setProperty('--bearing',Math.atan2(py-y,px-x)+'rad');
-        spots.push({pin,x,y,pad,player});
+        spots.push({pin,x,y,pad,player,d});
         boxes.push({x,y,a:pad*.84,b:pad*.84});
       }
       for(const p of spots){
         const label=p.pin.lastElementChild;
         p.a=label.offsetWidth/2;p.b=label.offsetHeight/2;
       }
-      for(const {pin,x,y,pad,a,b,player} of spots){
+      let rank=0;
+      for(const {pin,x,y,pad,a,b,player,d} of spots){
         const tx=limit(x,a+5,w-a-5),left=x-a-pad-3,right=x+a+pad+3;
         const above=y-b-(player?48:pad+3),below=y+b+pad+3;
         const options=[[tx,above],[tx,below]];
@@ -1138,10 +1189,14 @@
         if(!player)options.push([right,y],[left,y]);
         const ok=options.find(([u,v])=>u>=a+4&&u<=w-a-4&&v>=top+b&&v<=bottom-b&&!blocked(u,v,a,b));
         const [u,v]=ok||[tx,above<top+b&&below<=bottom-b?below:above];
-        pin.classList.toggle('np-at-labelled',Boolean(ok||player));
+        const priority=player||pin.dataset.spot==='yes';
+        const proximity=fade(1.05,.14,d);
+        const amount=priority?1:!ok?0:proximity*fade(rank*.33-.22,rank*.33+.48,detail+.32);
+        ink(pin,amount);
+        pin.classList.toggle('np-at-labelled',amount>.03);
         pin.style.setProperty('--name-x',(u-x)+'px');
         pin.style.setProperty('--name-y',(v-y)+'px');
-        if(ok||player)boxes.push({x:u,y:v,a,b});
+        if(amount>.03){boxes.push({x:u,y:v,a,b});rank++;}
       }
     }
     function paint() {
@@ -1156,15 +1211,18 @@
       if(pinsLayer.inert!==distant) pinsLayer.inert=distant;
       if(distant) return;
       const overview=(!active||preview)&&!routes&&!panorama;
-      showWorldNames();
-      const local=[];
       const here=playerPlace && model.project(playerPlace.x,playerPlace.y);
+      const lens=reading();
+      showWorldNames(here,lens);
+      const local=[];
       pins.forEach((pin,index)=>{
         pin.hidden=!overview;
         if (!overview) return;
         const [u,v]=model.project(...regions[pin.dataset.region].label);
         const x=preview?limit(u,82,w-122):u;
         const y=preview?limit(v,90,h-138):camera.z<=1.05?Math.min(v,h-119-titleOffsets[index]):v;
+        const strength=(preview?1:.8)*(lens.region?fade(.48,.08,lens.near):1);
+        pin.style.opacity=strength.toFixed(2);
         position(pin,x,y);
         pin.style.setProperty('--shift',limit(x,w<540?64:82,w-(w<540?64:82))-x+'px');
         // Réserver la place de la silhouette sans changer les coordonnées du lieu.
@@ -1179,7 +1237,7 @@
           }
         }
         pin.style.setProperty('--np-title-shift',lift+'px');
-        pin.inert=x<0||x>w||y<0||y>h;
+        pin.inert=strength<.35||x<0||x>w||y<0||y>h;
       });
       // Les itinéraires donnent la priorité aux haltes du trajet.
       const labels=[];
@@ -1198,7 +1256,7 @@
         }
         const outside=x<2||x>w-2||y<2||y>h-2;
         const important=path.includes(i)||chosen===i;
-        const eligible=!panorama&&!overview&&!outside&&(routes||p.region===active);
+        const eligible=!outside&&(routes||p.region===lens.region);
         point.inert=!eligible;
         point.dataset.live=eligible?'yes':'no';
         point.dataset.spot=important?'yes':'no';
@@ -1220,7 +1278,7 @@
         point.classList.toggle('np-at-labelled',show);
         point.style.setProperty('--shift',limit(x,half+6,w-half-6)-x+'px');
       });
-      localNames(local,here);
+      localNames(local,here,lens);
       lines.forEach((line,index)=>{
         const i=edgeIds[index];
         const [a,b]=edges[i];
@@ -1362,6 +1420,7 @@
     }
 
     function updateView() {
+      focusX=focusY=.5;hoverRegion='';
       if(!routes) clearRoute();
       if(active!=='foret'||!confined())preview=false;
       root.toggleAttribute('data-preview',preview);
@@ -1558,6 +1617,9 @@
     const atEdge=()=>target.z===1 && (panorama||!expanded());
     function zoom(factor,px,py,dx=0,dy=0) {
       if(!model || !w || !h || (factor===1&&!dx&&!dy)) return;
+      focusX=factor===1||px===undefined ? .5 : limit(px/w,0,1);
+      focusY=factor===1||py===undefined ? .5 : limit(py/h,0,1);
+      hoverRegion='';
       manual();
       // Cinq crans supplémentaires après le cadrage des terres connues.
       // Les rapports successifs d'un pincement s'additionnent en échelle logarithmique.
@@ -1680,7 +1742,7 @@
       if(!model || target.horizon || camera.horizon>.08) return;
       if(!routes) {
         let near=null,closest=48;
-        const keys=panorama?worldPins.map(p=>p.dataset.worldPlace):preview?['foret']:
+        const keys=panorama?worldPins.filter(p=>!p.hidden&&!p.inert).map(p=>p.dataset.worldPlace):preview?['foret']:
           [...sitePins.keys()].filter(k=>siteParents[k]===zoneOf(active)&&!sitePins.get(k).hidden);
         for(const key of keys){
           const [px,py]=regionAnchor(key);
@@ -1823,7 +1885,11 @@
         enterRegion(b.dataset.region);
         if (b.classList.contains('np-at-pin')) view.focus({preventScroll:true});
         if (root.getBoundingClientRect().top<-10) root.scrollIntoView({block:'start',behavior:reduceMotion?'instant':'smooth'});
-      } else if (b.hasAttribute('data-place')) showPlace(+b.dataset.place);
+      } else if (b.hasAttribute('data-place')) {
+        const id=+b.dataset.place;
+        if(!routes&&(preview||panorama||!active))enterRegion(places[id].region);
+        showPlace(id);
+      }
       else if (b.hasAttribute('data-step')) {
         flightState('paused');
         seek(steps[+b.dataset.index].at/route.length);
@@ -1900,8 +1966,18 @@
           orient(target.angle+dx*.32,target.pitch+dy*.22);
         } else zoom(cur.dist&&drag.dist?cur.dist/drag.dist:1,cur.x-rect.left,cur.y-rect.top,dx,dy);
         drag=cur;
-      } else if (motion&&!playing&&!fitted&&e.pointerType==='mouse') {
-        move((e.clientX-rect.left)/w*2-1,(e.clientY-rect.top)/h*2-1);
+      } else if(e.pointerType==='mouse'){
+        const x=e.clientX-rect.left,y=e.clientY-rect.top;
+        if(panorama){
+          let key=e.target.closest('[data-world-place]')?.dataset.worldPlace||'',nearest=44;
+          if(!key)for(const pin of worldPins){
+            if(pin.hidden||pin.inert)continue;
+            const [u,v]=regionAnchor(pin.dataset.worldPlace),d=Math.hypot(u-x,v-y);
+            if(d<nearest){nearest=d;key=pin.dataset.worldPlace;}
+          }
+          if(key!==hoverRegion){hoverRegion=key;refresh();}
+        }
+        if(motion&&!playing&&!fitted)move(x/w*2-1,y/h*2-1);
       }
     });
     function release(e) {
@@ -1911,7 +1987,7 @@
     view.addEventListener('pointerup',release);
     view.addEventListener('pointercancel',release);
     view.addEventListener('lostpointercapture',release);
-    view.addEventListener('pointerleave',()=>move(0,0));
+    view.addEventListener('pointerleave',()=>{hoverRegion='';move(0,0);refresh();});
     view.addEventListener('dblclick',e=>{
       if (!model || e.target.closest('button')) return;
       const rect=view.getBoundingClientRect();
