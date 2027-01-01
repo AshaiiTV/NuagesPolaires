@@ -1,0 +1,263 @@
+'use strict';
+
+// API, comptes et PostgreSQL en mémoire. La consultation, y compris depuis un
+// formulaire du MJ, ne doit jamais attribuer un Serment ni modifier une fiche.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const {engine,touchOptions} = require('./helpers/ux-browser');
+const {createLocalApp} = require('./helpers/local-app');
+const {native,rankKey,atLevel,weaponDamage} = require('../assets/js/serments');
+
+const roots = Object.keys(native).filter(name=>!native[name].hidden && rankKey(name)==='basic');
+const hidden = Object.keys(native).filter(name=>native[name].hidden);
+const tree = page=>page.locator('dialog#np-oath-tree[open]');
+const node = (dialog,name)=>dialog.locator('[data-tree-oath="'+name+'"]');
+const technique = (dialog,name,arm)=>dialog.locator('[data-tree-skill="'+name+'"][data-arm="'+arm+'"]');
+const clean = s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/g,'');
+
+async function capture(page,name) {
+  if (process.env.NP_TEST_OUTPUT) {
+    await page.screenshot({path:path.join(process.env.NP_TEST_OUTPUT,'arbre-'+name+'.png'),animations:'disabled'});
+  }
+}
+
+async function fits(dialog) {
+  const issues=await dialog.evaluate(async el=>{
+    await document.fonts.ready;
+    const boxes=[el,...el.querySelectorAll('[data-tree-detail],.ot-scroll,.ot-comparison,table,.ot-levels,.ot-attributes')];
+    return boxes.filter(box=>box.getClientRects().length).flatMap(box=>{
+      const r=box.getBoundingClientRect();
+      if(r.left>=-1 && r.right<=innerWidth+1 && box.scrollWidth<=box.clientWidth+1) return [];
+      return [[box.id||box.className,r.left,r.right,box.scrollWidth,box.clientWidth]];
+    });
+  });
+  assert.deepEqual(issues,[],'Débordement horizontal de la fenêtre ou du détail');
+}
+
+async function open(page,trigger,keyboard=false) {
+  if (keyboard) await trigger.press('Enter');
+  else await trigger.click();
+  const dialog=tree(page);
+  await dialog.waitFor();
+  await page.waitForFunction(()=>document.querySelector('#np-oath-tree[open]')?.contains(document.activeElement));
+  await fits(dialog);
+  return dialog;
+}
+
+async function checkNodes(dialog) {
+  const names=await dialog.locator('[data-tree-oath]').evaluateAll(list=>list.map(n=>n.dataset.treeOath));
+  const skills=await dialog.locator('[data-tree-skill]').evaluateAll(list=>list.map(n=>[n.dataset.treeSkill,n.dataset.arm]));
+  assert.deepEqual(names.sort(),[...roots].sort(),'Les dix bases du catalogue');
+  assert.deepEqual(skills.sort(),roots.flatMap(name=>[[name,'0'],[name,'1']]).sort(),'Les deux techniques de chaque base');
+  const marks=await dialog.locator('.ot-node').evaluateAll(nodes=>nodes.map(node=>{
+    const svg=node.querySelector('.ot-gem > svg.ot-mark');
+    if(!svg || !svg.querySelector('path') || svg.querySelector('image') || svg.getAttribute('aria-hidden')!=='true') return null;
+    const {width,height}=svg.getBoundingClientRect();
+    return width>=22 && Math.abs(width-height)<1 ? svg.innerHTML : null;
+  }));
+  assert.ok(marks.every(Boolean),'Pictogrammes vectoriels visibles et carrés, avec le nom accessible porté par le bouton');
+  assert.equal(new Set(marks).size,names.length+skills.length,'Un dessin distinct par Serment et par technique');
+  assert.equal(await dialog.locator('.ot-node .ot-rim').count(),names.length,'Une monture par Serment de départ');
+  const content=clean(await dialog.innerText());
+  for(const name of hidden) assert.ok(!content.includes(clean(name)),name+' doit rester masqué');
+  assert.equal(await dialog.locator('[data-tree-pick]:visible').count(),0,'Aucune attribution en consultation');
+}
+
+async function explore(page,width,anonymous) {
+  const trigger=page.locator((anonymous?'#np-serments':'#serments.active')+' [data-open-oath-tree]').first();
+  const keyboard=width>=1000;
+  const dialog=await open(page,trigger,keyboard);
+  await checkNodes(dialog);
+  await capture(page,(anonymous?'accueil-':'catalogue-')+width);
+  const blade=technique(dialog,'Duelliste',1);
+  if(keyboard) await blade.press('Enter');
+  else await blade.tap();
+  const detail=dialog.locator('[data-tree-detail]');
+  await detail.filter({hasText:'Taille Double'}).waitFor();
+  const slider=detail.getByRole('slider',{name:'Niveau'});
+  const plus=detail.locator('[data-tree-delta="1"]'), minus=detail.locator('[data-tree-delta="-1"]');
+  assert.equal(await slider.inputValue(),'2');
+  await minus.click();
+  assert.equal(await slider.inputValue(),'1');
+  assert.ok(await minus.isDisabled());
+  assert.match(await detail.locator('.ot-effect').innerText(),/disponible au niveau 2/);
+  assert.equal(await detail.locator('[data-tree-damage]').innerText(),String(native.Duelliste.dmg+1));
+  if(keyboard) {
+    await slider.press('ArrowRight');
+    await slider.press('ArrowRight');
+    assert.ok(await slider.evaluate(input=>input===document.activeElement),'Le curseur garde le focus');
+  } else {
+    await plus.tap();
+    await plus.tap();
+  }
+  assert.equal(await slider.inputValue(),'3');
+  assert.equal(await detail.locator('[data-tree-value]').innerText(),'3');
+  const text=clean(await detail.innerText());
+  const oath=native.Duelliste, level=atLevel(oath.bB,3);
+  for(const value of ['Duelliste',oath.arme,level.cout,level.desc]){
+    assert.ok(text.includes(clean(value)),'Détail manquant au niveau 3 · '+value);
+  }
+  await detail.locator('[data-tree-arm="0"]').click();
+  assert.equal(await slider.inputValue(),'3');
+  assert.equal(await detail.locator('.ot-effect p').innerText(),atLevel(oath.bA,3).desc);
+  await fits(dialog);
+  await capture(page,'niveau-'+width);
+  await slider.press('End');
+  await plus.click();
+  assert.equal(await slider.inputValue(),'21');
+  assert.equal(await detail.locator('.ot-effect p').innerText(),atLevel(oath.bA,21).desc);
+  assert.equal(await detail.locator('[data-tree-damage]').innerText(),String(oath.dmg+21));
+  await fits(dialog);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  if(keyboard) assert.ok(await trigger.evaluate(el=>el===document.activeElement),'Retour clavier au déclencheur');
+  await open(page,trigger);
+  await node(dialog,'Croisé').click();
+  await detail.filter({hasText:'Croisé'}).waitFor();
+  await plus.click();
+  assert.equal(await slider.inputValue(),'3');
+  await fits(dialog);
+  if (width<900) {
+    await dialog.locator('[data-tree-shift="1"]').click();
+    await detail.locator('h3').filter({hasText:'Rôdeur'}).waitFor();
+    await dialog.locator('[data-tree-shift="-1"]').click();
+  }
+  await dialog.locator('[data-tree-compare]').click();
+  await node(dialog,'Duelliste').click();
+  const table=dialog.getByRole('table');
+  await table.getByText('Croisé').waitFor();
+  await table.getByText('Duelliste').waitFor();
+  assert(await table.evaluate(el=>el.rows[0].offsetWidth>el.closest('[data-tree-detail]').clientWidth*.75),'Comparatif sur toute la largeur');
+  assert.equal(await slider.inputValue(),'3','Le niveau choisi est commun aux deux Serments');
+  const fold=detail.locator('.ot-contrast details').first();
+  await fold.locator('summary').click();
+  await plus.click();
+  assert.equal(await slider.inputValue(),'4');
+  assert.equal(await fold.locator('p').innerText(),atLevel(native['Croisé'].bA,4).desc);
+  assert.deepEqual(await table.locator('[data-tree-damage]').allTextContents(),['Croisé','Duelliste'].map(name=>String(weaponDamage(native[name],4))));
+  await fits(dialog);
+  await capture(page,'comparaison-'+width);
+  await detail.getByRole('button',{name:'Explorer · Croisé'}).click();
+  await detail.locator('h3').filter({hasText:'Croisé'}).waitFor();
+  assert.equal(await slider.inputValue(),'4');
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+    writeText:async text=>{window.copiedChoice=text;}
+  }}));
+  await dialog.locator('[data-tree-copy]').click();
+  assert.equal(await page.evaluate(()=>window.copiedChoice),'Mon souhait de Serment · Croisé — '+native['Croisé'].arme);
+  if (keyboard && !anonymous) {
+    const data=await dialog.evaluate(d=>{
+      const read=selector=>d.querySelector(selector);
+      return [...d.querySelectorAll('[data-tree-skill]')].flatMap(b=>{
+        b.click();
+        const slider=read('[data-tree-level]');
+        return Array.from({length:19},(_,i)=>{
+          const level=i+2;
+          slider.value=level;
+          slider.dispatchEvent(new Event('input',{bubbles:true}));
+          return [b.dataset.treeSkill,b.dataset.arm,level,read('.ot-effect').textContent,read('[data-tree-damage]').textContent];
+        });
+      });
+    });
+    assert.equal(data.length,380);
+    for (const [name,arm,level,value,damage] of data) {
+      const expected=atLevel(native[name][arm==='0'?'bA':'bB'],level);
+      assert(clean(value).includes(clean(expected.desc)),name+' · effet au niveau '+level);
+      assert(clean(value).includes(clean(expected.cout)),name+' · coût au niveau '+level);
+      assert.equal(Number(damage),native[name].dmg+level,name+' · dégâts d’arme au niveau '+level);
+    }
+  }
+  await dialog.locator('[data-tree-close]').first().click();
+  await dialog.waitFor({state:'hidden'});
+}
+
+async function form(page,mode) {
+  const creating=mode==='np-c';
+  if(creating) {
+    await page.locator('.players-add-btn').click();
+    await page.locator('#np-n').fill('Nora');
+  } else {
+    await page.locator('#pr-p_alice .player-view').click();
+    await page.locator('#np-sheet-management').waitFor();
+    await page.locator('#shero-admin-btns button[onclick^="openChangeSerm"]').click();
+  }
+  const parent=page.locator(creating?'#m-addp.open':'#m-changeserm.open');
+  const select=parent.locator('#'+mode), trigger=parent.locator('[data-open-oath-tree="'+mode+'"]');
+  const before=await select.inputValue();
+  const dialog=await open(page,trigger);
+  await node(dialog,'Arcaniste').click();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert.ok(await parent.isVisible(),'Échap ferme uniquement l’arbre');
+  assert.equal(await select.inputValue(),before,'Une exploration ne change pas la sélection');
+  await open(page,trigger);
+  await node(dialog,'Croisé').click();
+  await dialog.locator('[data-tree-pick]').click();
+  await dialog.waitFor({state:'hidden'});
+  assert.ok(await parent.isVisible(),'Le formulaire attend la validation du MJ');
+  assert.equal(await select.inputValue(),'Croisé');
+  if(creating) {
+    assert.equal(await parent.locator('#np-n').inputValue(),'Nora');
+    await parent.locator('#np-mj-profile').filter({hasText:'Croisé'}).waitFor();
+  }
+}
+
+async function main() {
+  const external=[];
+  const app=await createLocalApp({httpPreview:engine.name()==='webkit',fetchImpl:()=>{
+    external.push('service externe');
+    throw new Error('Réseau interdit dans ce test');
+  }});
+  let browser;
+  try {
+    browser=await engine.launch();
+    const before=await app.read('players');
+    async function visit(role,width,hash,check) {
+      const touch=width<760;
+      const ctx=await browser.newContext({viewport:{width,height:width===320?640:width===390?844:900},
+        locale:'fr-FR',reducedMotion:'reduce',serviceWorkers:'block',...touchOptions(touch)});
+      try {
+        await ctx.route('**/*',r=>new URL(r.request().url()).origin===app.origin?r.continue():r.abort());
+        if(role) await ctx.addCookies([{name:'np_session',value:(await app.cookie(role)).slice('np_session='.length),
+          url:app.origin,httpOnly:true}]);
+        const page=await ctx.newPage();
+        page.setDefaultTimeout(12000);
+        page.on('pageerror',err=>app.errors.push(err.message));
+        await page.goto(app.origin+'/'+hash);
+        await page.locator('#db-loader').waitFor({state:'detached'});
+        await check(page);
+        console.log('Arbre vérifié ·',role||'visiteur',hash,width+' px');
+      } finally {await ctx.close();}
+    }
+    await visit(null,1440,'',p=>explore(p,1440,true));
+    for(const width of [1440,390,320]) await visit('alice',width,'#serments',p=>explore(p,width,false));
+    await visit('admin',390,'#joueurs',p=>form(p,'np-c'));
+    await visit('admin',1440,'#joueurs',p=>form(p,'mcs-sel'));
+    await app.seed('serments_custom',{
+      Duelliste:{...native.Duelliste,arme:'Rapière des glaces'},
+      Sauvageon:{...native.Sauvageon,branches:[{nom:'Glace',paliers:[
+        {niv:2,nom:'Éclat',cout:'3 EM',desc:'Frappe 2+Niv.'},
+        {niv:3,nom:'Brouillard',cout:'1 EM',desc:'Réduit la visibilité.'},
+        {niv:6,nom:'Éclat',cout:'3 EM',desc:'Frappe 6+Niv.'}
+      ]}]},
+      Arcaniste:{...native.Arcaniste,hidden:true}
+    });
+    await visit('alice',1440,'#serments',async page=>{
+      const dialog=await open(page,page.locator('#serments.active [data-open-oath-tree]').first());
+      assert.equal(await node(dialog,'Arcaniste').count(),0,'Base masquée par le MJ');
+      await node(dialog,'Duelliste').click();
+      await dialog.locator('[data-tree-detail]').filter({hasText:'Rapière des glaces'}).waitFor();
+      await node(dialog,'Sauvageon').click();
+      const effects=dialog.locator('.ot-effect p');
+      assert.deepEqual(await effects.allTextContents(),['Frappe 4.']);
+      await dialog.locator('[data-tree-delta="1"]').click();
+      assert.deepEqual(await effects.allTextContents(),['Frappe 6.','Réduit la visibilité.']);
+    });
+    assert.equal((await app.read('players')).version,before.version,'Fiches inchangées');
+    assert.equal(app.requests.filter(r=>r.key==='players' && r.action==='set').length,0);
+    assert.deepEqual(external,[]);
+    assert.deepEqual(app.errors,[]);
+  } finally {await browser?.close();await app.close();}
+}
+
+main().catch(error=>{console.error(error);process.exitCode=1;});

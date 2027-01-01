@@ -46,7 +46,7 @@ function fixture() {
     can: () => true,
     xpReq: progression.xpRequired,
     getAllSD: () => definitions, SD: definitions,
-    getSermPalierDefsFor: () => [{ niv: 5, nom: 'Palier II' }],
+    NPSerments: require('../assets/js/serments'),
     gp: () => context._dbCache.players,
     gpid: id => context._dbCache.players.find(player => player.id === id),
     getViewPid: () => context._viewPid || context.CU.pid,

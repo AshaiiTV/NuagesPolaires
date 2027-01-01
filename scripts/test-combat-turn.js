@@ -8,7 +8,8 @@ const NPCombatTurn = require('../assets/js/combat-turn');
 const NPCombatRange = require('../assets/js/combat-range');
 const NPCombatEffects = require('../assets/js/combat-effects');
 const NPCombatStatus = require('../assets/js/combat-status');
-const {native} = require('../assets/js/serments');
+const NPSerments = require('../assets/js/serments');
+const {native} = NPSerments;
 
 const source = fs.readFileSync(require.resolve('../assets/js/main'), 'utf8');
 function section(start, end) {
@@ -32,7 +33,7 @@ function fight(...actors) {
   }));
   const state = {active:false, round:1, fighters, order:[], log:[]};
   const context = vm.createContext({
-    _cs:state, _csHist:[], NPCombatTurn, NPCombatStatus, NPCombatRange, NPCombatEffects,
+    _cs:state, _csHist:[], NPCombatTurn, NPCombatStatus, NPCombatRange, NPCombatEffects, NPSerments,
     gp:()=>[], gpid:()=>null,
     cLog:message=>state.log.push({text:message}), notif:noop, can:()=>true,
     combatQueueFx:noop, combatPlayPendingFx:noop, rCombat:noop, setTimeout:noop,

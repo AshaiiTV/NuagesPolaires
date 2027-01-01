@@ -8,12 +8,33 @@ Le personnage possède un seul niveau et une seule barre d'expérience. Il comme
 
 Les récompenses de combat et la fusion des Gemmes de Sang alimentent le même compteur. Les gemmes donnent toujours respectivement +5, +20 ou +50 XP selon leur type. La fusion retire les gemmes utilisées de l'inventaire ; elle est refusée si le stock est insuffisant. Le crédit d'XP et le retrait sont enregistrés dans la même sauvegarde de fiche : aucun des deux n'est annoncé comme confirmé si cette sauvegarde échoue. Les gains de PV, EP et EM utilisent les valeurs du serment effectif, y compris ses personnalisations. Les dégâts et les capacités de la branche utilisent le niveau du personnage.
 
-| Rang du serment | Niveaux des paliers de branche |
-|---|---|
-| Basique | 2, 5, 7, 10 |
-| Aguerri | 10, 13, 16, 20 |
+### Dégâts à chaque niveau
 
-Le rang (Basique, Aguerri, etc.) et la branche sont distincts du niveau chiffré. Atteindre un palier débloque les capacités prévues pour la branche ; cela ne transforme pas automatiquement un serment Basique en Aguerri. Changer de serment conserve le niveau et l'XP acquis.
+Une frappe ordinaire ou un tir inflige les dégâts de base de l’arme du Serment plus le niveau du personnage. Un coup de poing inflige 3 plus ce niveau. Ces valeurs s’entendent avant défense et modificateurs de combat.
+
+Chaque technique offensive native acquise progresse dès le niveau suivant. Le catalogue fixe deux valeurs de référence par effet, aux niveaux 2 et 10 pour une branche basique, aux niveaux 10 et 20 pour une branche aguerrie. Ces deux points définissent une droite. Le gain continue au même rythme au-delà du second point.
+
+Pour un niveau `n`, deux niveaux de référence `a` et `b` et deux montants `A` et `B` qui incluent déjà le niveau, la valeur vaut `arrondi(A + (n − a) × (B − A) / (b − a))`. L’arrondi se fait à l’entier le plus proche, vers le haut en cas d’égalité. On repart toujours des valeurs de référence, sans cumuler les arrondis ni ajouter le niveau une seconde fois.
+
+| Duelliste, avant défense | Niv. 2 | Niv. 3 | Niv. 4 | Niv. 5 | Niv. 6 | Niv. 10 | Niv. 11 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Frappe ordinaire | 13 | 14 | 15 | 16 | 17 | 21 | 22 |
+| Élan Tranchant à distance | 8 | 11 | 13 | 16 | 18 | 28 | 31 |
+| Taille Double, par frappe | 7 | 9 | 11 | 13 | 16 | 24 | 26 |
+
+Au niveau 6, Taille Double inflige jusqu’à 32 dégâts. Les deux frappes de 16 se défendent séparément. Élan Tranchant et Taille Double sont deux choix de branche distincts.
+
+Les coûts et bonus secondaires évoluent entre leurs deux références puis restent bornés. Les dégâts, les soins de Soin Enchaîné et les PV des invocations continuent de progresser. Une provocation et une marque de duel ne causent aucun dégât immédiat.
+
+### Réglages du MJ
+
+Dans **Serments → Progression → Régler la progression**, les valeurs de référence incluent déjà le niveau. Pour une frappe à deux portées, règle séparément la distance et le contact. Pour une attaque multiple, indique le montant par coup. Il faut au moins un point de hausse par montée, soit un écart de 8 sur la plage basique et de 10 sur la plage aguerrie. **Valeurs d’origine** prépare le retour au calcul du catalogue. **Enregistrer** applique le réglage de la branche aux fiches qui l’utilisent, sans changer l’XP.
+
+Pour une technique libre, écris par exemple « Frappe de 6+Niv dégâts ». Une formule unique progresse d’un point par niveau. Comme en combat, une attaque simple écrite « 6 dégâts » utilise 6 comme base avant l’ajout du niveau. Si plusieurs versions de même nom utilisent les mêmes formules dans le même ordre, la première et la dernière base définissent leur progression. Garde des bases croissantes. Les descriptions purement narratives restent à arbitrer par le MJ.
+
+### Déblocage des capacités
+
+Un personnage commence sans branche. Une branche basique peut être reconnue à partir du niveau 2. Atteindre le niveau 10 permet d’envisager une évolution, qui reste liée à la Résonance et à la validation du MJ. La technique héritée continue de progresser avec le personnage. Les capacités d’éveil ne sont disponibles qu’une fois acquises. Changer de Serment conserve le niveau et l’XP.
 
 La fiche, les outils staff et le PDF présentent la même progression. Les formulaires de récompense distinguent seulement la source du gain : combat ou gemmes.
 

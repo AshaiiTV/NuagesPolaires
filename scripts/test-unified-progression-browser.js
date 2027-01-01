@@ -95,31 +95,32 @@ const { createLocalApp } = require('./helpers/local-app');
       await page.locator(selector).click();
       return response;
     }
-    async function assertPalier(niv, unlocked) {
+    async function assertTechnique(niv, ranged, melee) {
       await openProfile();
       await page.locator('.np-sheet-nav [aria-controls=np-sheet-oath]').click();
       const chosen = page.locator('#p-serm-c .np-sheet-branch.is-chosen');
       await chosen.waitFor();
-      assert.equal(await chosen.locator('.serm-mini-step.is-unlocked').count(), unlocked);
-      assert.equal(await chosen.locator('.serm-mini-step.is-current .serm-mini-level').textContent(), 'Niv. ' + niv);
+      assert.match(await chosen.locator('.serm-palier-focus-top').textContent(), new RegExp('Niv. '+niv));
+      const effect=await chosen.locator('.serm-palier-focus > p').textContent();
+      assert.ok(effect.includes(ranged+' dégâts') && effect.includes(melee+' dégâts'));
+      assert.ok((await chosen.locator('.serm-palier-next summary').textContent()).includes(String(niv+1)));
       const combat = await page.evaluate(() => {
         const previous = _cs;
         try {
           _cs = { fighters: [{ pid: 'p_alice', level: gpid('p_alice').level }] };
           const serment = cGetFighterSerment(0);
-          return { level: serment.level, palier: serment.palier.niv, paliers: serment.paliers.map(palier => palier.niv) };
+          return { level: serment.level, active: serment.paliers.map(a=>[a.niv,a.values.ranged,a.values.melee,a.desc]) };
         } finally { _cs = previous; }
       });
       assert.equal(combat.level, (await alice()).level);
-      assert.equal(combat.palier, niv, 'Le combat doit sélectionner le palier du niveau commun.');
-      assert.deepEqual(combat.paliers, [niv], 'Une même capacité conserve sa version débloquée la plus récente.');
+      assert.deepEqual(combat.active, [[niv,ranged,melee,effect]], 'Une seule action chiffrée, identique sur la fiche et en combat.');
     }
 
     await page.goto(app.origin, { waitUntil: 'load' });
     await page.waitForFunction(() => typeof window.loginUnified === 'function');
     await login('Alice');
     assertUnified(await alice(), { level: 4, xp: 105, xpMax: 120 });
-    await assertPalier(2, 1);
+    await assertTechnique(4, 13, 17);
     assert.equal(await page.locator('#xp-b').count(), 1);
     assert.equal(await page.locator('#sxp-b, #p-sniv').count(), 0);
     assert.match(await page.locator('#xp-v').textContent(), /105\s*\/\s*120/);
@@ -130,7 +131,7 @@ const { createLocalApp } = require('./helpers/local-app');
     for (const stat of ['pvMax', 'pvCur', 'epMax', 'epCur', 'emMax', 'emCur']) {
       assert.equal((await alice())[stat], migrated[stat], 'La migration ne doit pas appliquer deux fois les gains de ' + stat + '.');
     }
-    observations.push('Ancienne fiche migrée vers le niveau le plus avancé et sa fraction d’XP ; une seule barre, paliers fiche/combat cohérents et aucun second gain au rechargement.');
+    observations.push('Ancienne fiche migrée au niveau 4. Fiche et combat concordent, sans second gain au rechargement.');
 
     await page.addScriptTag({ url: app.origin + '/assets/vendor/jspdf/jspdf.umd.min.js' });
     await page.evaluate(() => {
@@ -152,11 +153,36 @@ const { createLocalApp } = require('./helpers/local-app');
     await download.saveAs(path.join(output, 'Fiche_Alice.pdf'));
     const pdfText = await page.evaluate(() => __progressionPdfText);
     assert.doesNotMatch(pdfText.join('\n'), /XP Serment|XP Personnage|SERMENT NIV\./i);
+    assert.doesNotMatch(pdfText.join('\n'), /palier/i);
+    assert.match(pdfText.join(' ').replace(/\s+/g,' '), /Frappe · 15 dégâts.*13 dégâts.*17 dégâts/);
     assert.equal(pdfText.filter(text => /105\s*\/\s*120\s*XP/.test(text)).length, 1);
     assert.ok(fs.statSync(path.join(output, 'Fiche_Alice.pdf')).size > 1000);
     observations.push('Vrai PDF téléchargé avec une seule progression 105/120 XP et aucun niveau ou compteur XP Serment.');
 
     await login('Admin');
+    const openScaling=()=>page.evaluate(()=>openManagePaliers('Duelliste',0));
+    const editor=page.locator('#m-palier-list .serm-reference-editor');
+    await openScaling();
+    await editor.locator('summary').click();
+    const end=editor.locator('[data-ref=ranged] input').last();
+    const save=editor.getByRole('button',{name:'Enregistrer'});
+    await end.fill('14');
+    await save.click();
+    assert.ok(await editor.isVisible(),'Une pente insuffisante ne doit pas être enregistrée.');
+    await end.fill('36');
+    await save.click();
+    await editor.waitFor({state:'hidden'});
+    await openScaling();
+    const preview=page.locator('#m-palier-list .serm-level-preview');
+    await preview.locator('input').fill('6');
+    assert.match(await preview.innerText(),/22 dégâts/);
+    assert.deepEqual((await app.read('serments_custom')).value.Duelliste.branches[0].linear.ranged,[8,36]);
+    await editor.locator('summary').click();
+    await editor.getByRole('button',{name:'Valeurs d’origine'}).click();
+    await save.click();
+    await editor.waitFor({state:'hidden'});
+    assert.equal((await app.read('serments_custom')).value.Duelliste.branches[0].linear,undefined);
+    observations.push('Réglage MJ par portée, seuil minimal, persistance et restauration des valeurs natives validés.');
     await page.locator('#team-btn').click();
     await page.locator('#drawer-staff-section [data-drawer-page=joueurs]').click();
     const aliceCard = page.locator('#pr-p_alice');
@@ -185,9 +211,9 @@ const { createLocalApp } = require('./helpers/local-app');
       assert.equal((await storedAlice())[stat], migrated[stat] + increase, 'La gemme doit donner le gain de statistique commun : ' + stat);
     }
     await page.locator('#m-prog .mclose').click();
-    await assertPalier(5, 2);
+    await assertTechnique(5, 16, 20);
     await page.screenshot({ path: path.join(output, 'fiche-progression-unifiee.png'), fullPage: true, animations: 'disabled' });
-    observations.push('Combat +10 XP et gemme +5 XP alimentent le même compteur : niveau 5, statistiques augmentées, palier 5 actif et une gemme consommée.');
+    observations.push('Combat et gemme alimentent le même compteur. Au niveau 5, les deux portées progressent et une gemme est consommée.');
 
     await page.evaluate(() => openProgPanel('p_alice'));
     await page.locator('#gbtn-b').click();

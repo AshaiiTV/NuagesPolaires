@@ -66,12 +66,17 @@
     const matches = requested ? branches.filter(b => branchName(b?.nom).toLowerCase() === chosen.toLowerCase()) : [];
     const selected = matches.length === 1 ? matches[0] : null;
     const abilities = new Map();
-    for (const step of Array.isArray(selected?.paliers) ? selected.paliers : []) {
-      const threshold = Number(step?.niv);
-      const name = label(step?.nom, 64);
-      if (!name || !Number.isSafeInteger(threshold) || threshold < 1 || threshold > level) continue;
-      const key = name.toLowerCase();
-      if ((abilities.get(key)?.level || 0) < threshold) abilities.set(key, { name, level: threshold });
+    for (const step of selected ? catalogue.abilitiesAtLevel(selected, level) : []) {
+      const name = label(step.nom, 64);
+      if (!name) continue;
+      const skill = { name, level: step.niv };
+      // Seuls les effets calculés par le catalogue sont transmis au Veilleur.
+      // Les descriptions libres et les notes du MJ restent dans le catalogue.
+      if (step.values) {
+        skill.cost = label(step.cout, 100);
+        skill.effect = label(step.desc, 420);
+      }
+      abilities.set(name.toLowerCase(), skill);
     }
     const evolved = selected && awakening(player);
     if (evolved) {
@@ -87,6 +92,8 @@
       serment: evolved ? label(evolved.name) : serment,
       rank: evolved ? 'Aguerri' : definition ? catalogue.rankLabel(serment, definition) : '',
       level, xp, xpMax, focus: focus || '',
+      weaponDamage: definition?.dmg != null && Number.isFinite(Number(definition.dmg))
+        ? catalogue.weaponDamage(definition, level) : null,
       branch: selected ? branchName(selected.nom) : '',
       branchUnknown: Boolean(requested && !selected), style: label(selected?.style, 50),
       abilities: [...abilities.values()].sort((a, b) => b.level - a.level).slice(0, 8),
@@ -99,15 +106,17 @@
   }
 
   function training(profile) {
-    if (profile.branchUnknown) return 'Branche à vérifier. Aucune capacité confirmée.';
-    if (!profile.branch) return 'Aucune branche choisie.';
+    const weapon = Number.isFinite(profile.weaponDamage) ? 'Arme du Serment · ' + profile.weaponDamage + ' dégâts. ' : '';
+    if (profile.branchUnknown) return weapon + 'Branche à vérifier. Aucune capacité confirmée.';
+    if (!profile.branch) return weapon + 'Aucune branche choisie.';
     const branch = [profile.branch, profile.style].filter(Boolean).join(' · ');
-    if (!profile.abilities.length) return branch + ' · Aucun palier atteint.';
-    const [current] = profile.abilities;
-    if (profile.abilities.length === 1 && current.name.toLowerCase() === profile.branch.toLowerCase()) {
-      return branch + ' · Palier acquis au niveau ' + current.level + '.';
-    }
-    return branch + ' · ' + profile.abilities.map(skill => skill.name + ' (niv. ' + skill.level + ')').join(', ');
+    if (!profile.abilities.length) return weapon + branch + ' · Aucune technique débloquée.';
+    const skills = profile.abilities.map(skill => {
+      if (!skill.effect) return skill.name + ' (niv. ' + skill.level + ')';
+      const other = skill.name.toLowerCase() === profile.branch.toLowerCase() ? '' : skill.name;
+      return [other, 'Effet au niveau ' + skill.level, skill.cost, skill.effect].filter(Boolean).join(' · ');
+    });
+    return weapon + branch + ' · ' + skills.join(' · ');
   }
 
   return { build, progress, training, awakening, earnedSheet };

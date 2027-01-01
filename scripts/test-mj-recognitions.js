@@ -88,7 +88,7 @@ test('Analyse privée, brouillon automatique sans /mj et confirmation manuelle u
   assert.equal((await store.list()).length,1);
 });
 
-test('Le passage du niveau 10 révèle une voie, conserve la branche et respecte les paliers du profil', async () => {
+test('La voie révélée au niveau 10 conserve la progression de la branche et les conditions d’éveil', async () => {
   const {store, draft, choices, getPlayer, change} = await setup(2);
   await change({level:9,branch:'Taille Double'});
   await choices(20);
@@ -110,6 +110,9 @@ test('Le passage du niveau 10 révèle une voie, conserve la branche et respecte
     assert.doesNotMatch(JSON.stringify(data), /Sentence du Duel|Honneur.*Loyauté|bindingId|resonance|sourceIds/);
   }
   assert.deepEqual(build(player).abilities.map(a=>a.name).sort(),['Duel Juré','Taille Double']);
+  const next = build({...player,level:11});
+  assert.match(next.abilities.find(a=>a.name==='Taille Double').effect,/\b26\b/);
+  assert.ok(!next.abilities.some(a=>a.name==='Sentence du Duel'));
   assert.ok(build({...player,level:13}).abilities.some(a=>a.name==='Sentence du Duel'));
   assert.equal(build({...player,classe:'Arcaniste'}).rank,'Basique');
   await store.syncRecognitions();

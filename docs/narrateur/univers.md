@@ -16,7 +16,7 @@ Au réveil, le personnage ignore où il se trouve, ce qui l’y a conduit, qui s
 
 ## Les Serments
 
-Seule une minorité des rescapés porte cette marque intérieure. Le **Serment** reconnaît son porteur. Chaque Élève est lié à un seul Serment. Ses capacités se déploient par paliers. La fiche validée donne son niveau, sa branche et ses acquis. Une évolution importante relève du MJ.
+Seule une minorité des rescapés porte cette marque intérieure. Le **Serment** reconnaît son porteur. Chaque Élève est lié à un seul Serment. Sa fiche validée indique son niveau, sa branche et ses acquis. À chaque niveau, l’arme et les techniques offensives acquises infligent plus de dégâts. Les valeurs de la fiche incluent déjà ce gain. En narration, montre l’effet du coup sans révéler les chiffres. Une évolution importante relève du MJ.
 
 Les **Gemmes de Sang** sont des fragments cristallins issus de créatures vaincues. Leur fusion contribue à la progression. Seules les récompenses confirmées par le MJ ou le système entrent dans la continuité.
 

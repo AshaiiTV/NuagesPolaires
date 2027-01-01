@@ -3265,6 +3265,7 @@ function _buildStaffModals(){
   +'<div class="frow"><label class="flbl" for="np-n">Nom du personnage</label><input type="text" id="np-n" placeholder="Nom IRP" oninput="previewMJProfile()"></div>'
   +characterSexField('np-sexe')
   +'<div class="frow"><label class="flbl" for="np-c">Serment</label><select id="np-c" onchange="previewMJProfile()"></select></div>'
+  +'<button type="button" class="ot-entry" data-open-oath-tree="np-c" aria-haspopup="dialog">Choisir dans l’arbre des Serments</button>'
   +'<section id="np-mj-profile" class="mj-character-profile" hidden></section>'
   +'<div class="frow"><label class="flbl">Avatar (URL ou import)</label><input type="text" id="np-av" placeholder="https://i.imgur.com/..." oninput="renderNewPlayerAvatarDraft()"></div>'
   +'<div style="display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:start;margin-top:-4px;margin-bottom:10px;">'
@@ -3321,7 +3322,8 @@ function _buildStaffModals(){
   +'<div class="mtit">Changer de Serment</div>'
   +'<div style="margin-bottom:16px;font-size:13px;color:var(--dim);">Personnage : <strong id="mcs-pname" style="color:var(--text);"></strong></div>'
   +'<div style="margin-bottom:16px;font-size:12px;color:var(--faint);font-style:italic;">Serment actuel : <span id="mcs-cur"></span></div>'
-  +'<div class="frow"><label class="flbl">Nouveau Serment</label><select id="mcs-sel"></select></div>'
+  +'<div class="frow"><label class="flbl" for="mcs-sel">Nouveau Serment</label><select id="mcs-sel"></select></div>'
+  +'<button type="button" class="ot-entry" data-open-oath-tree="mcs-sel" aria-haspopup="dialog">Choisir dans l’arbre des Serments</button>'
   +'<div class="factions">'
     +'<button class="btn btn-sm" onclick="closeModal(\'m-changeserm\')"><span>Annuler</span></button>'
     +'<button class="btn btn-sm btn-red" onclick="saveChangeSerm()"><span>Changer</span></button>'
@@ -3370,13 +3372,13 @@ function _buildStaffModals(){
   +'<div id="m-palier" class="moverlay">'
   +'<div class="modal" style="max-width:440px;">'
   +'<button class="mclose" onclick="closeModal(\'m-palier\')">✕</button>'
-  +'<div class="mtit" id="mpal-title">Palier</div>'
+  +'<div class="mtit" id="mpal-title">Technique</div>'
   +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">'
-    +'<div class="frow"><label class="flbl">Niveau requis</label><select id="mpal-niv"><option value="2">2</option><option value="5">5</option><option value="7">7</option><option value="10">10</option></select></div>'
+    +'<div class="frow"><label class="flbl">Niveau requis</label><input type="number" id="mpal-niv" min="1" step="1" value="2"></div>'
     +'<div class="frow"><label class="flbl">Nom de la capacité</label><input type="text" id="mpal-nom" placeholder="Nom..."></div>'
   +'</div>'
   +'<div class="frow"><label class="flbl">Coût / conditions</label><input type="text" id="mpal-cout" placeholder="6 EM — 1 action"></div>'
-  +'<div class="frow"><label class="flbl">Description</label><textarea id="mpal-desc" style="min-height:72px;" placeholder="Description mécanique..."></textarea></div>'
+  +'<div class="frow"><label class="flbl">Description</label><textarea id="mpal-desc" style="min-height:72px;" placeholder="Frappe de 6+Niv dégâts."></textarea><small>Écris 6+Niv pour ajouter le niveau. Deux valeurs du même nom définissent une progression linéaire entre les niveaux indiqués.</small></div>'
   +'<div class="factions">'
     +'<button class="btn btn-sm" onclick="closeModal(\'m-palier\')"><span>Annuler</span></button>'
     +'<button class="btn btn-sm btn-grn" onclick="savePalier()"><span>Enregistrer</span></button>'
@@ -3387,11 +3389,11 @@ function _buildStaffModals(){
   +'<div id="m-palier-list" class="moverlay">'
   +'<div class="modal" style="max-width:760px;">'
   +'<button class="mclose" onclick="closeModal(\'m-palier-list\')">✕</button>'
-  +'<div class="mtit" id="mpallist-title">Gérer les paliers</div>'
+  +'<div class="mtit" id="mpallist-title">Progression des techniques</div>'
   +'<div id="mpallist-c"></div>'
   +'<div class="factions">'
     +'<button class="btn btn-sm" onclick="closeModal(\'m-palier-list\')"><span>Fermer</span></button>'
-    +'<button class="btn btn-sm btn-grn" id="mpallist-add" onclick=""><span>+ Ajouter un palier</span></button>'
+    +'<button class="btn btn-sm btn-grn" id="mpallist-add" onclick=""><span>+ Ajouter une technique</span></button>'
   +'</div>'
   +'</div></div>'
 
@@ -6032,19 +6034,45 @@ function getSermLorePreview(text){
   if(clean.length<=260) return clean;
   return clean.slice(0,257).replace(/\s+\S*$/,"")+"...";
 }
-function getPalierStageLabel(level,idx,total){
-  if(idx===0) return "Débloqué";
-  if(total&&idx===total-1) return "Parachevé";
-  if(idx===1) return "Renforcé";
-  if(idx===2) return "Maîtrisé";
-  return "Palier "+(idx+1);
+function sermValuesHTML(br,s,niv){
+  var entries=NPSerments.abilitiesAtLevel(br,niv);
+  var range=NPSerments.levelRange(br);
+  var h='<div class="serm-base-hit">Frappe d’arme · '+NPSerments.weaponDamage(s,niv)+' dégâts</div>';
+  if(!entries.length && range) return h+'<p>Technique disponible au niveau '+range[0]+'.</p>';
+  entries.forEach(function(entry){
+    h+='<div class="serm-palier-chip"><em>'+esc(entry.nom||'Technique')+'</em>';
+    if(entry.cout) h+='<small>'+esc(entry.cout)+'</small>';
+    if(entry.desc) h+='<span class="serm-palier-description">'+esc(entry.desc)+'</span>';
+    h+='</div>';
+  });
+  return h;
+}
+function sermLevelPreview(nom,s,br,index){
+  var range=NPSerments.levelRange(br);
+  if(!range) return '';
+  var n=range[0];
+  return '<div class="serm-level-preview" data-oath-name="'+escAttr(nom)+'" data-oath-index="'+index+'">'
+    +'<div class="serm-level-chooser"><label>Niveau <input type="number" min="1" step="1" value="'+n+'" aria-label="Niveau pour '+escAttr(br.nom||'la technique')+'" oninput="refreshSermPreview(this,0)"></label>'
+    +'<button type="button" class="btn btn-sm" aria-label="Niveau précédent" onclick="refreshSermPreview(this,-1)">−</button>'
+    +'<button type="button" class="btn btn-sm" aria-label="Niveau suivant" onclick="refreshSermPreview(this,1)">+</button></div>'
+    +'<div class="serm-level-result" aria-live="polite">'+sermValuesHTML(br,s,n)+'</div></div>';
+}
+function refreshSermPreview(el,delta){
+  var panel=el.closest('.serm-level-preview'), input=panel.querySelector('input');
+  var nom=panel.dataset.oathName, s=getAllSD()[nom];
+  var br=s&&getBranches(nom,s)[Number(panel.dataset.oathIndex)];
+  if(!br) return;
+  if(delta) input.value=Math.max(1,(Number(input.value)||1)+delta);
+  var n=Number(input.value);
+  panel.querySelector('.serm-level-result').innerHTML=Number.isSafeInteger(n)&&n>=1
+    ?sermValuesHTML(br,s,n):'Choisis un niveau entier à partir de 1.';
 }
 
 function renderAllSerments(tid){
   var el=ge(tid); if(!el) return;
   var all=getAllSD();
   var html='<div class="serm-shell">';
-  html+='<header class="au-library-cover"><h1>Les Serments</h1></header>';
+  html+='<header class="au-library-cover"><h1>Les Serments</h1><button type="button" class="ot-entry" data-open-oath-tree="library" aria-label="Explorer l’arbre des Serments" aria-haspopup="dialog"><svg viewBox="0 0 256 256" aria-hidden="true"><use href="#np-rose-compacte"/></svg><span>Arbre<span class="ot-wide"> des Serments</span></span></button></header>';
   html+='<details class="serm-ranks"><summary>Comprendre les rangs</summary>';
   html+='<p>Ton Serment grandit avec toi. Tes capacités progressent avec ton niveau et ton expérience commune.</p>';
   html+='<p>Tu commences avec un Serment <strong>Basique</strong>. Le premier rang d’évolution, <strong>Aguerri</strong>, est en cours de révision et reste hors du catalogue. Certaines voies atteignent ensuite le rang <strong>Émérite</strong>.</p>';
@@ -6173,7 +6201,7 @@ function renderSermentsAdminPage(tid){
   html+='<div class="serm-admin-hero-mark">⚜</div>';
   html+='<div class="serm-admin-hero-copy">';
   html+='<div class="serm-admin-kicker">Atelier admin</div>';
-  html+='<div class="serm-admin-title">Serments, branches & paliers</div>';
+  html+='<div class="serm-admin-title">Serments, branches et techniques</div>';
   html+='<p>Forge de conception réservée aux administrateurs. Ici se préparent les voies, les évolutions et les équilibres avant leur apparition dans la vitrine publique.</p>';
   html+='</div>';
   html+='<div class="serm-admin-hero-actions">';
@@ -6188,7 +6216,7 @@ function renderSermentsAdminPage(tid){
   html+='<div class="serm-admin-metric"><span>Custom</span><strong>'+custom+'</strong><em>éditions locales</em></div>';
   html+='</div>';
   html+='<div class="serm-admin-tools">';
-  html+='<div><span>Lecture rapide</span><strong>Ouvre un serment pour modifier ses branches et ses paliers.</strong></div>';
+  html+='<div><span>Lecture rapide</span><strong>Ouvre un serment pour modifier ses branches ou consulter leurs effets à chaque niveau.</strong></div>';
   html+='<div><span>État masqué</span><strong>'+hidden+' serment'+(hidden>1?'s':'')+' invisible'+(hidden>1?'s':'')+' côté joueur.</strong></div>';
   html+='</div>';
   html+='<section class="serm-admin-family-menu">';
@@ -6245,12 +6273,12 @@ function renderSermentsAdminPage(tid){
       branches.map(function(br){ return [br&&br.nom,br&&br.style,br&&br.desc].join(" "); }).join(" ")
     ].join(" "));
     var icon=(s&&s.icon)||WEAPON_ICONS[nom]||"✦";
-    var palierCount=branches.reduce(function(sum,br){ return sum+((br&&br.paliers)||[]).length; },0);
+    var techniqueCount=branches.reduce(function(sum,br){return sum+new Set((br.paliers||[]).map(row=>row.nom)).size+(br.progression?1:0);},0);
     html+='<details class="serm-admin-row" data-level="'+escAttr(levelKey)+'" data-cat="'+escAttr(catKey)+'" data-visibility="'+escAttr(visKey)+'" data-family="'+escAttr(familyRoot)+'" data-search="'+escAttr(searchText)+'">';
     html+='<summary>';
     html+='<span class="serm-admin-glyph">'+esc(icon)+'</span>';
     html+='<span class="serm-admin-row-main"><strong>'+esc(nom)+'</strong><em>'+esc(s.arme||"Arme non définie")+'</em>'+renderSermLineage(nom,s,true)+'</span>';
-    html+='<span class="serm-admin-row-meta"><b class="rank '+escAttr(getSermLevelClass(nom,s))+'">'+esc(level)+'</b>'+(getSermEvolutionFrom(nom,s)?'<b class="evolution">Évolution</b>':'')+'<b>'+esc(cat)+'</b><b>'+branches.length+' branche'+(branches.length>1?'s':'')+'</b><b>'+palierCount+' palier'+(palierCount>1?'s':'')+'</b>'+(s.hidden?'<b class="muted">Masqué</b>':'')+'</span>';
+    html+='<span class="serm-admin-row-meta"><b class="rank '+escAttr(getSermLevelClass(nom,s))+'">'+esc(level)+'</b>'+(getSermEvolutionFrom(nom,s)?'<b class="evolution">Évolution</b>':'')+'<b>'+esc(cat)+'</b><b>'+branches.length+' branche'+(branches.length>1?'s':'')+'</b><b>'+techniqueCount+' technique'+(techniqueCount>1?'s':'')+'</b>'+(s.hidden?'<b class="muted">Masqué</b>':'')+'</span>';
     html+='</summary>';
     html+='<div class="serm-admin-row-body">';
     html+='<div class="serm-admin-lore">'+esc(getSermLorePreview(s.lore||"Aucun lore."))+'</div>';
@@ -6263,13 +6291,13 @@ function renderSermentsAdminPage(tid){
     if(branches.length){
       html+='<div class="serm-admin-branches">';
       branches.forEach(function(br,idx){
-        var pals=br.paliers||[];
+        var range=NPSerments.levelRange(br);
         html+='<article class="serm-admin-branch">';
-        html+='<div class="serm-admin-branch-head"><div><strong>'+esc(br.nom||"Branche")+'</strong><span>'+esc(br.style||"Style non défini")+'</span></div><b>'+pals.length+' palier'+(pals.length>1?'s':'')+'</b></div>';
+        html+='<div class="serm-admin-branch-head"><div><strong>'+esc(br.nom||"Branche")+'</strong><span>'+esc(br.style||"Style non défini")+'</span></div><b>'+(range?'Dès le niv. '+range[0]:'À définir')+'</b></div>';
         if(br.desc) html+='<p>'+esc(getSermLorePreview(br.desc))+'</p>';
         html+='<div class="serm-admin-row-actions">';
         html+='<button class="btn btn-sm" onclick="openEditBranch(\''+jsesc(enc)+'\','+idx+')"><span>Modifier</span></button>';
-        html+='<button class="btn btn-sm" onclick="openManagePaliers(\''+jsesc(enc)+'\','+idx+')"><span>Paliers</span></button>';
+        html+='<button class="btn btn-sm" onclick="openManagePaliers(\''+jsesc(enc)+'\','+idx+')"><span>Progression</span></button>';
         html+='<button class="btn btn-sm btn-red" onclick="delBranch(\''+jsesc(enc)+'\','+idx+')"><span>Supprimer</span></button>';
         html+='</div>';
         html+='</article>';
@@ -6412,7 +6440,7 @@ function renderSermCard(nom,s){
   h+='<details class="np-oath-info"><summary><span>Voir les capacités</span><span>Réduire la fiche</span></summary>';
   h+=NPLibrary.story(s.lore);
   h+='<dl class="np-oath-values">';
-  [['Points de vie par niveau',s.pvN],['Énergie physique par niveau',s.epN],['Énergie magique par niveau',s.emN],['Dégâts',s.dmg]].forEach(function(pair){
+  [['Points de vie par niveau',s.pvN],['Énergie physique par niveau',s.epN],['Énergie magique par niveau',s.emN],['Dégâts de l’arme',(s.dmg??'—')+' + niveau']].forEach(function(pair){
     h+='<div><dt>'+pair[0]+'</dt><dd>'+esc(String(pair[1]??'—'))+'</dd></div>';
   });
   h+='</dl>';
@@ -6420,7 +6448,6 @@ function renderSermCard(nom,s){
     h+='<div class="serm-branch-list">';
     branches.forEach(function(br,bi){
       var col=STYLE_COLORS[br.style]||"var(--glacier)";
-      var pals=br.paliers||[];
       h+='<details class="serm-branch" data-branch="'+escAttr(br.nom)+'">';
       // En-tête branche
       h+='<summary class="serm-branch-head">';
@@ -6432,31 +6459,9 @@ function renderSermCard(nom,s){
       if(br.descPhys) h+='<p class="serm-branch-phys">'+esc(br.descPhys)+'</p>';
       // Description narrative joueur
       if(br.desc) h+='<p class="serm-branch-desc" style="border-left-color:'+col+';">'+esc(br.desc)+'</p>';
-      // Paliers : information secondaire, regroupée et repliable.
-      if(pals.length){
-        var palierGroups=[],palierMap={};
-        pals.forEach(function(pal,pi){
-          var key=JSON.stringify([String(pal.nom||""),String(pal.cout||""),String(pal.desc||"")]);
-          if(!palierMap[key]){
-            palierMap[key]={nom:pal.nom||"Palier",cout:pal.cout||"",desc:pal.desc||"",items:[]};
-            palierGroups.push(palierMap[key]);
-          }
-          if(pal.desc&&!palierMap[key].desc) palierMap[key].desc=pal.desc;
-          palierMap[key].items.push({niv:pal.niv,idx:pi});
-        });
-        h+='<details class="serm-branch-progress">';
-        h+='<summary><span>Montée en puissance</span><strong>'+pals.length+' étape'+(pals.length>1?'s':'')+'</strong></summary>';
-        h+='<div class="serm-palier-rail">';
-        palierGroups.forEach(function(group,gi){
-          var levels=group.items.map(function(it){return it.niv;}).join(" / ");
-          h+='<span class="serm-palier-chip">';
-          h+='<b>'+esc(getPalierStageLabel(group.items[0]&&group.items[0].niv,gi,palierGroups.length))+' · Niv. '+esc(levels)+'</b><em>'+esc(group.nom)+'</em>';
-          if(group.cout) h+='<small>'+esc(group.cout)+'</small>';
-          if(group.desc) h+='<span class="serm-palier-description">'+esc(group.desc)+'</span>';
-          h+='</span>';
-        });
-        h+='</div>';
-        h+='</details>';
+      if(NPSerments.levelRange(br)){
+        h+='<details class="serm-branch-progress"><summary><span>Montée en puissance</span><strong>Par niveau</strong></summary>';
+        h+=sermLevelPreview(nom,s,br,bi)+'</details>';
       }
       h+='</details>';
     });
@@ -6515,13 +6520,9 @@ function applySermentFilters(){
 }
 
 function getBranches(nom,s){
-  var custom=gsd();
-  if(custom[nom]&&custom[nom].branches&&custom[nom].branches.length) return custom[nom].branches;
-  if(s.branches&&s.branches.length) return s.branches;
-  var arr=[];
-  if(s.bA) arr.push(s.bA);
-  if(s.bB) arr.push(s.bB);
-  return arr;
+  var custom=gsd()[nom];
+  var list=custom?.branches?.length?custom.branches:s.branches?.length?s.branches:[s.bA,s.bB];
+  return list.filter(Boolean).map(NPSerments.resolveBranch);
 }
 function normalizeBranchLabel(label){
   return String(label||"")
@@ -6706,7 +6707,7 @@ async function saveBranch(){
   var custom=gsd(); var all=getAllSD(); var s=all[_branchSermNom];
   var branches=getBranches(_branchSermNom,s).map(function(b){return Object.assign({},b,{paliers:(b.paliers||[]).slice()});});
   var oldBranch=(_branchIdx>=0&&branches[_branchIdx])?Object.assign({},branches[_branchIdx]):null;
-  var br={nom:nom2,style:style,desc:ge("mbr-desc").value.trim(),paliers:(_branchIdx>=0&&branches[_branchIdx]?branches[_branchIdx].paliers:[])};
+  var br=Object.assign({paliers:[]},oldBranch,{nom:nom2,style:style,desc:ge("mbr-desc").value.trim()});
   if(_branchIdx>=0) branches[_branchIdx]=br; else branches.push(br);
   if(!custom[_branchSermNom]) custom[_branchSermNom]=Object.assign({},s,{branches:branches});
   else custom[_branchSermNom].branches=branches;
@@ -6755,6 +6756,56 @@ async function delBranch(nomEnc,idx){
 }
 
 var _palierSermNom=null,_palierBrIdx=-1;
+function sermReferenceEditor(nom,idx,br){
+  var rows=NPSerments.references(br);
+  if(!rows.length) return '';
+  var range=NPSerments.levelRange(br);
+  var h='<details class="serm-reference-editor" data-name="'+escAttr(nom)+'" data-idx="'+idx+'">'
+    +'<summary>Régler la progression</summary><p>Indique les valeurs finales, niveau compris. Chaque montée doit apporter au moins un point. Le jeu calcule tous les niveaux intermédiaires et suivants.</p>';
+  rows.forEach(function(row){
+    var pair=br.linear?.[row.key];
+    if(!NPSerments.validReference(pair,range[1]-range[0])) pair=[row.first,row.last];
+    h+='<fieldset data-ref="'+row.key+'"><legend>'+esc(row.label)+'</legend>';
+    range.forEach(function(n,i){
+      h+='<label>Niveau '+n+'<input type="number" step="1" min="1" value="'+pair[i]+'" data-default="'+(i?row.last:row.first)+'"></label>';
+    });
+    h+='</fieldset>';
+  });
+  return h+'<div class="serm-admin-row-actions">'
+    +'<button type="button" class="btn btn-sm" onclick="resetSermReferences(this)">Valeurs d’origine</button>'
+    +'<button type="button" class="btn btn-grn btn-sm" onclick="saveSermReferences(this)">Enregistrer</button></div></details>';
+}
+function resetSermReferences(button){
+  button.closest('.serm-reference-editor').querySelectorAll('input').forEach(function(input){input.value=input.dataset.default;});
+}
+async function saveSermReferences(button){
+  if(!CU||!can('manage_beasts')||!can('manage_stats')||button.disabled) return;
+  var box=button.closest('.serm-reference-editor'), nom=box.dataset.name, idx=Number(box.dataset.idx);
+  var s=getAllSD()[nom], branches=getBranches(nom,s).slice(), br=branches[idx];
+  if(!br||!br.progression) return;
+  var range=NPSerments.levelRange(br), span=range[1]-range[0], linear={};
+  for(const field of NPSerments.references(br)){
+    var inputs=box.querySelectorAll('[data-ref="'+field.key+'"] input');
+    var pair=Array.from(inputs,function(input){return input.valueAsNumber;});
+    if(!NPSerments.validReference(pair,span)){
+      notif(field.label+' · Deux entiers positifs avec une hausse de '+span+' points minimum.','err');
+      inputs[0]?.focus();
+      return;
+    }
+    if(pair[0]!==field.first||pair[1]!==field.last) linear[field.key]=pair;
+  }
+  branches[idx]=Object.assign({},br);
+  if(Object.keys(linear).length) branches[idx].linear=linear;
+  else delete branches[idx].linear;
+  var custom=Object.assign({},gsd(),{[nom]:Object.assign({},s,{branches:branches})});
+  button.disabled=true;
+  try{
+    if(!await _confirmDbSave(ssd(custom))) return;
+    closeModal('m-palier-list');
+    _refreshSermentViews();
+    notif('Progression enregistrée pour tous les niveaux.','ok');
+  }finally{button.disabled=false;}
+}
 function openManagePaliers(nomEnc,brIdx){
   if(!CU||!can("manage_beasts")){ return; }
   if(!can("manage_stats")){notif("Admin uniquement.","err");return;}
@@ -6764,17 +6815,17 @@ function openManagePaliers(nomEnc,brIdx){
   var br=branches[brIdx]; if(!br){notif("Branche introuvable.","err");return;}
   var pals=(br.paliers||[]).slice().sort(function(a,b){return (a.niv||0)-(b.niv||0);});
   var c=ge("mpallist-c"); if(!c) return;
-  ge("mpallist-title").textContent="Paliers — "+br.nom;
-  var h='<div class="serm-admin-palier-list">';
+  ge("mpallist-title").textContent="Progression — "+br.nom;
+  var h=sermLevelPreview(nom,s,br,brIdx)+sermReferenceEditor(nom,brIdx,br)+'<div class="serm-admin-palier-list">';
   if(!pals.length){
-    h+='<p style="color:var(--dim);line-height:1.7;margin:0;">Aucun palier défini pour cette branche.</p>';
+    if(!br.progression) h+='<p>Ajoute la première technique de cette branche.</p>';
   } else {
     pals.forEach(function(pal){
       var originalIdx=(br.paliers||[]).indexOf(pal);
       h+='<div class="serm-admin-palier-row">';
       h+='<div class="serm-admin-palier-main">';
       h+='<span class="serm-admin-palier-level">Niv. '+esc(pal.niv||"")+'</span>';
-      h+='<strong>'+esc(pal.nom||"Palier")+'</strong>';
+      h+='<strong>'+esc(pal.nom||"Technique")+'</strong>';
       if(pal.cout) h+='<em>'+esc(pal.cout)+'</em>';
       if(pal.desc) h+='<p>'+esc(pal.desc)+'</p>';
       h+='</div>';
@@ -6798,29 +6849,31 @@ function openAddPalier(nomEnc,brIdx){
   if(!CU||!can("manage_beasts")){ return; }
   if(!can("manage_stats")){notif("Admin uniquement.","err");return;}
   _palierSermNom=decodeURIComponent(nomEnc); _palierBrIdx=brIdx; _palierIdx=-1;
-  ge("mpal-title").textContent="Nouveau palier";
+  ge("mpal-title").textContent="Nouvelle technique";
   ge("mpal-niv").value="2"; ge("mpal-nom").value=""; ge("mpal-cout").value=""; ge("mpal-desc").value="";
   openModal("m-palier");
 }
 async function savePalier(){
   if(!CU||!can("manage_beasts")){ return; }
-  var niv=parseInt(ge("mpal-niv").value)||2;
+  var niv=Number(ge("mpal-niv").value);
+  if(!Number.isSafeInteger(niv)||niv<1){notif("Indique un niveau entier à partir de 1.","err");return;}
   var nom2=ge("mpal-nom").value.trim(); var cout=ge("mpal-cout").value.trim(); var desc=ge("mpal-desc").value.trim();
-  if(!nom2){notif("Nom du palier obligatoire.","err");return;}
+  if(!nom2){notif("Nom de la technique obligatoire.","err");return;}
   var custom=gsd(); var all=getAllSD(); var s=all[_palierSermNom];
   var branches=getBranches(_palierSermNom,s).map(function(b){return Object.assign({},b,{paliers:(b.paliers||[]).slice()});});
   var br=branches[_palierBrIdx]; if(!br){notif("Branche introuvable.","err");return;}
+  if(br.paliers.some(function(item,i){return i!==_palierIdx&&Number(item.niv)===niv&&item.nom===nom2;})){
+    notif("Cette technique est déjà définie à ce niveau.","err");return;
+  }
   if(_palierIdx>=0){
-    // Edition d'un palier existant
     br.paliers[_palierIdx]={niv:niv,nom:nom2,cout:cout,desc:desc};
   } else {
-    // Nouveau palier
     br.paliers.push({niv:niv,nom:nom2,cout:cout,desc:desc});
   }
   br.paliers.sort(function(a,b){return a.niv-b.niv;});
   if(!custom[_palierSermNom]) custom[_palierSermNom]=Object.assign({},s,{branches:branches}); else custom[_palierSermNom].branches=branches;
   if(!await _confirmDbSave(ssd(custom))) return false; closeModal("m-palier");
-  _refreshSermentViews(); notif(_palierIdx>=0?"Palier modifié.":"Palier ajouté.","ok");
+  _refreshSermentViews(); notif(_palierIdx>=0?"Technique modifiée.":"Technique ajoutée.","ok");
 }
 
 var _palierIdx=-1;
@@ -6832,7 +6885,7 @@ function openEditPalier(nomEnc,brIdx,palIdx){
   var branches=getBranches(_palierSermNom,s);
   var br=branches[brIdx]; if(!br) return;
   var p=br.paliers[palIdx]; if(!p) return;
-  ge("mpal-title").textContent="Modifier palier — "+br.nom;
+  ge("mpal-title").textContent="Modifier la technique — "+br.nom;
   ge("mpal-niv").value=p.niv||2;
   ge("mpal-nom").value=p.nom||"";
   ge("mpal-cout").value=p.cout||"";
@@ -6842,14 +6895,14 @@ function openEditPalier(nomEnc,brIdx,palIdx){
 
 async function delPalier(nomEnc,brIdx,palIdx){
   if(!CU||!can("manage_beasts")){ return; }
-  if(!confirm("Supprimer ce palier ?")) return;
+  if(!confirm("Supprimer cette valeur de la technique ?")) return;
   var nom=decodeURIComponent(nomEnc);
   var custom=gsd(); var all=getAllSD(); var s=all[nom];
   var branches=getBranches(nom,s).map(function(b){return Object.assign({},b,{paliers:(b.paliers||[]).slice()});});
   var br=branches[brIdx]; if(!br) return;
   br.paliers.splice(palIdx,1);
   if(!custom[nom]) custom[nom]=Object.assign({},s,{branches:branches}); else custom[nom].branches=branches;
-  if(!await _confirmDbSave(ssd(custom))) return false; _refreshSermentViews(); notif("Palier supprimé.","inf");
+  if(!await _confirmDbSave(ssd(custom))) return false; _refreshSermentViews(); notif("Valeur supprimée.","inf");
 }
 
 var _changeSermPid=null;
@@ -6986,7 +7039,7 @@ function renderSerm(p){
         +'<strong>'+esc(skill.name)+'</strong><p>'+esc(skill.description)+'</p></section>';
     });
   }
-  var gains=[[s.pvN,'Points de vie par niveau'],[s.epN,'Énergie physique par niveau'],[s.emN,'Énergie magique par niveau'],[s.dmg,'Dégâts de frappe']];
+  var gains=[[s.pvN,'Points de vie par niveau'],[s.epN,'Énergie physique par niveau'],[s.emN,'Énergie magique par niveau'],[NPSerments.weaponDamage(s,p.level),'Dégâts de frappe']];
   html+='<div class="sstats">'+gains.map(function(pair){
     return '<div class="sst"><div class="sstv">'+esc(String(pair[0]??'—'))+'</div><div class="sstl">'+pair[1]+'</div></div>';
   }).join('')+'</div>';
@@ -7028,35 +7081,21 @@ function renderSerm(p){
     if(br.flavor) html+='<p style="font-size:13px;color:var(--dim);font-style:italic;margin-bottom:12px;line-height:1.6;border-left:2px solid '+col+';padding-left:10px;opacity:.85;">'+esc(br.flavor)+'</p>';
     else if(br.desc) html+='<p style="font-size:13px;color:var(--dim);font-style:italic;margin-bottom:12px;line-height:1.6;border-left:2px solid '+col+';padding-left:10px;opacity:.8;">'+esc(br.desc)+'</p>';
 
-    // Paliers : progression lisible + focus sur l'actuel/prochain
-    var pals=br.paliers||[];
-    if(pals.length){
-      var currentPal=null,nextPal=null;
-      pals.forEach(function(pal){
-        if((p.level||0)>=pal.niv) currentPal=pal;
-        else if(!nextPal) nextPal=pal;
-      });
-      html+='<div class="serm-mini-progress">';
-      pals.forEach(function(pal){
-        var unlocked=p.level>=pal.niv;
-        var isCurrent=currentPal&&currentPal.niv===pal.niv&&isChosen;
-        html+='<div class="serm-mini-step '+(unlocked?'is-unlocked':'is-locked')+(isCurrent?' is-current':'')+'">';
-        html+='<span class="serm-mini-dot"></span>';
-        html+='<span class="serm-mini-level">Niv. '+pal.niv+'</span>';
-        html+='</div>';
-      });
-      html+='</div>';
-      if(isChosen){
-        html+='<div class="serm-palier-focus">';
-        if(currentPal){
-          html+='<div class="serm-palier-focus-top"><span>Palier actif</span><strong>'+esc(currentPal.nom)+'</strong>'+(currentPal.cout?'<em>'+esc(currentPal.cout)+'</em>':'')+'</div>';
-          if(currentPal.desc) html+='<p>'+esc(currentPal.desc)+'</p>';
-        } else {
-          html+='<div class="serm-palier-focus-top"><span>Départ</span><strong>Aucun palier débloqué</strong></div>';
-        }
-        if(nextPal) html+='<div class="serm-palier-next">Prochain : Niv. '+nextPal.niv+' · '+esc(nextPal.nom)+(nextPal.cout?' · '+esc(nextPal.cout):'')+'</div>';
-        html+='</div>';
+    var range=NPSerments.levelRange(br);
+    if(range){
+      var level=Number(p.level)||1;
+      var active=NPSerments.abilitiesAtLevel(br,level);
+      var next=Math.max(level+1,range[0]);
+      html+='<div class="serm-palier-focus">';
+      if(active.length){
+        active.forEach(function(a){
+          html+='<div class="serm-palier-focus-top"><span>'+(isChosen?'Technique active':'Aperçu')+' · Niv. '+level+'</span><strong>'+esc(a.nom||br.nom)+'</strong>'+(a.cout?'<em>'+esc(a.cout)+'</em>':'')+'</div>';
+          if(a.desc) html+='<p>'+esc(a.desc)+'</p>';
+        });
+      }else{
+        html+='<p>Technique disponible au niveau '+range[0]+'.</p>';
       }
+      html+='<details class="serm-palier-next"><summary>Voir le niveau '+next+'</summary>'+sermValuesHTML(br,s,next)+'</details></div>';
     }
     html+='</div>';
   });
@@ -8140,8 +8179,8 @@ function renderCombat(tid){
   h+='<p>Chaque action consomme de l\'énergie physique (EP) ou magique (EM). Toute action réussit — seul l\'impact varie.</p>';
   h+='<table class="rtbl"><thead><tr><th>Action</th><th>Type</th><th>Coût</th><th>Effet</th></tr></thead><tbody>';
   h+='<tr><td colspan="4" style="font-family:var(--fd);font-size:9px;letter-spacing:2px;color:var(--glacier);padding:8px 12px;background:rgba(126,184,212,.05);">ATTAQUES</td></tr>';
-  h+='<tr><td>Frappe</td><td>Physique</td><td>6 EP</td><td>Dégâts Serment + Niveau du personnage en PV.</td></tr>';
-  h+='<tr><td>Tir à l\'arc</td><td>Physique</td><td>4 EP</td><td>Dégâts Serment + Niveau. Action à distance uniquement.</td></tr>';
+  h+='<tr><td>Frappe</td><td>Physique</td><td>6 EP</td><td>Base de l’arme + niveau du personnage.</td></tr>';
+  h+='<tr><td>Tir à l\'arc</td><td>Physique</td><td>4 EP</td><td>Base de l’arme + niveau du personnage. À distance uniquement.</td></tr>';
   h+='<tr><td>Invoquer son Serment</td><td>Magique</td><td>1 EM</td><td>L\'arme du Serment réapparaît dans la main.</td></tr>';
   h+='<tr><td colspan="4" style="font-family:var(--fd);font-size:9px;letter-spacing:2px;color:var(--glacier);padding:8px 12px;background:rgba(126,184,212,.05);">DÉFENSES</td></tr>';
   h+='<tr><td>Esquive</td><td>Physique</td><td>8 EP</td><td>Annule totalement les dégâts de l\'action ciblée.</td></tr>';
@@ -8153,12 +8192,10 @@ function renderCombat(tid){
   h+='<tr><td>Utiliser un objet</td><td>Physique</td><td>0 EP</td><td>Utiliser une potion, un objet non offensif, donner un objet.</td></tr>';
   h+='<tr><td>Recevoir un objet</td><td>Physique</td><td>0 EP</td><td>Recevoir un objet d\'un allié ou ramasser quelque chose.</td></tr>';
   h+='</tbody></table>';
-  h+='<div class="hlbox"><strong>Formule des dégâts :</strong> Dégâts = Damage de base (Serment) + Niveau du personnage. <em>Exemple : Duelliste niveau 3 — Frappe = 11 + 3 = 14 PV infligés.</em></div>';
+  h+='<div class="hlbox"><strong>Frappe et tir ordinaires</strong> · Ajoute le niveau à la base de l’arme. Au niveau 3, le Duelliste inflige 11 + 3 = 14 dégâts. Pour une technique, utilise directement le montant affiché au niveau du porteur. Le niveau y est déjà inclus.</div>';
   h+='<div class="hlbox"><strong>Pugilat :</strong> Tout personnage peut frapper à mains nues — <strong>3 + Niveau du porteur</strong>, 6 EP, 1 action. Applicable à tous, quelle que soit la classe ou le Serment.</div>';
   h+='<div class="hlbox"><strong>Note importante :</strong> Se déplacer (10 EP) place le personnage hors de portée de frappe au corps à corps. Pour les porteurs d\'un Serment à arme non-mêlée (Flécheur, Arcaniste), la frappe de base représente un coup de poing.</div>';
-  h+='</div>';
-
-  h+='<div class="rsec"><h4>Armure et soutien en combat</h4>';
+  h+='<h4>Armure et soutien en combat</h4>';
   h+='<p>Le casque et les jambières réduisent chacun les dégâts reçus de 5 %. Le plastron en retire 10 %. Les pièces portées protègent jusqu’à 20 %. Une pièce rangée dans le sac ne protège pas.</p>';
   h+='<p><strong>Inspiré</strong> augmente les dégâts infligés de 10 %. <strong>Renforcé</strong> réduit les dégâts reçus de 10 %. Ces effets suivent leur porteur et profitent à ses alliés dans la même zone. Ils cessent à son départ ou à sa mise KO. Chaque effet identique compte une seule fois.</p>';
   h+='<p><strong>Fragilisé</strong> augmente de 10 % les dégâts subis par le personnage concerné. Après la parade ou le blocage, les pourcentages s’additionnent et le résultat est arrondi au plus proche. Un coup qui touche encore inflige au moins 1 dégât. Une esquive complète reste à zéro. Le poison et le saignement ignorent cette protection.</p></div>';
@@ -8233,24 +8270,22 @@ function renderCombat(tid){
 
   // ── XI. SERMENTS ──
   h+='<div class="rsec">';
-  h+='<h3>XI. Les Serments &amp; Progression</h3>';
-  h+='<p>Chaque Serment confère une arme liée, des statistiques de progression uniques et des valeurs de dégâts propres. La formule s\'applique à tous : <strong>Damage de base + Niveau du porteur.</strong></p>';
-  h+='<p>Le personnage possède un seul niveau et une seule barre d’expérience. Le même niveau détermine ses statistiques et les capacités de son serment. Les rangs Basique, Aguerri et suivants décrivent le serment, pas une seconde progression. Les paliers basiques suivent le niveau du personnage :</p>';
-  h+='<table class="rtbl"><thead><tr><th>Palier</th><th>Niveau du personnage</th><th>Ce qui s\'éveille</th></tr></thead><tbody>';
-  h+='<tr><td><strong>I — Éveil</strong></td><td>Niveau 2</td><td>OUVERTURE — Première capacité. Le Serment s\'ouvre.</td></tr>';
-  h+='<tr><td><strong>II — Densité</strong></td><td>Niveau 5</td><td>APPROFONDISSEMENT — La capacité se renforce. Le lien se densifie.</td></tr>';
-  h+='<tr><td><strong>III — Maîtrise</strong></td><td>Niveau 7</td><td>MAÎTRISE — La capacité se perfectionne. La maîtrise prend forme.</td></tr>';
-  h+='<tr><td><strong>IV — Plénitude</strong></td><td>Niveau 10</td><td>PLÉNITUDE — La capacité atteint son dernier palier basique. Le Serment atteint sa plénitude.</td></tr>';
-  h+='</tbody></table>';
+  h+='<h3>XI. Les Serments et la progression</h3>';
+  h+='<p>Le personnage possède un seul niveau et une seule barre d’expérience. Chaque niveau gagné augmente les dégâts de ses attaques et de ses techniques offensives. La progression des PV, EP et EM dépend du Serment.</p>';
+  h+='<p>Au niveau 1, le personnage utilise son arme. La technique de la branche basique choisie est disponible dès le niveau 2. Les techniques aguerries commencent au niveau 10 si le MJ valide l’évolution. Une technique héritée continue de progresser avec son porteur.</p>';
+  h+='<h4>Calcul par niveau</h4>';
+  h+='<p>Chaque attaque suit sa propre progression linéaire. Pour une branche basique, répartis la différence entre ses dégâts aux niveaux 2 et 10 sur huit montées. Pour une branche aguerrie, utilise les niveaux 10 et 20 sur dix montées. La même pente continue au-delà. Arrondis chaque impact à l’entier le plus proche, avec les demis vers le haut, sans cumuler les arrondis précédents.</p>';
+  h+='<div class="hlbox">À distance, l’Élan tranchant vaut 8 dégâts au niveau 2 et 28 au niveau 10. Son gain est de 2,5 par niveau. Au niveau 3, 10,5 devient 11. Au niveau 4, le calcul repart de 8 et donne 13. Les montants de l’arbre et de la fiche sont déjà calculés, avant défense et modificateurs.</div>';
+  h+='<p>Pour les attaques multiples, calcule chaque coup avant de les additionner. Une Taille double de niveau 4 inflige deux fois 11 dégâts, soit 22 si les deux coups touchent. Les soins, provocations et marquages conservent leurs effets propres.</p>';
 
   h+='<h4>Gemmes de Sang</h4>';
-  h+='<p>Les Gemmes de Sang sont des fragments cristallins imprégnés d\'énergie vitale, extraits des créatures vaincues. Leur fusion consomme les gemmes de l’inventaire et alimente la même expérience que les récompenses de combat. Cette expérience fait progresser le personnage et débloque les paliers de son serment.</p>';
+  h+='<p>Les Gemmes de Sang sont des fragments cristallins imprégnés d\'énergie vitale, extraits des créatures vaincues. Leur fusion consomme les gemmes de l’inventaire et alimente la même expérience que les récompenses de combat. À chaque niveau, les valeurs des techniques sont recalculées.</p>';
   h+='<table class="rtbl"><thead><tr><th>Gemme</th><th>XP accordé</th><th>Sources</th></tr></thead><tbody>';
   h+='<tr><td><strong>💎 Gemme Blanche</strong></td><td>+5 XP</td><td>Tout type de mob</td></tr>';
   h+='<tr><td><strong>💎 Gemme Incarnate</strong></td><td>+20 XP</td><td>Mobs moyens ou puissants</td></tr>';
   h+='<tr><td><strong>💎 Gemme Écarlate</strong></td><td>+50 XP</td><td>Mobs puissants / Élites uniquement</td></tr>';
   h+='</tbody></table>';
-  h+='<div class="hlbox">La progression est gérée par le staff. Les récompenses de combat et les fusions de gemmes alimentent une seule barre d’XP. Le prochain niveau demande 30 × le niveau actuel en XP. Les paliers aguerris suivent les niveaux 10, 13, 16 et 20 ; accéder à ce rang reste soumis aux règles d’évolution du serment. En cas de question, ouvre un ticket.</div>';
+  h+='<div class="hlbox">La progression est gérée par le staff. Les récompenses de combat et les fusions de gemmes alimentent une seule barre d’XP. Le prochain niveau demande 30 × le niveau actuel en XP. Le rang du Serment reste soumis à la validation du MJ. En cas de question, ouvre un ticket.</div>';
 
   h+='<h4>Quand un autre prend ton Serment</h4>';
   h+='<p><strong>Nul ne peut s\'approprier le Serment d\'un autre.</strong> Celui qui tente de saisir l\'arme d\'un Serment qui ne lui appartient pas ne rencontre pas de résistance ordinaire. Ce n\'est pas un poids mécanique, ni une barrière visible. C\'est le corps entier qui refuse — une impression de lourdeur sourde qui s\'installe dès le premier contact, et qui empire à chaque seconde. L\'arme ne se soulève pas. Elle ne se manie pas. Elle attend, silencieuse, celui qu\'elle a reconnu.</p>';
@@ -8706,12 +8741,6 @@ function switchProgTab(tab){
 // ==========================================
 // LEVEL-UP
 // ==========================================
-var SERM_PALIERS=[{niv:2,nom:"Palier I — Éveil"},{niv:5,nom:"Palier II — Densité"},{niv:7,nom:"Palier III — Maîtrise"},{niv:10,nom:"Palier IV — Plénitude"}];
-var SERM_PALIERS_SEASONED=[{niv:10,nom:"Aguerri I — Éveil"},{niv:13,nom:"Aguerri II — Densité"},{niv:16,nom:"Aguerri III — Maîtrise"},{niv:20,nom:"Aguerri IV — Plénitude"}];
-function getSermPalierDefsFor(classe){
-  var s=(getAllSD()[classe]||SD[classe]||null);
-  return getSermLevelKey(classe,s)==="seasoned"?SERM_PALIERS_SEASONED:SERM_PALIERS;
-}
 function xpReq(l){return NPProgression.xpRequired(l);}
 
 function doLvlUp(p){
@@ -8722,8 +8751,8 @@ function doLvlUp(p){
     p.xp-=p.xpMax;p.level++;p.xpMax=xpReq(p.level);
     if(s){p.pvMax+=s.pvN;p.pvCur=p.pvMax;p.epMax+=s.epN;p.epCur=p.epMax;p.emMax+=s.emN;p.emCur=p.emMax;}
     gained.push(p.level);
-    var pal=(p.sermentEveille&&p.sermentEveille.from===p.classe?SERM_PALIERS_SEASONED:getSermPalierDefsFor(p.classe)).find(function(pl){return pl.niv===p.level;});
-    p.history.push({ts:Date.now(),type:"level",text:"⬆ Niveau "+p.level+" ! PV:"+p.pvMax+" EP:"+p.epMax+" EM:"+p.emMax+(pal?" — "+pal.nom+" débloqué":""),by:"Système"});
+    var hit=s&&s.dmg!=null?" · Frappe "+NPSerments.weaponDamage(s,p.level)+" dégâts":"";
+    p.history.push({ts:Date.now(),type:"level",text:"⬆ Niveau "+p.level+" ! PV:"+p.pvMax+" EP:"+p.epMax+" EM:"+p.emMax+hit,by:"Système"});
   }
   return gained;
 }
@@ -10404,19 +10433,12 @@ function cGetFighterPlayer(fi){
 function cGetFighterSerment(fi){
   var f=_cs.fighters[fi];
   var p=cGetFighterPlayer(fi);
-  if(!f||!p) return null;
+  if(!f||!p||f.isSummon) return null;
   var bundle=getPlayerSermentBundle(p);
   if(!bundle||!bundle.def||!bundle.branch) return null;
-  var rawPaliers=(bundle.branch.paliers||[]).filter(function(pl){ return (pl.niv||0)<=((p.level||1)); }).sort(function(a,b){ return (a.niv||0)-(b.niv||0); });
-  var latestByName=Object.create(null), order=[];
-  rawPaliers.forEach(function(pl){
-    var key=String(pl&&pl.nom||'Capacité').trim().toLowerCase() || ('palier-'+(pl&&pl.niv||0));
-    if(order.indexOf(key)<0) order.push(key);
-    latestByName[key]=pl;
-  });
-  var unlocked=order.map(function(key){ return latestByName[key]; }).sort(function(a,b){ return (a.niv||0)-(b.niv||0); });
-  var pal=unlocked.length?unlocked[unlocked.length-1]:null;
-  return { fighter:f, player:p, bundle:bundle, branch:bundle.branch, palier:pal, paliers:unlocked, level:p.level||f.level||1 };
+  const level=p.level||f.level||1;
+  const unlocked=NPSerments.abilitiesAtLevel(bundle.branch,level);
+  return { fighter:f, player:p, bundle, branch:bundle.branch, palier:unlocked.at(-1)||null, paliers:unlocked, level };
 }
 function cNums(desc){
   return String(desc||'').match(/-?\d+/g)||[];
@@ -10526,10 +10548,93 @@ function cGetMobAbilityOptions(fi, actLeft){
   if((op.consumeActions||1)>(actLeft||1)) return [];
   return [op];
 }
+// Les techniques natives fournissent déjà les quantités finales, par impact.
+// Les descriptions ne sont jamais interprétées pour obtenir un nombre natif.
+function cNativeAbilityOptions(info, pal, actLeft){
+  const v=pal.values, name=pal.nom;
+  const make=spec=>({action:'capacite',kind:'attack',targetType:'enemy',label:name,palNom:name,
+    descText:pal.desc,level:info.level,emCost:v.emCost,...spec});
+  const hit=spec=>make({value:v.damage,...spec});
+  switch(pal.id){
+    case 'elan': case 'tenue':
+      return [
+        make({label:name+' · Distance',value:v.ranged,rangeType:'distance',dualRange:true}),
+        make({label:name+' · Contact',value:v.melee,rangeType:'cac',dualRange:true,repulse:true})
+      ];
+    case 'taille': case 'rafale':
+      return [hit({hits:v.hits})];
+    case 'feinte':
+      return [hit({defenseExtraEp:v.defenseExtraEp,undefendedBonus:v.undefendedBonus})];
+    case 'pas':
+      return [make({action:'esquive',kind:'defense',targetType:'none',epCost:8,riposteDamage:v.damage,
+        label:'Esquive · '+name})];
+    case 'posture':
+      return [make({kind:'buff',targetType:'none',claymorePosture:{damage:v.damage,epCost:v.epCost,
+        blockEpDrain:v.blockEpDrain,noReposition:v.noReposition,defenseChipPct:v.defenseChipPct,desc:pal.desc}})];
+    case 'fendre':
+      return [hit({blockBreakLine:true,defenseExtraEp:v.defenseExtraEp,guardBonusDmg:v.guardBonusDmg,
+        noReposition:v.noReposition,nextDefenseTax:v.nextDefenseTax})];
+    case 'duel':
+      return [make({kind:'buff',duel:{bonusPct:v.bonusPct,penaltyPct:v.penaltyPct,refundEp:v.refundEp}})];
+    case 'sentence':
+      return [hit({duelBonus:v.duelBonus,refundEp:v.refundEp,defenseExtraEp:v.defenseExtraEp})];
+    case 'spirale': case 'salve': case 'domaine':
+      return [hit({targetType:'none',aoe:true,aoeIncludesAllies:true,undefendable:pal.id==='domaine',
+        rangeType:pal.id==='spirale'?'cac':pal.id==='salve'?'distance':undefined})];
+    case 'hache':
+      return [hit({rangeType:'distance',disarm:true})];
+    case 'bash':
+      return [hit({rangeType:'cac',selfPvMaxBonus:v.selfPvMaxBonus})];
+    case 'appel':
+      return [make({kind:'buff',targetType:'none',provoke:true,perEnemyPvMax:v.perEnemyPvMax})];
+    case 'dague':
+      return [hit({rangeType:'distance'})];
+    case 'lance':
+      return [hit({epDrain:v.epDrain})];
+    case 'jugement': case 'soin': {
+      const healing=pal.id==='soin';
+      // Seules les actions ordinaires restantes peuvent alimenter la charge.
+      const fi=_cs.fighters.indexOf(info.fighter);
+      const count=Math.min(actLeft??1,NPCombatTurn.base(info.fighter)-cDeclCount(fi));
+      if(count<1) return [];
+      const value=(healing?v.heals:v.shots)[count-1];
+      return [make({label:name+' · '+count+' action'+(count>1?'s':''),consumeActions:count,actsSacr:count-1,
+        ...(healing?{action:'soin',kind:'heal',targetType:'ally',healAmt:value}:{value,rangeType:'distance'})})];
+    }
+    case 'feu': {
+      const combo={comboDamage:v.comboDamage,briseArmure:v.briseArmure,rangeType:'cac'};
+      return [
+        make({...combo,label:'Poing Ardent',emCost:v.fireCost,value:v.fire,elementKey:'fire',statusToTarget:'brulure'}),
+        make({...combo,label:'Poing Polaire',emCost:v.iceCost,value:v.ice,elementKey:'ice',statusToTarget:'gel'})
+      ];
+    }
+    case 'foudre': {
+      const combo={comboSelfEpGain:v.comboSelfEpGain,comboEpDrain:v.comboEpDrain,rangeType:'cac'};
+      return [
+        make({...combo,label:'Poing Foudre',emCost:v.thunderCost,value:v.thunder,elementKey:'thunder'}),
+        make({...combo,label:'Poing Aquatique',emCost:v.waterCost,value:v.water,elementKey:'water'})
+      ];
+    }
+    case 'tortue': case 'crabe': {
+      const tortue=pal.id==='tortue', ownerPid=info.player.id;
+      const summonName=tortue?'Tortue Bipède':'Crabe Canon';
+      if(cActiveSummonForOwner(ownerPid)||cHasUsedSummon(ownerPid,summonName)) return [];
+      return [make({kind:'summon',targetType:'none',summon:{name:summonName,ownerPid,
+        pv:v.pv,dmg:v.damage,actCost:v.actCost,autoInterpose:tortue,rangeType:tortue?'cac':'distance'}})];
+    }
+    case 'chaine':
+      return [hit({action:'frappe_dechainees',healAmt:v.healAmt,healTargetType:'ally'})];
+    case 'rayon':
+      return [hit()];
+    default: return [];
+  }
+}
 function cBuildAbilityOptionsForPalier(info, pal, actLeft){
   if(!pal) return [];
+  if(pal.values) return cNativeAbilityOptions(info,pal,actLeft);
+  // Compatibilité avec les descriptions libres rédigées par un MJ.
   var f=info.fighter, p=info.player;
-  var desc=String(pal.desc||'');
+  var desc=String(pal.formula||pal.desc||'');
   var out=[];
   var em=cParseEMCost(pal.cout||'0');
   var name=String(pal.nom||'Capacité');
@@ -10539,9 +10644,15 @@ function cBuildAbilityOptionsForPalier(info, pal, actLeft){
     spec.kind=spec.kind||'attack';
     spec.palNom=spec.palNom||name;
     if(spec.emCost===undefined) spec.emCost=em;
-    if(spec.descText===undefined) spec.descText=desc;
-    if(spec.palierNiv===undefined) spec.palierNiv=pal.niv||0;
+    if(spec.descText===undefined) spec.descText=pal.desc||desc;
+    spec.level=info.level;
     out.push(spec);
+  }
+  // Un effet libre sans chiffre de dégâts reste soumis à l'arbitrage du MJ.
+  // Ne jamais transformer un coût, une durée ou un pourcentage en attaque.
+  if(pal.amounts && !pal.amounts.length){
+    push({label:name,kind:'utility',targetType:'none'});
+    return out;
   }
   if(f.classe==='Conjurateur' && /Soin Encha/i.test(name)){
     var heals=[];
@@ -10581,8 +10692,8 @@ function cBuildAbilityOptionsForPalier(info, pal, actLeft){
     }
     if(/Foudre/i.test(desc) && /Eau/i.test(desc)){
       var thunder=nums[0]||6, water=nums[1]||4, selfEp=nums[2]||10, drain=Math.abs(nums[3]||5);
-      push({ label:'⚡ Poing Foudre', palNom:name, emCost:6, value:cDamageWithLevel(thunder, info.level), targetType:'enemy', elementKey:'thunder', comboSelfEpGain:selfEp, comboEpDrain:drain });
-      push({ label:'💧 Poing Aquatique', palNom:name, emCost:4, value:cDamageWithLevel(water, info.level), targetType:'enemy', elementKey:'water', comboSelfEpGain:selfEp, comboEpDrain:drain });
+      push({ label:'⚡ Poing Foudre', palNom:name, emCost:4, value:cDamageWithLevel(thunder, info.level), targetType:'enemy', elementKey:'thunder', comboSelfEpGain:selfEp, comboEpDrain:drain });
+      push({ label:'💧 Poing Aquatique', palNom:name, emCost:6, value:cDamageWithLevel(water, info.level), targetType:'enemy', elementKey:'water', comboSelfEpGain:selfEp, comboEpDrain:drain });
       return out;
     }
   }
@@ -10592,7 +10703,7 @@ function cBuildAbilityOptionsForPalier(info, pal, actLeft){
     var already=cActiveSummonForOwner(p.id);
     if(!already && !cHasUsedSummon(p.id,sumName)){
       var nums3=(String(desc).match(/-?\d+/g)||[]).map(function(n){ return parseInt(n,10); });
-      var pvBase=nums3[0]||8, dmgBase=nums3[1]||4, perAction=nums3[2]||6;
+      var pvBase=nums3[0]||8, dmgBase=nums3[1]||4, perAction=Number(String(pal.cout||'').match(/(\d+)\s*EM par action/i)?.[1])||6;
       push({ kind:'summon', label:(isTortue?'🐢 ':'🦀 ')+sumName, targetType:'none', summon:{name:sumName, pv:cDamageWithLevel(pvBase, info.level), dmg:cDamageWithLevel(dmgBase, info.level), actCost:perAction, autoInterpose:isTortue, rangeType:isCrabe?'distance':'cac', ownerPid:p.id} });
     }
     return out;
@@ -10652,6 +10763,11 @@ function cBuildAbilityOptionsForPalier(info, pal, actLeft){
     return out;
   }
   if(/Élan Tranchant|Tenue de Ligne/i.test(name)){
+    if(pal.amounts?.length>=2){
+      push({label:name+' · Distance',value:pal.amounts[0],targetType:'enemy',rangeType:'distance',dualRange:true});
+      push({label:name+' · Contact',value:pal.amounts[1],targetType:'enemy',rangeType:'cac',dualRange:true,repulse:/repousse/i.test(desc)});
+      return out;
+    }
     var nums4=(String(desc).match(/-?\d+/g)||[]).map(function(n){ return parseInt(n,10); });
     var base=Math.max(nums4[0]||0, nums4[1]||0, cFirstNumber(desc,6));
     push({ label:name, value:cDamageWithLevel(base, info.level), targetType:'enemy', repulse:/repousse/i.test(desc) });
@@ -10662,7 +10778,7 @@ function cBuildAbilityOptionsForPalier(info, pal, actLeft){
     return out;
   }
   var mech=cParseDescMechanics(desc);
-  push(Object.assign({ label:name, value:cDamageWithLevel(cFirstNumber(desc,6), info.level), targetType:'enemy' }, mech));
+  push(Object.assign({ label:name, value:pal.amounts?.[0]??cDamageWithLevel(cFirstNumber(desc,6), info.level), targetType:'enemy' }, mech));
   return out;
 }
 function cGetAbilityOptions(fi, actLeft){
@@ -10697,14 +10813,14 @@ function cRenderAbilityButtons(fi, actLeft, accent, accentDim, accentBorder){
     var bg=isHeal?'rgba(90,170,122,0.06)':accentDim;
     var bd=isHeal?'rgba(90,170,122,0.2)':accentBorder;
     var col=isHeal?'var(--green)':accent;
-    if(op.palierNiv) sub.push('Palier '+op.palierNiv);
+    if(op.level) sub.push('Niveau '+op.level);
     if(op.emCost) sub.push('−'+op.emCost+' EM');
     if(op.epCost) sub.push('−'+op.epCost+' EP');
     if(op.consumeActions&&op.consumeActions>1) sub.push(op.consumeActions+' actions');
-    if(op.hits) sub.push(op.hits+' hits');
+    if(op.hits) sub.push(op.hits+' frappes · '+(op.value*op.hits)+' dégâts au total');
     if(op.aoe) sub.push('AOE');
     if(op.provoke) sub.push('Aggro');
-    if(op.kind==='summon') sub.push('Invocation');
+    if(op.kind==='summon') sub.push('Invocation · '+op.summon.actCost+' EM par action');
     var payload=cSerializeOpts(op);
     var guard='';
     if(op.targetType==='enemy') guard="var _t=parseInt(document.getElementById('decl-tgt-"+fi+"').value);if(isNaN(_t)){var _s=document.getElementById('decl-tgt-"+fi+"');_s.style.borderColor='var(--red)';_s.style.boxShadow='0 0 0 2px rgba(201,74,74,0.4)';setTimeout(function(){_s.style.borderColor='';_s.style.boxShadow='';},1500);return;}window.__cDeclTarget=_t;";
@@ -10712,7 +10828,7 @@ function cRenderAbilityButtons(fi, actLeft, accent, accentDim, accentBorder){
     if(op.targetType==='enemy'&&op.healTargetType==='ally') guard+="var _hel=document.getElementById('decl-htgt-"+fi+"');var _htv=_hel&&_hel.value?parseInt(_hel.value):-1;if(!isNaN(_htv)&&_htv>=0)window.__cDeclHealTarget=_htv;";
     var onclick=guard+"var _o=JSON.parse(this.getAttribute('data-opts'));if(window.__cDeclTarget!==undefined){_o.target=window.__cDeclTarget;window.__cDeclTarget=undefined;}if(window.__cDeclHealTarget!==undefined){_o.healTarget=window.__cDeclHealTarget;window.__cDeclHealTarget=undefined;}cDeclareAction("+fi+",_o.action||'capacite',_o);";
     h+='<button data-opts=\''+payload+'\' onclick="'+onclick+'" style="width:100%;padding:8px 8px;background:'+bg+';border:1px solid '+bd+';cursor:pointer;text-align:left;transition:all .15s;margin-bottom:6px;" onmouseover="this.style.opacity=\'0.84\'" onmouseout="this.style.opacity=\'1\'">';
-    h+='<div style="font-size:10px;color:'+col+';display:flex;justify-content:space-between;gap:8px;align-items:flex-start;"><span>'+esc(op.label||op.palNom||'Capacité')+'</span>'+(op.value?'<span style="color:var(--text);">'+op.value+' dmg</span>':(op.healAmt?'<span style="color:var(--green);">+'+op.healAmt+' PV</span>':''))+'</div>';
+    h+='<div style="font-size:10px;color:'+col+';display:flex;justify-content:space-between;gap:8px;align-items:flex-start;"><span>'+esc(op.label||op.palNom||'Capacité')+'</span>'+(op.value?'<span style="color:var(--text);">'+op.value+' dégâts'+(op.hits?' / frappe':'')+'</span>':(op.healAmt?'<span style="color:var(--green);">+'+op.healAmt+' PV</span>':''))+'</div>';
     if(op.descText) h+='<div style="font-size:9px;color:rgba(255,255,255,0.45);margin-top:3px;line-height:1.45;">'+esc(op.descText)+'</div>';
     h+='<div style="font-family:var(--fm);font-size:7px;color:rgba(255,255,255,0.22);margin-top:3px;">'+esc(sub.join(' · '))+'</div>';
     h+='</button>';
@@ -10852,8 +10968,32 @@ function cProjectedFighters(fi){
   return projections;
 }
 function cTurnPlan(fi,entry){
-  const moves=entry ? cDecl(fi).concat(entry) : cDecl(fi);
-  return NPCombatTurn.plan(cProjectedFighters(fi),fi,moves,_cs.round);
+  const prior=cDecl(fi), moves=entry ? prior.concat(entry) : prior;
+  const plan=NPCombatTurn.plan(cProjectedFighters(fi),fi,moves,_cs.round);
+  const fighter=_cs.fighters[fi];
+  if(fighter.isSummon && fighter.actCost){
+    const owner=cSummonOwner(fighter);
+    // L'évocateur a déjà réservé ses propres actions avant la créature.
+    const available=owner?cTurnPlan(_cs.fighters.indexOf(owner)).emCur:0;
+    const total=moves.reduce((sum,a)=>sum+cSummonCost(fighter,a),0);
+    plan.summonCost=fighter.actCost;
+    plan.emCur=Math.max(0,available-total);
+    if(!plan.error && total>available) plan.error="Énergie magique de l’évocateur insuffisante.";
+  }
+  if(!entry || plan.error) return plan;
+  if(entry.riposteDamage && prior.some(a=>a.riposteDamage)) plan.error="Une seule riposte par tour.";
+  if(entry.duel || entry.duelBonus) plan.error=cDuelError(fighter,entry,cProjectedDuel(fi));
+  return plan;
+}
+function cSummonOwner(fighter){
+  return _cs.fighters.find(f=>!f.isSummon && f.pid===fighter.ownerPid && f.pvCur>0);
+}
+function cSummonCost(fighter,action){
+  return fighter.isSummon && !['passer','subit','annule'].includes(action.action) ? fighter.actCost||0 : 0;
+}
+function cPhysicalCostLabel(fighter,action,ep){
+  if(fighter.isSummon && fighter.actCost) return cSummonCost(fighter,{action})+" EM";
+  return ep+" EP";
 }
 function cSetZone(fi,value){
   if(!can('manage_players') || _cs.active || !_cs.fighters[fi]) return false;
@@ -10954,6 +11094,42 @@ function _nextDeclarant(){
 function cCanShoot(f,sd){
   return f.rangeType==='distance' || /^arc\b/i.test(sd?.arme||'');
 }
+function cWeaponDamage(f,sd){
+  // Les dégâts de la créature ont déjà été calculés au moment de l'invocation.
+  if(f.isSummon) return Number(f.dmgBase)||0;
+  return NPSerments.weaponDamage(sd||{dmg:f.dmgBase||6},f.level||1);
+}
+function cAvailablePosture(fi){
+  return cDecl(fi).some(a=>a.consumeClaymorePosture) ? null : _cs.fighters[fi].claymorePosture;
+}
+function cProjectedDuel(fi){
+  const mark=cDecl(fi).find(a=>a.duel);
+  return mark ? {...mark.duel,targetCid:_cs.fighters[mark.target]?._cid} : _cs.fighters[fi].duel;
+}
+function cDuelError(f,entry,duel){
+  const t=_cs.fighters[entry.target];
+  if(!t || t===f || t.pvCur<=0) return "Choisis une cible vivante pour le duel.";
+  if(entry.duel && duel) return "Un duel est déjà engagé.";
+  if(entry.duelBonus && (!duel || duel.targetCid!==t._cid)) return "La Sentence exige la cible du Duel Juré.";
+  return "";
+}
+function cDuelDamage(duel,target,damage){
+  if(!duel) return damage;
+  const pct=duel.targetCid===target._cid ? duel.bonusPct : -duel.penaltyPct;
+  return Math.max(0,Math.ceil(damage*(100+pct)/100));
+}
+function cReleaseDuels(target){
+  if(!target._cid || target.pvCur>0) return;
+  for(const f of _cs.fighters){
+    if(f.duel?.targetCid!==target._cid) continue;
+    const refund=Math.min(f.duel.spentEp,f.duel.refundEp??Infinity,Math.max(0,f.epMax-f.epCur));
+    if(refund>0){
+      f.epCur+=refund;
+      cLog(f.name+" récupère "+refund+" EP à la fin du Duel Juré.","heal");
+    }
+    delete f.duel;
+  }
+}
 // ── Déclarer une action ───────────────────────────────────────────────────────
 function cDeclareAction(fi, action, opts){
   if(!can('manage_players')) return false;
@@ -10977,9 +11153,9 @@ function cDeclareAction(fi, action, opts){
   _cs.decl[fi]=_cs.decl[fi]||[];
 
   var sd=f.type==="player"?(getAllSD()[f.classe]||null):null;
-  var dmgBase=sd?sd.dmg:(f.dmgBase||6);
-  var dmg=dmgBase+(f.level||1);
-  var claymoreHeavy=f.claymorePosture||null;
+  if(f.isSummon && (action==='pugilat' || (f.rangeType==='distance' && action==='frappe'))) return false;
+  var dmg=cWeaponDamage(f,sd);
+  var claymoreHeavy=cAvailablePosture(fi);
   if(action==="frappe"&&claymoreHeavy&&claymoreHeavy.damage) dmg=claymoreHeavy.damage;
   var pugDmg=3+(f.level||1);
 
@@ -10996,7 +11172,12 @@ function cDeclareAction(fi, action, opts){
     case "pugilat":
       entry.kind="attack"; entry.value=pugDmg; entry.label=entry.label||("👊 Pugilat ("+pugDmg+")"); entry.epCost=6; break;
     case "esquive":
-      entry.kind="defense"; entry.value=0; entry.label=entry.label||"🛡 Esquive"; entry.epCost=8; break;
+      entry.kind="defense"; entry.value=0; entry.label=entry.label||"🛡 Esquive"; entry.epCost=8;
+      if(opts.riposteDamage){
+        entry.emCost=opts.emCost||0;
+        entry.riposteDamage=opts.riposteDamage;
+      }
+      break;
     case "bloquer":
       entry.kind="defense"; entry.value=0;
       if(f.type==="beast"){
@@ -11055,6 +11236,9 @@ function cDeclareAction(fi, action, opts){
       entry.disarm=!!opts.disarm;
       entry.summon=opts.summon||null;
       entry.claymorePosture=opts.claymorePosture||null;
+      if(opts.undefendedBonus) entry.undefendedBonus=opts.undefendedBonus;
+      if(opts.duel) entry.duel=opts.duel;
+      if(opts.duelBonus){ entry.duelBonus=opts.duelBonus; entry.refundEp=opts.refundEp; }
       entry.defenseExtraEp=opts.defenseExtraEp||0;
       entry.defenseChipPct=opts.defenseChipPct||0;
       entry.guardBonusDmg=opts.guardBonusDmg||0;
@@ -11071,6 +11255,7 @@ function cDeclareAction(fi, action, opts){
       entry.kind="utility"; entry.label="Passer"; entry.epCost=0; break;
     default: return false;
   }
+  if(f.isSummon && f.actCost) entry.epCost=0;
   if(opts.rangeType) entry.rangeType=opts.rangeType;
   if(entry.aoe){
     const aim=Number.isInteger(opts.zone) ? opts.zone : Number(csGet('zone',fi)||cTurnPlan(fi).zone);
@@ -11151,6 +11336,7 @@ function cApplyRawDamage(target,dmg,attacker){
   } else {
     target.pvCur=Math.max(0,target.pvCur-dmg);
   }
+  if(target.pvCur<=0) cReleaseDuels(target);
   return {old:old,newPv:target.pvCur,ko:(target.pvCur<=0&&old>0),dmg:dmg};
 }
 function cAddOrRefreshStatut(target, sid, tours){
@@ -11205,7 +11391,17 @@ function cPayCombatCost(f,action,extra=0){
     cLog(f.name+" — "+(action.label||action.action)+" annulé. "+failed,"info");
     return false;
   }
+  const summonCost=cSummonCost(f,action);
+  if(summonCost){
+    const owner=cSummonOwner(f);
+    if(!owner || owner.emCur<summonCost){
+      cLog(f.name+" — action annulée, l’évocateur ne peut pas dépenser "+summonCost+" EM.","info");
+      return false;
+    }
+    owner.emCur-=summonCost;
+  }
   f.epCur-=(action.epCost||0)+extra;
+  if(f.duel) f.duel.spentEp+=(action.epCost||0)+extra;
   f.emCur=(f.emCur||0)-(action.emCost||0);
   if(f.epCur===0) cLog(f.name+" épuise ses EP avec cette action.","info");
   return true;
@@ -11232,17 +11428,20 @@ function cResolveAttackInstance(attacker, fi, atk){
       cLog("🛡 "+redirected.name+" s'interpose pour "+target.name,"info");
       target=redirected; ti=_cs.fighters.indexOf(redirected);
     }
-    var dmg=atk.value||0;
+    var dmg=cDuelDamage(attacker.duel,target,(atk.value||0)+(atk.duelBonus||0));
     var rawDmg=dmg;
     var elem=cApplyElementalLogic(attacker, atk, target, dmg); dmg=elem.dmg;
-    var defDesc="";
+    var defDesc="", defended=false;
     if(!atk.undefendable){
       var def=cDecl(ti).find(d=>NPCombatTurn.reaction(d) && !d._attempted &&
         (!atk.onlyDodge || d.action==="esquive" || d.action==="subit"));
       if(def) def._attempted=true;
-      var extraDefEp=(atk.defenseExtraEp||0)+(target.defenseTaxNext||0);
+      var repeatDefense=!atk.blockBreakLine || cDecl(ti).some(d=>d._defended);
+      var extraDefEp=(repeatDefense?(atk.defenseExtraEp||0):0)+(target.defenseTaxNext||0);
       if(def && def.action==="subit") defDesc=" (subit)";
-      else if(def && cPayCombatCost(target,def,extraDefEp)){
+      else if(def && cPayCombatCost(target,def.riposteDamage&&atk.aoe?{...def,emCost:0}:def,extraDefEp)){
+        defended=true;
+        def._defended=true;
         target.defenseTaxNext=0;
         if(extraDefEp>0) cLog(target.name+" paie "+extraDefEp+" EP supplémentaires pour se défendre.","info");
         if(def.action==="esquive"){
@@ -11252,6 +11451,10 @@ function cResolveAttackInstance(attacker, fi, atk){
           } else {
           combatQueueFx({kind:'dodge',fromCid:cEnsureFighterCid(attacker),toCid:cEnsureFighterCid(target),text:'ESQUIVE'});
           cLog("🛡 "+target.name+" esquive l'attaque de "+attacker.name+" — 0 dégâts","info");
+          if(def.riposteDamage && !atk.aoe){
+            const riposte=cApplyRawDamage(attacker,def.riposteDamage,target);
+            cLog(target.name+" riposte avec Pas Rompu. "+attacker.name+" perd "+riposte.dmg+" PV.","damage");
+          }
           return;
           }
         } else if(def.action==="bloquer"){
@@ -11278,10 +11481,11 @@ function cResolveAttackInstance(attacker, fi, atk){
         }
         if(atk.guardBonusDmg){ dmg+=atk.guardBonusDmg; defDesc+=" + brise-garde"; }
         if(atk.defenseChipPct) dmg=Math.max(dmg,Math.ceil(rawDmg*(atk.defenseChipPct/100)));
-        if(atk.noReposition){ target.noFreeRepositionRound=_cs.round+1; cLog("↔ "+target.name+" ne peut pas se déplacer au prochain round.","info"); }
+        if(atk.noReposition && (!atk.consumeClaymorePosture || def.action==="bloquer")){ target.noFreeRepositionRound=_cs.round+1; cLog("↔ "+target.name+" ne peut pas se déplacer au prochain round.","info"); }
         if(atk.nextDefenseTax){ target.defenseTaxNext=(target.defenseTaxNext||0)+atk.nextDefenseTax; cLog("⚡ Prochaine défense de "+target.name+" : +"+atk.nextDefenseTax+" EP","info"); }
       }
     }
+    if(!defended && atk.undefendedBonus) dmg+=atk.undefendedBonus;
     var res=cApplyRawDamage(target,dmg,attacker);
     combatQueueFx({kind:res.ko?'ko':'hit',fromCid:cEnsureFighterCid(attacker),toCid:cEnsureFighterCid(target),text:(res.ko?'KO · ':'−')+res.dmg+' PV'});
     cLog("💥 "+attacker.name+" → "+target.name+" : −"+res.dmg+" PV"+defDesc+" ("+res.old+"→"+res.newPv+")"+(res.ko?" 💀 KO!":""),"damage");
@@ -11353,11 +11557,22 @@ function cResolveRound(){
     (decl[fi]||[]).forEach(function(a){
       if(f.pvCur<=0 || a._attempted || a.action==="passer" || NPCombatTurn.reaction(a)) return;
       if(a.action==="deplacer") return cResolveMove(f,a);
+      if(a.duel || a.duelBonus){
+        const error=cDuelError(f,a,f.duel);
+        if(error){ cLog(f.name+" — "+error,"info"); return; }
+      }
       if(NPCombatTurn.attack(a) && !cGetAttackTargets(fi,f,a).length){
         cLog(f.name+" — "+a.label+" sans cible vivante à portée.","info");
         return;
       }
       if(!cPayCombatCost(f,a)) return;
+      if(a.duel){
+        const marked=_cs.fighters[a.target];
+        f.duel={...a.duel,targetCid:cEnsureFighterCid(marked),spentEp:0};
+        cLog(f.name+" engage un Duel Juré contre "+marked.name+" (+"+a.duel.bonusPct+" %).","spell");
+        return;
+      }
+      if(a.duelBonus && f.duel.refundEp!==null) f.duel.refundEp+=a.refundEp||0;
       if(NPCombatTurn.attack(a)){
         // Un déplacement déclaré en première action peut faire sortir de
         // la zone avant l'impact. Il n'est ni rejoué ni facturé deux fois.
@@ -11367,7 +11582,7 @@ function cResolveRound(){
             if(first?.action==="deplacer" && !first._attempted && first.zone!==a.zone) cResolveMove(target,first);
           }
         }
-        for(let hit=0;hit<Math.max(1,a.hits||1);hit++) cResolveAttackInstance(f,fi,a);
+        for(let hit=0;f.pvCur>0 && hit<Math.max(1,a.hits||1);hit++) cResolveAttackInstance(f,fi,a);
         return;
       }
       if((a.action==="soin" || (a.action==="capacite"&&a.healAmt>0))&&a.healAmt>0){
@@ -11391,7 +11606,7 @@ function cResolveRound(){
         var sum=a.summon;
         if(cActiveSummonForOwner(sum.ownerPid) || cHasUsedSummon(sum.ownerPid, sum.name)) return;
         _cs.order.push(_cs.fighters.length);
-        _cs.fighters.push({type:f.type,zone:NPCombatRange.position(f),isSummon:true,ownerPid:sum.ownerPid,pid:sum.ownerPid,name:f.name+" · "+sum.name,classe:f.classe+" — Invocation",level:f.level||1,pvCur:sum.pv,pvMax:sum.pv,epCur:999,epMax:999,emCur:0,emMax:0,dmgBase:sum.dmg,statuts:[],actionsMax:2,autoInterpose:!!sum.autoInterpose,rangeType:sum.rangeType||"cac",img:""});
+        _cs.fighters.push({type:f.type,zone:NPCombatRange.position(f),isSummon:true,ownerPid:sum.ownerPid,pid:sum.ownerPid,name:f.name+" · "+sum.name,classe:f.classe+" — Invocation",level:f.level||1,pvCur:sum.pv,pvMax:sum.pv,epCur:999,epMax:999,emCur:0,emMax:0,dmgBase:sum.dmg,actCost:sum.actCost||0,statuts:[],actionsMax:2,autoInterpose:!!sum.autoInterpose,rangeType:sum.rangeType||"cac",img:""});
         combatQueueFx({kind:'heal',fromCid:cEnsureFighterCid(f),toCid:cEnsureFighterCid(_cs.fighters[_cs.fighters.length-1]),text:'INVOCATION'});
         cLog("🌀 "+f.name+" invoque "+sum.name+" ["+sum.ownerPid+":"+sum.name+"]","summon");
       }
@@ -11400,6 +11615,7 @@ function cResolveRound(){
   });
 
   order.forEach(function(fi){ var f=_cs.fighters[fi]; if(!f||f.pvCur<=0) return; cTickStatuts(f,fi); });
+  _cs.fighters.forEach(cReleaseDuels);
 
   _cs.decl={};
   _cs.round++;
@@ -12558,8 +12774,9 @@ function cImpactPreview(fi,ti,budget,panel){
   const node=ge("sim-impact-"+fi);
   if(!node) return;
   const buttons=Array.from(panel.querySelectorAll('button[data-combat-action][data-damage]'));
+  const cost=button=>cPhysicalCostLabel(_cs.fighters[fi],button.dataset.combatAction,button.dataset.ep);
   for(const button of buttons){
-    button.lastElementChild.textContent="Base "+button.dataset.damage+" · "+button.dataset.ep+" EP";
+    button.lastElementChild.textContent="Base "+button.dataset.damage+" · "+cost(button);
   }
   const available=buttons.filter(button=>!button.disabled);
   node.hidden=true;
@@ -12571,9 +12788,9 @@ function cImpactPreview(fi,ti,budget,panel){
   const guard=cFindAutoInterpose(roster[ti],roster);
   if(guard) ti=roster.indexOf(guard);
   const impacts=available.map(button=>{
-    const base=Number(button.dataset.damage)+(roster[ti].briseArmureBonus||0);
+    const base=cDuelDamage(cProjectedDuel(fi),roster[ti],Number(button.dataset.damage))+(roster[ti].briseArmureBonus||0);
     const hit=NPCombatEffects.hit(roster,fi,ti,base);
-    button.lastElementChild.textContent=hit.damage+" dégâts · "+button.dataset.ep+" EP";
+    button.lastElementChild.textContent=hit.damage+" dégâts · "+cost(button);
     return hit;
   });
   const result=impacts[0], extra=cHitModifiers(result);
@@ -12595,7 +12812,7 @@ function cTurnBudgetUI(plan){
   const count=plan.left, normal=Math.max(0,plan.base-plan.used);
   let html='<div class="sim-turn-budget" role="status"><strong>'+count+' action'+(count>1?'s':'')+
     ' · zone '+NPCombatRange.label(plan)+'</strong><span>Disponibles après réservation</span><b>'+
-    plan.epCur+' EP · '+plan.emCur+' EM</b>';
+    (plan.summonCost?plan.emCur+' EM de l’évocateur':plan.epCur+' EP · '+plan.emCur+' EM')+'</b>';
   if(plan.error) html+='<span>'+esc(plan.error)+'</span>';
   else if(plan.epCur===0) html+='<span>Épuisement physique. Passe le tour.</span>';
   else if(count>normal){
@@ -12616,13 +12833,16 @@ function cRefreshCombatTarget(fi){
   for(const button of panel.querySelectorAll("button[data-ep],button[data-opts]")){
     const entry=button.hasAttribute("data-opts") ? JSON.parse(button.dataset.opts) :
       {action:button.dataset.combatAction,epCost:Number(button.dataset.ep)};
-    const needsTarget=NPCombatTurn.attack(entry) && !entry.aoe;
+    const needsTarget=entry.duel || (NPCombatTurn.attack(entry) && !entry.aoe);
     if(needsTarget) entry.target=target;
+    if(entry.dualRange){
+      button.hidden=target!==undefined && !NPCombatRange.canReach({zone:budget.zone},cProjectedFighters(fi)[target],entry);
+    }
     const error=cTurnPlan(fi,entry).error;
     button.disabled=!!error;
     button.setAttribute("aria-disabled",String(!!error));
     button.title=error;
-    if(error && needsTarget && target!==undefined && !NPCombatTurn.funds(budget,entry)) errors.add(error);
+    if(error && !button.hidden && needsTarget && target!==undefined && !NPCombatTurn.funds(budget,entry)) errors.add(error);
   }
   hint.textContent=Array.from(errors).join(" ");
   hint.hidden=!hint.textContent;
@@ -12635,7 +12855,7 @@ function cMovementUI(fi,plan,area){
     if(Math.abs(zone-plan.zone)!==1) continue;
     const locked=plan.used>=plan.base || plan.epCur<10 || f.noFreeRepositionRound===_cs.round;
     html+='<button type="button" data-combat-move="'+zone+'"'+(locked?' disabled':'')+
-      ' onclick="cDeclareAction('+fi+',\'deplacer\',{zone:'+zone+'})">Aller en '+NPCombatRange.label({zone})+' · 10 EP</button>';
+      ' onclick="cDeclareAction('+fi+',\'deplacer\',{zone:'+zone+'})">Aller en '+NPCombatRange.label({zone})+' · '+cPhysicalCostLabel(f,'deplacer',10)+'</button>';
   }
   html+='</div>';
   if(area){
@@ -13399,9 +13619,8 @@ body .nav-group-menu .nav-section-header{
         h+=cTurnBudgetUI(plan);
         var projected=cProjectedFighters(fi);
         var sd=isJ?(getAllSD()[f.classe]||null):null;
-        var dmgBase=sd?sd.dmg:(f.dmgBase||6);
-        var dmg=dmgBase+(f.level||1);
-        var claymoreHeavy=f.claymorePosture||null;
+        var dmg=cWeaponDamage(f,sd);
+        var claymoreHeavy=cAvailablePosture(fi);
         if(claymoreHeavy&&claymoreHeavy.damage) dmg=claymoreHeavy.damage;
         var pugDmg=3+(f.level||1);
         if(f.noFreeRepositionRound===_cs.round){
@@ -13431,10 +13650,11 @@ body .nav-group-menu .nav-section-header{
 
         // Grille actions
         h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">';
-        var declBtns=[
+        var declBtns=[];
+        if(!f.isSummon || f.rangeType!=='distance') declBtns.push(
           {a:"frappe", l:claymoreHeavy?"Frappe haute":"Frappe", sub:dmg+" dégâts", ep:claymoreHeavy?(claymoreHeavy.epCost||10):6, col:"rgba(201,74,74"}
-        ];
-        if(isJ) declBtns.push({a:"pugilat", l:"Pugilat", sub:pugDmg+" dégâts", ep:6, col:"rgba(201,74,74"});
+        );
+        if(isJ&&!f.isSummon) declBtns.push({a:"pugilat", l:"Pugilat", sub:pugDmg+" dégâts", ep:6, col:"rgba(201,74,74"});
         if(cCanShoot(f,sd)) declBtns.push({a:"tir", l:"Tir", sub:dmg+" dégâts", ep:4, col:"rgba(201,74,74"});
         declBtns.push(
           {a:"esquive", l:"Esquive", sub:"Éviter", ep:8, col:"rgba(126,184,212"},
@@ -13445,7 +13665,7 @@ body .nav-group-menu .nav-section-header{
         declBtns.forEach(function(btn){
           var needsTgt=["frappe","pugilat","tir"].includes(btn.a);
           var val=btn.a==="pugilat"?pugDmg:needsTgt?dmg:0;
-          btn.sub+=" · "+btn.ep+" EP";
+          btn.sub+=" · "+cPhysicalCostLabel(f,btn.a,btn.ep);
           if(plan.epCur<btn.ep) btn.disabledReason="Énergie physique insuffisante";
           else if(!needsTgt && plan.used>=plan.base) btn.disabledReason="Bonus réservé aux attaques sur la cible de niveau inférieur";
           var isDisabled=!!btn.disabledReason;
@@ -16007,44 +16227,47 @@ function _buildPDF(p){
   doc.setLineWidth(0.2);
   doc.line(14,sepY,W-14,sepY);
 
-  // === BRANCHE & PALIER ===
+  // Même niveau et mêmes valeurs finales que sur la fiche et dans le combat.
   var branchY=sepY+8;
   var sermBundle=getPlayerSermentBundle(p);
-  var br=sermBundle.branch||{};
-  var palier=br.paliers?br.paliers.filter(function(pl){return pl.niv<=(p.level||1);}).pop():null;
-
+  var br=sermBundle.branch;
+  var active=NPSerments.abilitiesAtLevel(br,p.level);
+  var details=active.map(function(a){
+    return [a.nom,a.cout,a.desc].filter(Boolean).join(" · ");
+  }).join("\n");
+  var range=NPSerments.levelRange(br);
+  if(!details&&range) details="Technique disponible au niveau "+range[0]+".";
+  doc.setFont("helvetica","normal");
+  doc.setFontSize(8);
+  var lines=details?doc.splitTextToSize(details,W-40):[];
+  if(lines.length>5) lines=lines.slice(0,4).concat(["Suite des techniques dans le Compagnon."]);
+  var branchH=20+lines.length*3.5;
   doc.setFillColor(17,17,32);
-  doc.rect(14,branchY,W-28,24,"F");
+  doc.rect(14,branchY,W-28,branchH,"F");
   doc.setDrawColor(GLACIER);
   doc.setLineWidth(0.3);
-  doc.rect(14,branchY,W-28,24,"S");
+  doc.rect(14,branchY,W-28,branchH,"S");
   doc.setFillColor(GLACIER);
-  doc.rect(14,branchY,3,24,"F");
-
-  doc.setFontSize(7);
+  doc.rect(14,branchY,3,branchH,"F");
   doc.setTextColor(GLACIER);
   doc.setFont("helvetica","bold");
   doc.text("BRANCHE",20,branchY+6);
+  if(sermBundle.def){
+    doc.setTextColor(GOLD);
+    doc.text("Frappe · "+NPSerments.weaponDamage(sermBundle.def,p.level)+" dégâts",W-20,branchY+6,{align:"right"});
+  }
   doc.setFontSize(11);
   doc.setTextColor(WHITE);
-  doc.text((br.nom||p.branch||"Aucune").replace(/^Branche [AB] — /,""),20,branchY+14);
-  if(palier){
+  doc.text((br?.nom||p.branch||"Aucune").replace(/^Branche [AB] — /,""),20,branchY+13);
+  if(lines.length){
+    doc.setFont("helvetica","normal");
     doc.setFontSize(8);
     doc.setTextColor(DIM);
-    doc.text("Capacité active : "+palier.nom+" — "+palier.cout,20,branchY+21);
+    doc.text(lines,20,branchY+19);
   }
 
-  // Palier côté droit
-  doc.setFontSize(7);
-  doc.setTextColor(GOLD);
-  doc.setFont("helvetica","normal");
-  doc.text("PALIER "+_palierNum(p.level||1,p.classe),W-30,branchY+10,{align:"right"});
-  doc.setFontSize(9);
-  doc.setTextColor(GOLD);
-  doc.text(_palierLabel(p.level||1,p.classe),W-18,branchY+18,{align:"right"});
-
   // === EXPÉRIENCE COMMUNE ===
-  var xpY=branchY+30, xpBarW=W-28;
+  var xpY=branchY+branchH+7, xpBarW=W-28;
   doc.setFontSize(8);
   doc.setTextColor(DIM);
   doc.text("Expérience",14,xpY);
@@ -16196,29 +16419,6 @@ function _sermColor(classe){
   };
   return cols[classe]||"#7eb8d4";
 }
-
-function _palierNum(level,classe){
-  var defs=getSermPalierDefsFor(classe||"");
-  var idx=-1;
-  defs.forEach(function(pal,i){ if(level>=pal.niv) idx=i; });
-  if(idx>=3) return "IV";
-  if(idx===2) return "III";
-  if(idx===1) return "II";
-  return "I";
-}
-
-function _palierLabel(level,classe){
-  var defs=getSermPalierDefsFor(classe||"");
-  var idx=-1;
-  defs.forEach(function(pal,i){ if(level>=pal.niv) idx=i; });
-  if(idx>=3) return "Plénitude";
-  if(idx===2) return "Maîtrise";
-  if(idx===1) return "Densité";
-  return "Éveil";
-}
-
-
-
 
 // ═══════════════════════════════════════════════════════════════
 // V18 — Premium polish final pass

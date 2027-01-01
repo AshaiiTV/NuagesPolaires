@@ -2,8 +2,10 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
 const { build, training } = require('../assets/js/mj-profile');
-const { native } = require('../assets/js/serments');
+const { native, atLevel, levelRange } = require('../assets/js/serments');
 const { generateDraft } = require('../netlify/functions/_shared/mj-ai');
 const { createLocalApp } = require('./helpers/local-app');
 
@@ -19,27 +21,62 @@ test('chaque Serment natif possède un repère distinct dès le premier niveau',
   assert.equal(hints.size, Object.keys(native).length);
 });
 
-test('la branche choisie et les seuils effectifs déterminent les seules capacités acquises', () => {
+test('la branche choisie donne la valeur actuelle de la technique à chaque niveau', () => {
   const player = { classe: 'Duelliste', level: 4, xp: 119, xpMax: 120, branch: 'Taille Double' };
   const atFour = build(player);
-  assert.deepEqual(atFour.abilities, [{ name: 'Taille Double', level: 2 }]);
-  assert.match(training(atFour), /Palier acquis au niveau 2/);
+  assert.equal(atFour.weaponDamage, 15);
+  assert.equal(atFour.abilities.length, 1);
+  assert.equal(atFour.abilities[0].level, 4);
+  assert.match(training(atFour), /Taille Double .*Effet au niveau 4.*11\b/);
   const five = build({ ...player, level: 5, xp: 0, branch: 'Branche B — Taille Double' });
   assert.equal(five.rank, 'Basique');
-  assert.deepEqual(five.abilities, [{ name: 'Taille Double', level: 5 }]);
+  assert.equal(five.weaponDamage, 16);
+  assert.match(training(five), /Taille Double .*Effet au niveau 5.*13\b/);
   assert.deepEqual(build({ ...player, level: 14, branch: 'Aucune' }).abilities, []);
   assert.deepEqual(build({ ...player, branch: 'Taille' }).abilities, []);
   const advanced = build({ classe: 'Bretteur', level: 9, branch: 'Pas Rompu' });
   assert.equal(advanced.rank, 'Aguerri');
   assert.deepEqual(advanced.abilities, []);
-  assert.deepEqual(build({ classe: 'Bretteur', level: 10, branch: 'Pas Rompu' }).abilities,
-    [{ name: 'Pas Rompu', level: 10 }]);
+  assert.match(training(build({ classe: 'Bretteur', level: 10, branch: 'Pas Rompu' })), /Pas Rompu .*Effet au niveau 10.*15\b/);
+});
+
+test('les effets privés correspondent au catalogue sur les deux branches de chaque Serment, y compris au-delà du niveau de référence', () => {
+  for (const [classe, definition] of Object.entries(native)) {
+    for (const branch of [definition.bA, definition.bB]) {
+      const [first, last] = levelRange(branch);
+      assert.deepEqual(build({classe, level:first-1, branch:branch.nom}).abilities, []);
+      for (let level = first; level <= last+1; level++) {
+        const skill = atLevel(branch, level);
+        const profile = build({classe,level,branch:branch.nom});
+        assert.deepEqual(profile.abilities, [{name:skill.nom,level,cost:skill.cout,effect:skill.desc}]);
+      }
+    }
+  }
+});
+
+test('les exemples du règlement public et du guide suivent les valeurs du profil MJ', () => {
+  const context = {};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../assets/js/rules.js'), 'utf8'), context);
+  const levels = [2,3,4,5,6,10,11];
+  const ranged = levels.map(n => atLevel(native.Duelliste.bA, n).values.ranged);
+  const hits = levels.map(n => atLevel(native.Duelliste.bB, n).values.damage);
+  const strikes = levels.map(level => build({classe:'Duelliste', level}).weaponDamage);
+  for (const id of ['hrp-content', 'regles']) {
+    const text = context.npRulesContent(id);
+    assert.ok(text.includes(ranged.slice(0,3).join(', ') + ' puis ' + ranged[3] + ' dégâts'));
+    assert.doesNotMatch(text, /quatre paliers|2, 5, 7 et 10/i);
+  }
+  const guide = fs.readFileSync(require.resolve('../docs/fusion-xp.md'), 'utf8');
+  for (const row of [levels.map(n => 'Niv. '+n), strikes, ranged, hits]) {
+    assert.ok(guide.includes('| ' + row.join(' | ') + ' |'));
+  }
 });
 
 test('un Serment personnalisé suit sa propre progression et les deux anciens compteurs restent compatibles', () => {
   const custom = { Brise: { sermLevel: 'unique', pvN: 1, epN: 1, emN: 5, lore: 'privé', branches: [
     { nom: 'Alizés', style: 'Légèreté', paliers: [
-      { niv: 7, nom: 'Orage' }, { niv: 3, nom: 'Souffle' }, { niv: 2, nom: 'Souffle' }, { niv: 5, nom: 'Bise' }
+      { niv: 7, nom: 'Orage' }, { niv: 3, nom: 'Souffle', desc: 'Texte privé', values:{damage:100} },
+      { niv: 2, nom: 'Souffle' }, { niv: 5, nom: 'Bise' }
     ] },
     { nom: 'Rosée', paliers: [{ niv: 1, nom: 'Goutte' }] }
   ] } };
@@ -82,7 +119,7 @@ test('création, progression et changement de Serment alimentent le profil priv�
   assert.equal((await write(changed, created.data.version, admin)).status, 409);
   const profile = (await read(added.id)).data.profile;
   assert.deepEqual([profile.level, profile.xp, profile.xpMax], [5, 55, 150]);
-  assert.deepEqual(profile.abilities, [{ name: 'Taille Double', level: 5 }]);
+  assert.match(training(profile), /Taille Double .*Effet au niveau 5.*13\b/);
   assert.deepEqual((await app.read('players')).value.at(-1).mjProfile, profile);
   const prompts = [];
   const players = await app.panel.require('./db').companion.readStore('players', []);
@@ -98,7 +135,7 @@ test('création, progression et changement de Serment alimentent le profil priv�
   });
   assert.equal(prompts.length, 2);
   for (const prompt of prompts) {
-    assert.match(prompt.input, /Duelliste.*55\/150.*Taille Double.*niveau 5.*distance et le rythme/);
+    assert.match(prompt.input, /Duelliste.*55\/150.*16 dégâts.*Taille Double.*niveau 5.*13\b.*distance et le rythme/);
     assert.doesNotMatch(prompt.input, /Secret de Nora|p_nora|falsifié|Élan Tranchant/);
   }
   const next = advanced.data.value;
