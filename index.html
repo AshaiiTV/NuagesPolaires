@@ -63,12 +63,6 @@
   }, {once:true});
 })();
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="dns-prefetch" href="//fonts.googleapis.com">
-<link rel="dns-prefetch" href="//fonts.gstatic.com">
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&family=JetBrains+Mono:wght@400;500&display=swap" onload="this.onload=null;this.rel='stylesheet'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&family=JetBrains+Mono:wght@400;500&display=swap"></noscript>
 <style>
 :root{--accent-solid-fg:#f8fcff;--accent-solid-shadow:rgba(0,0,0,.35);--theme-accent:#7eb8d4;--theme-accent-rgb:126,184,212;--theme-contrast:#f8fcff;--theme-contrast-soft:rgba(248,252,255,.82);--theme-shadow:rgba(0,0,0,.35);--theme-panel:rgba(126,184,212,.08);--theme-panel-strong:rgba(126,184,212,.16);--theme-ring:rgba(126,184,212,.35);--theme-glow-strong:rgba(126,184,212,.18);--theme-tint:rgba(126,184,212,.04);
   --bg:#0d0e18;--bg2:#111220;--bg3:#151628;--bg4:#1a1b2e;
@@ -78,7 +72,7 @@
   --glow:rgba(126,184,212,0.08);--glow2:rgba(126,184,212,0.05);
   --text:#eaf4fc;--dim:#aacce0;--faint:#6a96ae;
   --green:#5aaa7a;--gold:#c9a84c;--red:#c94a4a;--purple:#9a74c4;
-  --fd:'Cinzel',serif;--fb:'Crimson Pro',serif;--fm:'JetBrains Mono',monospace;
+  --fd:'Cinzel',serif;--fb:Manrope,system-ui,sans-serif;--fm:ui-monospace,Consolas,monospace;
 }
 body.light{
   --bg:#f4f5fa;--bg2:#eceef6;--bg3:#ffffff;--bg4:#e4e7f2;
@@ -6437,6 +6431,10 @@ body.theme-aquaris .home-title{
 <link rel="stylesheet" href="./assets/css/oauth.css">
 <link rel="stylesheet" href="./assets/css/inventory.css">
 <link rel="stylesheet" href="./assets/css/combat-turn.css">
+<link rel="stylesheet" href="./assets/css/theme-landscape.css">
+<link rel="stylesheet" href="./assets/css/theme-tools.css">
+<link rel="stylesheet" href="./assets/css/theme-navigation.css">
+<link rel="stylesheet" href="./assets/css/legal-footer.css">
 </head>
 <body>
 <!-- Rose des vents du Compagnon. Le tracé compact garde un seul anneau pour les petites tailles. -->
@@ -6640,7 +6638,13 @@ body.theme-aquaris .home-title{
 
   <footer class="np-colophon">
     <span>NUAGES POLAIRES <small>Le Compagnon réunit votre fiche, la carte et les règles du jeu de rôle sur Discord.</small></span>
-    <div><a href="/reglement/">Règlement</a><a href="/confidentialite/">Confidentialité</a></div>
+    <nav class="np-legal-links" aria-label="Informations et contact">
+      <a href="/mentions-legales/">Mentions légales</a>
+      <a href="/confidentialite/">Confidentialité</a>
+      <a href="/cookies/">Cookies</a>
+      <a href="/reglement/">Règlement</a>
+      <a href="/mentions-legales/#contact">Contact</a>
+    </nav>
   </footer>
 </div>
 
@@ -6676,6 +6680,7 @@ body.theme-aquaris .home-title{
       <h1>Créer un compte</h1>
     </div>
     <form class="login-card" id="reg-form" method="post" onsubmit="event.preventDefault(); register()" novalidate>
+      <p class="np-data-note">Ton pseudo et ton mot de passe sont nécessaires pour créer ton compte. <a href="/confidentialite/" target="_blank" rel="noopener" aria-label="Tes données et tes droits (nouvel onglet)">Tes données et tes droits <span aria-hidden="true">↗</span></a></p>
       <div class="frow">
         <label class="flbl" for="reg-pseudo">Pseudo</label>
         <input type="text" id="reg-pseudo" name="pseudo" autocomplete="username" spellcheck="false" autocapitalize="none" required aria-describedby="reg-format">
@@ -6719,6 +6724,7 @@ body.theme-aquaris .home-title{
     <form class="login-card" id="login-form" method="post" onsubmit="event.preventDefault();loginUnified()" novalidate>
       <p class="np-oauth-message" id="np-oauth-login-message" role="status" tabindex="-1"></p>
       <div class="np-password-entry">
+      <p class="np-data-note">Un cookie maintient ta session ouverte. <a href="/cookies/" target="_blank" rel="noopener" aria-label="Durée de connexion (nouvel onglet)">Durée de connexion <span aria-hidden="true">↗</span></a></p>
       <div class="frow">
         <label class="flbl" for="login-id">Pseudo du Compagnon</label>
         <input type="text" id="login-id" name="username" autocomplete="username" spellcheck="false" autocapitalize="none" enterkeyhint="next" required>
@@ -6743,6 +6749,7 @@ body.theme-aquaris .home-title{
       </div>
       <section id="np-oauth-login" aria-labelledby="np-oauth-title" hidden>
         <h2 id="np-oauth-title">Autres modes de connexion</h2>
+        <p class="np-data-note">Le service choisi transmet ton identifiant au Compagnon pour retrouver ton compte. <a href="/confidentialite/" target="_blank" rel="noopener" aria-label="Données partagées (nouvel onglet)">Données partagées <span aria-hidden="true">↗</span></a></p>
         <div class="np-oauth-list"></div>
         <p>Pour associer un compte, connecte-toi avec ton mot de passe puis ouvre « Mon compte ».</p>
       </section>
@@ -6782,7 +6789,7 @@ body.theme-aquaris .home-title{
       </div>
       <label for="help-discord">Nom d’utilisateur Discord</label>
       <input id="help-discord" autocomplete="off" type="text" spellcheck="false" autocapitalize="none" placeholder="@exemple" required maxlength="33" aria-describedby="help-contact">
-      <p id="help-contact">Les administrateurs te répondront sur Discord. Ta demande leur sera visible pendant 7 jours ou jusqu’à sa clôture.</p>
+      <p id="help-contact" class="np-data-note">Les administrateurs te répondront sur Discord. Ta demande leur sera visible pendant 7 jours ou jusqu’à sa clôture. <a href="/confidentialite/" target="_blank" rel="noopener" aria-label="Tes données et tes droits (nouvel onglet)">Tes données et tes droits <span aria-hidden="true">↗</span></a></p>
       <button class="btn btn-full" id="help-submit" type="submit"><span>Envoyer ma demande</span></button>
     </form>
   </details>
@@ -6989,10 +6996,7 @@ body.theme-aquaris .home-title{
       <div class="np-sheet-inventory-grid" id="np-sheet-inventory" tabindex="-1" role="group" aria-label="Inventaire et équipement">
         <section id="np-sheet-equipment" class="np-inv-panel np-sheet-equipment-card" tabindex="-1" aria-labelledby="np-sheet-equipment-title">
           <div class="np-inv-heading">
-            <div class="np-inv-identity">
-              <h2 class="card-title" id="np-sheet-equipment-title">Équipement</h2>
-              <p id="np-inv-archetype" aria-live="polite"></p>
-            </div>
+            <h2 class="card-title" id="np-sheet-equipment-title">Équipement</h2>
             <div id="p-inv-statuts"></div>
           </div>
           <div class="np-inv-loadout">
@@ -7157,9 +7161,27 @@ body.theme-aquaris .home-title{
     <!-- DATABASE (admin only) -->
     <div id="database" class="tab-content" data-private="true"><div id="t-database-c"></div></div>
 
+    <footer class="np-app-footer">
+      <nav class="np-legal-links" aria-label="Informations et contact">
+        <a href="/mentions-legales/">Mentions légales</a>
+        <a href="/confidentialite/">Confidentialité</a>
+        <a href="/cookies/">Cookies</a>
+        <a href="/reglement/">Règlement</a>
+        <a href="/mentions-legales/#contact">Contact</a>
+      </nav>
+    </footer>
   </div>
 </div>
 
+<footer class="np-access-footer">
+  <nav class="np-legal-links" aria-label="Informations et contact">
+    <a href="/mentions-legales/">Mentions légales</a>
+    <a href="/confidentialite/">Confidentialité</a>
+    <a href="/cookies/">Cookies</a>
+    <a href="/reglement/">Règlement</a>
+    <a href="/mentions-legales/#contact">Contact</a>
+  </nav>
+</footer>
 
 <!-- Modales staff — injectées dynamiquement après auth -->
 <div id="staff-modal-root"></div>

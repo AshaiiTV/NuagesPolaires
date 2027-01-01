@@ -80,6 +80,10 @@
     "./assets/css/polar-navigation.css",
     "./assets/css/polar-icons.css",
     "./assets/css/inventory.css",
-    "./assets/css/combat-turn.css"
+    "./assets/css/combat-turn.css",
+    "./assets/css/theme-landscape.css",
+    "./assets/css/theme-tools.css",
+    "./assets/css/theme-navigation.css",
+    "./assets/css/legal-footer.css"
   ]
 }

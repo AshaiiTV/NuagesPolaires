@@ -14,7 +14,8 @@ function npRulesContent(tid){
     h+='<div class="hlbox rules-essentials"><strong>L’essentiel avant de jouer</strong>';
     h+='<ul><li>Respecte les autres joueurs et leur vie privée.</li>';
     h+='<li>Distingue ce que tu sais de ce que ton personnage connaît.</li>';
-    h+='<li>En cas de conflit, ouvre un ticket privé auprès du staff.</li></ul></div>';
+    h+='<li>En cas de conflit, ouvre un ticket privé auprès du staff.</li></ul>';
+    h+='<p>Dans les salons RP suivis, le bot peut mettre ta fiche à jour sans <code>/mj</code>. Certains extraits peuvent être traités par une IA. <a href="/confidentialite/" target="_blank" rel="noopener">Comprendre le suivi et tes droits (nouvel onglet)</a>.</p></div>';
   }
   h+='<div class="quote">« Nul ne choisit son Serment. C\'est le Serment qui reconnaît son porteur. »</div>';
   h+='<div class="hlbox" style="margin-bottom:20px;"><strong>Ce document constitue la référence absolue pour tout membre du serveur Nuages Polaires.</strong> Il est mis à jour par l\'équipe staff. Toute modification fait l\'objet d\'une annonce officielle. L\'ignorance des règles ne constitue pas une excuse recevable.</div>';
@@ -272,70 +273,106 @@ function npRulesContent(tid){
   h+='</div>';
 
 
-  // ── MENTIONS LÉGALES ──
-  h+='<div class="rsec">';
-  h+='<h2>Mentions légales et transparence du site</h2>';
-  h+='<div class="hlbox"><strong>Nuages Polaires est un site communautaire non commercial.</strong> Il sert à consulter l\'univers, gérer les comptes joueurs, suivre les personnages et administrer les outils de jeu liés au serveur Discord.</div>';
-  h+='<h3>Éditeur du site</h3>';
-  h+='<table><tbody>';
-  h+='<tr><td><strong>Nom du site</strong></td><td>Nuages Polaires</td></tr>';
-  h+='<tr><td><strong>Nature</strong></td><td>Projet communautaire de roleplay textuel, sans vente directe ni espace publicitaire.</td></tr>';
-  h+='<tr><td><strong>Responsable de publication</strong></td><td>Fondateur / administration de Nuages Polaires, joignable via les canaux officiels du serveur Discord ou par ticket staff.</td></tr>';
-  h+='<tr><td><strong>Contact</strong></td><td>Contacter le staff depuis le serveur Discord Nuages Polaires. Pour toute demande sensible, ouvrez un ticket afin de garder une trace datée.</td></tr>';
-  h+='</tbody></table>';
-  h+='<p class="muted">Si le projet venait à devenir professionnel, commercial, associatif déclaré ou rattaché à une structure juridique, ces informations seraient complétées avec l\'identité légale, l\'adresse, le numéro d\'immatriculation et les coordonnées obligatoires de la structure concernée.</p>';
-  h+='<h3>Hébergement</h3>';
-  h+='<table><tbody>';
-  h+='<tr><td><strong>Hébergeur</strong></td><td>Netlify, Inc.</td></tr>';
-  h+='<tr><td><strong>Adresse indiquée par Netlify</strong></td><td>101 2nd Street, San Francisco, CA 94105, États-Unis.</td></tr>';
-  h+='<tr><td><strong>Service</strong></td><td>Hébergement, déploiement et fonctions serveur nécessaires au fonctionnement du site.</td></tr>';
-  h+='</tbody></table>';
-  h+='<h3>Propriété intellectuelle</h3>';
-  h+='<p>L\'univers, les textes, les règles, les systèmes de progression, les Serments, les créatures, les visuels d\'interface et les outils propres à Nuages Polaires sont protégés par le droit d\'auteur dès leur création. Toute reprise substantielle, copie, adaptation, republication ou exploitation hors du serveur nécessite l\'accord explicite du staff.</p>';
-  h+='<p>Les contributions créatives des membres publiées dans le cadre du serveur restent attachées à leurs auteurs, tout en autorisant Nuages Polaires à les afficher, archiver, modérer et utiliser dans le cadre normal du jeu, de la continuité narrative et de l\'administration du serveur.</p>';
-  h+='<h3>Limitation de responsabilité</h3>';
-  h+='<ul><li>Le site est fourni comme outil communautaire ; il peut évoluer, être interrompu temporairement ou contenir des erreurs malgré les vérifications.</li><li>Les règles de jeu, équilibrages, contenus narratifs et fonctionnalités peuvent être modifiés pour préserver la cohérence et la stabilité du serveur.</li><li>Chaque membre reste responsable des contenus qu\'il publie, de la confidentialité de son compte et du respect du règlement.</li></ul>';
-  h+='</div>';
-
-
-  // ── DONNÉES PERSO ──
-  h+='<div class="rsec">';
-  h+='<h2>Politique de confidentialité</h2>';
-  h+='<div class="warnbox" style="margin-bottom:16px;"><strong>Bon réflexe :</strong> utilisez un mot de passe unique pour Nuages Polaires, différent de vos autres services. Évitez aussi d\'utiliser comme identifiant un pseudo que vous employez partout ailleurs.</div>';
-  h+='<h3>Responsable du traitement</h3>';
-  h+='<p>Le responsable du traitement est l\'administration de Nuages Polaires, représentée par le fondateur et le staff habilité. Les demandes relatives aux données personnelles doivent être adressées via un ticket staff sur le serveur Discord afin de permettre un suivi daté.</p>';
-  h+='<h3>Principe général et base légale</h3>';
-  h+='<p>Nuages Polaires applique un principe de minimisation : seules les données utiles au fonctionnement du site, du compte, du personnage, de la modération et de la sécurité du service doivent être conservées. Aucune donnée d\'identité civile n\'est demandée pour jouer.</p>';
-  h+='<p>Les traitements reposent principalement sur l\'exécution du service demandé par le membre, l\'intérêt légitime de sécuriser et administrer la communauté, ainsi que le respect d\'obligations légales lorsqu\'une conservation est nécessaire.</p>';
-  h+='<h3>Données collectées</h3>';
-  h+='<p>Quand vous demandez une invitation ou une aide à la connexion, les administrateurs reçoivent votre nom d’utilisateur Discord, le type et la date de votre demande et, pour une aide à la connexion, votre pseudo du Compagnon. Ces informations leur servent à vous répondre sur Discord. La clôture efface la demande. Les demandes encore ouvertes expirent au bout de 7 jours et sont supprimées à la prochaine utilisation de la file.</p>';
-  h+='<ul><li><strong>Pseudo de compte</strong> — identifiant de connexion et de gestion interne.</li><li><strong>Mot de passe</strong> — jamais stocké en clair ; il est haché et renforcé avant stockage. Le staff ne peut pas le lire.</li><li><strong>Données de personnage</strong> — nom, avatar éventuel, classe, niveau, statistiques, inventaire, historique, progression, appartenance aux Serments et éléments utiles au jeu.</li><li><strong>Données de modération et d\'administration</strong> — rôles, décisions staff, actions sensibles, suppressions, transferts, historiques de roll ou de combat lorsque ces éléments sont nécessaires au suivi.</li><li><strong>Données techniques de sécurité</strong> — journaux d\'authentification, horodatages, erreurs, actions administratives et, si nécessaire, adresse IP ou informations techniques associées à une connexion.</li><li><strong>Session technique</strong> — cookie sécurisé strictement nécessaire au maintien de la connexion.</li></ul>';
-  h+='<p>Aucun e-mail, nom réel, numéro de téléphone, adresse postale ou document d\'identité n\'est requis pour créer un compte joueur classique.</p>';
-  h+='<h3>Connexion facultative par Discord ou Google</h3>';
-  h+='<p>Quand vous choisissez un de ces services, vous êtes redirigé vers sa page de connexion. Il reçoit la demande du Compagnon et votre navigateur lui transmet les données techniques habituelles de visite. Vous pouvez aussi continuer avec votre pseudo et votre mot de passe.</p>';
-  h+='<p>Google autorise la lecture du profil de base et Discord celle du compte. Pour retrouver votre compte, le Compagnon utilise uniquement l’identifiant stable fourni par le service. Il conserve son empreinte avec le nom du service et la référence de votre compte. Il ne conserve ni les jetons du fournisseur ni les photos, noms ou adresses e-mail de votre profil externe.</p>';
-  h+='<p>La demande utilise un cookie temporaire et expire après dix minutes. L’association se fait dans <strong>Mon compte → Autres modes de connexion</strong>, avec confirmation du mot de passe du Compagnon. Vous pouvez la retirer au même endroit. Cette opération concerne la connexion au site et laisse votre fiche de jeu inchangée.</p>';
-  h+='<h3>Finalités</h3>';
-  h+='<ul><li>permettre la connexion au site et la gestion du compte ;</li><li>faire fonctionner les personnages, inventaires, progressions et sauvegardes ;</li><li>assurer la modération, la traçabilité des actions sensibles et la sécurité du service ;</li><li>prévenir les abus, intrusions, contournements de sanctions et utilisations malveillantes.</li></ul>';
-  h+='<h3>Accès et confidentialité</h3>';
-  h+='<ul><li>Les accès sont limités selon le rôle et le besoin de gestion.</li><li>Les mots de passe ne sont pas lisibles par le staff.</li><li>Les données ne sont ni revendues, ni publiquement diffusées, ni utilisées à des fins commerciales externes.</li><li>Les données peuvent être consultées par les administrateurs ou rôles habilités uniquement lorsque c\'est nécessaire à l\'administration, au support, à la modération ou à la sécurité.</li><li>Toute divulgation non autorisée d\'une donnée personnelle d\'un membre constitue une faute grave.</li></ul>';
-  h+='<h3>Cookies et stockage local</h3>';
-  h+='<ul><li><strong>Cookie de session</strong> — strictement nécessaire à l\'authentification ; il permet de rester connecté et n\'est pas utilisé pour de la publicité.</li><li><strong>Stockage local</strong> — utilisé pour mémoriser des préférences d\'interface, du cache technique et certains états d\'affichage afin d\'améliorer l\'expérience.</li><li><strong>Traceurs non essentiels</strong> — aucun traceur publicitaire ou de mesure marketing n\'est prévu. Si un outil soumis au consentement devait être ajouté, une information claire et un choix préalable seraient mis en place.</li></ul>';
-  h+='<h3>Conservation</h3>';
-  h+='<p>Les données de compte et de personnage sont conservées tant que le compte reste actif ou nécessaire au fonctionnement normal du serveur. Les données utiles à la cohérence narrative peuvent être archivées ou anonymisées lorsqu\'un compte quitte le service. Les journaux techniques et de sécurité sont conservés de manière limitée et proportionnée pour l\'audit interne, la protection du service et le traitement d\'un incident.</p>';
-  h+='<h3>Sous-traitants et transferts</h3>';
-  h+='<p>Le site utilise notamment Netlify pour l\'hébergement, le déploiement et certaines fonctions serveur. Selon l\'architecture technique de ces services, des données techniques peuvent transiter ou être hébergées hors Union européenne. Le site limite les données transmises à ce qui est nécessaire au fonctionnement du service.</p>';
-  h+='<h3>Vos droits</h3>';
-  h+='<ul><li><strong>Accès</strong> — demander la liste des données associées à votre compte.</li><li><strong>Rectification</strong> — demander la correction d\'une donnée inexacte.</li><li><strong>Effacement</strong> — demander la suppression du compte ; les données liées au compte joueur sont alors retirées, anonymisées ou conservées uniquement si une trace technique, de sécurité ou de modération reste strictement nécessaire.</li><li><strong>Opposition</strong> — s\'opposer à un traitement lorsque la situation le permet, notamment pour des éléments non indispensables au service.</li><li><strong>Limitation</strong> — demander le gel temporaire de certaines données pendant l\'examen d\'une demande.</li><li><strong>Sécurisation</strong> — demander un reset de mot de passe ou signaler tout soupçon d\'accès non autorisé.</li></ul>';
-  h+='<p>Une réponse sera apportée dans un délai raisonnable après vérification de l\'identité du compte demandeur. En cas de désaccord persistant sur le traitement d\'une donnée personnelle, le membre peut contacter l\'autorité de contrôle compétente.</p>';
-  h+='<h3>Responsabilités du membre</h3>';
-  h+='<ul><li>Ne partagez jamais votre mot de passe.</li><li>Utilisez un mot de passe fort et distinct.</li><li>Évitez d\'utiliser le même identifiant que sur vos autres services publics.</li><li>Prévenez le staff rapidement en cas de doute sur une compromission de compte.</li></ul>';
-  h+='<p style="color:var(--faint);font-style:italic;font-size:13px;margin-top:16px;">Mis à jour le 31 décembre 2026.</p>';
-  h+='</div>';
-
-
+  // Les deux derniers chapitres et les pages publiques partagent le même texte.
+  h+='<div class="rsec"><h2>Mentions légales et transparence du site</h2>'+npLegalNotice()+'</div>';
+  h+='<div class="rsec"><h2>Politique de confidentialité</h2>'+npPrivacyNotice()+'</div>';
   return h+'</div>';
 }
+
+// Seules les coordonnées destinées à être rendues publiques figurent ici.
+const npEditor = 'Sacha Degouzon';
+const npRightsEmail = 'sachad.d91@gmail.com';
+function npRightsContact() {
+  return '<a href="mailto:'+npRightsEmail+'">'+npRightsEmail+'</a>';
+}
+
+function npLegalNotice(){
+  return `
+    <div class="hlbox"><strong>Nuages Polaires</strong> est un jeu de rôle textuel sur Discord. Le Compagnon permet de découvrir le jeu, de lire sa fiche et de suivre son aventure.</div>
+    <h3>Éditeur et directeur de la publication</h3>
+    <p>${npEditor} édite ce site à titre personnel et non professionnel. Il est responsable des traitements de données du Compagnon.</p>
+    <h3>Contact et signalement</h3>
+    <p>Pour signaler un contenu, demander son retrait ou exercer vos droits, écrivez à ${npRightsContact()}. Vous pouvez le faire sans compte et sans accès à Discord.</p>
+    <p>Précisez la page ou le salon, la date approximative et le motif de votre demande. Ajoutez votre pseudo si cela nous aide à vous retrouver. N’envoyez ni mot de passe, ni code de connexion, ni pièce d’identité spontanément.</p>
+    <h3>Hébergement et stockage</h3>
+    <p><strong>Netlify, Inc.</strong> héberge le site, ses fonctions et les fichiers temporaires de publication. Son adresse est 101 2nd Street, San Francisco, CA 94105, États-Unis. Téléphone <a href="tel:+14156911573">+1 415 691 1573</a>. <a href="https://www.netlify.com/legal/terms-of-use/">Coordonnées de Netlify</a>.</p>
+    <p>La base de jeu utilise PostgreSQL via <a href="https://neon.com/platform-terms">Neon</a> (Neon, LLC, groupe Databricks). Adresse de contact du groupe Databricks, Inc., 160 Spear Street, Suite 1300, San Francisco, CA 94105, États-Unis.</p>
+    <h3>Textes, images et contributions</h3>
+    <p>Les créations originales restent la propriété de leurs auteurs respectifs. Avant de partager un portrait, un récit ou une vidéo, vérifiez que vous en avez le droit et que les personnes identifiables ont donné leur accord. Pour réutiliser une œuvre, respectez sa licence, les autorisations de l’auteur et les exceptions prévues par la loi.</p>
+    <p>Les polices Cinzel, Cormorant Garamond et Manrope sont fournies sous licence libre SIL Open Font License. Consultez les licences de <a href="/assets/fonts/OFL-Cinzel.txt">Cinzel</a>, <a href="/assets/fonts/OFL-Cormorant-Garamond.txt">Cormorant Garamond</a> et <a href="/assets/fonts/OFL-Manrope.txt">Manrope</a>.</p>
+    <p>Consultez le <a href="/reglement/">règlement du jeu</a>, la <a href="/confidentialite/">politique de confidentialité</a> et les informations sur les <a href="/cookies/">cookies et le stockage local</a>.</p>`;
+}
+
+function npPrivacyNotice(){
+  return `
+    <div class="hlbox"><strong>Votre personnage et vous.</strong> Le Compagnon relie le jeu sur Discord à votre fiche. Dans les salons de jeu suivis, le bot peut lire vos actions et modifier la fiche sans commande <code>/mj</code>. Certains extraits peuvent être traités par une intelligence artificielle.</div>
+    <h3>Qui contacter ?</h3>
+    <p>${npEditor}, éditeur du Compagnon, est responsable du traitement. Écrivez à ${npRightsContact()} pour toute question ou demande, même sans compte. <a href="/mentions-legales/#contact">Comment faire un signalement</a>.</p>
+    <h3>Compte et connexion</h3>
+    <p>La consultation des pages publiques est libre. L’accès à l’espace joueur nécessite un pseudo et un mot de passe. Le Compagnon utilise le pseudo et une empreinte sécurisée du mot de passe pour fournir l’accès demandé. L’inscription classique ne demande ni nom civil, ni téléphone, ni e-mail.</p>
+    <p><strong>Discord et Google sont facultatifs.</strong> En choisissant un fournisseur, vous lui transmettez une demande de connexion et les données techniques de votre navigateur. Discord donne accès à l’identité du compte, Google au profil de base. Le Compagnon conserve pour la connexion une empreinte de l’identifiant stable, le nom du fournisseur et la référence du compte. Il ne conserve ni les jetons du fournisseur, ni sa photo de profil, son nom ou son e-mail.</p>
+    <p>Pour retirer ce mode de connexion, ouvrez <strong>Mon compte → Autres modes de connexion</strong>. La liaison du personnage au bot de jeu est distincte. Pour la faire retirer, contactez l’équipe.</p>
+    <h3>Quelles actions sur Discord arrivent sur la fiche ?</h3>
+    <p>Pour faire fonctionner le jeu demandé, le Compagnon utilise les informations de votre fiche, les actions jouées et les décisions du maître de jeu (MJ). Les joueurs concernés peuvent voir les éléments partagés dans une scène, par exemple un effet de combat. Les dossiers de suivi sont réservés aux membres habilités de l’équipe.</p>
+    <ul>
+      <li><strong>Salons suivis.</strong> Lorsque le suivi est actif, le bot consulte chaque minute les nouveaux messages des salons RP sélectionnés. Seuls les messages de jeu écrits une fois le suivi actif et le personnage lié à son auteur peuvent alors alimenter automatiquement son dossier, même sans <code>/mj</code>.</li>
+      <li><strong>Contenu.</strong> Le dossier peut associer le texte, les identifiants Discord de l’auteur, du message et du salon, la date, le portrait, les paroles, les émotions exprimées et les relations du personnage. Sa position sur la carte est fictive. Le jeu ne demande pas votre position GPS.</li>
+      <li><strong>Hors jeu.</strong> Un filtre cherche à exclure les messages hors rôle (HRP). Il peut se tromper. Une scène préparée manuellement peut aussi contenir les propos de participants sans fiche liée. Évitez les renseignements personnels ou sensibles dans les salons de jeu.</li>
+      <li><strong>Aide par IA.</strong> Si elle est activée, l’équipe peut utiliser l’API d’OpenAI pour classer une action, produire un résumé ou préparer une réponse. Des extraits de scène, des noms de personnages, des fiches, des souvenirs et des consignes de jeu peuvent alors lui être transmis.</li>
+    </ul>
+    <p>L’analyse peut modifier les blessures, l’équipement, la progression ou la position du personnage. Ces effets concernent la partie. Vous pouvez demander au MJ une vérification humaine et une correction en indiquant le message concerné.</p>
+    <h3>Pourquoi ces données sont-elles utilisées ?</h3>
+    <ul>
+      <li><strong>Jouer et gérer son compte.</strong> L’accès, la sauvegarde du personnage, l’inventaire et le suivi des actions nécessaires à la partie reposent sur l’exécution du service demandé. Sans liaison au bot, les messages ne sont pas automatiquement associés à votre fiche.</li>
+      <li><strong>Préserver la cohérence des scènes.</strong> Le suivi narratif complémentaire, y compris les extraits de groupe et l’aide à la rédaction, repose sur l’intérêt légitime de l’équipe à assurer la continuité de la partie. Vous pouvez vous y opposer pour des raisons tenant à votre situation.</li>
+      <li><strong>Assistance.</strong> Pour une invitation ou une récupération d’accès, les administrateurs ont besoin de votre nom d’utilisateur Discord et, en cas de récupération, de votre pseudo. Le type et la date de la demande leur permettent d’y répondre. Ces démarches se font à votre initiative, pour préparer ou exécuter le service.</li>
+      <li><strong>Sécurité et modération.</strong> L’intérêt légitime de protéger les joueurs et les comptes justifie la limitation des tentatives et la journalisation des actions sensibles. Ces traces peuvent comprendre l’adresse IP, le navigateur, l’origine de la requête, le pseudo, le rôle, l’action et l’heure.</li>
+      <li><strong>Demandes de droits.</strong> Pour respecter nos obligations légales, nous utilisons les coordonnées et informations que vous transmettez pour traiter la demande, vérifier si nécessaire votre identité et justifier la réponse.</li>
+    </ul>
+    <h3>Qui peut recevoir des données ?</h3>
+    <p>Les administrateurs, MJ et modérateurs y accèdent selon leurs attributions. Les publications envoyées via HoriBot sont visibles des destinataires du salon choisi par l’équipe. Les messages et fichiers publiés sur Discord suivent aussi les règles de cette plateforme.</p>
+    <p>Netlify fournit le site, ses fonctions et le stockage de fichiers. Neon fournit la base de jeu. Discord intervient pour les échanges avec le bot. Google et Discord interviennent pour la connexion si vous les choisissez. L’ouverture d’une image hébergée par Imgur lui communique notamment l’adresse IP du navigateur. Les demandes par e-mail transitent par Gmail.</p>
+    <p>Ces services, dont OpenAI lorsque l’assistance est activée, peuvent traiter des données hors de l’Espace économique européen, notamment aux États-Unis. La décision d’adéquation européenne pour les États-Unis couvre uniquement les organismes certifiés pour les traitements concernés. En dehors de ce cadre, les garanties dépendent du prestataire et du contrat. Netlify et OpenAI décrivent notamment le recours aux clauses contractuelles types de la Commission européenne. Pour connaître les destinations et obtenir une copie des garanties applicables, écrivez à ${npRightsContact()}.</p>
+    <p>Consultez les informations de <a href="https://www.netlify.com/privacy/">Netlify</a>, <a href="https://neon.com/privacy-policy">Neon</a>, <a href="https://discord.com/privacy">Discord</a>, <a href="https://policies.google.com/privacy?hl=fr">Google</a>, <a href="https://imgur.com/privacy">Imgur</a> et <a href="https://openai.com/fr-FR/policies/data-processing-addendum/">OpenAI</a>.</p>
+    <h3>Combien de temps ?</h3>
+    <ul>
+      <li><strong>Compte et fiche.</strong> Jusqu’à la suppression du compte. Les moyens de connexion externes sont effacés lors de leur dissociation ou à la suppression du compte. Un accès temporaire de réinitialisation expire au bout d’une heure.</li>
+      <li><strong>Assistance à la connexion.</strong> Les demandes sont effacées à leur clôture. Celles encore ouvertes expirent après sept jours et sont retirées à la prochaine utilisation de la file.</li>
+      <li><strong>Sécurité.</strong> Les tentatives sont limitées sur quinze minutes, avec nettoyage lors des requêtes. Le journal d’audit conserve jusqu’aux 1 000 derniers événements. La durée dépend de l’activité.</li>
+      <li><strong>Partie.</strong> Le journal et les archives de jeu sont plafonnés respectivement à 500 et 50 entrées. Les liaisons au bot, dossiers RP, souvenirs et brouillons restent conservés jusqu’à leur retrait par l’équipe. Aucune échéance automatique générale n’est appliquée.</li>
+      <li><strong>Vidéos de l’équipe.</strong> Les fragments envoyés à HoriBot sont utilisables pendant quinze minutes. Ils sont retirés à la récupération du fichier. Un transfert interrompu peut laisser des fragments jusqu’à leur remplacement ou leur effacement.</li>
+      <li><strong>Correspondance.</strong> Le temps de traiter la demande, puis, si nécessaire, de justifier la réponse ou de gérer une contestation.</li>
+    </ul>
+    <div class="hlbox"><strong>Supprimer votre compte</strong> retire votre compte, sa fiche et ses connexions externes. Les messages Discord, la liaison au bot de jeu, les dossiers RP, les souvenirs, les archives, les sauvegardes et les journaux suivent des circuits distincts. Pour demander aussi leur examen ou leur effacement, écrivez à ${npRightsContact()}.</div>
+    <h3>Vos droits</h3>
+    <p>Vous pouvez demander l’accès à vos données, leur rectification, leur effacement ou la limitation de leur traitement, ainsi que leur portabilité lorsque les conditions sont réunies. Vous pouvez vous opposer aux traitements fondés sur l’intérêt légitime pour des raisons tenant à votre situation. Quand un traitement repose sur votre consentement, vous pouvez le retirer à tout moment pour l’avenir.</p>
+    <p>Indiquez les données concernées et, si utile, votre pseudo ou la date d’une scène. Si votre identité est incertaine, nous pourrons vous demander des précisions proportionnées. Nous répondons sous un mois à compter de la réception. En cas de demandes nombreuses ou complexes, nous pouvons prolonger ce délai de deux mois en vous expliquant pourquoi dans le premier mois.</p>
+    <p>Vous pouvez <a href="https://www.cnil.fr/fr/plaintes">adresser une réclamation à la CNIL</a>. Pour les informations enregistrées sur votre appareil, consultez la page <a href="/cookies/">Cookies et stockage local</a>.</p>`;
+}
+
+function npCookieNotice(){
+  return `
+    <div class="hlbox"><strong>À quoi sert le stockage sur votre appareil ?</strong> Il maintient votre connexion et mémorise vos choix de lecture. Le Compagnon n’intègre pas de traceur publicitaire ni de mesure d’audience marketing.</div>
+    <h3>Cookies de connexion</h3>
+    <ul>
+      <li><strong><code>np_session</code></strong> maintient votre connexion pendant la session du navigateur, ou jusqu’à 30 jours si vous choisissez de rester connecté. La déconnexion le retire. Votre navigateur peut restaurer la session au redémarrage.</li>
+      <li><strong><code>__Host-np_oauth</code></strong> protège l’aller-retour vers Google ou Discord lorsque vous choisissez la connexion externe. Il expire au bout de dix minutes au maximum.</li>
+    </ul>
+    <p>Ces cookies techniques sont transmis en HTTPS et ne sont pas lisibles par les scripts de la page. Les bloquer peut empêcher la connexion. Les pages publiques restent lisibles sans compte.</p>
+    <h3>Préférences et brouillons</h3>
+    <p>Le stockage local du navigateur conserve notamment le thème, les préférences de lecture, le dernier onglet, le choix de mémoriser la connexion et des contenus publics en cache. Ces éléments peuvent rester jusqu’à leur remplacement ou à la suppression des données du site. Certains réglages, dont le thème validé, sont aussi associés au compte.</p>
+    <p>Les brouillons du journal des personnes habilitées à écrire utilisent le stockage de session de l’onglet. Ils sont normalement effacés à sa fermeture.</p>
+    <p>Pour les membres de l’équipe qui utilisent le studio d’annonces HoriBot, le navigateur peut mémoriser le dernier modèle choisi et enregistrer les brouillons, y compris les visuels ajoutés, dans sa base locale IndexedDB. Ils restent sur l’appareil jusqu’à leur remplacement ou à l’effacement des données locales.</p>
+    <h3>Effacer ces données</h3>
+    <ol><li>Déconnectez-vous du Compagnon, surtout sur un appareil partagé.</li>
+      <li>Dans les réglages de confidentialité de votre navigateur, ouvrez la liste des données des sites.</li>
+      <li>Recherchez le domaine du Compagnon puis supprimez ses cookies et données locales. Vous risquez de perdre vos préférences locales et les brouillons non enregistrés.</li></ol>
+    <p>Votre fiche et votre compte restent sur le serveur. Consultez la <a href="/confidentialite/">politique de confidentialité</a> pour exercer vos droits ou <a href="/mentions-legales/#contact">contacter l’éditeur</a>.</p>`;
+}
+
+npRulesContent.cookies = npCookieNotice;
+npRulesContent.legal = npLegalNotice;
+npRulesContent.privacy = npPrivacyNotice;
 
 if (typeof module !== 'undefined' && module.exports) module.exports = npRulesContent;
 

@@ -3002,7 +3002,8 @@ function renderProfil(){
       h+='<p>Le compte administrateur ne peut pas être supprimé.</p>';
     }else{
       var deletesCharacter=role==='joueur' && hasPerso;
-      h+='<p id="np-account-delete-warning">'+(deletesCharacter?'Ton compte, ton personnage et son historique seront supprimés définitivement.':'La suppression de ton compte est définitive.')+'</p>';
+      h+='<p id="np-account-delete-warning">'+(deletesCharacter?'Ton compte et ta fiche seront supprimés définitivement.':'La suppression de ton compte est définitive.')+
+        ' Les messages Discord, les dossiers RP et les archives peuvent rester. <a href="/confidentialite/#droits" target="_blank" rel="noopener">Demander leur effacement (nouvel onglet)</a></p>';
       h+='<button type="button" class="btn np-account-danger-action" id="del-account-open" aria-expanded="false" aria-controls="del-account-form" aria-describedby="np-account-delete-warning" onclick="toggleDeleteAccount();this.setAttribute(\'aria-expanded\',this.dataset.open===\'1\')">Supprimer mon compte</button>';
       h+='<div id="del-account-form" class="np-account-delete-form" style="display:none;"><label class="flbl" for="del-account-pass">Mot de passe actuel</label><input type="password" id="del-account-pass" autocomplete="current-password" aria-describedby="np-account-delete-warning" onkeydown="if(event.key===\'Enter\')deleteMyAccount()"><p class="errmsg" id="del-account-err" role="status"></p><button type="button" class="btn np-account-danger-confirm" onclick="deleteMyAccount()">Confirmer la suppression définitive</button></div>';
     }
@@ -13301,7 +13302,7 @@ body .nav-group-menu .nav-section-header{
     h+='<div style="max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:1px;" id="clog-inner">';
     (_cs.log||[]).slice().reverse().forEach(function(l){
       var cfg={damage:{c:"rgba(201,74,74,0.85)",bg:"rgba(201,74,74,0.04)",bd:"rgba(201,74,74,0.2)"},heal:{c:"rgba(90,170,122,0.85)",bg:"rgba(90,170,122,0.04)",bd:"rgba(90,170,122,0.2)"},round:{c:"rgba(126,184,212,0.65)",bg:"rgba(126,184,212,0.05)",bd:"rgba(126,184,212,0.2)"},turn:{c:"rgba(201,168,76,0.7)",bg:"rgba(201,168,76,0.03)",bd:"rgba(201,168,76,0.15)"},spell:{c:"rgba(154,116,196,0.8)",bg:"rgba(154,116,196,0.04)",bd:"rgba(154,116,196,0.2)"},info:{c:"rgba(255,255,255,0.3)",bg:"transparent",bd:"transparent"}}[l.type]||{c:"rgba(255,255,255,0.25)",bg:"transparent",bd:"transparent"};
-      h+='<div style="display:flex;gap:8px;align-items:baseline;padding:3px 6px;background:'+cfg.bg+';'+(cfg.bd!=="transparent"?"border-left:2px solid "+cfg.bd+";":"")+'">';
+      h+='<div data-combat-log="'+escAttr(l.type||'info')+'" style="display:flex;gap:8px;align-items:baseline;padding:3px 6px;background:'+cfg.bg+';'+(cfg.bd!=="transparent"?"border-left:2px solid "+cfg.bd+";":"")+'">';
       h+='<span style="font-family:var(--fm);font-size:7px;color:rgba(255,255,255,0.15);flex-shrink:0;min-width:14px;">'+l.round+'</span>';
       h+='<span style="font-size:'+(l.type==="round"?10:11)+'px;color:'+cfg.c+';'+(l.type==="round"?"font-family:var(--fd);letter-spacing:2px;":"")+'">'+esc(l.text)+'</span>';
       h+='</div>';

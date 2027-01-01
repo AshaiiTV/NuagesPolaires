@@ -4,7 +4,7 @@ window.NPInventory = (() => {
   const slots = [
     {key:'helmet', label:'Casque', x:60, y:11},
     {key:'chest', label:'Plastron', x:60, y:31},
-    {key:'weapon', label:'Arme', x:79, y:50},
+    {key:'weapon', label:'Arme', x:78, y:53},
     {key:'legs', label:'Jambières', x:63, y:79}
   ];
   const byId = id => document.getElementById(id);
@@ -61,7 +61,7 @@ window.NPInventory = (() => {
     };
   }
 
-  // Le libellé et les repères restent accessibles si une image est indisponible.
+  // Une base manquante ne doit jamais réintroduire une tenue pré-équipée.
   function showSkin(root,outfit) {
     const skin=outfit.skin;
     NPMannequin.draw(root.querySelector('.np-inv-outfit'),outfit);
@@ -70,12 +70,10 @@ window.NPInventory = (() => {
     const figure=old.cloneNode(false);
     figure.dataset.skin=skin.key;
     figure.addEventListener('error',()=>{
-      if (figure.isConnected) figure.src='./assets/images/silhouette-polaire.webp';
+      if (figure.isConnected && skin.key!=='base-n') figure.src='./assets/images/silhouettes/base-n.webp';
     },{once:true});
     figure.src='./assets/images/silhouettes/'+skin.key+'.webp';
     old.replaceWith(figure);
-    byId('np-sheet-equipment').dataset.family=skin.family;
-    byId('np-inv-archetype').textContent=skin.label;
   }
 
   function equipment(model) {
@@ -261,8 +259,7 @@ window.NPInventory = (() => {
     const outfit=byId('np-sheet-inventory').querySelector('.np-inv-outfit');
     outfit.replaceChildren();
     delete outfit.dataset.outfit;
-    delete byId('np-sheet-equipment').dataset.family;
-    for (const key of ['p-equip','np-inv-points','np-inv-archetype','np-inv-armor','np-inv-filters','np-inv-total','p-inv-c','p-gems']) byId(key)?.replaceChildren();
+    for (const key of ['p-equip','np-inv-points','np-inv-armor','np-inv-filters','np-inv-total','p-inv-c','p-gems']) byId(key)?.replaceChildren();
     Object.assign(state,{pid:null,category:null,items:[],history:[],rows:[],equipment:[],categories:[]});
   }
 

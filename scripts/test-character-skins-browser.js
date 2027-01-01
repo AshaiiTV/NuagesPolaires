@@ -7,12 +7,7 @@ const { chromium, webkit } = require('playwright');
 const { createLocalApp } = require('./helpers/local-app');
 
 const output = path.join(__dirname, '..', 'test-results', 'character-skins');
-const families = {
-  lame: ['Duelliste', 'Lame du couchant'],
-  bastion: ['Croisé', 'Bastion du givre'],
-  piste: ['Flécheur', 'Piste des brumes'],
-  astre: ['Arcaniste', 'Veille des astres']
-};
+const serments = ['Duelliste', 'Croisé', 'Flécheur', 'Arcaniste'];
 const variants = { f:'feminin', m:'masculin', n:'neutre' };
 const armor = { helmet:'Heaume de givre', chest:'Plastron du guet', legs:'Bottes des crêtes' };
 
@@ -46,7 +41,6 @@ async function inspect(app, engine, width, height) {
     const doll = card.locator('.np-inv-doll');
     const outfit = card.locator('svg.np-inv-outfit');
     const detail = find('#np-inv-detail');
-    const portraits = new Map();
 
     async function inventory() {
       await find('#fiche.active').waitFor();
@@ -56,7 +50,7 @@ async function inspect(app, engine, width, height) {
       await page.evaluate(() => document.fonts.ready);
     }
 
-    async function check(key, capture = true) {
+    async function check(key) {
       await page.waitForFunction(expected => {
         const image = document.querySelector('#np-sheet-equipment img.np-inv-figure');
         return image?.dataset.skin === expected && image.complete && image.naturalWidth > 0;
@@ -65,10 +59,9 @@ async function inspect(app, engine, width, height) {
       assert.ok(await figure.isVisible());
       const source = await figure.evaluate(img => [new URL(img.currentSrc).pathname,img.naturalWidth,img.naturalHeight]);
       assert.deepEqual(source,['/assets/images/silhouettes/'+key+'.webp',490,900], 'Illustration chargée pour '+key);
-      const [family] = key.split('-');
-      assert.ok((await find('#np-inv-archetype').textContent()).includes(families[family][1]), device + ' ' + key);
+      assert.equal(await find('#np-inv-archetype, #np-sheet-equipment[data-family]').count(),0);
       const issues = await page.evaluate(() => {
-        const layout = ['#np-sheet-inventory','#np-sheet-equipment','#np-inv-archetype','#p-equip','#p-equip [data-inv-slot]'];
+        const layout = ['#np-sheet-inventory','#np-sheet-equipment','#p-equip','#p-equip [data-inv-slot]'];
         const issues = [];
         if (document.documentElement.scrollWidth > innerWidth + 1) issues.push('page');
         for (const el of document.querySelectorAll(layout.join(','))) {
@@ -83,17 +76,6 @@ async function inspect(app, engine, width, height) {
       assert.equal(await find('#fiche :is(select,input,textarea,form,[contenteditable]), #p-inv-staff, #p-statuts-admin button').count(), 0);
       assert.equal(await card.locator('button:not([data-inv-read])').count(), 0);
       assert.equal(await card.locator('[data-inv-point]').count(), 4);
-      if (!capture) return;
-      await card.evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}));
-      await page.screenshot({path:path.join(output,device+'-'+key+'.png'),animations:'disabled'});
-      if (!mobile && !portraits.has(key)) {
-        // Comparer les rendus permet aussi de vérifier une planche de sprites.
-        const pixels = await card.locator('.np-inv-stage').screenshot({animations:'disabled'});
-        for (const [other, previous] of portraits) {
-          assert.ok(!pixels.equals(previous), 'Silhouettes identiques pour '+key+' et '+other);
-        }
-        portraits.set(key,pixels);
-      }
     }
 
     async function update(patch, waitForTimer = false) {
@@ -105,6 +87,8 @@ async function inspect(app, engine, width, height) {
       saved = await app.read('players');
       // La première mise à jour PC passe par le vrai minuteur. Les autres reproduisent une reconnexion.
       if (!waitForTimer) await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      // Un changement de Serment peut conserver exactement le même dessin.
+      if (patch.classe) await page.waitForFunction(classe => gpid('p_alice').classe === classe, patch.classe, {timeout:20000});
     }
 
     // Attendre la projection de la fiche en cours sans simuler le moteur de rendu.
@@ -141,14 +125,14 @@ async function inspect(app, engine, width, height) {
     await page.goto(app.origin+'/#fiche');
     await find('#db-loader').waitFor({state:'detached'});
     await inventory();
-    await check('lame-f');
+    await check('base-f');
     const initial = {helmet:['plate','frost'], legs:['leather','leather'], weapon:['sword','steel']};
     const full = {...initial, chest:['plate','steel']};
-    await worn(initial);
+    await worn(initial,'base-f-partielle');
     assert.match(await find('#np-inv-armor').innerText(),/10\s*%/);
     await update({equipment:armor}, !mobile);
     await worn(full,'armure-complete');
-    await check('lame-f',false);
+    await check('base-f');
     assert.match(await find('#np-inv-armor').innerText(),/20\s*%/);
     await painted('chest');
     await painted('weapon');
@@ -209,28 +193,51 @@ async function inspect(app, engine, width, height) {
     await update({inventory:[{id:'arc',name:'Arc du serment',qty:1,category:'Équipement'}]});
     await find('#p-inv-c').getByText('Arc du serment',{exact:true}).waitFor();
     await worn({});
-    await check('lame-f',false);
+    await check('base-f');
     // L’absence de clé weapon autorise le repli sur la fiche puis sur l’arme du Serment.
     await update({equipment:{...armor,chest:null}});
     await worn({...initial,weapon:bow.weapon});
     await update({arme:''});
     await worn(initial);
     await update({sexe:'masculin'});
-    await check('lame-m');
+    await check('base-m');
     await update({classe:'Arcaniste'});
-    await check('astre-m');
-    await worn({...initial,weapon:['orb']});
-    if (!mobile) {
-      for (const [family,[classe]] of Object.entries(families)) {
-        for (const [variant,sexe] of Object.entries(variants)) {
-          const key = family+'-'+variant;
-          if (portraits.has(key)) continue;
-          await update({classe,sexe});
-          await check(key);
+    await check('base-m');
+    await worn({...initial,weapon:['orb']},'base-m-orbe');
+
+    // Sans arme ni armure, seul le sexe du personnage différencie les bases.
+    // Comparer les pixels décodés de la base sans inclure les repères et le paysage animé.
+    const portraits = new Map();
+    for (const [variant,sexe] of Object.entries(variants)) {
+      const key = 'base-'+variant;
+      for (const classe of serments) {
+        await update({classe,sexe,equipment:{weapon:null}});
+        await check(key);
+        await worn({}, portraits.has(key) ? null : key+'-vide');
+        assert.match(await find('#np-inv-armor').innerText(),/aucune protection/i);
+        assert.equal(await outfit.locator('path, image, use').count(),0);
+        const pixels = await figure.evaluate(img=>{
+          const canvas=document.createElement('canvas');
+          canvas.width=img.naturalWidth;
+          canvas.height=img.naturalHeight;
+          canvas.getContext('2d').drawImage(img,0,0);
+          return canvas.toDataURL();
+        });
+        if (portraits.has(key)) {
+          assert.ok(pixels===portraits.get(key), 'Le Serment change le mannequin vide • '+key+' • '+classe);
+        } else {
+          for (const [other, previous] of portraits) {
+            assert.ok(pixels!==previous, 'Bases identiques pour '+key+' et '+other);
+          }
+          portraits.set(key,pixels);
         }
       }
-      assert.equal(portraits.size,12);
+      await update({equipment:{...armor,weapon:'Épée du serment'}});
+      await check(key);
+      await worn(full,key+'-equipee');
+      assert.match(await find('#np-inv-armor').innerText(),/20\s*%/);
     }
+    assert.equal(portraits.size,3);
 
     // Deux connexions sur le même document. L'inventaire et son aperçu ne doivent rien conserver du premier personnage.
     await page.evaluate(() => showScreen('s-login'));
@@ -240,15 +247,15 @@ async function inspect(app, engine, width, height) {
     await page.waitForFunction(() => window.CU?.pid === 'p_bob' && document.querySelector('#s-app.active'));
     await page.evaluate(() => switchTab('fiche',null));
     await inventory();
-    await check('piste-n');
-    await worn({weapon:['bow']});
+    await check('base-n');
+    await worn({weapon:['bow']},'base-n-sans-sexe');
     assert.doesNotMatch(await find('#np-sheet-inventory').innerText(), /Solstice|Heaume de givre|Plastron du guet|Bottes des crêtes/);
     assert.deepEqual(await page.evaluate(() => gp().map(p=>p.id)), ['p_bob']);
     assert.deepEqual(await app.read('players'), saved);
     assert.deepEqual(errors, []);
     await page.goto('about:blank');
     await page.context().close();
-    console.log(device + ' OK • silhouettes, armures et armes dynamiques, teintes, casse, retrait, sac, sessions et repères');
+    console.log(device + ' OK • trois bases identiques entre Serments, armures et armes dynamiques, teintes, casse, retrait, sac, sessions et repères');
   } finally { await browser.close(); }
 }
 

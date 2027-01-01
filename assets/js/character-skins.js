@@ -5,12 +5,6 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (effects) {
   'use strict';
 
-  const labels = {
-    bastion: 'Bastion du givre',
-    lame: 'Lame du couchant',
-    piste: 'Piste des brumes',
-    astre: 'Veille des astres'
-  };
   const text = value => typeof value === 'string' ? value.trim() : '';
   const normalize = value => text(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/[\s_’'\-]+/g, ' ');
@@ -21,13 +15,6 @@
     if (/^(?:f|fem|feminin|feminine|femme|fille|femelle|female|woman|girl)$/.test(value)) return 'f';
     if (/^(?:m|masc|masculin|homme|garcon|male|man|boy)$/.test(value)) return 'm';
     return 'n';
-  }
-
-  function classFamily(name) {
-    if (/^(?:croisee?|claymore|sauvageon(?:ne)?|lourde?)$/.test(name)) return 'bastion';
-    if (/^(?:duelliste|bretteur|bretteuse|lame d honneur)$/.test(name)) return 'lame';
-    if (/^(?:rodeur|rodeuse|flecheur|flecheuse|traqueur|traqueuse)$/.test(name)) return 'piste';
-    if (/^(?:elementaliste|evocateur|evocatrice|conjurateur|conjuratrice|arcaniste|mage|magicien|magicienne)$/.test(name)) return 'astre';
   }
 
   // Seules des formes et teintes prédéfinies passent au dessin, jamais du balisage de la fiche.
@@ -97,34 +84,19 @@
     return name ? describe(item,name,true) : null;
   }
 
-  const weaponFamilies = {
-    sword:'lame', rapier:'lame', lightblade:'lame',
-    claymore:'bastion', shield:'bastion', axe:'bastion', hammer:'bastion',
-    dagger:'piste', spear:'piste', bow:'piste', crossbow:'piste',
-    gauntlet:'astre', staff:'astre', chain:'astre', orb:'astre'
-  };
-  function armorFamily(name) {
-    if (/\b(?:cuirasse|plates|mailles|heaume|lourde?)\b/.test(name)) return 'bastion';
-    if (/\b(?:carquois|capuche|traque|chasse|pisteur|rodeur)\b/.test(name)) return 'piste';
-    if (/\b(?:grimoire|runes?|arcanes?|mage|sorcier|astrale?)\b/.test(name)) return 'astre';
+  // Le corps ne dépend d’aucune pièce ou classe. Tout l’équipement est amovible.
+  function pick(player) {
+    const form = variant(player);
+    return {variant:form, key:'base-'+form};
   }
 
   function outfit(player, fallback) {
     const armor = effects.armor(player?.equipment);
     const weapon = equippedWeapon(player,fallback);
-    // La tenue du Serment reste en place sous chaque pièce, même en armure complète.
-    const family = classFamily(normalize(text(player?.classe) || player?.class)) ||
-      weaponFamilies[weapon?.kind] || armorFamily(normalize(weapon?.name)) ||
-      armor.parts.map(part => armorFamily(normalize(part.name))).find(Boolean) || 'lame';
-    const form = variant(player);
-    const skin = {family, variant:form, key:family+'-'+form, label:labels[family]};
+    const skin = pick(player);
     const result = {skin,helmet:null,chest:null,legs:null,weapon};
     for (const {slot,name} of armor.parts) result[slot] = describe(player.equipment[slot],name,false);
     return result;
-  }
-
-  function pick(player, fallback) {
-    return outfit(player,fallback).skin;
   }
 
   return Object.freeze({variant, pick, outfit});

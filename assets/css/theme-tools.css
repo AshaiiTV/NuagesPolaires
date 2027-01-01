@@ -1,0 +1,194 @@
+/* Les vues ouvertes à la demande héritent du même thème que la fiche.
+   Conserver les couleurs métier des jauges, alertes et aperçus du catalogue. */
+html[data-np-design] body[data-theme-engine] #s-app #app-root
+  :is(#profil, #joueurs, #panel-mj, #combat-mj, #apparitions, #serments-admin, #bestiaire-admin, #database) {
+  --staff-pane: var(--tm-card-bg);
+  --staff-inset: color-mix(in srgb, var(--tm-bg) 65%, var(--tm-bg2));
+  --staff-selected: color-mix(in srgb, var(--tm-link) 10%, var(--tm-bg2));
+  --au-shadow: var(--tm-shadow-soft);
+  --au-glass: inset 0 1px 0 var(--tm-border), var(--tm-shadow-soft);
+}
+
+/* Les illustrations de ces en-têtes sont des calques de décoration isolés.
+   Garder leur relief en remplaçant les couleurs du ciel par la teinte active. */
+html[data-np-design] body[data-theme-engine] #s-app #app-root
+  :is(.sl-head, .serm-admin-hero, .np-admin-dashboard-overview, #database .db-heading)::before {
+  background-color: var(--tm-accent);
+  background-blend-mode: luminosity;
+  opacity: .57;
+}
+@media (max-width:760px) {
+  /* Sur petit écran, le texte de l’atelier s’étend par-dessus le décor. */
+  html[data-np-design] body[data-theme-engine] #s-app #app-root
+    :is(.sl-head, .serm-admin-hero, .np-admin-dashboard-overview, #database .db-heading)::before {
+    opacity: .16;
+  }
+}
+html[data-np-design] body[data-theme-engine] #s-app #app-root #joueurs-toolbar {
+  background: linear-gradient(95deg,var(--tm-bg2) 12%,transparent 55%,var(--tm-bg2)),
+    linear-gradient(rgba(var(--tm-accent-rgb),.14),var(--tm-bg2)),var(--tm-bg2);
+}
+html[data-np-design] body[data-theme-engine] #s-app #app-root #panel-mj .mj-welcome {
+  color: var(--tm-text);
+  background: var(--staff-pane);
+}
+
+/* Les jetons des filtres, des ateliers et des listes étaient toujours or ou azur. */
+#s-app #app-root #serments-admin :is(.serm-admin-family-btn em, #serm-admin-filter-count,
+  .serm-admin-glyph, .serm-admin-row-meta b, .serm-admin-branch-head .evolution),
+#s-app #app-root #apparitions :is(.sl-count, .sl-admin details) {
+  color: var(--tm-text-soft) !important;
+  background: var(--staff-selected) !important;
+  border-color: var(--tm-border-strong) !important;
+}
+#s-app #app-root #serments-admin .serm-admin-branch-head b,
+#s-app #app-root #apparitions :is(.sl-zone-summary,.sl-legend,.sl-legend-item,.sl-empty),
+#s-app #app-root #bestiaire-admin :is(.bcomp,.beast-card-details) {
+  border-color: var(--tm-border) !important;
+}
+#s-app #app-root #database .np-db-admin-tabbar button:not(.np-active) {
+  background: var(--tm-control-bg) !important;
+  color: var(--tm-text) !important;
+}
+#s-app #app-root #database .np-db-admin-tabbar button:not(.np-active):hover {
+  background: var(--tm-control-bg-hover) !important;
+  border-color: var(--tm-focus) !important;
+}
+
+/* Combat. Les fonds et les libellés des décisions se lisent sur la même surface,
+   sans redéfinir la couleur des PV, de l’énergie ni des camps. */
+#s-app #app-root #combat-mj .sim-select-row {
+  border-color: var(--tm-border) !important;
+}
+#s-app #app-root #combat-mj .sim-select-row:hover {
+  border-color: var(--tm-focus) !important;
+}
+#s-app #app-root #combat-mj .sim-select-row > div:first-child {
+  border-color: var(--tm-border-strong) !important;
+}
+#s-app #app-root #combat-mj .sim-select-row > div:nth-child(2) span span {
+  color: var(--tm-text-soft) !important;
+}
+#s-app #combat-mj #p-combat-mj-c :is(.sim-position, .sim-import-status, .sim-movement, .sim-turn-budget,
+  .sim-effects, .sim-impact, .sim-impact small, .sim-turn-budget span, .sim-effects li) {
+  color: var(--tm-text-soft) !important;
+}
+#s-app #combat-mj #p-combat-mj-c :is(.sim-effects:not(:empty), .sim-impact:not([hidden]), .sim-import-status, .sim-turn-budget) {
+  background: var(--staff-inset) !important;
+  border-color: var(--tm-border-strong) !important;
+}
+#s-app #combat-mj #p-combat-mj-c .sim-turn-budget[role=status] {
+  border-left-color: var(--tm-link) !important;
+}
+#s-app #combat-mj #p-combat-mj-c :is(.sim-turn-budget b,.sim-effects summary) {
+  color: var(--tm-link) !important;
+}
+#s-app #combat-mj #p-combat-mj-c :is(.sim-turn-budget strong, .sim-impact strong) {
+  color: var(--tm-text) !important;
+}
+#s-app #combat-mj #p-combat-mj-c .sim-declare-panel
+  :is(div:first-child:has(~ select[id^="decl-tgt-"]), button[onclick^="cUndoLastDecl("]) {
+  color: var(--tm-text) !important;
+  font-size: 13px !important;
+  font-weight: 600;
+}
+#s-app #combat-mj #p-combat-mj-c .sim-target-hint {
+  color: var(--status-warning) !important;
+}
+#s-app #combat-mj #p-combat-mj-c .sim-fighter-card
+  :is(.sim-status-editor,.sim-position,.sim-import-status,.sim-declare-panel) :is(select,input) {
+  background: var(--tm-input-bg) !important;
+  border-color: var(--tm-border-strong) !important;
+  color: var(--tm-text) !important;
+}
+#s-app #combat-mj #p-combat-mj-c .sim-fighter-card
+  :is(.sim-status-editor button, .sim-import-status button, .sim-movement button,
+      .sim-declare-panel button, button[onclick^="cEditDecl("], button[onclick^="combatSetInit("],
+      div:has(> button[onclick^="cAdj("]) > button) {
+  background: var(--tm-control-bg) !important;
+  color: var(--tm-text) !important;
+  border-color: var(--tm-border-strong) !important;
+}
+#s-app #combat-mj #p-combat-mj-c .sim-fighter-card button:enabled:hover {
+  background: var(--tm-control-bg-hover) !important;
+  border-color: var(--tm-focus) !important;
+}
+#s-app #combat-mj #p-combat-mj-c .sim-fighter-card
+  :is(button[onclick^="combatRemoveFighter("], button[onclick^="combatRemoveStatut("]) {
+  color: var(--status-danger) !important;
+}
+#s-app #combat-mj #p-combat-mj-c .sim-fighter-card :is(button,input,select):focus-visible {
+  outline-color: var(--tm-focus) !important;
+}
+#s-app #combat-mj #p-combat-mj-c .sim-fighter-card :is(button[data-opts],button[data-combat-action]) > div {
+  color: var(--tm-text-soft) !important;
+}
+#s-app #combat-mj #p-combat-mj-c .sim-fighter-card :is(button[data-opts],button[data-combat-action]) > div:first-child {
+  color: var(--tm-text) !important;
+}
+#s-app #combat-mj #p-combat-mj-c #clog-inner {
+  scrollbar-color: var(--tm-border-strong) var(--tm-bg2);
+}
+#s-app #combat-mj #p-combat-mj-c #clog-inner::-webkit-scrollbar-thumb {
+  background: var(--tm-border-strong);
+  border-color: var(--tm-border);
+}
+#s-app #combat-mj #clog-inner [data-combat-log="damage"] { --log-color: var(--status-danger); }
+#s-app #combat-mj #clog-inner [data-combat-log="heal"] { --log-color: var(--status-success); }
+#s-app #combat-mj #clog-inner [data-combat-log="turn"] { --log-color: var(--status-warning); }
+#s-app #combat-mj #clog-inner [data-combat-log="spell"] { --log-color: var(--status-info); }
+#s-app #combat-mj #clog-inner [data-combat-log="round"] { --log-color: var(--tm-link); }
+#s-app #combat-mj #p-combat-mj-c #clog-inner > div {
+  background: var(--staff-inset) !important;
+  border-left-color: var(--log-color, var(--tm-border)) !important;
+  border-bottom-color: var(--tm-border);
+}
+#s-app #combat-mj #p-combat-mj-c #clog-inner > div > span {
+  font-size: 13px !important;
+  color: var(--log-color, var(--tm-text)) !important;
+}
+#s-app #combat-mj #p-combat-mj-c #clog-inner > div > span:first-child {
+  color: var(--tm-text-muted) !important;
+}
+
+/* Compte, écrans d’authentification ouverts dans l’application et fenêtres du MJ. */
+html[data-np-design] body[data-theme-engine] #s-app #app-root #profil .np-account-initial {
+  color: var(--tm-link) !important;
+}
+html[data-np-design] body[data-theme-engine] #s-app #app-root #profil .np-account-view .np-account-primary {
+  background: var(--tm-primary-bg) !important;
+  color: var(--tm-primary-text) !important;
+  border-color: var(--tm-primary-bg) !important;
+}
+html[data-np-design] body[data-theme-engine] #s-app #app-root #profil .np-account-view .np-account-primary:hover {
+  box-shadow: 0 0 0 3px var(--tm-border-strong) !important;
+}
+html[data-np-design] body[data-np-authenticated="true"][data-theme-engine] :is(#np-access-help,#np-signout) {
+  --public-edge: var(--tm-border-strong);
+  --public-focus: var(--tm-focus);
+  --public-button: var(--tm-control-bg);
+  --public-accent: var(--tm-primary-bg);
+  --bg: var(--tm-bg);
+  --text: var(--tm-text);
+  --dim: var(--tm-text-soft);
+  --glacier: var(--tm-link);
+}
+html[data-np-design] body[data-np-authenticated="true"][data-theme-engine] :is(#np-access-help,#np-signout) :is(#help-submit,#signout-retry) {
+  color: var(--tm-primary-text) !important;
+}
+html[data-np-design] body[data-np-authenticated="true"][data-theme-engine] :is(#np-access-help,#np-signout,#p-mj-panel .mj-confirm) {
+  color: var(--tm-text) !important;
+  background: var(--tm-bg2) !important;
+  border-color: var(--tm-border-strong) !important;
+  box-shadow: var(--tm-shadow) !important;
+}
+html[data-np-design] body[data-np-authenticated="true"][data-theme-engine] :is(#np-access-help,#np-signout,#p-mj-panel .mj-confirm)::backdrop {
+  background: var(--tm-overlay) !important;
+}
+html[data-np-design] body[data-theme-engine] :is(.moverlay.open,#staff-modal-root .moverlay.open) .modal .mtit {
+  color: var(--tm-text) !important;
+  border-color: var(--tm-border) !important;
+}
+html[data-np-design] body[data-theme-engine] :is(#modal-root,#staff-modal-root) .moverlay.open .modal :is(.flbl, .frow small) {
+  color: var(--tm-text-soft) !important;
+}

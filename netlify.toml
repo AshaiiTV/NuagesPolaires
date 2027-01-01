@@ -65,7 +65,7 @@
     X-Permitted-Cross-Domain-Policies = "none"
     # Content Security Policy — défense complémentaire au rendu/à la validation
     # unsafe-inline reste nécessaire aux handlers et styles inline historiques
-    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://i.imgur.com blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests;"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://i.imgur.com blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests;"
 
 # ── Env requis (à définir dans Netlify Dashboard > Environment variables) ──
 # NP_JWT_SECRET    = "une-chaine-aleatoire-longue-et-secrete-minimum-32-chars"

@@ -5,18 +5,9 @@ window.NPMannequin = (() => {
   // Centre du buste, bas du col, haut de ceinture, largeur aux épaules,
   // position des genoux et des chevilles, puis main droite à l’écran.
   const fits = {
-    'lame-f':   [246,180,323,211, [173,301,578,138,322,0.89], [389,460]],
-    'lame-m':   [247,179,340,248, [181,316,568,146,340,1.04], [392,470]],
-    'lame-n':   [245,180,323,231, [177,299,588,146,318,0.9],  [369,465]],
-    'bastion-f':[250,173,323,250, [169,321,577,143,343,1.01], [401,458]],
-    'bastion-m':[246,169,344,285, [168,321,562,148,340,1.10], [411,469]],
-    'bastion-n':[245,181,330,268, [170,324,586,149,334,1.02], [396,463]],
-    'piste-f':  [251,184,318,226, [175,309,585,137,330,1.04], [396,462]],
-    'piste-m':  [244,192,344,261, [168,317,574,138,336,1.13], [396,474]],
-    'piste-n':  [248,193,341,229, [178,304,589,147,328,1.01], [387,462]],
-    'astre-f':  [250,188,316,217, [158,321,702,151,329,0.75], [397,461]],
-    'astre-m':  [249,191,349,266, [155,338,700,145,343,0.9],  [394,470]],
-    'astre-n':  [245,190,316,228, [149,325,702,144,335,0.78], [366,465]]
+    'base-f': [245,180,359,209, [204,285,595,197,292,0.89], [359,478]],
+    'base-m': [245,160,368,265, [190,299,591,179,311,1.05], [378,477]],
+    'base-n': [245,180,364,223, [200,289,595,194,296,0.94], [360,478]]
   };
   // Lumière, demi-teinte, ombre, galon, gemme.
   const colors = {
@@ -144,7 +135,7 @@ window.NPMannequin = (() => {
       path('M-19 154L0 136 19 154 0 184Z',metal,edge,4)+seal;
   }
 
-  // La pointe de la botte s’oriente vers l’extérieur. La robe des mages recouvre le genou.
+  // La pointe de la botte s’oriente vers l’extérieur.
   function legs(kind,metal,satin,fit) {
     const [left,right,y,footL,footR,width]=fit;
     const plate=kind==='plate',cloth=kind==='cloth';
@@ -237,7 +228,7 @@ window.NPMannequin = (() => {
       if(slot==='chest') {
         body=move('translate('+center+' '+collar+') scale('+(width/230)+' '+((waist-collar)/145)+')',chest(item.kind,metal,satin));
       } else if(slot==='helmet') {
-        body=move('translate('+center+' 0)',helmet(item.kind,metal,satin));
+        body=move('translate('+center+' '+(collar-155)+') scale(.82 .77)',helmet(item.kind,metal,satin));
       } else if(slot==='legs') {
         body=legs(item.kind,metal,satin,knees);
       } else {
