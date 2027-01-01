@@ -46,6 +46,9 @@ exports.handler = async (event, openStore, getStore) => {
     }
     return reply(200, result);
   } catch (error) {
+    if (error instanceof StudioError && error.status === 429 && error.retryMs) {
+      return reply(429, {ok:false, error:error.message, retryMs:error.retryMs});
+    }
     if (error instanceof StudioError) return deny(error.status, error.message);
     return deny(503, 'Studio temporairement indisponible.');
   }

@@ -80,7 +80,11 @@
     } catch {
       throw new Error(body.action === 'publish' ? 'Envoi non confirmé. Vérifie le salon avant toute nouvelle tentative.' : 'Connexion au studio indisponible.');
     }
-    if (!response.ok || !data?.ok) throw new Error(data?.error || 'Le studio ne peut pas traiter la demande.');
+    if (!response.ok || !data?.ok) {
+      const failure = new Error(data?.error || 'Le studio ne peut pas traiter la demande.');
+      if (response.status === 429 && Number.isSafeInteger(data?.retryMs)) failure.retryMs = data.retryMs;
+      throw failure;
+    }
     return data;
   }
 
@@ -137,7 +141,7 @@
         return group;
       }));
       note.textContent = done ? 'Ouvre une région pour consulter ses lieux sur Discord.'
-        : 'NP publiera les fiches manquantes dans ces forums privés et ajoutera les liens entre les lieux. Les publications des joueurs resteront intactes.';
+        : 'NP publiera les fiches manquantes dans ces forums privés et ajoutera les boutons de sortie. Les publications des joueurs resteront intactes.';
       sync.textContent = created ? 'Reprendre avec NP' : 'Synchroniser avec NP';
       sync.hidden = done;
     }
@@ -159,12 +163,21 @@
           return;
         }
         for (let step = 0; step < 45 && active(); step++) {
-          const state = await api({action:'forums-step'});
+          let state;
+          try { state = await api({action:'forums-step'}); }
+          catch (e) {
+            if (!active()) return;
+            if (!e.retryMs || e.retryMs < 1000 || e.retryMs > 600000) throw e;
+            note.textContent = 'Pause Discord. Reprise automatique dans ' + Math.ceil(e.retryMs/1000) + ' s si cette fenêtre reste ouverte.';
+            await new Promise(resolve => setTimeout(resolve,e.retryMs));
+            continue;
+          }
           if (!active()) return;
           render(state);
           sync.hidden = true;
           if (state.done) return;
           note.textContent = 'NP met à jour les lieux. Fermer cette fenêtre arrête la synchronisation après l’étape en cours.';
+          if (state.delayMs > 4000) note.textContent = 'Pause Discord. Reprise automatique dans ' + Math.ceil(state.delayMs/1000) + ' s si cette fenêtre reste ouverte.';
           if (step < 44 && state.delayMs > 0) await new Promise(resolve => setTimeout(resolve,state.delayMs));
         }
         if (active()) throw new Error('Synchronisation en pause. Vérifie les fiches avant de reprendre.');

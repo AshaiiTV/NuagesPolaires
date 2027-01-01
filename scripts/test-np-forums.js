@@ -77,6 +77,7 @@ function mockServer({ botPermissions = '8' } = {}) {
     if (method === 'PATCH' && thread && messageId === id && path === '/channels/' + id + '/messages/' + id) {
       const message = messages.get(id);
       message.content = input.content;
+      message.components = input.components;
       return Response.json(message);
     }
     unexpected.push(method + ' ' + path);
@@ -139,10 +140,16 @@ test('forums RP · contrôle sans publication, reprise puis quinze fiches NP ave
   }
   let links = 0;
   for (const place of atlas.flatMap(f => f.lieux)) {
-    const { content, author } = messages.get(targets.get(place.key));
+    const { content, author, components } = messages.get(targets.get(place.key));
     assert.equal(author.id, appId);
     assert.ok(content.includes(place.accroche));
-    const actual = content.match(/https:\/\/discord\.com\/channels\/\d+\/\d+/g) || [];
+    assert.doesNotMatch(content, /https:/);
+    assert.ok(components.length <= 5 && components.every(row => row.type === 1 && row.components.length <= 2));
+    const buttons = components.flatMap(row => row.components);
+    assert.ok(buttons.every(b => b.type === 2 && b.style === 5 && !b.custom_id));
+    assert.deepEqual(buttons.map(b => b.label),place.sorties.map(s =>
+      atlas.flatMap(f => f.lieux).find(p => p.key === s.key).name));
+    const actual = buttons.map(b => b.url);
     const expected = place.sorties.map(s => canonical(targets.get(s.key)));
     assert.deepEqual(actual.sort(), expected.sort(), place.name);
     links += actual.length;
@@ -213,6 +220,27 @@ test('forums RP · le navigateur ne peut imposer ni salon, ni contenu, ni mentio
     await assert.rejects(run({ action: 'forums-step', ...extra }, server), { status: 400 });
   }
   assert.deepEqual(server.writes, []);
+});
+
+test('forums RP · temporisation Discord avant la limite et après un refus, reprise sans doublon', async () => {
+  const server = mockServer();
+  let limited = true;
+  const fetchImpl = async (url, opts) => {
+    if (url.endsWith('/threads/active')) {
+      if (limited) return Response.json({ retry_after: 12.5 }, { status: 429 });
+      const response = await server.fetchImpl(url,opts);
+      response.headers.set('X-RateLimit-Remaining','0');
+      response.headers.set('X-RateLimit-Reset-After','5.2');
+      return response;
+    }
+    return server.fetchImpl(url,opts);
+  };
+  const step = () => run({action:'forums-step'}, { ...server, fetchImpl });
+  await assert.rejects(step(),e => e.status === 429 && e.retryMs >= 12500);
+  assert.equal(server.writes.length,0);
+  limited = false;
+  assert.ok((await step()).delayMs >= 5200);
+  assert.equal(server.writes.length,1);
 });
 
 test('forums RP · si le texte ou l’auteur du premier message change, aucun lien ne remplace le message', async () => {
