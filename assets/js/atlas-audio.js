@@ -2,6 +2,14 @@
 (() => {
   'use strict';
   const tracks=['vent','feuilles','cascade','oiseaux','nuit','roseaux','aurore','pluie','canopee','tonnerre'];
+  // « aurore » est le thème de harpe commun. Les cinq variations entrent
+  // lorsque leur paysage ou leur phénomène devient perceptible.
+  const themes=['sylve','vestiges','brumes','tempete','boreale'];
+  // Part du thème local par rapport à la harpe. Le lac garde la harpe seule.
+  const regional={
+    foret:['sylve',1],z2:['sylve',.72],cite:['vestiges',.74],canyon:['vestiges',1],
+    z4:['vestiges',.65],marais:['brumes',1],z3:['brumes',.77],z1:['sylve',.60],z5:['brumes',.63]
+  };
   // Vent, feuillage, eaux vives, oiseaux, vie nocturne et roseaux.
   const colors={
     cite:   [.58,.27,.12,.43,.33,.00],
@@ -16,17 +24,43 @@
     z5:     [.86,.02,.08,.04,.07,.00]
   };
   const clamp=v=>Math.max(0,Math.min(1,v));
+  function smooth(a,b,v){
+    const t=clamp((v-a)/(b-a));
+    return t*t*(3-2*t);
+  }
+  function score({parts,norm,near,night,dusk,aurora,storm,approach,wet,cloud,mist,snow}){
+    // Au loin la harpe reprend la ligne principale. Les districts qui se
+    // chevauchent se partagent la même place dans l'orchestration.
+    const close=smooth(.28,.80,near);
+    const tempest=Math.max(smooth(.12,.45,storm),.14*approach);
+    const lights=(1-tempest)*smooth(.005,.31,aurora*(1-.34*cloud));
+    const land=1-tempest-lights;
+    const haze=Math.max(.82*smooth(.42,.94,mist),.58*smooth(.25,.95,wet));
+    const focus=land*close*(1-.58*snow)*(1-haze);
+    const voice=key=>focus*smooth(.35,.91,parts[key]/norm);
+    const woods=voice('sylve'),ruins=voice('vestiges'),marsh=voice('brumes')+land*haze;
+    const harp=.78+.13*night+.11*dusk+.13*(1-near);
+    return {
+      aurore:harp*(1-.92*tempest-.68*lights-.39*woods-.60*ruins-.52*marsh),
+      sylve:.89*woods,vestiges:.94*ruins,brumes:marsh,
+      tempete:1.54*tempest,boreale:1.18*lights,
+      cutoff:11400-5400*night-2800*(.46*snow+.24*mist)-2050*wet+4700*lights+2200*tempest
+    };
+  }
   // Les districts sont ceux du rendu météo, après application de la brume.
   // Les lieux secondaires héritent du milieu de leur région.
-  function mix({x,z,azimuth,span,night,dusk,zones,falls,seconds=0,weatherFade=1}){
+  function mix({x,z,azimuth,span,night,dusk,zones,falls,seconds=0,weatherFade=1,aurora=0}){
     const sum=[0,0,0,0,0,0];
-    let total=0,water=0,pan=0,rain=0,drops=0,storm=0,wind=0,hush=0;
+    const parts={sylve:0,vestiges:0,brumes:0};
+    let total=0,water=0,pan=0,rain=0,drops=0,storm=0,wind=0,approach=0,cloud=0,mist=0,snow=0;
     for(const area of zones){
       const tone=colors[area.climateKey];
       if(!tone||area.amount<=0)continue;
       const dx=(x-area.x)/area.rx,dz=(z-area.z)/area.rz;
       const weight=area.amount*Math.exp(-1.6*(dx*dx+dz*dz));
       for(let i=0;i<tone.length;i++)sum[i]+=weight*tone[i];
+      const theme=regional[area.climateKey];
+      if(theme)parts[theme[0]]+=weight*theme[1];
       const state=area.state;
       if(state){
         const shower=state.rain??0;
@@ -34,7 +68,10 @@
         rain+=weight*shower*(1-.45*leaves);
         drops+=weight*shower*leaves;
         storm+=weight*(state.storm??0);
-        hush+=weight*(.46*(state.snow??0)+.24*(state.mist??0));
+        mist+=weight*(state.mist??0);
+        snow+=weight*(state.snow??0);
+        cloud+=weight*(state.cloud??0);
+        approach+=weight*(state.approach??0);
         // Même oscillation que les rafales sur les particules du paysage.
         const gust=.74+.23*Math.sin(.86*seconds+(x-area.x)*.09);
         const front=state.weather==='storm'?1:(state.approach??0);
@@ -53,7 +90,7 @@
     const norm=Math.max(.24,total),local=near/norm;
     const [air,leaves,stream,birds,owls,pond]=sum;
     const weather=weatherFade/norm,wet=(rain+.45*drops)*weather;
-    const cover=clamp(hush*weather),breeze=wind*weather;
+    const cover=clamp((.46*snow+.24*mist)*weather),breeze=wind*weather;
     const shelter=clamp(.65*wet+.33*storm*weather+.7*cover);
     return {
       vent:.19*(1-clamp(total/.24)*near)+.72*air*local*(1-.45*cover)+.31*breeze*near,
@@ -62,7 +99,9 @@
       pluie:.78*rain*weather*near,canopee:.88*drops*weather*near,
       oiseaux:birds*local*(1-night)*(1-shelter),
       nuit:owls*local*night*(1-.83*shelter),roseaux:pond*local*(.8+.2*night),
-      aurore:.78+.13*night+.11*dusk+.13*(1-near),pan:pan*water,cutoff:11400-5400*night-2800*cover
+      pan:pan*water,
+      ...score({parts,norm,near,night,dusk,aurora,wet,storm:storm*weather,approach:approach*weather,
+        cloud:cloud*weather,mist:mist*weather,snow:snow*weather})
     };
   }
 
@@ -86,11 +125,10 @@
     return best;
   }
 
-  // Fondre la fin de chaque enregistrement naturel dans son début une seule
-  // fois, après décodage. La musique possède sa propre respiration de fin.
-  function crossfade(source,buffer){
+  // Préparer le raccord de chaque boucle une seule fois après décodage.
+  function crossfade(source,buffer,seconds=1.3){
     const pad=Math.round(.08*buffer.sampleRate),end=buffer.length-pad;
-    const n=Math.min(Math.round(1.3*buffer.sampleRate),Math.floor((end-pad)/3));
+    const n=Math.min(Math.round(seconds*buffer.sampleRate),Math.floor((end-pad)/3));
     for(let i=0;i<buffer.numberOfChannels;i++){
       const pcm=buffer.getChannelData(i);
       for(let j=0;j<n;j++){
@@ -109,7 +147,7 @@
     const Context=window.AudioContext||window.webkitAudioContext;
     if(!Context){button.hidden=controls.hidden=true;return null;}
     const volume=key=>controls.querySelector('[data-volume='+key+']');
-    const layers=new Map();
+    const layers=new Map(),pending=new Set(),failed=new Set();
     let context,master,nature,music,filter,pan,loading,stopTimer,last=-Infinity;
     let thunderBuffer,echo;
     let enabled=false,automatic=true,active=false,closed=false;
@@ -177,7 +215,26 @@
       const frame=readFrame();
       if(!frame)return;
       const sound=mix(frame);
-      for(const [key,gain] of layers)gain.setTargetAtTime(sound[key],now,key==='vent'?1.1:.65);
+      // Conserver la harpe pendant le décodage ou si un thème manque.
+      // Un aller-retour sur la carte ne redémarre jamais une phrase à zéro.
+      for(const key of themes){
+        if(layers.has(key)||sound[key]<.025)continue;
+        sound.aurore=Math.max(sound.aurore,.76*sound[key]);
+        if(!pending.has(key)&&!failed.has(key)&&volume('music').valueAsNumber>0){
+          pending.add(key);
+          add(key).catch(()=>failed.add(key)).finally(()=>pending.delete(key));
+        }
+      }
+      // Dégager les cordes sous l'averse sans atténuer le tonnerre ni
+      // toucher à l'ambiance si l'on écoute la nature seule.
+      if(layers.has('tempete')){
+        const space=1-.15*sound.tempete*clamp(volume('music').valueAsNumber/59);
+        sound.pluie*=space;sound.canopee*=space;sound.vent*=space;
+      }
+      for(const [key,gain] of layers){
+        const fade=key==='aurore'||themes.includes(key)?1.05:key==='vent'?1.1:.65;
+        gain.setTargetAtTime(sound[key],now,fade);
+      }
       thunder(frame,now);
       filter.frequency.setTargetAtTime(sound.cutoff,now,1.1);
       pan?.pan.setTargetAtTime(sound.pan,now,.55);
@@ -209,7 +266,7 @@
       if(closed)return;
       if(key==='tonnerre'){thunderBuffer=buffer;return;}
       const source=context.createBufferSource(),gain=context.createGain();
-      if(key!=='aurore')crossfade(source,buffer);
+      if(key!=='aurore')crossfade(source,buffer,{boreale:2.6,brumes:3.2,vestiges:1.9,sylve:.45}[key]);
       source.buffer=buffer;source.loop=true;
       gain.gain.value=0;
       source.connect(gain);
@@ -218,7 +275,8 @@
         const leaves=context.createBiquadFilter();
         leaves.type='lowpass';leaves.frequency.value=3900;leaves.Q.value=-2;
         gain.connect(leaves);leaves.connect(nature);
-      }else gain.connect(key==='aurore'?filter:key==='cascade'&&pan?pan:nature);
+      }else if(key==='aurore'||themes.includes(key))gain.connect(filter);
+      else gain.connect(key==='cascade'&&pan?pan:nature);
       layers.set(key,gain.gain);
       source.start(0,source.loopStart);
       update(true);
@@ -262,11 +320,11 @@
         }
       }catch{failure();}
     }
-    controls.addEventListener('input',levels);
+    controls.addEventListener('input',()=>{levels();update(true);});
     state('muted');
     return {
       update,
-      toggle(){automatic=false;enabled=!enabled;sync();},
+      toggle(){automatic=false;enabled=!enabled;if(enabled)failed.clear();sync();},
       fullscreen(on){if(automatic){enabled=on;sync();}},
       visible(on){active=on;sync();},
       dispose(){

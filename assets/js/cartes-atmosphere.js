@@ -490,6 +490,34 @@
       renderer.setRenderTarget(null);
       renderer.render(pass,flatCamera);
     }
+    // Estimer la portion du voile visible pour la musique, sans relire le GPU.
+    // Au niveau de la bande lumineuse, la terre au premier plan masque le ciel.
+    const nearPoint=new T.Vector3(),farPoint=new T.Vector3();
+    function auroraPresence(zones){
+      if(night.value<=.001||!size.y)return 0;
+      const skyline=material.uniforms.skyline.value;
+      const farSky=smooth(.02,.58,retreat.value);
+      let light=0;
+      for(let i=0;i<9;i++){
+        const u=(i+.5)/9,line=skyline-.105*(u-.57)**2;
+        const windowSky=smooth(.015,.20,1-line);
+        if(!windowSky)continue;
+        if(farSky===1){light+=windowSky;continue;}
+        const v=Math.min(.98,line+.118);
+        nearPoint.set(2*u-1,2*v-1,-1).applyMatrix4(inverse);
+        farPoint.set(2*u-1,2*v-1,1).applyMatrix4(inverse);
+        // Même plan de référence que la brume du shader (y = 2).
+        const {x,z}=nearPoint.lerp(farPoint,(2-nearPoint.y)/(farPoint.y-nearPoint.y));
+        const edge=(Math.abs(x/82)**2.4+Math.abs(z/58)**2.4)**(1/2.4);
+        let visible=smooth(.78,1.18,edge);
+        for(const zone of zones){
+          const r=Math.hypot((x-zone.x)/zone.rx,(z-zone.z)/zone.rz);
+          visible=Math.min(visible,1-zone.amount*(1-smooth(.78,1.18,r)));
+        }
+        light+=windowSky*(farSky+(1-farSky)*visible);
+      }
+      return night.value**2*light/9;
+    }
     function dispose(){
       sky.dispose();panorama?.dispose();
       table.texture.dispose(); target.dispose(); fogNoise.dispose(); screen.geometry.dispose(); material.dispose();
@@ -532,6 +560,6 @@
       for(;j<zones.length;j++)table.write(5,j,pulses[j],0,0,0);
       table.upload();
     }
-    return {render,dispose,scout,climate,aurora:material.uniforms.aurora};
+    return {render,dispose,scout,climate,auroraPresence,aurora:material.uniforms.aurora};
   };
 })();
