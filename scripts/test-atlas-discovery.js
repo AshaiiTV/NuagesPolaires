@@ -35,6 +35,7 @@ const conceal = (cookie, zone) => app.call('db', {action:'atlas_conceal', zone},
 const audit = async (action='atlas_reveal') => ((await app.read('np_audit_log')).value || []).filter(item => item.action === action);
 const revisions = () => app.sql`SELECT key, xmin::text AS revision FROM np_store ORDER BY key`;
 const scene = (zone, cookie) => fetch(zone === undefined ? url : url + '?zone=' + zone, cookie ? {headers:{cookie}} : {});
+const theme = (zone, options) => fetch(app.origin + '/.netlify/functions/atlas-musique?zone=' + (zone ?? 'nord'), options);
 
 async function denied(response, status = 404) {
   assert.equal(response.status, status);
@@ -286,14 +287,99 @@ test('Seule la fonction GET sert chaque fichier privé, même une fois toutes le
   for (const zone of scenes) await checkScene(zone);
 });
 
-test('Une base indisponible ne donne accès à aucun décor, même après confirmation', async () => {
+test('Les thèmes privés sont conditionnés sous des identifiants distincts et absents du site statique', async () => {
+  const config = await fs.readFile(path.join(app.ROOT, 'netlify.toml'), 'utf8');
+  const section = config.split('[functions."atlas-musique"]')[1]?.split(/\r?\n\[/)[0];
+  assert.ok(section);
+  assert.doesNotMatch(section, /\.mp3/);
+  const bundle = require('../netlify/functions/_shared/atlas-musiques.json');
+  const ids = ['nord', ...zones];
+  assert.deepEqual(Object.keys(bundle), ids.map(id => 'musique:' + id));
+  for (const payload of Object.values(bundle)) assert.ok(Buffer.from(payload, 'base64').length > 28);
+  const shared = path.join(app.ROOT, 'netlify/functions/_shared');
+  const privateFiles = await fs.readdir(shared, {recursive:true});
+  assert.deepEqual(privateFiles.filter(file => file.endsWith('.mp3')), []);
+  for (const dir of ['assets', 'dist']) {
+    const root = path.join(app.ROOT, dir);
+    // Le premier npm test d’une CI propre précède la création de dist.
+    const files = await fs.readdir(root, {recursive:true}).catch(error => {
+      if (dir === 'dist' && error.code === 'ENOENT') return [];
+      throw error;
+    });
+    for (const file of files) {
+      assert.notEqual(path.basename(file), 'atlas-musiques.json');
+      if (!file.endsWith('.mp3')) continue;
+      assert.ok(!ids.includes(path.basename(file, '.mp3')), file);
+      if (process.env.NP_ATLAS_MUSIC_FIXTURE_DIR) {
+        const audio = await fs.readFile(path.join(root, file));
+        assert.ok(!Object.values(app.atlas.music).some(data => data.equals(audio)), file);
+      }
+    }
+  }
+  assert.equal((await fetch(app.origin + '/netlify/functions/_shared/atlas-musiques.json')).status, 404);
+});
+
+test('La musique ne se télécharge qu’après la découverte effective de sa région', async () => {
+  for (const zone of scenes) {
+    await denied(await theme(zone, {headers:{cookie:admin}}));
+    const name = (zone ?? 'nord') + '.mp3';
+    assert.equal((await fetch(app.origin + '/assets/audio/atlas/' + name)).status, 404);
+  }
+  for (const zone of scenes) {
+    assert.equal((await reveal(mj, zone)).status, 200);
+    const before = await revisions();
+    const response = await theme(zone);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'audio/mpeg');
+    assert.equal(response.headers.get('cross-origin-resource-policy'), 'same-origin');
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    const expected = app.atlas.music['musique:' + (zone ?? 'nord')];
+    assert.ok(expected.length > 0);
+    assert.ok(Buffer.from(await response.arrayBuffer()).equals(expected));
+    assert.deepEqual(await revisions(), before);
+  }
+  await denied(await theme('nord', {method:'POST'}), 405);
+  await denied(await fetch(app.origin + '/.netlify/functions/atlas-musique'));
+  for (const zone of ['', 'z6', 'north', 's01', '../z1', 'z1%00', 'z1&zone=z1', 'z1&zone=z2', 'z1&preview=true']) {
+    await denied(await theme(zone));
+  }
+  assert.equal((await conceal(admin, 'nord')).status, 200);
+  await denied(await theme('nord'));
+  await denied(await theme('z5'));
+  assert.equal((await app.read(key('z5'))).value, true);
+});
+
+test('Aucune musique n’est livrée en cas de clé absente ou de thème substitué', async () => {
+  assert.equal((await reveal(mj, 'z1')).status, 200);
+  const bundle = app.atlas.encryptedMusic;
+  const saved = bundle['musique:z1'];
+  try {
+    delete app.env.NP_ATLAS_SITES_V1;
+    await denied(await theme('z1'), 503);
+    app.env.NP_ATLAS_SITES_V1 = app.atlas.siteSecret;
+    for (const other of [bundle['musique:z2'], app.atlas.encryptedSites.s01]) {
+      bundle['musique:z1'] = other;
+      await denied(await theme('z1'), 503);
+    }
+  } finally {
+    app.env.NP_ATLAS_SITES_V1 = app.atlas.siteSecret;
+    bundle['musique:z1'] = saved;
+  }
+  assert.equal((await theme('z1')).status, 200);
+});
+
+test('Une base indisponible ne donne accès à aucun décor ou thème, même après confirmation', async () => {
   for (const zone of scenes) assert.equal((await reveal(admin, zone)).status, 200);
   const previous = app.env.NETLIFY_DATABASE_URL;
   delete app.env.NETLIFY_DATABASE_URL;
   try {
     assert.equal((await state()).status, 503);
     assert.equal((await reveal(mj, 'z2')).status, 503);
-    for (const zone of scenes) await denied(await scene(zone), 503);
+    for (const zone of scenes) {
+      await denied(await scene(zone), 503);
+      await denied(await theme(zone), 503);
+    }
   } finally {
     app.env.NETLIFY_DATABASE_URL = previous;
   }

@@ -2,14 +2,23 @@
 (() => {
   'use strict';
   const tracks=['vent','feuilles','cascade','oiseaux','nuit','roseaux','aurore','pluie','canopee','tonnerre'];
-  // « aurore » est le thème de harpe commun. Les cinq variations entrent
-  // lorsque leur paysage ou leur phénomène devient perceptible.
-  const themes=['sylve','vestiges','brumes','tempete','boreale'];
-  // Part du thème local par rapport à la harpe. Le lac garde la harpe seule.
+  // « aurore » reste le thème commun de la vue d'ensemble.
   const regional={
-    foret:['sylve',1],z2:['sylve',.72],cite:['vestiges',.74],canyon:['vestiges',1],
-    z4:['vestiges',.65],marais:['brumes',1],z3:['brumes',.77],z1:['sylve',.60],z5:['brumes',.63]
+    foret:'sylve',cite:'vestiges',marais:'brumes',canyon:'canyon',north:'nord',
+    z1:'z1',z2:'z2',z3:'z3',z4:'z4',z5:'z5'
   };
+  const melodies=Object.values(regional);
+  const themes=[...melodies,'tempete','boreale'];
+  const guarded=key=>/^(nord|z[1-5])$/.test(key);
+  function themeFor(zone,parents=globalThis.NPAtlasLieux?.siteParents){
+    const region=parents?.[zone]||zone;
+    return region==='nord'?'nord':regional[region];
+  }
+  // Les deux projections suivent exactement l'ouverture du terrain en 3D.
+  function crescendo(amount){
+    const open=clamp(amount);
+    return {gain:1.72*open**1.15,cutoff:850+11900*open**1.4};
+  }
   // Vent, feuillage, eaux vives, oiseaux, vie nocturne et roseaux.
   const colors={
     cite:   [.58,.27,.12,.43,.33,.00],
@@ -36,22 +45,26 @@
     const lights=(1-tempest)*smooth(.005,.31,aurora*(1-.34*cloud));
     const land=1-tempest-lights;
     const haze=Math.max(.82*smooth(.42,.94,mist),.58*smooth(.25,.95,wet));
-    const focus=land*close*(1-.58*snow)*(1-haze);
-    const voice=key=>focus*smooth(.35,.91,parts[key]/norm);
-    const woods=voice('sylve'),ruins=voice('vestiges'),marsh=voice('brumes')+land*haze;
+    const focus=land*close*(1-.35*snow)*(1-.44*haze);
     const harp=.78+.13*night+.11*dusk+.13*(1-near);
-    return {
-      aurore:harp*(1-.92*tempest-.68*lights-.39*woods-.60*ruins-.52*marsh),
-      sylve:.89*woods,vestiges:.94*ruins,brumes:marsh,
+    const score={
       tempete:1.54*tempest,boreale:1.18*lights,
       cutoff:11400-5400*night-2800*(.46*snow+.24*mist)-2050*wet+4700*lights+2200*tempest
     };
+    let accent=0;
+    for(const key of melodies){
+      const part=focus*smooth(.3,.86,(parts[key]||0)/norm);
+      score[key]=part*(key==='sylve'?.89:key==='vestiges'?.94:1);
+      accent+=part*(key==='sylve'?.39:.64);
+    }
+    score.aurore=harp*(1-.92*tempest-.68*lights-accent);
+    return score;
   }
   // Les districts sont ceux du rendu météo, après application de la brume.
   // Les lieux secondaires héritent du milieu de leur région.
-  function mix({x,z,azimuth,span,night,dusk,zones,falls,seconds=0,weatherFade=1,aurora=0}){
+  function mix({x,z,azimuth,span,night,dusk,zones,falls,seconds=0,weatherFade=1,aurora=0,discovery}){
     const sum=[0,0,0,0,0,0];
-    const parts={sylve:0,vestiges:0,brumes:0};
+    const parts={};
     let total=0,water=0,pan=0,rain=0,drops=0,storm=0,wind=0,approach=0,cloud=0,mist=0,snow=0;
     for(const area of zones){
       const tone=colors[area.climateKey];
@@ -60,7 +73,7 @@
       const weight=area.amount*Math.exp(-1.6*(dx*dx+dz*dz));
       for(let i=0;i<tone.length;i++)sum[i]+=weight*tone[i];
       const theme=regional[area.climateKey];
-      if(theme)parts[theme[0]]+=weight*theme[1];
+      if(theme)parts[theme]=(parts[theme]||0)+weight;
       const state=area.state;
       if(state){
         const shower=state.rain??0;
@@ -92,7 +105,7 @@
     const weather=weatherFade/norm,wet=(rain+.45*drops)*weather;
     const cover=clamp((.46*snow+.24*mist)*weather),breeze=wind*weather;
     const shelter=clamp(.65*wet+.33*storm*weather+.7*cover);
-    return {
+    const sound={
       vent:.19*(1-clamp(total/.24)*near)+.72*air*local*(1-.45*cover)+.31*breeze*near,
       feuilles:leaves*local*(.75+.32*breeze)*(1-.26*night)*(1-.61*wet-.45*cover),
       cascade:Math.max(stream*local,.74*water*near),
@@ -103,6 +116,14 @@
       ...score({parts,norm,near,night,dusk,aurora,wet,storm:storm*weather,approach:approach*weather,
         cloud:cloud*weather,mist:mist*weather,snow:snow*weather})
     };
+    if(discovery&&melodies.includes(discovery.theme)){
+      const cue=crescendo(discovery.amount);
+      for(const key of themes)sound[key]=0;
+      sound.aurore=.31*(1-discovery.amount);
+      sound[discovery.theme]=cue.gain;
+      sound.cutoff=cue.cutoff;
+    }
+    return sound;
   }
 
   // Écouter les mêmes décharges que la maquette. Les lieux d'une même
@@ -141,29 +162,154 @@
   }
 
   const script=typeof document==='undefined'?'':document.currentScript?.src;
+  const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;
+  function audioContext(){
+    try{return new Audio({sampleRate:32000});}catch{return new Audio();}
+  }
+  async function decode(context,key,signal){
+    if(guarded(key)){
+      const response=await fetch('/.netlify/functions/atlas-musique?zone='+key,{cache:'no-store',signal});
+      if(!response.ok)throw new Error('Thème non disponible');
+      return context.decodeAudioData(await response.arrayBuffer());
+    }
+    if(window.NPAtlasAudioFiles){
+      const data=window.NPAtlasAudioFiles[key].split(',')[1];
+      return context.decodeAudioData(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer);
+    }
+    const response=await fetch(new URL('../audio/atlas/'+key+'.mp3',script),{signal});
+    if(!response.ok)throw new Error('Piste indisponible');
+    return context.decodeAudioData(await response.arrayBuffer());
+  }
+  // Choix de la session seulement. Une découverte automatique ne doit pas
+  // rétablir un son coupé explicitement dans l'Atlas ou à l'accueil.
+  let muted=false,musicLevel=.59;
+  function createPremiere(hall,onState){
+    if(!Audio)return null;
+    let scene,session;
+    function state(value){
+      hall.dataset.music=value;
+      onState(value);
+    }
+    function silence(){
+      const old=session;
+      session=null;
+      if(!old)return;
+      old.controller.abort();
+      old.context.onstatechange=null;
+      old.context.close().catch(()=>{});
+    }
+    function stop(){
+      silence();scene=null;state('muted');
+    }
+    function apply(){
+      if(!session?.source||!scene?.ready)return;
+      const {context,gain,filter,source}=session;
+      // Le décodage peut précéder la première image de plusieurs secondes.
+      // Ne pas consommer l'introduction pendant le chargement du paysage.
+      if(!session.playing){
+        session.playing=true;
+        source.start(0,entryOffset(scene.key,source.buffer));
+      }
+      const cue=crescendo(scene.amount);
+      gain.gain.setTargetAtTime(cue.gain*(musicLevel||.59)**2,context.currentTime,.075);
+      filter.frequency.setTargetAtTime(cue.cutoff,context.currentTime,.1);
+      if(scene.finished&&!session.finished){
+        session.finished=true;
+        // Tenir la dernière note pendant le titre, puis retrouver le silence.
+        gain.gain.setTargetAtTime(0,context.currentTime+1.4,.72);
+        source.stop(context.currentTime+6);
+      }
+    }
+    function visibility(){
+      if(!session)return;
+      const {context}=session;
+      if(document.hidden)context.suspend().catch(()=>{});
+      else context.resume().catch(()=>{});
+    }
+    function play(){
+      if(!scene)return;
+      silence();
+      let context;
+      try{context=audioContext();}catch{state('blocked');return;}
+      const part=session={context,controller:new AbortController()};
+      const fail=()=>{if(session===part){silence();state('blocked');}};
+      const ready=async()=>{
+        if(session!==part||document.hidden)return;
+        if(context.state!=='running'){state('blocked');return;}
+        if(part.started){if(part.source)state('playing');return;}
+        part.started=true;
+        state('loading');
+        try{
+          const buffer=await decode(context,scene.key,part.controller.signal);
+          if(session!==part)return;
+          const source=part.source=context.createBufferSource();
+          const gain=part.gain=context.createGain(),filter=part.filter=context.createBiquadFilter();
+          gain.gain.value=0;filter.frequency.value=850;filter.type='lowpass';
+          source.buffer=buffer;source.connect(gain);gain.connect(filter);filter.connect(context.destination);
+          source.onended=()=>{if(session===part){silence();state('muted');}};
+          state('playing');apply();
+        }catch{fail();}
+      };
+      context.onstatechange=ready;
+      state(context.state==='running'?'loading':'blocked');
+      context.resume().then(ready).catch(fail);
+    }
+    document.addEventListener('visibilitychange',visibility);
+    state('muted');
+    return {
+      begin(zone,{still}){
+        stop();
+        const key=themeFor(zone);
+        if(!melodies.includes(key))return;
+        scene={key,amount:0,finished:false};
+        if(!still&&!muted&&musicLevel)play();
+      },
+      progress(fraction,amount){
+        if(!scene)return;
+        scene.ready=true;scene.amount=amount;scene.finished=fraction>=1;apply();
+      },
+      toggle(){
+        muted=!!session&&hall.dataset.music!=='blocked';
+        if(muted){silence();state('muted');}else play();
+      },
+      stop,
+      dispose(){
+        stop();document.removeEventListener('visibilitychange',visibility);
+        muted=false;musicLevel=.59;
+      }
+    };
+  }
+
+  // Départs de phrases choisis pour que la résolution tombe sur le titre.
+  function entryOffset(key,buffer){
+    const seconds={z1:1.9,z3:4.7,z4:8.5,z5:18,canyon:2,brumes:6.5}[key]||0;
+    return buffer.duration>seconds+10?seconds:0;
+  }
   function create(root,readFrame,icon){
-    const button=root.querySelector('[data-action=sound]');
+    const buttons=root.querySelectorAll('[data-action=sound],[data-action=reel-sound]');
     const controls=root.querySelector('.np-at-volumes');
-    const Context=window.AudioContext||window.webkitAudioContext;
-    if(!Context){button.hidden=controls.hidden=true;return null;}
+    if(!Audio)return null;
     const volume=key=>controls.querySelector('[data-volume='+key+']');
-    const layers=new Map(),pending=new Set(),failed=new Set();
+    const layers=new Map(),pending=new Map(),failed=new Set(),privateSources=new Map();
     let context,master,nature,music,filter,pan,loading,stopTimer,last=-Infinity;
     let thunderBuffer,echo;
-    let enabled=false,automatic=true,active=false,closed=false;
+    let enabled=false,automatic=!muted,active=false,closed=false;
     const audible=()=>enabled&&active&&!closed&&!document.hidden&&root.isConnected;
     function state(value){
       if(root.dataset.audio===value)return;
       root.dataset.audio=value;
-      button.setAttribute('aria-pressed',String(enabled));
-      button.setAttribute('aria-busy',String(value==='loading'));
-      button.title=value==='error'?'Son indisponible · Réessayer':enabled?'Couper le son':'Activer le son';
-      button.setAttribute('aria-label',button.title);
-      button.innerHTML=icon(enabled?'sound':'quiet');
+      for(const button of buttons){
+        button.setAttribute('aria-pressed',String(enabled));
+        button.setAttribute('aria-busy',String(value==='loading'));
+        button.title=value==='error'?'Son indisponible · Réessayer':enabled?'Couper le son':'Activer le son';
+        button.setAttribute('aria-label',button.title);
+        button.innerHTML=icon(enabled?'sound':'quiet');
+      }
     }
     function levels(){
+      musicLevel=volume('music').valueAsNumber/100;
       if(!context)return;
-      music.gain.setTargetAtTime((volume('music').valueAsNumber/100)**2,context.currentTime,.05);
+      music.gain.setTargetAtTime(musicLevel**2,context.currentTime,.05);
       nature.gain.setTargetAtTime((volume('nature').valueAsNumber/100)**2,context.currentTime,.05);
     }
     function cancelThunder(){
@@ -218,11 +364,14 @@
       // Conserver la harpe pendant le décodage ou si un thème manque.
       // Un aller-retour sur la carte ne redémarre jamais une phrase à zéro.
       for(const key of themes){
-        if(layers.has(key)||sound[key]<.025)continue;
+        if(layers.has(key)||(sound[key]<.025&&frame.discovery?.theme!==key))continue;
         sound.aurore=Math.max(sound.aurore,.76*sound[key]);
         if(!pending.has(key)&&!failed.has(key)&&volume('music').valueAsNumber>0){
-          pending.add(key);
-          add(key).catch(()=>failed.add(key)).finally(()=>pending.delete(key));
+          const request=new AbortController();
+          pending.set(key,request);
+          add(key,request.signal).catch(()=>{
+            if(!request.signal.aborted)failed.add(key);
+          }).finally(()=>{if(pending.get(key)===request)pending.delete(key);});
         }
       }
       // Dégager les cordes sous l'averse sans atténuer le tonnerre ni
@@ -232,15 +381,17 @@
         sound.pluie*=space;sound.canopee*=space;sound.vent*=space;
       }
       for(const [key,gain] of layers){
-        const fade=key==='aurore'||themes.includes(key)?1.05:key==='vent'?1.1:.65;
+        const musical=key==='aurore'||themes.includes(key);
+        const transition=frame.discovery?.theme===key ? .12 : frame.discovery ? .42 : 1.05;
+        const fade=musical?transition:key==='vent'?1.1:.65;
         gain.setTargetAtTime(sound[key],now,fade);
       }
       thunder(frame,now);
-      filter.frequency.setTargetAtTime(sound.cutoff,now,1.1);
+      filter.frequency.setTargetAtTime(sound.cutoff,now,frame.discovery ? .14 : 1.1);
       pan?.pan.setTargetAtTime(sound.pan,now,.55);
     }
     function open(){
-      try{context=new Context({sampleRate:32000});}catch{context=new Context();}
+      context=audioContext();
       const gain=()=>{const node=context.createGain();node.gain.value=0;return node;};
       master=gain();nature=gain();music=gain();filter=context.createBiquadFilter();
       filter.type='lowpass';filter.frequency.value=10500;filter.Q.value=-.5;
@@ -252,21 +403,13 @@
       master.connect(limiter);limiter.connect(context.destination);
       levels();
     }
-    async function add(key){
-      let raw;
-      if(window.NPAtlasAudioFiles){
-        const data=window.NPAtlasAudioFiles[key].split(',')[1];
-        raw=Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer;
-      }else{
-        const result=await fetch(new URL('../audio/atlas/'+key+'.mp3',script));
-        if(!result.ok)throw new Error('Piste indisponible');
-        raw=await result.arrayBuffer();
-      }
-      const buffer=await context.decodeAudioData(raw);
-      if(closed)return;
+    async function add(key,signal){
+      const buffer=await decode(context,key,signal);
+      if(closed||signal?.aborted)return;
       if(key==='tonnerre'){thunderBuffer=buffer;return;}
       const source=context.createBufferSource(),gain=context.createGain();
-      if(key!=='aurore')crossfade(source,buffer,{boreale:2.6,brumes:3.2,vestiges:1.9,sylve:.45}[key]);
+      if(key!=='aurore')crossfade(source,buffer,{boreale:2.6,brumes:3.2,vestiges:1.9,sylve:.45,
+        nord:1.7,z1:1.3,z2:1.2,z3:1.25,z4:1.6,z5:2.2,canyon:1.6}[key]);
       source.buffer=buffer;source.loop=true;
       gain.gain.value=0;
       source.connect(gain);
@@ -278,8 +421,20 @@
       }else if(key==='aurore'||themes.includes(key))gain.connect(filter);
       else gain.connect(key==='cascade'&&pan?pan:nature);
       layers.set(key,gain.gain);
-      source.start(0,source.loopStart);
+      if(guarded(key))privateSources.set(key,source);
+      const premiere=themes.includes(key)&&readFrame()?.discovery?.theme===key;
+      source.start(0,premiere?entryOffset(key,buffer):source.loopStart);
       update(true);
+    }
+    function conceal(zone){
+      if(!guarded(zone))return;
+      pending.get(zone)?.abort();pending.delete(zone);failed.delete(zone);
+      const source=privateSources.get(zone);
+      if(!source)return;
+      layers.get(zone).setTargetAtTime(0,context.currentTime,.009);
+      source.onended=()=>source.disconnect();
+      source.stop(context.currentTime+.05);
+      privateSources.delete(zone);layers.delete(zone);
     }
     function failure(){
       if(!audible())return;
@@ -311,7 +466,7 @@
         update(true);
         const missing=tracks.filter(k=>k==='tonnerre'?!thunderBuffer:!layers.has(k));
         if(!loading&&missing.length){
-          loading=Promise.allSettled(missing.map(add)).then(()=>{
+          loading=Promise.allSettled(missing.map(key=>add(key))).then(()=>{
             loading=null;
             if(!audible())return;
             if(!layers.size)failure();
@@ -323,16 +478,23 @@
     controls.addEventListener('input',()=>{levels();update(true);});
     state('muted');
     return {
-      update,
-      toggle(){automatic=false;enabled=!enabled;if(enabled)failed.clear();sync();},
+      update,conceal,
+      cinema(on){
+        if(!automatic||root.dataset.wide==='true')return;
+        enabled=on&&!muted&&!!navigator.userActivation?.hasBeenActive;
+        sync();
+      },
+      toggle(){automatic=false;enabled=!enabled;muted=!enabled;if(enabled)failed.clear();sync();},
       fullscreen(on){if(automatic){enabled=on;sync();}},
       visible(on){active=on;sync();},
       dispose(){
+        for(const request of pending.values())request.abort();
+        pending.clear();privateSources.clear();
         closed=true;clearTimeout(stopTimer);cancelThunder();layers.clear();thunderBuffer=null;
         context?.close().catch(()=>{});
       }
     };
   }
-  if(typeof module!=='undefined'&&module.exports)module.exports={mix,strike};
-  else window.NPAtlasAudio={create};
+  if(typeof module!=='undefined'&&module.exports)module.exports={mix,strike,themeFor,crescendo};
+  else window.NPAtlasAudio={create,createPremiere,themeFor};
 })();

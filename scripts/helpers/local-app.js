@@ -47,6 +47,7 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
     ctx.require = name => {
       if(name==='./atlas-scenes.json')return atlas.encrypted;
       if(name==='./atlas-sites.json')return atlas.encryptedSites;
+      if(name==='./atlas-musiques.json')return atlas.encryptedMusic;
       if(name==='./np-lieux.json')return require('../../netlify/functions/_shared/np-lieux.json');
       if(name==='@neondatabase/serverless')return {neon:()=>sql};
       if(name.startsWith('.')){let resolved=path.resolve(path.dirname(filename),name);if(!path.extname(resolved))resolved+='.js';return load(resolved).module.exports;}
@@ -58,6 +59,7 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
   let auth, db, panel;
   function handlerFor(name) {
     if (name === 'atlas-nord') return load(path.join(ROOT,'netlify/functions/atlas-nord.js'));
+    if (name === 'atlas-musique') return load(path.join(ROOT,'netlify/functions/atlas-musique.js'));
     if (name === 'atlas-admin') return load(path.join(ROOT,'netlify/functions/atlas-admin.js'));
     if (name === 'horibot') return load(path.join(ROOT,'netlify/functions/_shared/horibot-handler.js'));
     return {auth,db,'mj-panel':panel}[name];

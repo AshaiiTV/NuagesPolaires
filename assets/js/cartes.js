@@ -165,7 +165,9 @@
       angle:blend(yaw,pose.angle,turn)-10*arc,
       pitch:blend(34,pose.pitch,turn)-7*arc
     });
-    unveil(model,key,ramp(u,.09,.85));
+    const amount=ramp(u,.09,.85);
+    unveil(model,key,amount);
+    return amount;
   }
   // Le menu fournit un canevas propre à chaque séance. La dernière image reste
   // redimensionnable jusqu’à l’annulation, même une fois la promesse résolue.
@@ -216,14 +218,14 @@
         last=now;
         const u=age/duration;
         try{
-          discoveryFrame(model,key,landing(key,region,w),camera,u);
+          const amount=discoveryFrame(model,key,landing(key,region,w),camera,u);
           // La lumière traverse le brouillard avant d’atteindre la vallée.
           const light=ramp(u,.09,.84);
           model.setLight(.24*(1-light),.65-.57*light);
           model.draw(camera,w,h,age*.001);
           if(!ready){ready=true;onReady?.(region.name);}
           if(closed||finished)return;
-          onProgress?.(u);
+          onProgress?.(u,amount);
           if(u===1){finished=true;resolve();}
           else wake();
         }catch(error){stop(error);}
@@ -371,6 +373,7 @@
           '<select data-site-filter aria-label="Filtrer les lieux par région" hidden></select><div class="np-at-list"></div></div>'+
         '<div class="np-at-info" hidden></div>'+
         '<div class="np-at-reel" hidden><div role="status"><small aria-hidden="true">✦</small><strong></strong></div>'+
+          tool('reel-sound','quiet','Activer le son',null,false)+
           '<button type="button" class="np-at-tool" data-action="skip">'+icon('play')+'Passer</button></div>'+
       '</div>'+
       '<div class="np-at-journey" hidden><div class="np-at-fields">'+field('from','Départ')+tool('swap','swap','Inverser le trajet')+field('to','Arrivée')+field('via','Étape')+
@@ -394,9 +397,13 @@
     const modelCanvas=get('.np-at-three'), compassRose=get('.np-compass');
     const status=get('.np-at-status p'), retry=action('retry');
     let model=null, starting=false;
-    const sound=inspection?null:window.NPAtlasAudio?.create(root,()=>model?.soundFrame(),icon);
-    if(!sound)action('sound').hidden=get('.np-at-volumes').hidden=true;
     let north=null, panorama=false, synchronized=false, film=null,requestedVisit=null,tour=null;
+    const sound=inspection?null:window.NPAtlasAudio?.create(root,()=>{
+      const frame=model?.soundFrame();
+      if(frame&&film)frame.discovery=film;
+      return frame;
+    },icon);
+    if(!sound)action('sound').hidden=action('reel-sound').hidden=get('.np-at-volumes').hidden=true;
     const discovered=new Map(), pending=new Map(), worldPins=[], sitePins=new Map();
     let permitted=new Set();
     const directory=get('.np-at-directory'), directoryList=get('.np-at-list');
@@ -573,6 +580,7 @@
       endDiscovery();
       pauseFlight();
       for(const key of removed){
+        sound?.conceal(zoneOf(key));
         if(key==='north'){
           north=null;
           action('north')?.remove();
@@ -629,7 +637,7 @@
         bulletin();
         if(!search.hidden) results();
         if(requestedVisit===key)visitRequested();
-        else if(firstVisit&&!immersive&&!requestedVisit&&visible&&!document.hidden&&search.hidden&&modes.hidden&&directory.hidden&&
+        else if(firstVisit&&!requestedVisit&&visible&&!document.hidden&&search.hidden&&modes.hidden&&directory.hidden&&
           !routes&&!film&&!chosen&&model&&motion&&!reduceMotion) playDiscovery(key);
         else if(model) unveil(model,key,1);
         if(tour)tour.refresh=true;
@@ -1112,6 +1120,7 @@
     }
     function playDiscovery(key){
       if(!known(key)||film||!model)return;
+      if(immersive)activity();
       openClock(false);openSearch(false);openDirectory(false);
       if(key==='north'&&active===key)active='';
       visit(key); move(0,0);
@@ -1121,8 +1130,9 @@
       }
       // Le passage dans la brume se fait dans la scène 3D de la campagne.
       // Rejouer ne modifie que la visibilité du relief sur ce navigateur.
-      film={key,age:0,pose:{...target}};
+      film={key,age:0,pose:{...target},amount:0,theme:window.NPAtlasAudio?.themeFor(zoneOf(key))};
       unveil(model,key,0);
+      sound?.cinema(true);
       root.dataset.cinematic=key;
       reel.querySelector('strong').textContent=known(key).name;
       intro(0);
@@ -1137,8 +1147,9 @@
       if(model)unveil(model,key,1);
       Object.assign(camera,film.pose); Object.assign(target,film.pose);
       film=null;
+      sound?.cinema(false);
       delete root.dataset.cinematic;
-      const focus=document.activeElement===skip;
+      const focus=reel.contains(document.activeElement);
       reel.hidden=true;
       if(focus)view.focus({preventScroll:true});
       if(root.dataset.wide==='true')activity();
@@ -1147,7 +1158,7 @@
     }
     function flyIn(dt){
       const u=Math.min(1,(film.age+=dt)/duration);
-      discoveryFrame(model,film.key,film.pose,camera,u);
+      film.amount=discoveryFrame(model,film.key,film.pose,camera,u);
       intro(u);
       reel.style.setProperty('--fade',ramp(u,.555,.71)*(1-ramp(u,.89,1)));
       if(u===1)endDiscovery(true);
@@ -1645,7 +1656,11 @@
     };
     root.addEventListener('click',event=>{
       if(wakeTap&&event.detail){wakeTap=false;return;}
-      if(film){if(event.target.closest('[data-action="skip"]'))endDiscovery(true);return;}
+      if(film){
+        if(event.target.closest('[data-action="skip"]'))endDiscovery(true);
+        else if(event.target.closest('[data-action="reel-sound"]'))sound?.toggle();
+        return;
+      }
       if(!modes.hidden&&!event.target.closest('.np-at-clock')) openClock(false);
       const b=event.target.closest('button');
       if(!options.hidden&&b!==viewToggle&&!options.contains(event.target)){

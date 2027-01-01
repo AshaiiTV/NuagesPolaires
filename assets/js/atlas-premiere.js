@@ -6,6 +6,8 @@
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const icons={
     play:'M8 5v14l11-7z', close:'M6 6l12 12M6 18 18 6',
+    music:'M3 9h4l5-4v14l-5-4H3ZM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9.2 9.2 0 0 1 0 13',
+    quiet:'M3 9h4l5-4v14l-5-4H3ZM16 9l6 6m0-6-6 6',
     map:'m2 6 6-3 8 3 6-3v15l-6 3-8-3-6 3ZM8 3v15m8-12v15',
     replay:'M3 11a9 9 0 1 1 2.6 7.4M3 4v7h7',
     next:'m9 6 6 6-6 6',previous:'m15 6-6 6 6 6',
@@ -17,6 +19,7 @@
   hall.setAttribute('aria-labelledby','np-premiere-title');
   hall.innerHTML='<div class="np-premiere-land" aria-hidden="true"></div>'+
     '<header><span>'+icon('star')+' Nuages Polaires</span>'+
+      '<button type="button" data-premiere="music" aria-label="Activer la musique" aria-pressed="false" hidden>'+icon('quiet')+'</button>'+
       '<button type="button" data-premiere="skip" autofocus><span>Passer</span>'+icon('close')+'</button></header>'+
     '<div class="np-premiere-wait" role="status">'+icon('star')+'<span>La brume se lève…</span></div>'+
     '<div class="np-premiere-caption"><div class="np-premiere-sign"></div>'+
@@ -37,6 +40,21 @@
   const intro=window.NPCartes.discoveryIntro(hall);
   const sign=get('.np-premiere-sign');
   const buttons=get('.np-premiere-buttons'), steps=get('.np-premiere-steps'), wait=get('.np-premiere-wait');
+  const musicButton=control('music');
+  let music;
+  function musicState(state){
+    const enabled=state==='playing'||state==='loading';
+    musicButton.title=enabled?'Couper la musique':'Activer la musique';
+    musicButton.setAttribute('aria-label',musicButton.title);
+    musicButton.setAttribute('aria-pressed',String(enabled));
+    musicButton.setAttribute('aria-busy',String(state==='loading'));
+    musicButton.innerHTML=icon(enabled?'music':'quiet');
+  }
+  function disposeMusic(){
+    music?.dispose();
+    music=null;
+    musicButton.hidden=true;
+  }
   const validZone=zone=>/^(nord|z[1-5])$/.test(zone)||Object.hasOwn(window.NPAtlasLieux.siteParents,zone);
   const keyOf=zone=>'np_atlas_premiere_'+zone;
   const active=el=>el.classList.contains('active');
@@ -88,6 +106,7 @@
   }
   function stop(){
     showing?.controller.abort();
+    music?.stop();
     intro(1);
     showing=null;
     slide.replaceChildren();
@@ -119,12 +138,12 @@
     control('skip').querySelector('span').textContent='Fermer';
     if(state!=='error')remember(showing.entry,signedIn);
   }
-  async function project(entry,manual=false){
-    if(!entry||!menu||!validSession()||(!hall.open&&!canPlay()))return;
+  async function project(entry,{manual=false,replay=false}={}){
+    if(!entry||!scenes.includes(entry)||!menu||!validSession()||(!hall.open&&!canPlay()))return;
     stop();
     const controller=new AbortController(),{signal}=controller;
     const canvas=document.createElement('canvas');
-    const still=motion.matches&&!manual;
+    const still=motion.matches&&!replay;
     const {zone}=entry;
     showing={entry,controller};
     hall.dataset.zone=zone;
@@ -145,6 +164,10 @@
     control('skip').querySelector('span').textContent='Passer';
     if(!hall.open)hall.showModal();
     control('skip').focus({preventScroll:true});
+    // Conserver le geste du clic avant les chargements, notamment sur Revoir.
+    music??=window.NPAtlasAudio?.createPremiere?.(hall,musicState);
+    musicButton.hidden=!music;
+    music?.begin(zone,{still,manual});
     try{
       await window.NPCartes.projectDiscovery(canvas,{
         zone,zones:scenes.map(s=>s.zone),signal,still,
@@ -155,8 +178,9 @@
           prepareControls();
           if(!still)hall.dataset.state='playing';
         },
-        onProgress(fraction){
+        onProgress(fraction,amount){
           if(signal.aborted)return;
+          music?.progress(fraction,amount);
           intro(fraction);
           if(fraction>=.56&&title.textContent!==destination)title.textContent=destination;
           hall.style.setProperty('--progress',fraction);
@@ -169,6 +193,8 @@
       if(!signal.aborted)finish(still?'still':'ended');
     }catch{
       if(signal.aborted)return;
+      music?.stop();
+      musicButton.hidden=true;
       title.textContent=window.NPCartes.discoveredName?.(zone)||'Une région a été découverte';
       get('p').textContent='La projection 3D est indisponible pour le moment.';
       get('p').hidden=false;
@@ -179,14 +205,15 @@
   function adjacent(direction){
     if(!showing||steps.hidden||steps.inert)return;
     const index=scenes.indexOf(showing.entry);
-    project(scenes[(index+direction+scenes.length)%scenes.length]);
+    project(scenes[(index+direction+scenes.length)%scenes.length],{manual:true});
   }
   hall.addEventListener('click',event=>{
     const button=event.target.closest('button');
     if(!button||!showing)return;
     const {entry}=showing;
     switch(button.dataset.premiere){
-      case 'replay':project(entry,true);break;
+      case 'music':if(validSession())music?.toggle();break;
+      case 'replay':project(entry,{manual:true,replay:true});break;
       case 'next':adjacent(1);break;
       case 'previous':adjacent(-1);break;
       case 'visit':{
@@ -201,6 +228,7 @@
     }
   });
   hall.addEventListener('cancel',e=>{e.preventDefault();leave();});
+  hall.addEventListener('close',()=>{if(!hall.open&&showing)leave(false);});
   hall.addEventListener('keydown',e=>{
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();leave();}
     if(e.key==='ArrowRight')adjacent(1);
@@ -222,7 +250,7 @@
       button.setAttribute('aria-haspopup','dialog');
       button.setAttribute('aria-controls',hall.id);
       button.innerHTML=icon('play')+'<span>Découvertes de l’atlas</span>';
-      button.addEventListener('click',()=>project(scenes.at(-1)));
+      button.addEventListener('click',()=>project(scenes.at(-1),{manual:true}));
       actions.append(button);
     }
   }
@@ -304,6 +332,7 @@
     stopReading();
     leave(false);
     if(!validSession()){
+      disposeMusic();
       if(account)guestViews.clear();
       viewed.clear();pending.clear();
       offered='';
@@ -334,6 +363,7 @@
     clearTimeout(timer);
     stopReading();
     leave(false);
+    disposeMusic();
   });
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden)clearTimeout(timer);

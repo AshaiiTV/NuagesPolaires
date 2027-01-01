@@ -8,6 +8,63 @@ const notice = 'Une nouvelle Zone de l’Atlas vient d’être découverte';
 const action = req => req.url().endsWith('/.netlify/functions/db') &&
   req.method()==='POST' && req.postDataJSON().action;
 
+// Relier le vrai MP3 à son gain, même si plusieurs pistes se décodent en parallèle.
+function observeMusic() {
+  const zones=new WeakMap(), samples=window.premiereMusic=[];
+  const read=Response.prototype.arrayBuffer, decode=AudioContext.prototype.decodeAudioData;
+  Response.prototype.arrayBuffer=async function(...args){
+    const data=await read.apply(this,args);
+    if(this.url){
+      const url=new URL(this.url);
+      if(url.pathname==='/.netlify/functions/atlas-musique')zones.set(data,url.searchParams.get('zone'));
+    }
+    return data;
+  };
+  AudioContext.prototype.decodeAudioData=async function(data,...args){
+    const buffer=await decode.call(this,data,...args);
+    if(zones.has(data))zones.set(buffer,zones.get(data));
+    return buffer;
+  };
+  const connect=AudioBufferSourceNode.prototype.connect;
+  AudioBufferSourceNode.prototype.connect=function(node,...args){
+    const zone=zones.get(this.buffer);
+    if(zone && node instanceof GainNode){
+      const hall=document.getElementById('np-atlas-premiere');
+      const measure=()=>{
+        if(!hall.open)return;
+        if(hall.dataset.state==='playing' && this.context.state==='running'){
+          samples.push({zone,progress:Number(hall.style.getPropertyValue('--progress')),gain:node.gain.value});
+        }
+        frame=requestAnimationFrame(measure);
+      };
+      let frame=requestAnimationFrame(measure);
+      this.addEventListener('ended',()=>cancelAnimationFrame(frame),{once:true});
+    }
+    return connect.call(this,node,...args);
+  };
+}
+
+async function enableMusic({page,reel,control}) {
+  await page.waitForFunction(()=>['muted','blocked','playing'].includes(
+    document.getElementById('np-atlas-premiere').dataset.music));
+  if(await reel.getAttribute('data-music')!=='playing')await control('music').click();
+  await page.locator(dialog+'[data-music="playing"]').waitFor();
+}
+
+async function checkCrescendo(page,zone) {
+  const samples=await page.evaluate(()=>window.premiereMusic);
+  assert.deepEqual([...new Set(samples.map(s=>s.zone))],[zone]);
+  // Mesurer sur les images projetées, sans supposer de cadence ni de durée de décodage.
+  const level=(from,to)=>{
+    const values=samples.filter(s=>s.progress>=from && s.progress<=to).map(s=>s.gain);
+    assert.ok(values.length,'Aucune mesure de musique entre '+from+' et '+to);
+    return values.reduce((a,b)=>a+b,0)/values.length;
+  };
+  const start=level(.18,.32), middle=level(.44,.55), arrival=level(.72,.84);
+  assert.ok(start<middle && middle<arrival && arrival>start*1.3,
+    'Crescendo à la levée de la brume « '+zone+' » attendu, gains mesurés '+[start,middle,arrival]);
+}
+
 (async()=>{
   const app = await createLocalApp({httpPreview:true});
   const unlocked = new Set(), requested = new Set(), errors = [];
@@ -23,6 +80,10 @@ const action = req => req.url().endsWith('/.netlify/functions/db') &&
     await context.route('**/*',route=>{
       const req=route.request(), url=new URL(req.url());
       if(url.origin!==app.origin) return route.abort();
+      if(url.pathname==='/.netlify/functions/atlas-musique'){
+        const zone=url.searchParams.get('zone');
+        if(req.method()!=='GET'||!/^(nord|z[1-5])$/.test(zone)||!unlocked.has(zone))errors.push('Thème non autorisé '+zone);
+      }
       if(url.pathname==='/.netlify/functions/atlas-nord'){
         const zone=url.searchParams.get('zone')||'nord';
         requested.add(zone);
@@ -38,6 +99,7 @@ const action = req => req.url().endsWith('/.netlify/functions/db') &&
       url:app.origin,httpOnly:true,sameSite:'Strict'
     }]);
     const page=await context.newPage();
+    if(!account)await page.addInitScript(observeMusic);
     page.setDefaultTimeout(45000);
     page.on('pageerror',err=>errors.push(err.message));
     page.on('console',m=>{if(/Shader Error|WebGL: INVALID_/.test(m.text())) errors.push(m.text());});
@@ -102,6 +164,7 @@ const action = req => req.url().endsWith('/.netlify/functions/db') &&
     assert.equal(await guest.reel.isVisible(),false,'La visite anonyme doit survivre au rechargement');
     await guest.menu.click();
     await guest.show('nord','playing');
+    await enableMusic(guest);
     const intro=guest.reel.locator('.np-at-overture');
     await guest.page.waitForFunction(()=>{
       const line=document.querySelector('#np-atlas-premiere .np-at-verse em');
@@ -111,6 +174,7 @@ const action = req => req.url().endsWith('/.netlify/functions/db') &&
     assert.equal(await guest.reel.locator('h2').textContent(),notice);
     assert.equal(await guest.reel.locator('.np-premiere-caption').evaluate(el=>getComputedStyle(el).opacity),'0');
     await guest.show('nord','ended');
+    await checkCrescendo(guest.page,'nord');
     assert.equal(await intro.isVisible(),false);
     assert.notEqual(await guest.reel.locator('h2').textContent(),notice);
     await guest.control('replay').click();
@@ -148,7 +212,10 @@ const action = req => req.url().endsWith('/.netlify/functions/db') &&
     await reveal('s38');
     requested.clear();
     const cinema=await visit();
+    await cinema.show('s38','playing');
+    await enableMusic(cinema);
     await cinema.show('s38','ended');
+    await checkCrescendo(cinema.page,'z1');
     assert.deepEqual([...requested].sort(),['s38','z1'],'Un seul petit lieu et son terrain de départ');
     await cinema.dismiss();
     await cinema.close();
@@ -180,7 +247,7 @@ const action = req => req.url().endsWith('/.netlify/functions/db') &&
     await live.close();
     assert.deepEqual(errors,[]);
     assert.deepEqual(app.errors,[]);
-    console.log('Atlas · projection publique et connectée, relecture, suivi multiappareil et mouvement réduit.');
+    console.log('Atlas · projection publique et connectée, crescendo régional, relecture, suivi multiappareil et mouvement réduit.');
   }finally{
     await browser?.close();
     await app.close();

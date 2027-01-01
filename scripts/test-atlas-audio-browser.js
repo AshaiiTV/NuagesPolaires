@@ -4,18 +4,23 @@ const {engine, touchOptions} = require('./helpers/ux-browser');
 const {createLocalApp} = require('./helpers/local-app');
 
 const baseTracks = ['aurore','canopee','cascade','feuilles','nuit','oiseaux','pluie','roseaux','tonnerre','vent'];
-const themes = new Set(['sylve','vestiges','brumes','tempete','boreale']);
+const themes = new Set(['sylve','vestiges','brumes','canyon','tempete','boreale']);
 
 // Suivre chaque MP3 jusqu'à sa sortie Web Audio, sans remplacer le décodage
 // ni présumer de l'ordre des réponses HTTP.
 function observeSound() {
   const names = new WeakMap();
-  const probe = window.atlasSound = {gains:{}, thunder:[]};
+  const probe = window.atlasSound = {gains:{}, thunder:[], revealed:[], stopped:[]};
   const raw = Response.prototype.arrayBuffer;
   Response.prototype.arrayBuffer = async function (...args) {
     const bytes = await raw.apply(this, args);
     const match = this.url.match(/\/audio\/atlas\/(\w+)\.mp3$/);
     if (match) names.set(bytes, match[1]);
+    if (this.url.includes('/.netlify/functions/atlas-musique?')) {
+      const zone = new URL(this.url).searchParams.get('zone');
+      probe.revealed.push(zone);
+      names.set(bytes, zone);
+    }
     return bytes;
   };
   const decode = AudioContext.prototype.decodeAudioData;
@@ -25,11 +30,16 @@ function observeSound() {
     return buffer;
   };
   const source = AudioBufferSourceNode.prototype;
-  const connect = source.connect, start = source.start;
+  const connect = source.connect, start = source.start, stop = source.stop;
   source.connect = function (node, ...args) {
     const name = names.get(this.buffer);
     if (name && node instanceof GainNode) probe.gains[name] = node.gain;
     return connect.call(this, node, ...args);
+  };
+  source.stop = function (when = 0) {
+    const result = stop.call(this, when);
+    if (when <= this.context.currentTime + .1) probe.stopped.push(names.get(this.buffer));
+    return result;
   };
   source.start = function (...args) {
     if (names.get(this.buffer) === 'tonnerre') {
@@ -140,6 +150,25 @@ async function exercise(browser, app, mobile) {
       await press(root.locator('.np-at-pin[data-region="foret"]'));
       await themeOn('sylve');
       await press(button('reset'));
+      // Simuler le signal RP dans une base locale, puis corriger la découverte
+      // en plein crescendo. Même une piste déjà décodée doit s'arrêter.
+      assert.deepEqual(await page.evaluate(() => window.atlasSound.revealed), []);
+      const discovery = async open => {
+        await app.seed('np_atlas_nord',open);
+        await root.evaluate((el,discovered) => el.dispatchEvent(new CustomEvent('np:discovery',
+          {detail:{discovered,zones:[],sites:[],removeOnly:!discovered}})),open);
+      };
+      await discovery(true);
+      await page.locator(selector + '[data-cinematic="north"]').waitFor();
+      await themeOn('nord');
+      await page.waitForFunction(() => window.atlasSound.gains.nord.value > 1.15);
+      assert.equal(await root.getAttribute('data-cinematic'),'north');
+      await discovery(false);
+      await page.waitForFunction(() => window.atlasSound.stopped.includes('nord') &&
+        window.atlasSound.gains.nord.value < .02);
+      assert.equal(await root.getAttribute('data-cinematic'),null);
+      assert.deepEqual(await page.evaluate(() => window.atlasSound.revealed), ['nord']);
+      await page.locator(selector + '[data-engine="three"]').waitFor();
     }
     await press(button('view'));
     const volume = name => root.locator('input[type="range"][data-volume="' + name + '"]');

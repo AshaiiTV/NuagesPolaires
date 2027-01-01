@@ -5,6 +5,10 @@ const path=require('node:path');
 const {randomBytes,createCipheriv}=require('node:crypto');
 const ids=['nord','z1','z2','z3','z4','z5'];
 const siteIds=Object.keys(require('../assets/js/atlas-lieux').siteParents);
+const musicIds=ids.map(id=>'musique:'+id);
+function readMusic(dir) {
+  return Object.fromEntries(ids.map(id=>['musique:'+id,fs.readFileSync(path.join(dir,id+'.mp3'))]));
+}
 function readSites(dir) {
   return Object.fromEntries(siteIds.map(id=>[id,fs.readFileSync(path.join(dir,'atlas-'+id+'.js'),'utf8')]));
 }
@@ -18,17 +22,19 @@ function pack(scenes,key,keys=ids) {
     const iv=randomBytes(12);
     const cipher=createCipheriv('aes-256-gcm',key,iv);
     cipher.setAAD(Buffer.from(id));
-    const data=Buffer.concat([cipher.update(scenes[id],'utf8'),cipher.final()]);
+    const data=Buffer.concat([cipher.update(scenes[id]),cipher.final()]);
     bundle[id]=Buffer.concat([iv,cipher.getAuthTag(),data]).toString('base64');
   }
   return bundle;
 }
 if(require.main===module){
-  const sites=process.argv[3]==='--sites';
-  const key=Buffer.from((sites?process.env.NP_ATLAS_SITES_V1:process.env.NP_ATLAS_SCENES_V1_C7A2) || '','base64');
-  if(key.length!==32||!process.argv[2])throw Error('Clé de publication et répertoire source nécessaires');
-  const bundle=sites?pack(readSites(process.argv[2]),key,siteIds):pack(readScenes(process.argv[2]),key);
-  const file=sites?'atlas-sites.json':'atlas-scenes.json';
+  const [dir,mode]=process.argv.slice(2);
+  if(process.argv.length>4 || ![undefined,'--sites','--music'].includes(mode))throw Error('Option de conditionnement inconnue');
+  const key=Buffer.from((mode?process.env.NP_ATLAS_SITES_V1:process.env.NP_ATLAS_SCENES_V1_C7A2) || '','base64');
+  if(key.length!==32||!dir)throw Error('Clé de publication et répertoire source nécessaires');
+  const [read,keys,file]=mode==='--music'?[readMusic,musicIds,'atlas-musiques.json']:
+    mode==='--sites'?[readSites,siteIds,'atlas-sites.json']:[readScenes,ids,'atlas-scenes.json'];
+  const bundle=pack(read(dir),key,keys);
   fs.writeFileSync(path.join(__dirname,'../netlify/functions/_shared',file),JSON.stringify(bundle,null,2)+'\n');
 }
-module.exports={pack,readScenes,ids,siteIds,readSites};
+module.exports={pack,readScenes,ids,siteIds,readSites,musicIds,readMusic};

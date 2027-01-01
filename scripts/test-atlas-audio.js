@@ -1,7 +1,8 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {mix,strike}=require('../assets/js/atlas-audio');
+const {mix,strike,themeFor,crescendo}=require('../assets/js/atlas-audio');
+const {siteParents}=require('../assets/js/atlas-lieux');
 const browser={};
 const file=require.resolve('../assets/js/cartes-meteo');
 require('node:vm').compileFunction(require('node:fs').readFileSync(file,'utf8'),['window'],{filename:file})(browser);
@@ -98,8 +99,8 @@ test('Atlas · les thèmes locaux suivent le cadrage et laissent la harpe à dis
   const [woods,city,canyon,marsh]=zones.map(({x,z})=>hear({x,z}));
   assert.ok(woods.sylve>.7 && !woods.vestiges && !woods.brumes);
   assert.ok(marsh.brumes>.7 && !marsh.sylve);
-  assert.ok(canyon.vestiges>city.vestiges && city.vestiges>.3);
-  assert.ok(city.aurore>canyon.aurore);
+  assert.ok(!canyon.vestiges && city.vestiges>.3);
+  assert.ok(canyon.canyon>.7 && !city.canyon);
   const distant=hear({span:480});
   assert.equal(distant.sylve,0);
   assert.ok(distant.aurore>woods.aurore);
@@ -116,12 +117,47 @@ test('Atlas · la lumière des voiles module le célesta et l’orage prend la p
   const storm=hear({...view,zones:sky('storm'),aurora:1});
   assert.ok(storm.tempete>1 && storm.boreale<.01 && storm.aurore<.12);
   assert.equal(hear({...view,zones:sky('rain')}).tempete,0);
-  assert.ok(hear({zones:sky('mist')}).brumes>dark.brumes);
+  assert.ok(hear({zones:sky('mist')}).sylve<dark.sylve);
   assert.ok(hear({zones:sky('snow')}).sylve<dark.sylve);
 });
 
-test('Atlas · les six thèmes restent continus et ne laissent aucun blanc à la frontière',()=>{
-  const keys=['aurore','sylve','vestiges','brumes','tempete','boreale'];
+const regions=['cite','foret','marais','canyon','nord','z1','z2','z3','z4','z5'];
+const tunes=regions.map(zone=>themeFor(zone,siteParents));
+test('Atlas · dix thèmes de région, chacun hérité par ses cinq lieux',()=>{
+  assert.equal(new Set(tunes).size,10);
+  for(const key of regions){
+    const climateKey=key==='nord'?'north':key;
+    const melody=themeFor(key,siteParents);
+    const area={...zones[0],climateKey};
+    const solo=hear({zones:[area]});
+    assert.ok(solo[melody]>.7);
+    for(const other of tunes)if(other!==melody)assert.equal(solo[other],0);
+    assert.equal(hear({zones:[{...area,amount:0}]})[melody],0);
+    const children=Object.keys(siteParents).filter(site=>siteParents[site]===key);
+    assert.equal(children.length,5);
+    for(const id of children)assert.equal(themeFor(id,siteParents),melody);
+  }
+});
+
+test('Atlas · le thème et le filtre s’ouvrent avec le fog, même sous un ciel d’orage',()=>{
+  const scene={zones:sky('storm'),night:1,aurora:.9};
+  for(const theme of tunes){
+    let last=-1,frequency=0;
+    for(let i=0;i<=100;i++){
+      const amount=i/100;
+      const frame=hear({...scene,discovery:{theme,amount}});
+      assert.equal(frame[theme],crescendo(amount).gain);
+      assert.equal(frame.tempete+frame.boreale,0);
+      assert.ok(frame[theme]>last && frame.cutoff>frequency);
+      last=frame[theme];frequency=frame.cutoff;
+    }
+    assert.ok(last>1.5 && frequency>11000);
+  }
+  assert.ok(hear(scene).tempete>1);
+});
+
+test('Atlas · les thèmes restent continus et ne laissent aucun blanc à la frontière',()=>{
+  const keys=['aurore',...tunes,'tempete','boreale'];
   let previous;
   for(let i=0;i<=300;i++){
     const t=i/300;

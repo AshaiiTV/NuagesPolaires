@@ -24,6 +24,11 @@
   external_node_modules = ["@neondatabase/serverless"]
   included_files = ["node_modules/@neondatabase/serverless/**"]
 
+[functions."atlas-musique"]
+  node_bundler = "esbuild"
+  external_node_modules = ["@neondatabase/serverless"]
+  included_files = ["node_modules/@neondatabase/serverless/**"]
+
 [functions."atlas-admin"]
   node_bundler = "esbuild"
   external_node_modules = ["@neondatabase/serverless"]
