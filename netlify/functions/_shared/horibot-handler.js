@@ -4,6 +4,7 @@ const { companion } = require('../db');
 const { run, StudioError, MAX_REQUEST } = require('./horibot');
 const { stagePart, takeVideo } = require('./horibot-video');
 const planning = require('./horibot-planning');
+const forums = require('./np-forums');
 
 exports.handler = async (event, openStore, getStore) => {
   const headers = { ...companion.getCorsHeaders(event), 'Cache-Control': 'no-store' };
@@ -24,6 +25,11 @@ exports.handler = async (event, openStore, getStore) => {
     let body;
     try { body = JSON.parse(event.body); } catch { return deny(400, 'Requête invalide.'); }
     if (body?.action === 'access') return reply(200, { ok: true });
+    if (['forums-status', 'forums-step'].includes(body?.action)) {
+      if (!getStore) return deny(403, 'Les forums sont réservés au studio de production.');
+      const store = getStore({ name: 'np-atlas-forums', consistency: 'strong' });
+      return reply(200, await forums.run(body, { store }));
+    }
     if (getStore && ['schedule', 'schedule-status', 'schedule-cancel', 'schedule-mention'].includes(body?.action)) {
       return reply(200, await planning.manage(planning.open(getStore), body));
     }

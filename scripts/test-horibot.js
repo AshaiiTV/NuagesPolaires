@@ -245,7 +245,7 @@ test('la fonction Compagnon exige un POST JSON de même origine et une session a
   ]) assert.equal((await handler({ ...event, ...changes })).statusCode, status);
   for (const role of ['player', 'mj']) {
     caller = { role };
-    for (const action of ['schedule', 'schedule-status', 'schedule-cancel', 'schedule-mention']) {
+    for (const action of ['schedule', 'schedule-status', 'schedule-cancel', 'schedule-mention', 'forums-step', 'forums-status']) {
       assert.equal((await handler({ ...event, body: JSON.stringify({ action }) }, null,
         () => assert.fail('Accès au planning'))).statusCode, 403);
     }
@@ -255,6 +255,12 @@ test('la fonction Compagnon exige un POST JSON de même origine et une session a
     assert.equal((await handler({ ...event, body: '{"action":"video-part"}' })).statusCode, 403);
   }
   caller = { role: 'admin' };
+  for (const action of ['forums-step', 'forums-status']) {
+    const request = { ...event, body: JSON.stringify({ action }) };
+    assert.equal((await handler(request)).statusCode, 403, 'Pas de publication en prévisualisation');
+    assert.equal((await handler({ ...request, body: JSON.stringify({ action, channelId }) }, null,
+      () => ({}))).statusCode, 400, 'Le navigateur ne choisit pas les salons');
+  }
   assert.equal((await handler({ ...event, body: '{' })).statusCode, 400);
   const access = await handler({ ...event, body: JSON.stringify({ action: 'access' }) });
   assert.equal(access.statusCode, 200);

@@ -84,6 +84,106 @@
     return data;
   }
 
+  // La liste des lieux et l’avancement sont fournis par le serveur à chaque ouverture.
+  function openForums() {
+    const launch = $('forums');
+    const status = el('p','Vérification des forums privés…');
+    status.setAttribute('role','status');
+    const progress = el('progress');
+    progress.setAttribute('aria-label','Publication des fiches et ajout des sorties');
+    const summary = el('div',null,'forum-progress');
+    summary.append(status,progress);
+    const places = el('div',null,'forum-places');
+    places.hidden = true;
+    const note = el('p','Cette vérification ne publie rien sur Discord.');
+    const check = button('Vérifier à nouveau',() => run(false));
+    const sync = primary('Synchroniser avec NP',() => run(true));
+    modal('Forums RP',check,sync);
+    content.append(summary,note,places);
+    const active = () => dialog.open && content.contains(summary);
+    let busy = false;
+
+    function render(state) {
+      const {forums,places:rows,total,created,linked,done} = state;
+      if (!Array.isArray(forums) || !Array.isArray(rows) || !Number.isInteger(total) || total < 1 ||
+          rows.length !== total || !Number.isInteger(created) || !Number.isInteger(linked) ||
+          linked < 0 || linked > created || created > total || typeof done !== 'boolean') {
+        throw new Error('État des forums incomplet. Vérifie à nouveau les fiches avant de continuer.');
+      }
+      progress.max = 2 * total;
+      progress.value = created + linked;
+      status.textContent = done ? 'Les ' + total + ' fiches et leurs sorties sont à jour.'
+        : created + ' / ' + total + ' fiches publiées · ' + linked + ' / ' + total + ' reliées';
+      places.hidden = false;
+      places.replaceChildren(...forums.map(({name,count},index) => {
+        const group = el('details');
+        group.open = !!places.children[index]?.open;
+        const label = el('summary',name);
+        label.append(el('span',count === 1 ? '1 lieu' : count + ' lieux'));
+        const list = el('ul');
+        for (const place of rows.filter(row => row.forum === name)) {
+          const item = el('li');
+          const valid = /^https:\/\/discord\.com\/channels\/\d+\/\d+(?:\/\d+)?$/.test(place.url);
+          const title = el(valid ? 'a' : 'span',place.name);
+          if (valid) {
+            title.href = place.url;
+            title.target = '_blank';
+            title.rel = 'noopener noreferrer';
+          }
+          item.append(title,el('small',place.linked ? 'Reliée' : place.url ? 'Publiée' : 'À publier'));
+          list.append(item);
+        }
+        group.append(label,list);
+        return group;
+      }));
+      note.textContent = done ? 'Ouvre une région pour consulter ses lieux sur Discord.'
+        : 'NP publiera les fiches manquantes dans ces forums privés et ajoutera les liens entre les lieux. Les publications des joueurs resteront intactes.';
+      sync.textContent = created ? 'Reprendre avec NP' : 'Synchroniser avec NP';
+      sync.hidden = done;
+    }
+
+    async function run(publish) {
+      if (busy || !active()) return;
+      busy = launch.disabled = true;
+      check.hidden = sync.hidden = true;
+      progress.hidden = false;
+      error();
+      try {
+        if (!publish) {
+          status.textContent = 'Vérification des forums privés…';
+          note.textContent = 'Cette vérification ne publie rien sur Discord.';
+          places.hidden = true;
+          progress.removeAttribute('value');
+          const state = await api({action:'forums-status'});
+          if (active()) render(state);
+          return;
+        }
+        for (let step = 0; step < 45 && active(); step++) {
+          const state = await api({action:'forums-step'});
+          if (!active()) return;
+          render(state);
+          sync.hidden = true;
+          if (state.done) return;
+          note.textContent = 'NP met à jour les lieux. Fermer cette fenêtre arrête la synchronisation après l’étape en cours.';
+          if (step < 44 && state.delayMs > 0) await new Promise(resolve => setTimeout(resolve,state.delayMs));
+        }
+        if (active()) throw new Error('Synchronisation en pause. Vérifie les fiches avant de reprendre.');
+      } catch (e) {
+        if (!active()) return;
+        sync.hidden = true;
+        status.textContent = publish ? 'Synchronisation interrompue' : 'Vérification impossible';
+        note.textContent = 'Vérifie à nouveau les forums pour connaître l’état des fiches avant de reprendre.';
+        progress.hidden = true;
+        places.hidden = true;
+        error(e.message);
+      } finally {
+        busy = launch.disabled = false;
+        check.hidden = false;
+      }
+    }
+    run(false);
+  }
+
   // Les brouillons locaux restent sur cet ordinateur. Le Compagnon n’écrit
   // aucun message dans un stockage partagé entre les comptes du navigateur.
   function openDatabase() {
@@ -421,6 +521,10 @@
       live = true;
     }
   } catch (e) { return failGate(e.message); }
+  if (!local && live) {
+    $('forums').hidden = false;
+    $('forums').onclick = openForums;
+  }
   $('mode').textContent = local ? (live ? 'Studio local avec accès Discord' : 'Mode local · Publication Discord désactivée') : 'Compagnon · Administration';
   if (!live) $('privacy').querySelector('span').textContent = 'Mode local. Tu pourras exporter le brouillon sans l’envoyer.';
   $('saveState').textContent = db ? 'Sauvegarde locale' : 'Dans cet onglet';

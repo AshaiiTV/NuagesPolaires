@@ -31,7 +31,21 @@ header{background:#0b1523;border-bottom:1px solid #ffffff0f}
 .discord:hover:not(:disabled){background:#5b66e3}
 .discord.connected{background:#163b3e;color:var(--ice);border-color:#2d6969}
 .sky{background:linear-gradient(90deg,#0b1727 3%,#0b1727ec 18%,#0b172765 56%,#0b172709 94%),linear-gradient(0deg,#0a1422b3,transparent 37%),url(../images/aurore.jpg?v=lune) right 48% / 80% auto no-repeat,#0b1727}
-.hero{padding-block:32px 38px}
+.hero{padding-block:32px 38px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+#forums{min-height:44px;background:#0d2033ed;border-color:#7594ac}
+#forums:hover{background:#19334b}
+#forums i{color:var(--ice)}
+.forum-progress{display:grid;gap:7px;font-variant-numeric:tabular-nums}
+.forum-progress progress{width:100%;height:8px;accent-color:var(--ice)}
+.forum-places{border-block:1px solid var(--line)}
+.forum-places details+details{border-top:1px solid var(--line)}
+.forum-places summary{cursor:pointer;line-height:1.35;min-height:44px;padding:12px 2px;color:var(--ink);font-weight:700}
+.forum-places summary::marker{color:var(--ice)}
+.forum-places summary span{float:right;color:var(--soft);font-size:13px;font-weight:600}
+.forum-places ul{padding:0 2px 6px;margin:0;list-style:none}
+.forum-places li{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;font-size:13px}
+.forum-places li a{display:flex;align-items:center;min-height:44px}
+.forum-places li small{flex:none;color:var(--soft);font-size:12px}
 h1{font:600 clamp(48px,4.7vw,72px)/1.08 var(--serif);letter-spacing:-.037em}
 .hero p{margin-top:7px;font-size:15px;color:#c4d6e8}
 .tabline{background:#0e1a2a;border-block:1px solid #263749}

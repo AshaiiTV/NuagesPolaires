@@ -47,6 +47,7 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
     ctx.require = name => {
       if(name==='./atlas-scenes.json')return atlas.encrypted;
       if(name==='./atlas-sites.json')return atlas.encryptedSites;
+      if(name==='./np-lieux.json')return require('../../netlify/functions/_shared/np-lieux.json');
       if(name==='@neondatabase/serverless')return {neon:()=>sql};
       if(name.startsWith('.')){let resolved=path.resolve(path.dirname(filename),name);if(!path.extname(resolved))resolved+='.js';return load(resolved).module.exports;}
       return require(name);

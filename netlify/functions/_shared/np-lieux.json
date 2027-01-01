@@ -1,0 +1,267 @@
+[
+  {
+    "name": "Cité en ruines",
+    "slug": "cite-en-ruines",
+    "lieux": [
+      {
+        "key": "place-centrale",
+        "name": "Place centrale",
+        "accroche": "Quatre rues débouchent sur un damier de pavés disjoints. Entre deux dalles, une jeune pousse tremble à chaque rafale qui s’engouffre dans les ruines.",
+        "sorties": [
+          {
+            "key": "caserne",
+            "note": ""
+          },
+          {
+            "key": "ancienne-mairie",
+            "note": ""
+          },
+          {
+            "key": "entree-des-ruines-du-village",
+            "note": ""
+          },
+          {
+            "key": "taverne",
+            "note": ""
+          }
+        ]
+      },
+      {
+        "key": "caserne",
+        "name": "Caserne",
+        "accroche": "Dans la cour de la caserne, des touffes d’herbe percent les joints de pierre. Un anneau de fer cogne doucement contre le mur, toujours deux coups de suite.",
+        "sorties": [
+          {
+            "key": "place-centrale",
+            "note": ""
+          }
+        ]
+      },
+      {
+        "key": "ancienne-mairie",
+        "name": "Ancienne mairie",
+        "accroche": "Le perron s’ouvre sur une grande salle à demi effondrée. Là où le dallage disparaît sous les gravats, un pan de bannière frotte la pierre dans un bruit de papier.",
+        "sorties": [
+          {
+            "key": "place-centrale",
+            "note": ""
+          }
+        ]
+      },
+      {
+        "key": "entree-des-ruines-du-village",
+        "name": "Entrée des ruines du village",
+        "accroche": "D’un côté de l’ouverture, les pavés s’enfoncent entre les façades éventrées. De l’autre, les premières lianes traînent dans la terre humide. L’odeur de feuilles mouillées traverse la porte.",
+        "sorties": [
+          {
+            "key": "place-centrale",
+            "note": ""
+          },
+          {
+            "key": "foret-aux-lianes",
+            "note": ""
+          }
+        ]
+      },
+      {
+        "key": "taverne",
+        "name": "Taverne",
+        "accroche": "Un long comptoir fend la salle, son bois creusé de ronds plus clairs. De l’escalier qui descend au sous-sol monte une odeur de pierre froide et de vieux chêne.",
+        "sorties": [
+          {
+            "key": "place-centrale",
+            "note": ""
+          },
+          {
+            "key": "entree-sud-des-ruines",
+            "note": ""
+          }
+        ]
+      },
+      {
+        "key": "entree-sud-des-ruines",
+        "name": "Entrée sud des ruines",
+        "accroche": "Au sud, le chemin de ronde s’interrompt de part et d’autre de la porte. La poussière s’amasse en fines vagues sur le seuil, jusque dans les creux laissés par les gonds.",
+        "sorties": [
+          {
+            "key": "taverne",
+            "note": ""
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Forêt calme",
+    "slug": "foret-calme",
+    "lieux": [
+      {
+        "key": "foret-centrale",
+        "name": "Forêt centrale",
+        "accroche": "Plusieurs sentiers se croisent sous les hautes branches. Une trouée de lumière découpe sur la mousse les ombres de centaines de feuilles. Le murmure de l’eau arrive par bouffées.",
+        "sorties": [
+          {
+            "key": "foret-aux-lianes",
+            "note": "forêt semi-dense"
+          },
+          {
+            "key": "foret-aux-arbres-sombres",
+            "note": "forêt qui se densifie"
+          },
+          {
+            "key": "arbre-geant",
+            "note": "forêt semi-dense"
+          },
+          {
+            "key": "lisiere-du-canyon",
+            "note": "forêt semi-dense"
+          }
+        ]
+      },
+      {
+        "key": "foret-aux-lianes",
+        "name": "Forêt aux lianes",
+        "accroche": "Des lianes pendent à hauteur de visage, si proches les unes des autres que leurs ombres se confondent. Une goutte se forme au bout de chaque corde verte, puis tombe avec un petit bruit mat.",
+        "sorties": [
+          {
+            "key": "entree-des-ruines-du-village",
+            "note": ""
+          },
+          {
+            "key": "foret-centrale",
+            "note": "forêt semi-dense"
+          },
+          {
+            "key": "foret-aux-arbres-sombres",
+            "note": "forêt qui se densifie"
+          }
+        ]
+      },
+      {
+        "key": "foret-aux-arbres-sombres",
+        "name": "Forêt aux arbres sombres",
+        "accroche": "Les troncs se serrent et la lumière se réduit à de minces fentes grises. Du côté du marais, une odeur de vase se mêle à celle de l’écorce humide.",
+        "sorties": [
+          {
+            "key": "foret-centrale",
+            "note": "forêt qui s’éclaircit"
+          },
+          {
+            "key": "foret-aux-lianes",
+            "note": "forêt qui s’éclaircit"
+          },
+          {
+            "key": "arbre-geant",
+            "note": "forêt dense"
+          },
+          {
+            "key": "marais-crasseux",
+            "note": ""
+          }
+        ]
+      },
+      {
+        "key": "arbre-geant",
+        "name": "Arbre géant",
+        "accroche": "Les racines de l’arbre géant se dressent en hautes crêtes autour de la clairière. Dans les fissures du tronc, la sève dessine des lignes de lumière jusque sous les feuilles d’ambre.",
+        "sorties": [
+          {
+            "key": "foret-centrale",
+            "note": "forêt semi-dense"
+          },
+          {
+            "key": "foret-aux-arbres-sombres",
+            "note": "forêt dense"
+          },
+          {
+            "key": "lisiere-du-canyon",
+            "note": "forêt dense"
+          }
+        ]
+      },
+      {
+        "key": "lisiere-du-canyon",
+        "name": "Lisière du canyon",
+        "accroche": "Les derniers arbres se courbent au-dessus des herbes blondes. Au bout du sentier, le froissement des feuilles se mêle au crissement du sable sur la roche.",
+        "sorties": [
+          {
+            "key": "foret-centrale",
+            "note": "forêt semi-dense"
+          },
+          {
+            "key": "arbre-geant",
+            "note": "forêt dense"
+          },
+          {
+            "key": "bord-du-canyon",
+            "note": "de la forêt au sol rocailleux"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Marais crasseux",
+    "slug": "marais-crasseux",
+    "lieux": [
+      {
+        "key": "marais-crasseux",
+        "name": "Marais crasseux",
+        "accroche": "Sous les branches basses des saules, les massettes se reflètent dans des flaques couleur de thé. De grosses bulles percent la vase noire. Une odeur aigre flotte un instant au ras de l’eau.",
+        "sorties": [
+          {
+            "key": "foret-aux-arbres-sombres",
+            "note": ""
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Canyon",
+    "slug": "canyon",
+    "lieux": [
+      {
+        "key": "bord-du-canyon",
+        "name": "Bord du canyon",
+        "accroche": "Le sentier de la forêt débouche sur un replat de grès où la piste se divise. Entre les parois, le grondement de l’eau enfle et retombe comme un souffle.",
+        "sorties": [
+          {
+            "key": "lisiere-du-canyon",
+            "note": "du sol rocailleux à la forêt"
+          },
+          {
+            "key": "bord-ouest-du-canyon",
+            "note": "terre rocailleuse au bord du canyon"
+          },
+          {
+            "key": "bord-est-du-canyon",
+            "note": "terre rocailleuse au bord du canyon"
+          }
+        ]
+      },
+      {
+        "key": "bord-ouest-du-canyon",
+        "name": "Bord ouest du canyon",
+        "accroche": "Sur la corniche ouest, le grès s’effrite en plaques minces. Par moments, un éclat se détache et tinte de marche en marche avant que le bruit de l’eau ne le couvre.",
+        "sorties": [
+          {
+            "key": "bord-du-canyon",
+            "note": "terre rocailleuse au bord du canyon"
+          }
+        ]
+      },
+      {
+        "key": "bord-est-du-canyon",
+        "name": "Bord est du canyon",
+        "accroche": "Sur le versant est, de longues nervures claires barrent la roche. Le vent passe dans les fentes avec un sifflement aigu et soulève des filets de sable qui filent vers le vide.",
+        "sorties": [
+          {
+            "key": "bord-du-canyon",
+            "note": "terre rocailleuse au bord du canyon"
+          }
+        ]
+      }
+    ]
+  }
+]
