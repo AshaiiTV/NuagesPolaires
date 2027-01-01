@@ -87,6 +87,10 @@ exports.handler = async event => {
       catch { throw store.problem(502, 'Vérifie les identifiants Discord et l’installation du bot sur le serveur.'); }
       return reply(200, { ok: true });
     }
+    if (body.action === 'autonomy') {
+      if (caller.role !== 'admin') throw store.problem(403, 'Seul un administrateur peut modifier le mode du MJ.');
+      return reply(200,{ok:true,enabled:await store.setAutonomy(body.enabled)});
+    }
     if (body.action === 'list') {
       const configuration = configurationFor(caller.role);
       const drafts = await store.list();

@@ -10,7 +10,7 @@
   const hints = {
     queued: 'Demande reçue. Le brouillon apparaîtra ici dès qu’il sera prêt.',
     generating: 'Le Veilleur relit la scène et prépare le prochain passage.',
-    sending: 'Le panel prépare les souvenirs et transmet le passage validé à Discord.',
+    sending: 'NP prépare les souvenirs et transmet le passage à Discord.',
     uncertain: 'Vérifie si le message est arrivé dans le salon. Un second envoi est bloqué pour éviter les doublons.'
   };
   let panel;
@@ -116,7 +116,13 @@
     p.watchNote = create('small');
     summary.append(eye, p.watchTitle, p.watchNote);
     p.watchInfo = create('div', null, 'mj-watch-info');
-    info.append(summary, p.watchInfo, button('Ouvrir les dossiers', () => p.dossiers.click(), 'mj-link'));
+    const actions = create('div', null, 'mj-actions');
+    if (roleKey(CU) === 'admin') {
+      p.autonomy = button('Activer le MJ autonome', () => toggleAutonomy(p));
+      actions.append(p.autonomy);
+    }
+    actions.append(button('Ouvrir les dossiers', () => p.dossiers.click(), 'mj-link'));
+    info.append(summary, p.watchInfo, actions);
     p.stageFilters = create('div', null, 'mj-stage-filters');
     p.stageFilters.setAttribute('role','group');
     p.stageFilters.setAttribute('aria-label','Filtrer les scènes à traiter');
@@ -143,11 +149,39 @@
     return bar;
   }
 
+  async function toggleAutonomy(p) {
+    if (!active(p) || roleKey(CU) !== 'admin' || p.demo || p.writing || p.autonomyBusy || !p.configuration.tracking) return;
+    const enabled = p.configuration.tracking.autonomous !== true;
+    if (enabled && !window.confirm('Activer le MJ autonome pour les nouvelles scènes des salons suivis ?\n\nNP publiera ses réponses sur Discord et appliquera les effets autorisés sur les fiches sans relecture, y compris le butin, l’équipement et l’XP. Les anciens brouillons resteront privés.')) return;
+    p.autonomyBusy = p.autonomy.disabled = true;
+    try {
+      const result = await request('autonomy', {enabled});
+      if (!active(p)) return;
+      if (result.enabled !== enabled) throw new Error('Mode du MJ non confirmé. Actualise le panel pour le vérifier.');
+      // Une lecture lancée avant cette réponse peut encore contenir l’ancien mode.
+      p.autonomyRevision = (p.autonomyRevision || 0) + 1;
+      if (p.configuration.tracking) p.configuration.tracking.autonomous = enabled;
+      renderWatch(p, p.rows.filter(row => !inHistory(row)));
+      await refresh(p, true);
+    } catch (error) {
+      if (active(p)) feedback(p, error.message, true);
+    } finally {
+      p.autonomyBusy = false;
+      p.autonomy.disabled = Boolean(p.writing);
+    }
+  }
+
   function renderWatch(p, pending) {
     const t = p.configuration.tracking;
     const hasAuto = p.rows.some(row => row.automatic);
     p.watch.hidden = Boolean(p.demo || !t && !hasAuto);
     if (p.watch.hidden) return;
+    const autonomous = t?.autonomous === true;
+    if (p.autonomy) {
+      p.autonomy.hidden = !t || roleKey(CU) !== 'admin';
+      p.autonomy.disabled = Boolean(p.autonomyBusy || p.writing);
+      p.autonomy.textContent = autonomous ? 'Repasser en validation manuelle' : 'Activer le MJ autonome';
+    }
     const key = JSON.stringify(t || {});
     if (key !== p.watchKey) {
       p.watchKey = key;
@@ -159,6 +193,7 @@
         !t.watched ? 'Aucun salon suivi' : !t.linked ? 'Aucun personnage lié' :
         t.errors ? amount(t.errors,'salon en erreur','salons en erreur') :
         amount(t.watched,'salon suivi','salons suivis') + (t.pending ? ' · ' + t.pending + ' à analyser' : '');
+      if (autonomous) p.watchNote.textContent += ' · MJ autonome';
       p.watchInfo.replaceChildren();
       if (t) {
         p.watchInfo.append(create('p', amount(t.watched,'salon suivi','salons suivis') + ' · ' +
@@ -169,7 +204,10 @@
           !t.linked || !t.watched ? 'Un administrateur doit lier les personnages et choisir les salons dans le suivi Discord des dossiers.' :
           'Vérifie la connexion à Discord et à l’IA avec un administrateur.', 'mj-warning'));
       }
-      p.watchInfo.append(create('p', 'Après 8 secondes de calme, le Veilleur examine les messages RP à la lecture suivante. Si le monde doit réagir, il prépare un brouillon privé. Un MJ ou un administrateur valide chaque envoi sur Discord.'));
+      p.watchInfo.append(create('p', 'Après 8 secondes de calme, le Veilleur examine le RP à la lecture suivante.'),
+        create('p', autonomous
+          ? 'MJ autonome activé. NP répond sur Discord et applique le butin, l’équipement et l’XP autorisés. Retrouve ses réponses dans l’historique.'
+          : 'Validation manuelle en campagne. Seuls les essais privés lancés depuis le suivi Discord utilisent le MJ autonome.'));
     }
     const counts = {review:0,issue:0,work:0,wait:0};
     for (const row of pending) counts[stage(row)]++;
@@ -663,7 +701,7 @@
     const welcome = create('section', null, 'mj-welcome');
     welcome.append(create('h2', 'Aucun brouillon en attente'));
     if (!incomplete) {
-      welcome.append(create('p', 'Les scènes des salons suivis apparaissent ici quand le Veilleur détecte une intervention à préparer. Tu peux aussi guider une scène avec /mj sur Discord.'));
+      welcome.append(create('p', 'Les scènes à relire apparaissent ici. Retrouve les réponses déjà envoyées dans l’historique. Tu peux aussi guider une scène avec /mj sur Discord.'));
     }
     const sample = create('div', null, 'mj-sample');
     sample.append(create('h3', 'S’entraîner sans publier'),
@@ -699,7 +737,7 @@
       item.dataset.stage = stage(draft);
       item.setAttribute('aria-pressed', String(draft.id === p.selected));
       if (draft.recognition) item.append(create('span','✧ Résonance · ' + draft.recognition.displayName,'mj-award-label'));
-      else item.append(create('small',draft.automatic ? 'Détection auto' : 'Commande /mj','mj-origin'));
+      else item.append(create('small',draft.automatic?.autonomous === true ? 'MJ autonome' : draft.automatic ? 'Détection auto' : 'Commande /mj','mj-origin'));
       item.append(create('strong', channel(draft)));
       appendGroup(item, draft);
       item.append(create('span', statusLabel(draft), 'mj-stage-label'), create('small', date(draft.automatic?.lastAt || draft.createdAt)));
@@ -1758,7 +1796,7 @@
     appendGroup(main, draft, name);
     const meta = create('div', null, 'mj-meta');
     if (draft.automatic) {
-      meta.append(create('span','Détection automatique','mj-origin'),
+      meta.append(create('span', draft.automatic.autonomous === true ? 'MJ autonome' : 'Détection automatique','mj-origin'),
         create('span',amount(draft.automatic.messageCount,'message RP','messages RP')),
         create('time','Dernier RP le ' + date(draft.automatic.lastAt || draft.createdAt)));
     } else meta.append(create('time', date(draft.createdAt)));
@@ -1912,11 +1950,15 @@
     if (!active(p) || p.demo || p.writing || p.loading) return;
     if (quiet && !canPoll(p)) return;
     const sequence = p.sequence;
+    const autonomyRevision = p.autonomyRevision;
     p.loading = true;
     p.refresh.disabled = true;
     try {
       const {drafts, configuration} = await request('list');
       if (!active(p) || p.sequence !== sequence) return;
+      if (autonomyRevision !== p.autonomyRevision && configuration.tracking) {
+        configuration.tracking.autonomous = p.configuration.tracking?.autonomous === true;
+      }
       p.readFailed = false;
       if (drafts.some(row => row.automatic)) drafts.sort((a,b) => priority(a) - priority(b));
       const unchanged = drafts.length === p.rows.length && drafts.every((row, i) => sameDraft(p.rows[i], row));

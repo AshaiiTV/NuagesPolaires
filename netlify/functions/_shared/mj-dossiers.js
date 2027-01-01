@@ -159,7 +159,7 @@ function createDossierStore({
     }
   }
 
-  async function watch(g, { channelId, enabled, channelName, cursor, trialAuthor, playerId }) {
+  async function watch(g, { channelId, enabled, channelName, cursor, trialAuthor, playerId, autonomousTrial }) {
     if (!isSnowflake(g) || !isSnowflake(channelId) || typeof enabled !== 'boolean') {
       throw problem(400, 'Vérifie le serveur et le salon Discord.');
     }
@@ -183,7 +183,7 @@ function createDossierStore({
         FROM np_mj_bindings a JOIN np_mj_bindings b USING (guild_id)
         WHERE a.guild_id=${g} AND a.discord_id=${trialAuthor} AND b.discord_id=${bot} AND b.player_id=${playerId}`;
       if (!pair) throw problem(409, 'Vérifie le lien du joueur et la fiche fictive de NP.');
-      trial = JSON.stringify({...pair, until: new Date(Date.now() + 15 * 60_000).toISOString()});
+      trial = JSON.stringify({...pair, autonomous:autonomousTrial===true, until: new Date(Date.now() + 15 * 60_000).toISOString()});
     }
     const saved = await sql`INSERT INTO np_mj_channels (guild_id, channel_id, channel_name, cursor_id, trial)
       VALUES (${g}, ${channelId}, ${channelName}, ${cursor}, ${trial}::jsonb)

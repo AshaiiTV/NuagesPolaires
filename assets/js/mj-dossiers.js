@@ -196,7 +196,8 @@
     function discordSettings(main) {
       const title = create('h3', 'Suivi Discord');
       title.tabIndex = -1;
-      main.append(title, create('p', 'Le Compagnon vérifie les salons sélectionnés environ toutes les 12 secondes et conserve les nouveaux messages RP des comptes liés, même sans /mj. Une blessure explicite de son propre personnage peut mettre à jour sa fiche. Le suivi ne publie rien sur Discord.'));
+      main.append(title, create('p', 'Le Compagnon vérifie les salons suivis environ toutes les 12 secondes et conserve les nouveaux messages RP des comptes liés, même sans /mj. Une blessure explicite peut mettre à jour la fiche de son auteur.'),
+        create('p', 'Consulte « Veille des scènes » dans le Panel MJ pour voir le mode de campagne. En mode autonome, NP répond sur Discord et applique les effets autorisés sur les fiches.'));
       if (data.admin) main.append(create('p', 'Préviens les joueurs avant d’activer le suivi. L’IA utilise les textes RP et les noms des personnages pour classer les extraits et analyser les choix qui orientent leur Serment. Les affinités restent privées dans le panel MJ.', 'mj-note'));
       if (!data.configured) main.append(create('p', 'Termine la configuration du bot et du serveur dans le Panel MJ pour activer le suivi.', 'mj-warning'));
       if (!data.admin) main.append(create('p', 'Seul un administrateur peut gérer les comptes et les salons.', 'mj-note'));
@@ -218,13 +219,13 @@
         }
         if (data.standIn) {
           const form = idForm('Salon privé np-test- (identifiant)', 'Démarrer un essai', channelId => {
-            if (window.confirm('Suivre cet auteur uniquement dans le salon privé pendant 15 minutes avec la fiche de ' + name + ' ? Les effets seront réels sur cette fiche.')) {
-              update('dossier_watch', {channelId,enabled:true,trialAuthor:author.value});
+            if (window.confirm('Lancer un essai autonome de 15 minutes avec ' + name + ' ? Dans ce salon privé, NP répondra à cet auteur sur Discord et appliquera ses décisions en direct sur cette fiche, sans validation.')) {
+              update('dossier_watch', {channelId,enabled:true,trialAuthor:author.value,autonomousTrial:true});
             }
           });
           const author = form.querySelector('input').cloneNode();
           form.insertBefore(field('Compte Discord de l’auteur lié (identifiant)', author), form.lastElementChild);
-          group.append(create('p', 'Essai avec NP. Seul cet auteur jouera cette fiche dans le salon privé. Son personnage de campagne reste lié ailleurs.', 'mj-note'), form);
+          group.append(create('p', 'Essai privé avec le MJ autonome. NP répond et met à jour cette fiche sans validation, même si la campagne est en mode manuel. Seul l’auteur choisi joue cette fiche dans le salon privé.', 'mj-note'), form);
         }
         main.append(group);
       }
@@ -233,7 +234,7 @@
       channels.append(create('p', 'La carte de chaque joueur suit les messages RP de son personnage. Le lieu est déduit du nom du salon. Sans lieu reconnu ou choisi, le personnage garde sa dernière position connue.', 'mj-note'));
       if (data.admin && data.configured) {
         channels.append(idForm('Identifiant du salon ou du fil RP', 'Suivre le salon', channelId => {
-          if (window.confirm('Collecter les nouveaux messages RP des comptes liés dans ce salon pour toute la campagne ?')) {
+          if (window.confirm('Suivre les nouveaux messages RP des comptes liés dans ce salon pour toute la campagne ? Si le MJ autonome est activé, NP y répondra et appliquera les effets autorisés sans validation.')) {
             update('dossier_watch', {channelId,enabled:true});
           }
         }));

@@ -19,7 +19,7 @@ function createWorldReview({sql,guild,world,problem,previewWorld,actors,npcRevie
     return snap.facts;
   }
 
-  async function preview(row,text) {
+  async function preview(row,text,mechanical=false) {
     if (!row.world_context || row.recognition) return;
     const facts = await current(row);
     const ref = row.world_context;
@@ -27,7 +27,7 @@ function createWorldReview({sql,guild,world,problem,previewWorld,actors,npcRevie
     let npc={npcItems:[],npcWarnings:[]};
     let unavailable = false;
     try {
-      const result = await previewWorld({text,world:row.world});
+      const result = mechanical ? [] : await previewWorld({text,world:row.world});
       const proposed = Array.isArray(result)?result:result?.items;
       if (!Array.isArray(proposed)) throw Error();
       npc=await actors.preview(row,text,result.npcItems||[]);

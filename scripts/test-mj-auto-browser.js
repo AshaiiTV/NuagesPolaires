@@ -17,7 +17,7 @@ async function capture(page, label) {
   }
 }
 
-async function check(ctx, app, width) {
+async function check(ctx, app, width, admin) {
   const page = await ctx.newPage();
   page.on('pageerror',err => app.errors.push(err.message));
   page.setDefaultTimeout(10000);
@@ -44,7 +44,9 @@ async function check(ctx, app, width) {
   const manual = {...ready, id:'1410000000000000003', channelId:'810000000000000030', channelName:'les-ruines', automatic:undefined, group:['Aël','Sven']};
   const work = {...waiting, id:'1410000000000000004', channelName:'la-jetée', status:'generating', error:null};
   const failed = {...waiting, id:'1410000000000000005', channelName:'les-confins', status:'failed',error:'Préparation interrompue.'};
-  const drafts = [waiting,ready,manual,work,failed];
+  const sent = {...ready, id:'1410000000000000009',channelName:'les-dunes',status:'sent',
+    automatic:{...ready.automatic, autonomous:true}};
+  const drafts = [waiting,ready,manual,work,failed,sent];
   const tracking = {enabled:true, watched:7,linked:12,errors:0,pending:2,lastSync:now};
   const actions = [];
   await page.route('**/*',route => route.request().url().startsWith(app.origin + '/') ? route.continue() : route.abort());
@@ -53,6 +55,12 @@ async function check(ctx, app, width) {
     actions.push(params.action);
     // The scene watcher also works without the optional /mj command credentials.
     if (params.action === 'list') return route.fulfill({json:{ok:true,drafts,configuration:{ai:true,discord:width > 760,tracking}}});
+    if (params.action === 'autonomy') {
+      assert(admin);
+      assert.deepEqual(params, {action:'autonomy',enabled:tracking.autonomous!==true});
+      tracking.autonomous = params.enabled;
+      return route.fulfill({json:{ok:true,enabled:tracking.autonomous}});
+    }
     if (params.action === 'preview_effects') {
       assert.deepEqual(params, {action:'preview_effects',id:ready.id,revision:ready.revision,text:edited});
       return route.fulfill({json:{ok:true,effects:[],statuses:[{id:'gel',label:'Gel'}],
@@ -78,7 +86,15 @@ async function check(ctx, app, width) {
   await watch.locator('summary').press('Enter');
   await watch.getByText(/Dernière lecture/).waitFor();
   await watch.getByText(/8 secondes de calme/).waitFor();
+  await watch.getByText(/Validation manuelle en campagne/).waitFor();
+  const enable = button(watch,'Activer le MJ autonome');
+  const disable = button(watch,'Repasser en validation manuelle');
+  if (!admin) assert.equal(await enable.count(),0);
   await watch.locator('summary').press('Enter');
+  await button(page,'Historique').click();
+  await page.locator('.mj-item').filter({hasText:'MJ autonome'}).click();
+  await main.getByText('MJ autonome',{exact:true}).waitFor();
+  await page.getByRole('button',{name:/À traiter \(/}).click();
   await filters.locator('[data-stage=wait]').press('Enter');
   await main.getByText(waiting.error).waitFor();
   assert.equal(await main.locator('textarea').count(),0);
@@ -121,6 +137,40 @@ async function check(ctx, app, width) {
   await visibility(false);
   await watch.getByText(/3 à analyser/).waitFor({timeout:3000});
   assert.equal(await editor.inputValue(),edited);
+  await watch.locator('summary').press('Enter');
+  if (admin) {
+    page.once('dialog',async dialog => {
+      assert.match(dialog.message(), /nouvelles scènes.*salons suivis/);
+      assert.match(dialog.message(), /Discord.*sans relecture/);
+      assert.match(dialog.message(), /anciens brouillons/);
+      await dialog.dismiss();
+    });
+    await enable.click();
+    assert(!actions.includes('autonomy'));
+    page.once('dialog',dialog => dialog.accept());
+    await enable.click();
+    await disable.waitFor();
+    assert.equal(tracking.autonomous,true);
+  } else {
+    tracking.autonomous = true;
+    await page.clock.fastForward(6000);
+    assert.equal(await disable.count(),0);
+  }
+  await watch.getByText(/MJ autonome activé/).waitFor();
+  await watch.locator('summary').getByText(/MJ autonome/).waitFor();
+  await capture(page,'autonomie');
+  if (admin) {
+    await disable.click();
+    await enable.waitFor();
+    assert.equal(tracking.autonomous,false);
+    assert.equal(actions.filter(a=>a==='autonomy').length,2);
+  } else {
+    tracking.autonomous = false;
+    await page.clock.fastForward(6000);
+  }
+  await watch.getByText(/Validation manuelle en campagne/).waitFor();
+  await watch.locator('summary').press('Enter');
+  assert.equal(await editor.inputValue(),edited);
   await verify.click();
   const dialog = page.getByRole('dialog');
   await dialog.getByText('Iris et Soren',{exact:true}).waitFor();
@@ -159,7 +209,7 @@ async function check(ctx, app, width) {
   await watch.getByText('Veille en pause').waitFor();
   await watch.getByText('Aucun personnage lié').waitFor();
   assert.equal(await editor.inputValue(),edited);
-  assert.deepEqual([...new Set(actions)],['list','get','preview_effects']);
+  assert.deepEqual([...new Set(actions)],admin ? ['list','get','autonomy','preview_effects'] : ['list','get','preview_effects']);
 }
 
 (async () => {
@@ -167,12 +217,12 @@ async function check(ctx, app, width) {
   let browser;
   try {
     browser = await engine.launch();
-    for (const [user,width,height] of [['mj',1440,960],['admin',390,844]]) {
+    for (const [user,width,height] of [['mj',1440,960],['admin',390,844],['admin',1440,960],['mj',390,844]]) {
       const ctx = await browser.newContext({viewport:{width,height},reducedMotion:'reduce',hasTouch:width < 760});
       await ctx.addCookies([{name:'np_session',value:(await app.cookie(user)).slice('np_session='.length),url:app.origin,httpOnly:true}]);
-      await check(ctx,app,width);
+      await check(ctx,app,width,user==='admin');
       await ctx.close();
-      console.log('Veille MJ, relecture et confirmation privées vérifiées à',width,'px');
+      console.log('Pilotage de la veille vérifié pour',user,'à',width,'px');
     }
     assert.deepEqual(app.errors,[]);
   } finally {

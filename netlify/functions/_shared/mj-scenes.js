@@ -10,10 +10,11 @@ function createScenes({ sql, guild, dossiers, ensureSchema, generate, problem, r
   async function tracking() {
     const g = guild();
     if (!isSnowflake(g)) return { watched: 0, linked: 0, pending: 0, errors: 0, lastSync: null };
-    await dossiers.ensureSchema();
+    await ensureSchema();
     const [stats] = await sql`SELECT count(*)::int AS watched, max(c.last_sync) AS "lastSync",
         count(*) FILTER (WHERE c.error IS NOT NULL)::int AS errors,
         (SELECT count(*)::int FROM np_mj_bindings WHERE guild_id=${g}) AS linked,
+        COALESCE((SELECT enabled FROM np_mj_autonomy WHERE guild_id=${g}),false) AS autonomous,
         count(*) FILTER (WHERE EXISTS (
           SELECT 1 FROM np_mj_dossiers d WHERE d.guild_id=c.guild_id AND d.resonance_watch=c.watch_id
             AND d.scene_due IS NOT NULL AND NOT d.scene_handled AND d.binding_id IS NOT NULL
@@ -33,10 +34,14 @@ function createScenes({ sql, guild, dossiers, ensureSchema, generate, problem, r
         GROUP BY d.resonance_watch
       )
       SELECT p.id, c.watch_id::text AS watch, c.channel_id AS channel, c.channel_name AS name,
-        b.discord_id AS author, b.binding_id::text AS binding, d.created_at AS sent, c.trial
+        b.discord_id AS author, b.binding_id::text AS binding, d.created_at AS sent, c.trial,
+        CASE WHEN c.trial IS NOT NULL THEN CASE WHEN c.trial->>'autonomous'='true' THEN 'trial' END
+          WHEN a.enabled AND a.changed_at<=d.created_at THEN a.generation END AS policy,
+        CASE WHEN c.trial IS NULL THEN a.changed_at END AS activated
       FROM pending p JOIN np_mj_channels c ON c.watch_id=p.resonance_watch
       JOIN np_mj_dossiers d ON d.guild_id=c.guild_id AND d.message_id=p.id
       JOIN np_mj_bindings b ON b.binding_id=d.binding_id
+      LEFT JOIN np_mj_autonomy a ON a.guild_id=c.guild_id
       WHERE c.active AND c.error IS NULL AND c.lease IS NULL AND c.last_sync >= p.due
         AND (c.trial IS NULL OR ((c.trial->>'until')::timestamptz > now()
           AND EXISTS (SELECT 1 FROM np_mj_bindings s WHERE s.guild_id=c.guild_id AND s.binding_id=(c.trial->>'speaker')::bigint)))
@@ -82,15 +87,20 @@ function createScenes({ sql, guild, dossiers, ensureSchema, generate, problem, r
       AND channel_id=${head.channel} AND status='sent' AND recognition IS NULL
       AND (scene='{}'::jsonb OR ${!grouped} OR scene ?| ARRAY(SELECT jsonb_object_keys(${roster}::jsonb)))
       ORDER BY message_id::numeric DESC LIMIT 1`;
-    const lines = await sql`SELECT message_id AS id, binding_id::text AS binding
+    const lines = await sql`SELECT message_id AS id, binding_id::text AS binding, NOT scene_handled AS fresh
       FROM np_mj_dossiers WHERE guild_id=${g} AND resonance_watch=${head.watch}
         AND scene_due IS NOT NULL AND binding_id IS NOT NULL AND message_id::numeric <= ${head.id}::numeric
         AND message_id::numeric > ${last?.id || '0'}::numeric
+        AND (${!head.policy || !head.activated} OR created_at>=${head.activated ?? null}::timestamptz)
         AND ${bindings}::jsonb ? binding_id::text
       ORDER BY message_id::numeric DESC LIMIT 40`;
     const participants = [...new Set(lines.map(l => l.binding))].map(id => names.get(id));
     const valid = lines[0]?.id === head.id && participants.every(Boolean);
     const meta = { watch: head.watch, scope, previous: last?.id || null, lastAt: head.sent, participants, ids: lines.map(l => l.id) };
+    if (head.policy && !pause) {
+      meta.policy=head.policy;
+      meta.fresh=lines.filter(l=>l.fresh).map(l=>l.id);
+    }
 
     // Consume this exact window and enqueue its stable snowflake in one
     // statement. A concurrent collector cannot enqueue it twice. A newer
@@ -202,7 +212,7 @@ function createScenes({ sql, guild, dossiers, ensureSchema, generate, problem, r
     });
   }
 
-  // Only after a human approval. A player may have replied between polls,
+  // Immediately before any publication. A player may have replied between polls,
   // even during memory extraction. Never advance the collector's cursor here.
   async function beforeSend(row) {
     if (!row.automatic) return;

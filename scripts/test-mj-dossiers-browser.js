@@ -9,6 +9,8 @@ const guild = '810000000000000001';
 const account = '810000000000000002';
 const channel = '810000000000000003';
 const forest = '810000000000000006';
+const bot = '810000000000000007';
+const trialRoom = '810000000000000008';
 const message = '810000000000000004';
 const playerId = 'p_alice';
 const button = (scope, name) => scope.getByRole('button', {name, exact:true});
@@ -18,7 +20,7 @@ const thought = 'Elle se demande si la cloche sonnera de nouveau.';
 const original = 'Je me demande si la cloche sonnera de nouveau.';
 
 async function fixture(app) {
-  Object.assign(app.env, { DISCORD_GUILD_ID:guild, DISCORD_BOT_TOKEN:'test-local' });
+  Object.assign(app.env, { DISCORD_GUILD_ID:guild, DISCORD_BOT_TOKEN:'test-local', DISCORD_APPLICATION_ID:bot });
   const players = app.players;
   Object.assign(players.find(p => p.id === playerId), {
     classe:'Duelliste', level:4, xp:72, xpMax:120, branch:'Taille Double',
@@ -286,15 +288,44 @@ async function settings(page, view) {
   page.once('dialog', prompt => prompt.accept());
   await button(view, 'Lier le compte').click();
   await view.getByText(account, {exact:true}).waitFor();
+  assert.equal(await button(view,'Démarrer un essai').count(),0);
+  await view.locator('#mj-dossier-player').selectOption('p_bob');
+  await view.getByRole('heading',{name:'Compte de Bob'}).waitFor();
+  await input.fill(bot);
+  page.once('dialog',prompt=>prompt.accept());
+  await button(view,'Lier le compte').click();
+  await view.getByLabel('Salon privé np-test- (identifiant)').fill(trialRoom);
+  await view.getByLabel('Compte Discord de l’auteur lié (identifiant)').fill(account);
+  const start = button(view,'Démarrer un essai');
+  page.once('dialog',prompt=>{
+    assert.match(prompt.message(),/15 minutes avec Bob.*NP répondra.*appliquera ses décisions en direct.*sans validation/);
+    return prompt.dismiss();
+  });
+  await start.click();
+  assert.equal(await view.getByLabel('Salon privé np-test- (identifiant)').inputValue(),trialRoom);
+  const watchTrial = page.waitForRequest(req=>req.url().endsWith('/mj-panel') && req.postDataJSON().action==='dossier_watch');
+  page.once('dialog',prompt=>prompt.accept());
+  await start.click();
+  const body=(await watchTrial).postDataJSON();
+  assert.equal(body.trialAuthor,account);
+  assert.equal(body.autonomousTrial,true);
+  assert.equal(body.playerId,'p_bob');
+  const trial = view.getByRole('group',{name:'#np-test-prive'});
+  await trial.getByText(/Essai privé jusqu/).waitFor();
+  page.once('dialog',prompt=>prompt.accept());
+  await button(trial,'Arrêter le suivi').click();
+  await trial.waitFor({state:'detached'});
   await button(view, 'Fermer').click();
 }
 
 (async () => {
   const calls = [];
   const app = await createLocalApp({ fetchImpl:async (url, opts) => {
-    const channelId = String(url).includes(forest) ? forest : channel;
+    const channelId = String(url).includes(trialRoom) ? trialRoom : String(url).includes(forest) ? forest : channel;
     const endpoint = 'https://discord.com/api/v10/channels/' + channelId;
     calls.push([opts.method, String(url)]);
+    if (channelId===trialRoom && String(url)===endpoint) return Response.json({id:channelId,guild_id:guild,type:0,
+      name:'np-test-prive',permission_overwrites:[{id:guild,type:0,deny:'1024'}]});
     if (String(url) === endpoint) return Response.json({id:channelId, guild_id:guild, type:0, name:channelId === forest ? 'arbre-géant' : 'le-phare'});
     if (String(url) === endpoint + '/messages?limit=1') return Response.json([{id:channelId, channel_id:channelId}]);
     throw new Error('Appel non simulé');

@@ -480,8 +480,10 @@ async function generateDraft(input, options) {
       if (sheet >= 0) sceneForWriter.manifestationPossible = { fiche: references[sheet].ref, signe: prose(signal.cue, 180) };
     }
   }
-  const text = await requestPassage(sceneForWriter,
-    'Écris le prochain passage à partir des sources, dans le prolongement de la dernière seconde jouée.', options);
+  const task = input.autonomous ?
+    'Écris un court passage public, en français, qui tranche la réaction du lieu ou du PNJ sans jouer à la place des joueurs. Le moteur gère seul les récompenses, objets, changements de tenue, statuts et points. Ne les attribue pas. Ne donne aucun chiffre de jeu, lien, mention Discord, consigne, référence de source ni information privée. Ne modifie pas durablement le lieu ou un PNJ.' :
+    'Écris le prochain passage à partir des sources, dans le prolongement de la dernière seconde jouée.';
+  const text = await requestPassage(sceneForWriter,task,options);
   return { text, sources, ...worldChanges };
 }
 

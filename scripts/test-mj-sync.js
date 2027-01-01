@@ -237,11 +237,11 @@ test('Deux lieux alimentent le même dossier privé sans /mj, puis le rappel sui
   assert.deepEqual(app.errors,[]);
 });
 
-test('Quinze lieux et un essai privé, cinq passages sans commande, auteur isolé et arrêt', async t => {
+for (const autonomous of [false,true]) test('Quinze lieux et un essai privé, auteur isolé et arrêt, autonomie '+autonomous, async t => {
   const bot = '820000000000000099', initial = '820000000000000100', next = '820000000000000101';
   const rooms = Array.from({length:15}, (_,n) => String(820000000000000020n + BigInt(n)));
   let job, secret = false, checks = 0, pages = 0, tick = 0;
-  const messages = [];
+  const messages = [], deliveries = [];
   const app = await createLocalApp({async fetchImpl(url, options) {
     const {origin, pathname, searchParams} = new URL(url);
     if (origin === app.origin && pathname.endsWith('/mj-collect-background')) {
@@ -260,6 +260,10 @@ test('Quinze lieux et un essai privé, cinq passages sans commande, auteur isol�
       pages++;
       if (!searchParams.has('after')) return Response.json([{id:initial,channel_id:forest}]);
       return Response.json(messages.filter(m => m.channel_id===channel && m.id>searchParams.get('after')));
+    }
+    if (origin === 'https://discord.com' && options.method === 'POST' && pathname.endsWith('/'+forest+'/messages')) {
+      deliveries.push(JSON.parse(options.body));
+      return Response.json({id:'820000000000000102',channel_id:forest});
     }
     if (origin === 'https://api.openai.com' && pathname === '/v1/responses') {
       const body = JSON.parse(options.body);
@@ -282,7 +286,7 @@ test('Quinze lieux et un essai privé, cinq passages sans commande, auteur isol�
   assert.equal((await manage({action:'dossier_link', playerId:'p_bob', discordId:bot})).standIn,true);
   for (const id of rooms) await manage({action:'dossier_watch', enabled:true, channelId:id, channelName:'quai', cursor:initial});
   const admin = await app.cookie('admin');
-  const trial = {action:'dossier_watch', channelId:forest, trialAuthor:discordId, playerId:'p_bob', enabled:true};
+  const trial = {action:'dossier_watch', channelId:forest, trialAuthor:discordId, autonomousTrial:autonomous, playerId:'p_bob', enabled:true};
   assert.equal((await app.call('mj-panel',trial,await app.cookie('mj'))).status,403);
   assert.equal((await app.call('mj-panel',trial,admin)).status,502);
   secret = true;
@@ -294,9 +298,9 @@ test('Quinze lieux et un essai privé, cinq passages sans commande, auteur isol�
   await sync.handle(trigger(job), async ms => {
     assert.ok(ms>=0 && ms<=12000);
     tick++;
-    assert.equal(checks,16*tick);
+    if (!autonomous) assert.equal(checks,16*tick);
     if (tick===1) messages.push({id:next,channel_id:forest,author:{id:discordId},type:0,
-      timestamp:new Date().toISOString(),content:'Je suis brûlé à la main. Que déclenche le piège ?'});
+      timestamp:new Date().toISOString(),content:autonomous?'(( HRP ))\nJe saigne. Je déverrouille le coffre de la réserve avec mon crochet. Je fouille le coffre et je chausse les bottes que je trouve à l’intérieur.':'Je suis brûlé à la main. Que déclenche le piège ?'});
     if (tick===2) {
       const [row] = await app.sql`SELECT extract(epoch from (scene_due-now())) AS left_s FROM np_mj_dossiers WHERE kind='rp'`;
       assert.ok(Number(row.left_s)>0 && Number(row.left_s)<=8);
@@ -305,16 +309,31 @@ test('Quinze lieux et un essai privé, cinq passages sans commande, auteur isol�
     await app.sql`UPDATE np_mj_channels SET next_poll=now()`;
   });
   assert.equal(tick,4);
-  assert.equal(checks,80);
-  assert.equal(pages,1);
+  if (!autonomous) assert.equal(checks,80);
+  assert.equal(pages,autonomous?2:1);
   assert.deepEqual((await manage({action:'dossier',playerId})).entries,[]);
   assert.equal((await manage({action:'dossier',playerId:'p_bob'})).counts.rp,1);
   const draft = await store.get(next);
-  assert.equal(draft.status,'ready',draft.error);
+  assert.equal(draft.status,autonomous?'sent':'ready',draft.error);
+  assert.equal(deliveries.length,autonomous?1:0);
+  if (autonomous) {
+    assert.equal(draft.automatic.autonomous,true);
+    assert.equal((await store.tracking()).autonomous,false);
+    assert.equal(deliveries[0].nonce,next);
+    assert.equal(deliveries[0].enforce_nonce,true);
+    assert.deepEqual(deliveries[0].allowed_mentions.parse,[]);
+    assert.doesNotMatch(deliveries[0].content,/HRP|Alice/);
+    const roster=(await app.read('players')).value;
+    const bob=roster.find(p=>p.id==='p_bob');
+    assert.equal(bob.xp,5);
+    assert.equal(bob.statuts[0]?.id,'saignement');
+    assert.equal(bob.equipment.legs.name,'Bottes de cuir');
+    assert.deepEqual(roster.find(p=>p.id===playerId),app.players.find(p=>p.id===playerId));
+  }
   assert.equal(draft.automatic.participants.join(),'Bob');
   await manage({...trial,enabled:false});
   assert.equal((await store.tracking()).watched,15);
-  assert.equal((await store.get(next)).outdated,true);
+  if (!autonomous) assert.equal((await store.get(next)).outdated,true);
   assert.equal((await manage({action:'dossier',playerId})).discordId,discordId);
   assert.deepEqual(app.errors,[]);
 });

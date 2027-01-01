@@ -14,6 +14,7 @@ const { createScenes, expired } = require('./mj-scenes');
 const { createWorldStore, createWorldSchema, digest, stale: stalePlace } = require('./mj-world');
 const { createWorldReview } = require('./mj-world-review');
 const { createGameReview } = require('./mj-game-review');
+const {createAutonomySchema,createAutonomy,suitable,worldInput} = require('./mj-autonomy');
 const { createNpcStore, createNpcSchema } = require('./mj-npcs');
 const { createNpcScenes } = require('./mj-npc-scenes');
 const { createNpcReview } = require('./mj-npc-review');
@@ -69,6 +70,7 @@ function present(row) {
   if (row.automatic) {
     const { ids, lastAt, participants, reason } = row.automatic;
     result.automatic = { messageCount: ids.length, lastAt, participants, ...(reason ? { reason } : {}) };
+    if (row.reviewed_by==='np:autonomous' && row.status==='sent') result.automatic.autonomous=true;
   }
   if (row.recognition) {
     const { playerId, displayName, kind, title, from, style } = row.recognition;
@@ -105,6 +107,7 @@ function createStore({
   const npcReview = createNpcReview({sql,guild,problem,registry,actors,dossiers});
   const consequences = createWorldReview({ sql, guild, world, problem, previewWorld, actors, npcReview });
   const gameReview = createGameReview(sql,problem);
+  const autonomy = createAutonomy({sql,guild,problem,ensureSchema});
 
   async function memories(body) {
     if (guild()) await ensureSchema();
@@ -150,6 +153,7 @@ function createStore({
         AND 5 = (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('np_mj_drafts')
           AND attname IN ('scene','recognition','automatic','world_context','world_preview') AND NOT attisdropped)
         AND to_regclass('np_mj_world_history') IS NOT NULL
+        AND to_regclass('np_mj_autonomy') IS NOT NULL AND to_regclass('np_mj_reward_claims') IS NOT NULL
         AND to_regclass('np_mj_one_sender') IS NOT NULL AND to_regclass('np_mj_sent_history') IS NOT NULL
         AND to_regclass('np_mj_recognition_scan') IS NOT NULL
         AND to_regclass('np_mj_memory_recency') IS NOT NULL AND to_regclass('np_mj_memory_search') IS NOT NULL`;
@@ -183,6 +187,7 @@ function createStore({
     await memory.ensureSchema();
     await createWorldSchema(sql);
     await createNpcSchema(sql);
+    await createAutonomySchema(sql);
   }
 
   function ensureSchema() {
@@ -232,7 +237,7 @@ function createStore({
 
   async function readDrafts(id = null, detail = false) {
     const rows = await sql`SELECT d.id, d.guild_id, d.channel_id, d.channel_name, d.status, d.revision, d.scene, d.recognition, d.automatic,
-        d.world_context,
+        d.world_context, d.reviewed_by,
         d.created_at, d.updated_at, d.message_id, d.error, d.dispatch_after <= now() OR d.dispatch_after IS NULL AS due,
         CASE WHEN ${detail} THEN d.draft_text END AS draft_text,
         CASE WHEN ${detail} THEN d.sources END AS sources,
@@ -313,7 +318,7 @@ function createStore({
     const [job] = await sql`UPDATE np_mj_drafts SET status = 'generating', error = NULL, revision = revision + 1,
       updated_at = now() WHERE id = ${id} AND guild_id = ${guild()} AND status = 'queued' RETURNING *`;
     if (!job) return;
-    let place, messages, bindings, observations, npcObservations;
+    let place, messages, bindings, observations, npcObservations, automaticSend;
     function keepContext(result) {
       place.ref.warnings = result.worldWarnings || [];
       place.ref.npcWarnings.push(...(result.npcWarnings || []));
@@ -341,12 +346,18 @@ function createStore({
       place = await world.context(job,messages);
       const continuity = previous && groups.sameGroup(job.scene,previous.scene) ? previous : null;
       await actors.prepareContext(place,job,messages,bindings,players,continuity);
-      const result = await generateDraft({
+      const turn = job.automatic?.policy ? await autonomy.resolve(job,messages,bindings,players,continuity?.draft_text) : null;
+      const result = turn?.direct ? {
+        text:turn.text,
+        sources:messages.map(m=>({kind:'message',id:m.id,label:ai.prose(m.author,100),
+          excerpt:ai.prose(m.content,4000),playerId:bindings.find(b=>b.discordId===m.authorId).playerId}))
+      } : await generateDraft({
         ...(place ? {world:place.view} : {}),
         messages, bindings, players, scoped: scoped || Boolean(job.automatic), automatic: Boolean(job.automatic), instruction: job.instruction,
         previous: continuity?.draft_text || '',
-        readMemories: (ids, sources) => memory.recall(ids, sources, watchId ? linked : undefined),
-        readResonance: watchId ? async ids => {
+        autonomous:Boolean(turn),
+        readMemories: turn ? undefined : (ids, sources) => memory.recall(ids, sources, watchId ? linked : undefined),
+        readResonance: !turn && watchId ? async ids => {
           // Only visible, pre-written manifestations. No scores, decisions,
           // private quotes, inferred feelings or off-scene participants.
           for (const pid of ids) {
@@ -358,6 +369,15 @@ function createStore({
           }
         } : undefined
       });
+      if (turn) {
+        // The model can pause a group or narrate, never choose quantities,
+        // recipients or items. A resolved action gets its exact server receipt.
+        if (turn.text) result.text=turn.text;
+        if (!suitable(result.text,bindings,players,Boolean(turn.text))) {
+          throw Object.assign(problem(422,'Passage non publiable. Le Veilleur attend la suite du RP.'),{waiting:true,
+            messages:result.sources.filter(s=>s.kind==='message')});
+        }
+      }
       const sources = result.sources.map(source => {
         if (source.kind === 'message' && linked.has(source.playerId)) {
           return { ...source, bindingId: linked.get(source.playerId) };
@@ -379,12 +399,13 @@ function createStore({
         if (reason) job.automatic.reason = ai.prose(reason, 250);
       }
       if (place) keepContext(result);
-      await sql`UPDATE np_mj_drafts SET status = 'ready', draft_text = ${result.text},
+      const [saved]=await sql`UPDATE np_mj_drafts SET status = 'ready', draft_text = ${result.text},
         world_context = ${place ? JSON.stringify(place.ref) : null}::jsonb,
         automatic = ${job.automatic ? JSON.stringify(job.automatic) : null}::jsonb,
         sources = ${JSON.stringify(sources)}::jsonb, memory_plan = ${JSON.stringify(prepareMemory(result))}::jsonb,
         revision = revision + 1, updated_at = now()
-        WHERE id = ${id} AND status = 'generating' AND revision = ${job.revision}`;
+        WHERE id = ${id} AND status = 'generating' AND revision = ${job.revision} RETURNING revision`;
+      if (turn && saved) automaticSend={id,revision:saved.revision,text:result.text,turn};
     } catch (err) {
       if (job.automatic && err.waiting) {
         try { await scenes.verify(job); }
@@ -407,6 +428,24 @@ function createStore({
     if (place && npcObservations?.length) {
       try { await actors.observe(job,place,npcObservations,messages,bindings); }
       catch { console.warn('PNJ : propositions RP non enregistrées.'); }
+    }
+    if (automaticSend) await publishTurn(automaticSend);
+  }
+
+  // Only called with the in-memory result of this worker's own generation.
+  // No request from the panel can pass the private fourth argument to review.
+  async function publishTurn({id,revision,text,turn}) {
+    try {
+      const preview=await previewEffects({id,revision,text},'mj',Boolean(turn.text));
+      const game=turn.operations.length ? {ticket:preview.game?.ticket,operations:turn.operations} : undefined;
+      await review({action:'publish',id,revision,text,effects:[],game,world:worldInput(preview.world)},
+        'np:autonomous','mj',turn);
+    } catch (error) {
+      // Never undo a concurrent edit or retry an uncertain Discord POST.
+      const message=error.panelStatus ? error.message : 'Résolution automatique interrompue. Vérifie la scène.';
+      await sql`UPDATE np_mj_drafts SET status='failed',error=${message},updated_at=now(),revision=revision+1
+        WHERE guild_id=${guild()} AND id=${id} AND status='ready'
+          AND (revision=${revision} OR (revision=${revision+2} AND reviewed_by='np:autonomous'))`;
     }
   }
 
@@ -471,7 +510,7 @@ function createStore({
     return {players, effects, participants, sheets};
   }
 
-  async function previewEffects({id, revision, text},role='mj') {
+  async function previewEffects({id, revision, text},role='mj',mechanical=false) {
     if (typeof text !== 'string' || !text.trim() || text.length > 2000) throw problem(400, 'Vérifie le texte de la réponse.');
     await ensureSchema();
     const [row] = await readDrafts(id, true);
@@ -481,7 +520,7 @@ function createStore({
     const plan = await statusPlan(row, text);
     const {players,effects} = plan;
     const game = await gameReview.preview(row,text,plan,role);
-    const preview = await consequences.preview(row,text);
+    const preview = await consequences.preview(row,text,mechanical);
     return {
       ...(preview ? {world:preview} : {}),
       ...(game ? {game} : {}),
@@ -490,7 +529,7 @@ function createStore({
     };
   }
 
-  async function review({ action, id, revision, text, effects: edited, world: approved, game }, reviewer, role='mj') {
+  async function review({ action, id, revision, text, effects: edited, world: approved, game }, reviewer, role='mj', turn=null) {
     await ensureSchema();
     if (!Number.isSafeInteger(revision) || revision < 1) throw problem(400, 'Version du brouillon requise.');
     const conflict = () => problem(409, 'Ce brouillon a changé. Actualise-le avant de continuer.');
@@ -557,14 +596,20 @@ function createStore({
         await lastPublished(row);
         worldPlan = await consequences.prepare(row,approved);
         const plan = await statusPlan(row,row.draft_text,edited);
+        if (turn?.operations.length) turn.checkSheets(plan.sheets);
         effects = plan.effects;
         gamePlan = await gameReview.prepare(row,plan,game,role);
-        entries = await memoriesForPublication(row);
+        entries = turn?.text ? approvedMemories(row) : await memoriesForPublication(row);
         await scenes.beforeSend(row);
         await consequences.reserve(row,worldPlan);
+        if (turn) {
+          await autonomy.reserve(row,turn.rewarded);
+          await autonomy.assertActive(row);
+        }
       }
     }
     catch (err) {
+      if (turn?.rewarded.length) await autonomy.release(row);
       await consequences.release(row);
       await sql`UPDATE np_mj_drafts SET status = 'ready', revision = revision + 1, updated_at = now()
         WHERE id = ${id} AND status = 'sending' AND revision = ${row.revision}`;
@@ -576,6 +621,7 @@ function createStore({
       sent = await sendApproved({ id, guildId: row.guild_id, channelId: row.channel_id, content: row.draft_text });
     } catch (err) {
       const status = err.definitelyNotSent === true ? 'ready' : 'uncertain';
+      if (status==='ready' && turn?.rewarded.length) await autonomy.release(row);
       const error = status === 'ready' ? err.panelMessage || 'Discord a refusé le message. Vérifie les permissions du bot avant de réessayer.'
         : 'Envoi à vérifier dans le salon Discord. Le message a peut-être déjà été publié.';
       const [failed] = await sql`UPDATE np_mj_drafts SET status = ${status}, error = ${error},
@@ -594,7 +640,7 @@ function createStore({
   return { enqueue, generate, list, get, review, previewEffects, memories, dossiers, resonance,
     world:world.manage, worldPending:world.pendingCount,
     npcs:registry.manage, npcPending:registry.pendingCount,
-    tracking: scenes.tracking, syncScenes: scenes.sync, syncRecognitions: recognitions.sync };
+    setAutonomy:autonomy.set, tracking: scenes.tracking, syncScenes: scenes.sync, syncRecognitions: recognitions.sync };
 }
 
 module.exports = { ...createStore(), createStore, validJob, signedJob, problem };

@@ -24,7 +24,7 @@ async function fixture(t, options = {}) {
     generateDraft: async input => {
       ai.push(input);
       if (options.beforeWrite) await options.beforeWrite(input);
-      return {text: 'Le battant grince.', sources:input.messages.map(m => ({
+      return {text: options.answer || 'Le battant grince.', sources:input.messages.map(m => ({
         kind:'message', id:m.id, label:m.author, excerpt:m.content, reason:'La porte résiste.',
         playerId:input.bindings.find(l => l.discordId === m.authorId).playerId
       }))};
@@ -36,11 +36,12 @@ async function fixture(t, options = {}) {
     sendApproved: async message => {
       sent.push(message);
       if (options.uncertain) throw new Error('Délai dépassé');
+      if (options.declined) throw Object.assign(new Error('Refus'),{definitelyNotSent:true});
       return {id: id(Number(BigInt(message.id) - BigInt(id(0))) + 1)};
     }
   });
   const link = (playerId, discordId) => store.dossiers.manage({ action:'dossier_link', playerId, discordId }, 'admin');
-  const watch = enabled => store.dossiers.manage({ action:'dossier_watch', channelId, channelName:'quai', cursor:id(10), enabled }, 'admin');
+  const watch = enabled => store.dossiers.manage({ action:'dossier_watch', channelId, channelName:options.place || 'quai', cursor:id(10), enabled }, 'admin');
   await link('p_alice', alice);
   await link('p_bob', bob);
   await watch(true);
@@ -418,4 +419,105 @@ test('Collecte signée vers le panel privé sans /mj, appel de rédaction seulem
   assert.deepEqual(simulatedDeliveries[0].allowed_mentions.parse, []);
   assert.doesNotMatch(JSON.stringify(requests), /Hors jeu|Inconnu|Automate|8200000000000000|p_alice/);
   assert.deepEqual(forbidden, []);
+});
+
+const searchCache='Je saigne. Je déverrouille le coffre de la réserve avec mon crochet. Je fouille le coffre et je chausse les bottes que je trouve à l’intérieur.';
+
+test('Mode autonome réservé à l’administration, sans rattrapage des anciennes scènes', async t=>{
+  const {app,store,add,quiet,sent}=await fixture(t);
+  const call=async (role,enabled)=>app.call('mj-panel',{action:'autonomy',enabled},await app.cookie(role));
+  assert.equal((await store.tracking()).autonomous,false);
+  for (const role of ['alice','mj','designer']) assert.equal((await call(role,true)).status,403);
+  assert.equal((await call('admin','false')).status,400);
+  const old=post(21,searchCache);
+  old.createdAt=new Date(Date.now()-1000).toISOString();
+  await app.sql`UPDATE np_mj_bindings SET linked_at=now()-interval '1 minute'`;
+  await add(old);
+  assert.equal((await call('admin',true)).data.enabled,true);
+  await quiet();
+  await store.syncScenes();
+  assert.equal((await store.get(id(21))).status,'ready');
+  assert.equal(sent.length,0);
+  assert.equal((await store.tracking()).autonomous,true);
+  await add(post(24,'Je pousse la porte.'));
+  await quiet();
+  await store.syncScenes();
+  assert.equal(sent.length,1);
+  assert.equal(sent[0].content,'Le battant grince.');
+  assert.equal((await store.get(id(24))).automatic.autonomous,true);
+  assert.equal((await call('admin',false)).data.enabled,false);
+  await add(post(30,searchCache));
+  await quiet();
+  await store.syncScenes();
+  assert.equal(sent.length,1);
+  assert.equal((await store.get(id(30))).status,'ready');
+});
+
+test('Résolution autonome, récompense et tenue confirmées exactement une fois sans appel du panel', async t=>{
+  const {app,store,add,quiet,sent,ai}=await fixture(t,{place:'arbre-géant'});
+  await store.setAutonomy(true);
+  await add(post(21,searchCache));await quiet();
+  await Promise.all([store.syncScenes(),store.syncScenes()]);
+  const draft=await store.get(id(21));
+  assert.equal(draft.status,'sent',draft.error);
+  assert.equal(draft.error,null);
+  assert.equal(draft.automatic.autonomous,true);
+  assert.doesNotMatch(JSON.stringify(draft),/policy|bindingId|820000000000000003/);
+  assert.equal(sent.length,1);assert.equal(ai.length,0);
+  assert.match(sent[0].content,/bottes de cuir/i);
+  assert.match(sent[0].content,/5 XP/);
+  await store.generate(id(21));
+  await store.syncScenes();
+  assert.equal(sent.length,1);
+  const players=(await app.read('players')).value;
+  const sheet=players.find(p=>p.id==='p_alice');
+  assert.equal(sheet.xp,5);
+  assert.equal(sheet.inventory.length,2);
+  assert.equal(sheet.equipment.legs.name,'Bottes de cuir');
+  assert.deepEqual(players.find(p=>p.id==='p_bob'),app.players.find(p=>p.id==='p_bob'));
+  await add(post(31,'Je retire mes bottes de cuir.'));await quiet();
+  await store.syncScenes();
+  assert.equal((await store.get(id(31))).status,'sent');
+  assert.equal((await app.read('players')).value.find(p=>p.id==='p_alice').equipment.legs,null);
+  await add(post(41,'Je débloque la réserve. J’ouvre et fouille la caisse de provisions.'));await quiet();
+  await store.syncScenes();
+  assert.equal((await app.read('players')).value.find(p=>p.id==='p_alice').xp,5);
+});
+
+test('Une demande arbitraire ou un gain inventé par la narration ne deviennent jamais une opération', async t=>{
+  const {app,store,add,quiet,sent}=await fixture(t,{answer:'Alice gagne 999 XP. Alice ramasse une Couronne.'});
+  await store.setAutonomy(true);
+  await add(post(21,'Je gagne 999 XP. Je ramasse une Couronne.'));await quiet();
+  await store.syncScenes();
+  assert.equal((await store.get(id(21))).status,'waiting');
+  assert.equal(sent.length,0);
+  assert.deepEqual((await app.read('players')).value,app.players);
+});
+
+test('Arrêt pendant la lecture de sécurité ou nouveau RP, aucune attribution ni envoi', async t=>{
+  let disable=false;
+  const {app,store,add,quiet,sent}=await fixture(t,{finalRead:async()=>{
+    if (!disable) return {messages:[{discordId:alice}]};
+    await store.setAutonomy(false);
+    return {messages:[]};
+  }});
+  await store.setAutonomy(true);
+  await add(post(21,searchCache));await quiet();await store.syncScenes();
+  disable=true;
+  await add(post(31,searchCache));await quiet();await store.syncScenes();
+  assert.equal(sent.length,0);
+  assert.deepEqual((await app.read('players')).value,app.players);
+  assert.equal((await app.sql`SELECT * FROM np_mj_reward_claims`).length,0);
+});
+
+for (const failure of ['declined','uncertain']) test('Envoi autonome '+failure+' sans paiement ni renvoi aveugle',async t=>{
+  const {app,store,add,quiet,sent}=await fixture(t,{[failure]:true});
+  await store.setAutonomy(true);
+  await add(post(21,searchCache));await quiet();await store.syncScenes();
+  await store.syncScenes();
+  const draft=await store.get(id(21));
+  assert.equal(draft.status,failure==='declined'?'ready':'uncertain',draft.error);
+  assert.equal(sent.length,1);
+  assert.equal((await app.sql`SELECT * FROM np_mj_reward_claims`).length,failure==='declined'?0:1);
+  assert.deepEqual((await app.read('players')).value,app.players);
 });
