@@ -6025,10 +6025,26 @@ function getSermLorePreview(text){
   if(clean.length<=260) return clean;
   return clean.slice(0,257).replace(/\s+\S*$/,"")+"...";
 }
-function sermValuesHTML(br,s,niv){
+function sermStatsHTML(nom,s,niv,player){
+  var stats=NPProgression.resourcesAtLevel(nom,s,niv);
+  stats.dmg={value:NPSerments.weaponDamage(s,niv),gain:1};
+  var fields=[['pvN','PV','pvMax'],['epN','EP','epMax'],['emN','EM','emMax'],['dmg','Dégâts']];
+  var cells=fields.map(function([key,label,max]){
+    var gain=stats[key].gain;
+    // Un changement de Serment peut laisser des maxima différents de la projection.
+    var value=player&&max?player[max]:stats[key].value;
+    if(player) label=max?label+' max.':'Dégâts de frappe';
+    return '<div'+(player?' class="sst"':'')+'><dt'+(player?' class="sstl"':'')+'>'+label+'</dt>'
+      +'<dd'+(player?' class="sstv"':'')+' data-serm-stat="'+key+'">'+esc(String(value??'—'))+'</dd>'
+      +'<dd data-serm-gain="'+key+'">'+(gain>0?'+':'')+gain+' / niv.</dd></div>';
+  }).join('');
+  if(player) return '<dl class="sstats serm-stats">'+cells+'</dl>';
+  return '<div class="serm-stats-preview">Aperçu théorique<dl class="serm-stats">'+cells+'</dl></div>';
+}
+function sermValuesHTML(nom,br,s,niv){
   var entries=NPSerments.abilitiesAtLevel(br,niv);
   var range=NPSerments.levelRange(br);
-  var h='<div class="serm-base-hit">Frappe d’arme · '+NPSerments.weaponDamage(s,niv)+' dégâts</div>';
+  var h=sermStatsHTML(nom,s,niv);
   if(!entries.length && range) return h+'<p>Technique disponible au niveau '+range[0]+'.</p>';
   entries.forEach(function(entry){
     h+='<div class="serm-palier-chip"><em>'+esc(entry.nom||'Technique')+'</em>';
@@ -6046,7 +6062,7 @@ function sermLevelPreview(nom,s,br,index){
     +'<div class="serm-level-chooser"><label>Niveau <input type="number" min="1" step="1" value="'+n+'" aria-label="Niveau pour '+escAttr(br.nom||'la technique')+'" oninput="refreshSermPreview(this,0)"></label>'
     +'<button type="button" class="btn btn-sm" aria-label="Niveau précédent" onclick="refreshSermPreview(this,-1)">−</button>'
     +'<button type="button" class="btn btn-sm" aria-label="Niveau suivant" onclick="refreshSermPreview(this,1)">+</button></div>'
-    +'<div class="serm-level-result" aria-live="polite">'+sermValuesHTML(br,s,n)+'</div></div>';
+    +'<div class="serm-level-result" aria-live="polite">'+sermValuesHTML(nom,br,s,n)+'</div></div>';
 }
 function refreshSermPreview(el,delta){
   var panel=el.closest('.serm-level-preview'), input=panel.querySelector('input');
@@ -6056,7 +6072,7 @@ function refreshSermPreview(el,delta){
   if(delta) input.value=Math.max(1,(Number(input.value)||1)+delta);
   var n=Number(input.value);
   panel.querySelector('.serm-level-result').innerHTML=Number.isSafeInteger(n)&&n>=1
-    ?sermValuesHTML(br,s,n):'Choisis un niveau entier à partir de 1.';
+    ?sermValuesHTML(nom,br,s,n):'Choisis un niveau entier à partir de 1.';
 }
 
 function _refreshSermentViews(){
@@ -6151,7 +6167,7 @@ function renderSermentsAdminPage(tid){
   html+='<div class="serm-admin-hero-copy">';
   html+='<div class="serm-admin-kicker">Atelier admin</div>';
   html+='<div class="serm-admin-title">Serments, branches et techniques</div>';
-  html+='<p>Forge de conception réservée aux administrateurs. Ici se préparent les voies, les évolutions et les équilibres avant leur apparition dans la vitrine publique.</p>';
+  html+='<p>Prépare les voies, les évolutions et les techniques avant de les rendre visibles dans l’arbre des Serments.</p>';
   html+='</div>';
   html+='<div class="serm-admin-hero-actions">';
   html+='<button class="btn btn-sm btn-grn" onclick="openCreateSerm()"><span>+ Nouveau serment</span></button>';
@@ -6161,7 +6177,7 @@ function renderSermentsAdminPage(tid){
   html+='<div class="serm-admin-metrics">';
   html+='<div class="serm-admin-metric"><span>Total</span><strong>'+total+'</strong><em>serments suivis</em></div>';
   html+='<div class="serm-admin-metric"><span>Branches</span><strong>'+branchTotal+'</strong><em>voies configurées</em></div>';
-  html+='<div class="serm-admin-metric"><span>Aguerris</span><strong>'+seasoned+'</strong><em>gardés hors vitrine</em></div>';
+  html+='<div class="serm-admin-metric"><span>Aguerris</span><strong>'+seasoned+'</strong><em>hors de l’arbre public</em></div>';
   html+='<div class="serm-admin-metric"><span>Custom</span><strong>'+custom+'</strong><em>éditions locales</em></div>';
   html+='</div>';
   html+='<div class="serm-admin-tools">';
@@ -6372,7 +6388,7 @@ async function toggleSermVisibility(nomEnc){
   SERM_CATS[nom]=merged.cat;
   sysLog("serment_visibilite","Serment '"+esc(nom)+"' "+(nextHidden?"masqué":"rendu visible"),CU?CU.name:"Staff");
   _refreshSermentViews();
-  notif(nextHidden?"Serment masqué dans la page Serments.":"Serment visible dans la page Serments.","ok");
+  notif(nextHidden?"Serment masqué dans l’arbre.":"Serment visible dans l’arbre.","ok");
 }
 
 function getBranches(nom,s){
@@ -6460,7 +6476,7 @@ function openEditSerm(nomEnc){
   ge("mserm-lore").value=s.lore||"";
   ge("mserm-pvN").value=s.pvN||3;
   ge("mserm-epN").value=s.epN||5;
-  ge("mserm-emN").value=s.emN||2;
+  ge("mserm-emN").value=s.emN??2;
   ge("mserm-dmg").value=s.dmg||8;
   // Normaliser la catégorie en slug sans accent
   var rawCat=s.cat||SERM_CATS[nom]||"melee";
@@ -6481,7 +6497,8 @@ async function saveSerm(){
   var existingBranches=existing.branches||getBranches(nom,getAllSD()[nom]||{})||[];
   var newPvN=parseInt(ge("mserm-pvN").value)||3;
   var newEpN=parseInt(ge("mserm-epN").value)||5;
-  var newEmN=parseInt(ge("mserm-emN").value)||2;
+  var newEmN=parseInt(ge("mserm-emN").value,10);
+  if(!Number.isFinite(newEmN) || newEmN<0) newEmN=2;
   var newDmg=parseInt(ge("mserm-dmg").value)||8;
   var icon=ge("mserm-icon").value.trim()||"✦";
   custom[nom]={
@@ -6895,10 +6912,7 @@ function renderSerm(p){
         +'<strong>'+esc(skill.name)+'</strong><p>'+esc(skill.description)+'</p></section>';
     });
   }
-  var gains=[[s.pvN,'Points de vie par niveau'],[s.epN,'Énergie physique par niveau'],[s.emN,'Énergie magique par niveau'],[NPSerments.weaponDamage(s,p.level),'Dégâts de frappe']];
-  html+='<div class="sstats">'+gains.map(function(pair){
-    return '<div class="sst"><div class="sstv">'+esc(String(pair[0]??'—'))+'</div><div class="sstl">'+pair[1]+'</div></div>';
-  }).join('')+'</div>';
+  html+=sermStatsHTML(p.classe,s,p.level,p);
   // Lore
   html+='<p style="font-style:italic;color:var(--dim);font-size:14px;line-height:1.7;margin-bottom:16px;border-left:2px solid var(--glacier-dim);padding-left:12px;">'+esc(s.lore)+'</p>';
   html+='<div class="dv"></div>';
@@ -6945,13 +6959,13 @@ function renderSerm(p){
       html+='<div class="serm-palier-focus">';
       if(active.length){
         active.forEach(function(a){
-          html+='<div class="serm-palier-focus-top"><span>'+(isChosen?'Technique active':'Aperçu')+' · Niv. '+level+'</span><strong>'+esc(a.nom||br.nom)+'</strong>'+(a.cout?'<em>'+esc(a.cout)+'</em>':'')+'</div>';
+          html+='<div class="serm-palier-focus-top"><span>'+(isChosen?'Technique active':'Aperçu théorique')+' · Niv. '+level+'</span><strong>'+esc(a.nom||br.nom)+'</strong>'+(a.cout?'<em>'+esc(a.cout)+'</em>':'')+'</div>';
           if(a.desc) html+='<p>'+esc(a.desc)+'</p>';
         });
       }else{
         html+='<p>Technique disponible au niveau '+range[0]+'.</p>';
       }
-      html+='<details class="serm-palier-next"><summary>Voir le niveau '+next+'</summary>'+sermValuesHTML(br,s,next)+'</details></div>';
+      html+='<details class="serm-palier-next"><summary>Voir le niveau '+next+'</summary>'+sermValuesHTML(p.classe,br,s,next)+'</details></div>';
     }
     html+='</div>';
   });
@@ -8130,6 +8144,8 @@ function renderCombat(tid){
   h+='<p>Le personnage possède un seul niveau et une seule barre d’expérience. Chaque niveau gagné augmente les dégâts de ses attaques et de ses techniques offensives. La progression des PV, EP et EM dépend du Serment.</p>';
   h+='<p>Au niveau 1, le personnage utilise son arme. La technique de la branche basique choisie est disponible dès le niveau 2. Les techniques aguerries commencent au niveau 10 si le MJ valide l’évolution. Une technique héritée continue de progresser avec son porteur.</p>';
   h+='<h4>Calcul par niveau</h4>';
+  h+='<p>Dans l’arbre des Serments, le curseur affiche les réserves maximales au niveau choisi. Le nombre sous chaque total indique le gain par niveau. Au niveau 1, tu commences avec 30 PV, 50 EP et 20 EM. Ajoute les gains de ton Serment pour chaque niveau gagné depuis le premier.</p>';
+  h+='<p>Par exemple, au niveau 6, le Duelliste a gagné cinq fois 6 PV, 6 EP et 2 EM. Il atteint 60 PV, 80 EP et 30 EM. Sa frappe inflige 17 dégâts avant défense, soit les 11 dégâts de base de son arme plus ses 6 niveaux. Chaque niveau ajoute 1 dégât à la frappe.</p>';
   h+='<p>Chaque attaque suit sa propre progression linéaire. Pour une branche basique, répartis la différence entre ses dégâts aux niveaux 2 et 10 sur huit montées. Pour une branche aguerrie, utilise les niveaux 10 et 20 sur dix montées. La même pente continue au-delà. Arrondis chaque impact à l’entier le plus proche, avec les demis vers le haut, sans cumuler les arrondis précédents.</p>';
   h+='<div class="hlbox">À distance, l’Élan tranchant vaut 8 dégâts au niveau 2 et 28 au niveau 10. Son gain est de 2,5 par niveau. Au niveau 3, 10,5 devient 11. Au niveau 4, le calcul repart de 8 et donne 13. Les montants de l’arbre et de la fiche sont déjà calculés, avant défense et modificateurs.</div>';
   h+='<p>Pour les attaques multiples, calcule chaque coup avant de les additionner. Une Taille double de niveau 4 inflige deux fois 11 dégâts, soit 22 si les deux coups touchent. Les soins, provocations et marquages conservent leurs effets propres.</p>';
@@ -8780,7 +8796,14 @@ function renderMJProfile(target,profile,name){
   experience.value=profile.xp;
   experience.setAttribute("aria-label","Expérience du personnage");
   if(profile.focus) line("p",profile.focus);
-  line("div",NPMJProfile.training(profile));
+  var s=getAllSD()[profile.serment];
+  if(s && NPSerments.weaponDamage(s,profile.level)===profile.weaponDamage){
+    target.insertAdjacentHTML("beforeend",sermStatsHTML(profile.serment,s,profile.level));
+    // La frappe figure déjà dans l’aperçu. Conserver le texte du profil si la définition diffère.
+    line("div",NPMJProfile.training({...profile,weaponDamage:null}));
+  }else{
+    line("div",NPMJProfile.training(profile));
+  }
 }
 
 function previewMJProfile(){
@@ -16044,11 +16067,13 @@ function _buildPDF(p){
   doc.text((NPMJProfile.awakening(p)?.name||p.classe||"").toUpperCase()+"  ·  NIV. "+(p.level||1),14,32);
 
   // === STATS PRINCIPALES (PV / EP / EM) ===
+  var sermBundle=getPlayerSermentBundle(p);
+  var resources=sermBundle.def&&NPProgression.resourcesAtLevel(p.classe,sermBundle.def,p.level);
   var statsY=46;
   [
-    {label:"PV",cur:p.pvCur||p.pvMax,max:p.pvMax,col:GREEN},
-    {label:"EP",cur:p.epCur||p.epMax,max:p.epMax,col:GOLD},
-    {label:"EM",cur:p.emCur||p.emMax,max:p.emMax,col:GLACIER},
+    {label:"PV",cur:p.pvCur??p.pvMax,max:p.pvMax,col:GREEN},
+    {label:"EP",cur:p.epCur??p.epMax,max:p.epMax,col:GOLD},
+    {label:"EM",cur:p.emCur??p.emMax,max:p.emMax,col:GLACIER},
   ].forEach(function(st,i){
     var x=14+i*62;
     // Fond stat
@@ -16062,13 +16087,18 @@ function _buildPDF(p){
     doc.setTextColor(st.col);
     doc.setFont("helvetica","bold");
     doc.text(st.label,x+4,statsY+6);
+    if(resources){
+      var gain=resources[st.label.toLowerCase()+'N'].gain;
+      doc.text((gain?'+'+gain:'0')+' / niv.',x+52,statsY+6,{align:"right"});
+    }
     // Valeur
     doc.setFontSize(16);
     doc.setTextColor(WHITE);
     doc.text(String(st.cur),x+4,statsY+16);
-    doc.setFontSize(9);
+    var currentWidth=doc.getTextWidth(String(st.cur));
+    doc.setFontSize(10);
     doc.setTextColor(DIM);
-    doc.text("/"+String(st.max),x+4+doc.getTextWidth(String(st.cur))+2,statsY+16);
+    doc.text("/ "+String(st.max),x+4+currentWidth+2,statsY+16);
     // Barre de progression
     var barY=statsY+20, barW=50, barH=1.5;
     doc.setFillColor(30,30,48);
@@ -16086,7 +16116,6 @@ function _buildPDF(p){
 
   // Même niveau et mêmes valeurs finales que sur la fiche et dans le combat.
   var branchY=sepY+8;
-  var sermBundle=getPlayerSermentBundle(p);
   var br=sermBundle.branch;
   var active=NPSerments.abilitiesAtLevel(br,p.level);
   var details=active.map(function(a){
@@ -16111,7 +16140,7 @@ function _buildPDF(p){
   doc.text("BRANCHE",20,branchY+6);
   if(sermBundle.def){
     doc.setTextColor(GOLD);
-    doc.text("Frappe · "+NPSerments.weaponDamage(sermBundle.def,p.level)+" dégâts",W-20,branchY+6,{align:"right"});
+    doc.text("Frappe · "+NPSerments.weaponDamage(sermBundle.def,p.level)+" dégâts  (+1 / niv.)",W-20,branchY+6,{align:"right"});
   }
   doc.setFontSize(11);
   doc.setTextColor(WHITE);

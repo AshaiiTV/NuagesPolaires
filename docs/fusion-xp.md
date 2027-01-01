@@ -8,6 +8,19 @@ Le personnage possède un seul niveau et une seule barre d'expérience. Il comme
 
 Les récompenses de combat et la fusion des Gemmes de Sang alimentent le même compteur. Les gemmes donnent toujours respectivement +5, +20 ou +50 XP selon leur type. La fusion retire les gemmes utilisées de l'inventaire ; elle est refusée si le stock est insuffisant. Le crédit d'XP et le retrait sont enregistrés dans la même sauvegarde de fiche : aucun des deux n'est annoncé comme confirmé si cette sauvegarde échoue. Les gains de PV, EP et EM utilisent les valeurs du serment effectif, y compris ses personnalisations. Les dégâts et les capacités de la branche utilisent le niveau du personnage.
 
+### Lire l’arbre des Serments
+
+**Serments** ouvre directement l’arbre, tout comme **Les Serments** sur l’accueil public. Choisis une arme, un sceau et un niveau. Le grand nombre indique le **maximum théorique au niveau choisi**, hors équipement et effets de combat. Le gain par niveau figure juste en dessous.
+
+Au niveau 1, tous les personnages commencent avec **30 PV, 50 EP et 20 EM**. Pour chaque réserve, l’arbre calcule `base du niveau 1 + gain du Serment × (niveau − 1)`. Au niveau 6, le Duelliste a gagné cinq niveaux. Ses PV atteignent donc `30 + 6 × 5 = 60`.
+
+| Duelliste | PV | EP | EM | Dégâts de l’arme |
+|---|---:|---:|---:|---:|
+| Niveau 6 | 60 | 80 | 30 | 17 |
+| Gain par niveau | +6 | +6 | +2 | +1 |
+
+**Copier le lien** permet de partager la branche affichée. L’exploration laisse ta fiche intacte. Le MJ valide ton choix sur Discord.
+
 ### Dégâts à chaque niveau
 
 Une frappe ordinaire ou un tir inflige les dégâts de base de l’arme du Serment plus le niveau du personnage. Un coup de poing inflige 3 plus ce niveau. Ces valeurs s’entendent avant défense et modificateurs de combat.
@@ -26,9 +39,9 @@ Au niveau 6, Taille Double inflige jusqu’à 32 dégâts. Les deux frappes de 1
 
 Les coûts et bonus secondaires évoluent entre leurs deux références puis restent bornés. Les dégâts, les soins de Soin Enchaîné et les PV des invocations continuent de progresser. Une provocation et une marque de duel ne causent aucun dégât immédiat.
 
-### Réglages du MJ
+### Réglages de l’administrateur
 
-Dans **Serments → Progression → Régler la progression**, les valeurs de référence incluent déjà le niveau. Pour une frappe à deux portées, règle séparément la distance et le contact. Pour une attaque multiple, indique le montant par coup. Il faut au moins un point de hausse par montée, soit un écart de 8 sur la plage basique et de 10 sur la plage aguerrie. **Valeurs d’origine** prépare le retour au calcul du catalogue. **Enregistrer** applique le réglage de la branche aux fiches qui l’utilisent, sans changer l’XP.
+Dans **Équipe → Atelier serments**, ouvre le Serment puis choisis **Progression → Régler la progression** sur la branche concernée. Les valeurs de référence incluent déjà le niveau. Pour une frappe à deux portées, règle séparément la distance et le contact. Pour une attaque multiple, indique le montant par coup. Il faut au moins un point de hausse par montée, soit un écart de 8 sur la plage basique et de 10 sur la plage aguerrie. **Valeurs d’origine** rétablit les références par défaut dans le formulaire. **Enregistrer** applique le réglage de la branche aux fiches qui l’utilisent, sans changer l’XP.
 
 Pour une technique libre, écris par exemple « Frappe de 6+Niv dégâts ». Une formule unique progresse d’un point par niveau. Comme en combat, une attaque simple écrite « 6 dégâts » utilise 6 comme base avant l’ajout du niveau. Si plusieurs versions de même nom utilisent les mêmes formules dans le même ordre, la première et la dernière base définissent leur progression. Garde des bases croissantes. Les descriptions purement narratives restent à arbitrer par le MJ.
 

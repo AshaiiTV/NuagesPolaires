@@ -2,7 +2,7 @@
    staff peuvent reprendre un nom, et ils gardent leur validation habituelle. */
 (function () {
   'use strict';
-  const {icon:arms,compass,rim,stat:statIcon} = window.NPOathEmblems;
+  const {icon:arms,compass,rim,stat:statIcon,constellation} = window.NPOathEmblems;
   const identities = new Map([
     ['Duelliste',    ['#72ecff', 'Impose la distance du duel ou force ton adversaire à se défendre deux fois.']],
     ['Sauvageon',    ['#ff9558', 'Frappe tout ce qui t’entoure ou risque de perdre ta hache pour atteindre une cible lointaine.']],
@@ -36,12 +36,12 @@
     const all=getAllSD();
     return Object.keys(all).filter(n=>all[n] && isSermVisibleInLibrary(n,all[n]) &&
       (library || (NPSerments.rankKey(n,all[n])==='basic' && !all[n].evolvesFrom))).map(name=>{
-      const s=all[name], art=[...identities.keys()].indexOf(name);
+      const s=all[name];
       const branches=getBranches(name,s).filter(Boolean);
       const native=NPSerments.native[name];
       const standard=identities.has(name) && !!native && branches.length===2 && [native.bA,native.bB].every((b,i)=>b.nom===branches[i].nom);
       const desc=standard?identities.get(name)?.[1]:String(s.lore||'').split(/(?<=[.!?])\s/)[0];
-      return {name,title:label(name),s,branches,art,desc,color:identities.get(name)?.[0]||'#75d9e3'};
+      return {name,title:label(name),s,branches,desc,color:identities.get(name)?.[0]||'#75d9e3'};
     });
   }
   function allowed(target){
@@ -77,6 +77,7 @@
     dialog.innerHTML=heading+`<div id="ot-rules" hidden>
       <strong>Du premier choix à la Résonance</strong>
       <p>Choisis une arme pour voir son Serment. Les petits sceaux ouvrent ses techniques, disponibles dès le niveau 2.</p>
+      <p>Le grand nombre indique le total au niveau choisi. En dessous, tu vois le gain par niveau. Les réserves sont affichées au maximum, sans équipement ni effet de combat.</p>
       <p>Chaque niveau augmente les dégâts de ton arme et des attaques de ta branche. Le curseur actualise ces valeurs pour les deux Serments comparés. Le bouton + te permet d’aller au-delà du niveau 20.</p>
       <p>Ton personnage commence au niveau 1 sans branche. Le Veilleur suit ensuite tes choix en RP. Le MJ confirme les étapes importantes sur Discord.</p>
       <p>${target?'La sélection préremplit seulement le formulaire.':'Explorer une voie ou copier son nom ne change pas ta fiche.'}</p>
@@ -205,12 +206,16 @@
       $('.ot-note').textContent=pinned ? (comparing?'Choisis une autre arme pour modifier la comparaison.':'Choisis une autre arme à comparer avec '+pinned.title+'.') :
         'Choisis une arme ou explore ses techniques.';
     }
-    function art(v){
-      return v.art<0?'':`<div class="ot-portrait" style="--ax:${v.art%3*50}%;--ay:${Math.floor(v.art/3)*100/3}%" aria-hidden="true"></div>`;
+    function stats(v){
+      const values=NPProgression.resourcesAtLevel(v.name,v.s,level);
+      values.dmg={value:NPSerments.weaponDamage(v.s,level),gain:1};
+      return values;
     }
-    function stat(v,metric){
-      if(metric[0]==='dmg') return `<span data-tree-damage="${list.indexOf(v)}">${safe(NPSerments.weaponDamage(v.s,level))}</span>`;
-      return safe(v.s[metric[0]]??'—');
+    function stat(v,key,values){
+      const {value,gain}=values[key], index=list.indexOf(v);
+      const damage=key==='dmg'?' data-tree-damage="'+index+'"':'';
+      return '<span class="ot-total" data-tree-stat="'+key+'" data-tree-index="'+index+'"'+damage+'>'+value+'</span>'+
+        '<small class="ot-gain" data-tree-gain="'+key+'">'+(gain>0?'+':'')+gain+' / niv.</small>';
     }
     function levelControl(){
       return `<div class="ot-levels" role="group" aria-label="Niveau de l’aperçu">
@@ -247,22 +252,26 @@
       slider.style.setProperty('--progress',progress()+'%');
       $('[data-tree-value]').textContent=level;
       $('[data-tree-delta="-1"]').disabled=level===1;
-      dialog.querySelectorAll('[data-tree-damage]').forEach(el=>{
-        el.textContent=NPSerments.weaponDamage(list[el.dataset.treeDamage].s,level);
+      const totals=new Map();
+      dialog.querySelectorAll('[data-tree-stat]').forEach(el=>{
+        const {treeIndex,treeStat}=el.dataset;
+        if(!totals.has(treeIndex)) totals.set(treeIndex,stats(list[treeIndex]));
+        el.textContent=totals.get(treeIndex)[treeStat].value;
       });
       dialog.querySelectorAll('[data-tree-effect]').forEach(el=>{
         el.innerHTML=effect(list[el.dataset.treeEffect].branches[el.dataset.arm]);
       });
     }
     function basics(v){
+      const values=stats(v);
       const category=getSermCatLabel(normalizeSermCat(v.s.cat||SERM_CATS[v.name]));
       const cat=NPSerments.rankKey(v.name,v.s)==='basic'?category:category+' · '+NPSerments.rankLabel(v.name,v.s);
-      return `<div class="ot-hero">${art(v)}<div class="ot-identity"><span>${safe(cat)}</span><h3>${safe(v.title)}</h3></div></div>
+      return `<div class="ot-hero">${constellation}<div class="ot-identity"><span>${safe(cat)}</span><h3>${safe(v.title)}</h3></div></div>
         <div class="ot-main-copy">
         <p class="ot-weapon">${safe(v.s.arme)}</p>
         ${v.desc?`<p class="ot-pitch">${safe(v.desc)}</p>`:''}
         ${levelControl()}
-        <dl class="ot-attributes">${metrics.map((m,i)=>`<div title="${m[2]}${i<3?' par niveau':''}"><dt>${m[1]}${i<3?' / niv.':''}</dt><dd>${statIcon(m[0])}${i<3&&v.s[m[0]]>0?'+':''}${stat(v,m)}</dd></div>`).join('')}</dl>
+        <dl class="ot-attributes" aria-label="Maximum au niveau choisi et gain par niveau">${metrics.map(([key,title,description])=>`<div title="${description}"><dt>${statIcon(key)}${title}</dt><dd>${stat(v,key,values)}</dd></div>`).join('')}</dl>
         </div>`;
     }
     function story(v,br){
@@ -281,12 +290,12 @@
         ${branchEffect(v,arm)}${story(v,b)}</section>`;
     }
     function comparison(){
-      const pair=[pinned,current];
-      const pairCards=pair.map(v=>`<div class="ot-versus" style="--tone:${v.color}">${art(v)}<h4>${safe(v.title)}</h4><p>${safe(v.s.arme)}</p></div>`).join('');
+      const pair=[pinned,current], values=pair.map(stats);
+      const pairCards=pair.map(v=>`<div class="ot-versus" style="--tone:${v.color}">${constellation}<h4>${safe(v.title)}</h4><p>${safe(v.s.arme)}</p></div>`).join('');
       return `<div class="ot-comparison"><div class="ot-pair">${pairCards}</div>
         ${levelControl()}
         <table><caption>Progression et dégâts</caption><thead><tr><th>Attribut</th>${pair.map(v=>`<th scope="col">${safe(v.title)}</th>`).join('')}</tr></thead>
-        <tbody>${metrics.map((m,i)=>`<tr><th scope="row">${m[1]}${i<3?' / niv.':''}</th>${pair.map(v=>`<td>${stat(v,m)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+        <tbody>${metrics.map(([key,title,description])=>`<tr><th scope="row" title="${description}">${title}</th>${pair.map((v,i)=>`<td style="--tone:${v.color}">${stat(v,key,values[i])}</td>`).join('')}</tr>`).join('')}</tbody></table>
         ${pair.map(v=>`<div class="ot-contrast" style="--tone:${v.color}"><h4>${safe(v.title)}</h4>
           <p>${safe(v.desc)}</p>
           ${v.branches.map((br,j)=>`<details><summary>${safe(skillName(br))}</summary>${branchEffect(v,j)}</details>`).join('')}

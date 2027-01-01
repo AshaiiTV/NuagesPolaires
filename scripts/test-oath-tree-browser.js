@@ -15,6 +15,37 @@ const node = (dialog,name)=>dialog.locator('[data-tree-oath="'+name+'"]');
 const technique = (dialog,name,arm)=>dialog.locator('[data-tree-skill="'+name+'"][data-arm="'+arm+'"]');
 const clean = s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/g,'');
 
+// Les réserves de départ ne reçoivent leur premier gain qu'au niveau 2.
+// La frappe, elle, ajoute le niveau entier dès le départ.
+function totals(s,level) {
+  return {pvN:30+(level-1)*s.pvN,epN:50+(level-1)*s.epN,emN:20+(level-1)*s.emN,dmg:s.dmg+level};
+}
+
+async function checkStats(scope,level,...oaths) {
+  const expected=oaths.map(s=>totals(s,level));
+  const data=await scope.evaluate(el=>{
+    const read=selector=>[...el.querySelectorAll(selector)].filter(n=>n.getClientRects().length)
+      .map(n=>n.innerText.trim().replace(/\s+/g,''));
+    return Object.fromEntries(['pvN','epN','emN','dmg'].map(key=>[key,{
+      values:read('[data-tree-stat="'+key+'"]'),gains:read('[data-tree-gain="'+key+'"]')
+    }]));
+  });
+  for(const [key,{values,gains}] of Object.entries(data)) {
+    assert.deepEqual(values,expected.map(t=>String(t[key])),key+' · total au niveau '+level);
+    assert.deepEqual(gains,oaths.map(s=>{
+      const gain=key==='dmg'?1:s[key];
+      return (gain?'+'+gain:'0')+'/niv.';
+    }),key+' · gain par niveau');
+  }
+}
+
+async function checkConstellations(detail,count) {
+  assert.equal(await detail.locator('.ot-portrait, img, svg image').count(),0,'Les constellations remplacent les portraits');
+  const selector=count===1?'svg.ot-constellation':'.ot-versus svg.ot-constellation';
+  assert.equal(await detail.locator(selector+':visible').count(),count,'Une constellation visible par Serment');
+  if(count>1) assert.equal(await detail.locator('.ot-versus:has(svg.ot-constellation)').count(),count);
+}
+
 async function capture(page,name) {
   if (process.env.NP_TEST_OUTPUT) {
     await page.screenshot({path:path.join(process.env.NP_TEST_OUTPUT,'arbre-'+name+'.png'),animations:'disabled'});
@@ -93,6 +124,7 @@ async function explore(page,width,anonymous) {
   else await blade.tap();
   const detail=dialog.locator('[data-tree-detail]');
   await detail.filter({hasText:'Taille Double'}).waitFor();
+  await checkConstellations(detail,1);
   const slider=detail.getByRole('slider',{name:'Niveau'});
   const plus=detail.locator('[data-tree-delta="1"]'), minus=detail.locator('[data-tree-delta="-1"]');
   assert.equal(await slider.inputValue(),'2');
@@ -101,6 +133,7 @@ async function explore(page,width,anonymous) {
   assert.ok(await minus.isDisabled());
   assert.match(await detail.locator('.ot-effect').innerText(),/disponible au niveau 2/);
   assert.equal(await detail.locator('[data-tree-damage]').innerText(),String(native.Duelliste.dmg+1));
+  await checkStats(detail,1,native.Duelliste);
   if(keyboard) {
     await slider.press('ArrowRight');
     await slider.press('ArrowRight');
@@ -113,6 +146,7 @@ async function explore(page,width,anonymous) {
   assert.equal(await detail.locator('[data-tree-value]').innerText(),'3');
   const text=clean(await detail.innerText());
   const oath=native.Duelliste, level=atLevel(oath.bB,3);
+  await checkStats(detail,3,oath);
   for(const value of ['Duelliste',oath.arme,level.cout,level.desc]){
     assert.ok(text.includes(clean(value)),'Détail manquant au niveau 3 · '+value);
   }
@@ -126,6 +160,7 @@ async function explore(page,width,anonymous) {
   assert.equal(await slider.inputValue(),'21');
   assert.equal(await detail.locator('.ot-effect p').innerText(),atLevel(oath.bA,21).desc);
   assert.equal(await detail.locator('[data-tree-damage]').innerText(),String(oath.dmg+21));
+  await checkStats(detail,21,oath);
   await fits(dialog);
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
@@ -156,17 +191,21 @@ async function explore(page,width,anonymous) {
   await table.getByText('Duelliste').waitFor();
   assert(await table.evaluate(el=>el.rows[0].offsetWidth>el.closest('[data-tree-detail]').clientWidth*.75),'Comparatif sur toute la largeur');
   assert.equal(await slider.inputValue(),'3','Le niveau choisi est commun aux deux Serments');
+  await checkConstellations(detail,2);
+  await checkStats(table,3,native['Croisé'],oath);
   const fold=detail.locator('.ot-contrast details').first();
   await fold.locator('summary').click();
   await plus.click();
   assert.equal(await slider.inputValue(),'4');
   assert.equal(await fold.locator('p').innerText(),atLevel(native['Croisé'].bA,4).desc);
   assert.deepEqual(await table.locator('[data-tree-damage]').allTextContents(),['Croisé','Duelliste'].map(name=>String(weaponDamage(native[name],4))));
+  await checkStats(table,4,native['Croisé'],oath);
   await fits(dialog);
   await capture(page,'comparaison-'+width);
   await detail.getByRole('button',{name:'Explorer · Croisé'}).click();
   await detail.locator('h3').filter({hasText:'Croisé'}).waitFor();
   assert.equal(await slider.inputValue(),'4');
+  await checkStats(detail,4,native['Croisé']);
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
     writeText:async text=>{window.copiedChoice=text;}
   }}));
@@ -182,16 +221,18 @@ async function explore(page,width,anonymous) {
           const level=i+2;
           slider.value=level;
           slider.dispatchEvent(new Event('input',{bubbles:true}));
-          return [b.dataset.treeSkill,b.dataset.arm,level,read('.ot-effect').textContent,read('[data-tree-damage]').textContent];
+          const stats=Object.fromEntries([...d.querySelectorAll('[data-tree-stat]')].map(n=>[n.dataset.treeStat,Number(n.textContent)]));
+          return [b.dataset.treeSkill,b.dataset.arm,level,read('.ot-effect').textContent,read('[data-tree-damage]').textContent,stats];
         });
       });
     });
     assert.equal(data.length,380);
-    for (const [name,arm,level,value,damage] of data) {
+    for (const [name,arm,level,value,damage,stats] of data) {
       const expected=atLevel(native[name][arm==='0'?'bA':'bB'],level);
       assert(clean(value).includes(clean(expected.desc)),name+' · effet au niveau '+level);
       assert(clean(value).includes(clean(expected.cout)),name+' · coût au niveau '+level);
       assert.equal(Number(damage),native[name].dmg+level,name+' · dégâts d’arme au niveau '+level);
+      assert.deepEqual(stats,totals(native[name],level),name+' · réserves et dégâts au niveau '+level);
     }
   }
   await dialog.locator('[data-tree-close]').first().click();
@@ -260,8 +301,9 @@ async function main() {
     for(const width of [1440,390,320]) await visit('alice',width,'#serments',p=>explore(p,width,false));
     await visit('admin',390,'#joueurs',p=>form(p,'np-c'));
     await visit('admin',1440,'#joueurs',p=>form(p,'mcs-sel'));
+    const custom={...native.Duelliste,arme:'Rapière des glaces',pvN:9,epN:4,emN:0,dmg:17};
     await app.seed('serments_custom',{
-      Duelliste:{...native.Duelliste,arme:'Rapière des glaces'},
+      Duelliste:custom,
       Sauvageon:{...native.Sauvageon,branches:[{nom:'Glace',paliers:[
         {niv:2,nom:'Éclat',cout:'3 EM',desc:'Frappe 2+Niv.'},
         {niv:3,nom:'Brouillard',cout:'1 EM',desc:'Réduit la visibilité.'},
@@ -275,11 +317,15 @@ async function main() {
       assert.equal(await node(dialog,'Arcaniste').count(),0,'Base masquée par le MJ');
       await node(dialog,'Duelliste').click();
       await dialog.locator('[data-tree-detail]').filter({hasText:'Rapière des glaces'}).waitFor();
+      await checkStats(dialog,2,custom);
       await node(dialog,'Sauvageon').click();
       const effects=dialog.locator('.ot-effect p');
       assert.deepEqual(await effects.allTextContents(),['Frappe 4.']);
       await dialog.locator('[data-tree-delta="1"]').click();
       assert.deepEqual(await effects.allTextContents(),['Frappe 6.','Réduit la visibilité.']);
+      await dialog.locator('[data-tree-compare]').click();
+      await node(dialog,'Duelliste').click();
+      await checkStats(dialog.getByRole('table'),3,native.Sauvageon,custom);
     });
     assert.equal((await app.read('players')).version,before.version,'Fiches inchangées');
     assert.equal(app.requests.filter(r=>r.key==='players' && r.action==='set').length,0);

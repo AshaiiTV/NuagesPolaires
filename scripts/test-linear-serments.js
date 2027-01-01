@@ -4,6 +4,22 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {native,weaponDamage,levelRange,atLevel,abilitiesAtLevel,resolveBranch}=require('../assets/js/serments');
 
+const {resourcesAtLevel}=require('../assets/js/progression');
+
+test('Les maxima du Serment démarrent au niveau 1 et appliquent seulement les niveaux gagnés',()=>{
+  for(const [name,def] of Object.entries(native)){
+    for(const level of [1,2,3,6,10,20,21,50]){
+      const profile=resourcesAtLevel(name,def,level);
+      for(const [key,base] of [['pvN',30],['epN',50],['emN',20]]){
+        assert.deepEqual(profile[key],{value:base+(level-1)*def[key],gain:def[key]});
+      }
+    }
+  }
+  assert.deepEqual(resourcesAtLevel('Duelliste',{pvN:9,emN:0},6),{
+    pvN:{value:75,gain:9},epN:{value:80,gain:6},emN:{value:20,gain:0}
+  });
+});
+
 // Valeurs de départ et d'arrivée de la version précédente, niveau déjà inclus.
 // Un élément par portée, impact ou nombre d'actions, avant défense.
 const references={

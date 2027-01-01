@@ -164,15 +164,18 @@ function npRulesContent(tid){
 
   h+='<h4>II.3.d — Les Serments</h4>';
   h+='<p>Chaque joueur est lié à un Serment unique, choisi lors de son intégration. Ce Serment définit son arme liée, ses capacités de combat et sa progression.</p>';
+  h+='<p><strong>Serments</strong> ouvre directement l’arbre, tout comme <strong>Les Serments</strong> sur l’accueil public. Vous pouvez y copier le lien d’une branche. Le MJ valide votre choix sur Discord.</p>';
   h+='<ul>';
   h+='<li>Le Serment reconnaît son porteur — ce lien est narrativement immuable et ne peut être ignoré en RP.</li>';
   h+='<li>Nul ne peut s\'approprier le Serment d\'un autre, même temporairement. L\'arme d\'un Serment qui ne vous appartient pas ne répond pas.</li>';
   h+='<li>À la mort d\'un personnage, son arme de Serment disparaît instantanément et sans trace.</li>';
   h+='<li>L’expérience du personnage fait progresser ses statistiques et ses techniques. Une branche de Serment basique peut être reconnue dès le niveau 2. Vous pouvez utiliser uniquement les capacités acquises sur votre fiche.</li>';
-  h+='<li><strong>À chaque niveau gagné, vous infligez plus de dégâts.</strong> Une attaque ordinaire inflige les dégâts de base de l’arme du Serment plus votre niveau. Chaque technique offensive suit sa propre progression linéaire dès son acquisition. Le montant indiqué au niveau choisi inclut déjà ce niveau. Les coûts et les effets secondaires sont précisés sur chaque technique.</li>';
+  h+='<li>Au niveau 1, vous avez <strong>30 PV, 50 EP et 20 EM</strong>. Chaque niveau gagné ajoute à ces réserves les gains de votre Serment.</li>';
+  h+='<li><strong>À chaque niveau gagné, vous infligez plus de dégâts.</strong> Une attaque ordinaire inflige les dégâts de base de l’arme du Serment plus votre niveau. Chaque technique offensive suit sa propre progression linéaire dès son acquisition. Le montant affiché inclut déjà le niveau. Chaque technique précise ses coûts et ses effets secondaires.</li>';
   h+='<li>La Résonance et la validation du MJ déterminent les évolutions. Le niveau seul ne confère ni une nouvelle branche ni un nouveau rang. Une technique héritée continue de progresser.</li>';
   h+='</ul>';
-  h+='<div class="hlbox">Par exemple, avant toute défense, l’Élan Tranchant du Duelliste inflige à distance <strong>8, 11, 13 puis 16 dégâts</strong> aux niveaux 2 à 5. Quand une technique frappe plusieurs fois, chaque frappe se calcule et se défend séparément.</div>';
+  h+='<div class="hlbox">Dans l’arbre, le grand nombre indique le <strong>maximum théorique au niveau choisi</strong>. Le gain par niveau figure juste en dessous. Au niveau 6, le Duelliste atteint <strong>60 PV, 80 EP et 30 EM</strong>. Son arme inflige <strong>17 dégâts</strong> avant défense. Il gagne +6 PV, +6 EP, +2 EM et +1 dégât d’arme par niveau.</div>';
+  h+='<p>À distance, l’Élan Tranchant du Duelliste inflige <strong>8, 11, 13 puis 16 dégâts</strong> aux niveaux 2 à 5, avant défense. Quand une technique frappe plusieurs fois, chaque frappe se calcule et se défend séparément.</p>';
 
     // Mécanique II.4-II.8 → Système de jeu
   h+='<div class="hlbox" style="border-color:var(--glacier);margin-bottom:16px;">';

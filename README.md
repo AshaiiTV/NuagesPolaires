@@ -60,13 +60,13 @@ Les commandes `npm run backup:store -- --output <nouveau-fichier>` et `npm run b
 
 ## Arbre des Serments
 
-Depuis l’accueil public ou le menu Univers du Compagnon, **Serments** ouvre directement l’arbre. Le bouton de fermeture et la touche Échap ramènent à la vue précédente. Un lien de technique ouvre son détail sur ordinateur et mobile. Les grandes armes représentent les Serments basiques visibles du catalogue. Choisis un petit sceau puis un niveau pour consulter la technique à ce niveau. Pour comparer deux styles, sélectionne une arme, choisis **Comparer**, puis une seconde arme.
+**Serments** ouvre directement l’arbre depuis l’accueil public ou le menu **Univers**. La carte **Les Serments** de l’accueil ouvre le même arbre. Choisis une arme puis un sceau et règle le niveau pour voir l’effet de la technique. Pour comparer deux styles, sélectionne une arme, choisis **Comparer**, puis une seconde arme. Le bouton de fermeture et la touche Échap ramènent à la vue précédente.
 
-Les dégâts augmentent à chaque niveau. L’arbre, la fiche, le combat et le profil du Veilleur suivent la [même progression linéaire](docs/fusion-xp.md). Les montants affichés incluent déjà le niveau.
+Le grand nombre indique le **maximum théorique au niveau choisi**. Le gain par niveau figure en dessous. Au niveau 1, tu as 30 PV, 50 EP et 20 EM. Au niveau 6, le Duelliste atteint **60 PV, 80 EP, 30 EM et 17 dégâts** avant défense. Il gagne +6 PV, +6 EP, +2 EM et +1 dégât d’arme par niveau. Le niveau s’ajoute aux dégâts de base de l’arme. Chaque technique suit [sa propre progression](docs/fusion-xp.md).
 
-**Copier mon choix** prépare une préférence à partager soi-même avec le MJ. Aucun message ne part sur Discord. Les évolutions et la Résonance restent liées au RP. Dans **Nouveau joueur** et **Changer de Serment**, les membres de l’équipe habilités peuvent reprendre un nom depuis l’arbre puis confirmer dans le formulaire habituel.
+**Copier le lien** donne un accès direct à la branche affichée. **Copier mon choix** prépare un texte à partager avec le MJ. Rien n’est envoyé automatiquement. Le MJ valide ton choix sur Discord. Les évolutions et la Résonance restent liées au RP. Dans **Nouveau joueur** et **Changer de Serment**, les membres de l’équipe habilités peuvent reprendre un nom depuis l’arbre puis confirmer dans le formulaire habituel.
 
-Le parcours se vérifie avec `npm run test:oath-tree` sur des comptes fictifs. Il couvre aussi les variantes du catalogue, la sélection du niveau, le clavier et le mobile.
+Le parcours se vérifie avec `npm run test:oath-tree` sur des comptes fictifs. Il couvre aussi les Serments personnalisés, la sélection du niveau, le clavier et le mobile.
 
 ## Panel MJ pour Discord
 

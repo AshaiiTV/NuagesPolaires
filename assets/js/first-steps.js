@@ -90,7 +90,8 @@
   function routeHtml(connected) {
     var html = '<section class="np-steps-route" aria-label="Comment commencer"><div class="np-steps-section-title"><h2>De l’invitation au premier RP</h2></div><ol class="np-steps-list">';
     html += step(1, 'Ouvrir un ticket privé', 'Utilise le lien reçu pour rejoindre le serveur Discord. Dans <strong>#modèle-fiche</strong>, consulte le modèle et ouvre un ticket privé pour présenter ton personnage.',
-      connected ? button('Découvrir les Serments', 'serments') : '');
+      connected ? button('Découvrir les Serments', 'serments') :
+        '<button type="button" class="np-steps-button" data-open-oath-tree="public" aria-haspopup="dialog">Découvrir les Serments</button>');
     html += step(2, connected ? 'Retrouver ton pseudo' : 'Créer ton compte ici',
       (connected ? 'Ton pseudo du Compagnon figure dans Mon compte. Ton mot de passe reste privé. ' : 'Lis et accepte le règlement hors jeu (HRP). Choisis un <strong>pseudo et un mot de passe</strong>. ') +
       'Ensuite, les connexions Discord ou Google sont facultatives. Tu peux les ajouter dans Mon compte si elles sont disponibles.',
@@ -129,6 +130,9 @@
     html += '<section class="np-steps-faq" aria-label="Questions fréquentes"><div class="np-steps-section-title"><h2>Besoin d’aide ?</h2></div>';
     html += '<details><summary>La connexion Discord suffit-elle pour jouer ?</summary><p>Non. Dans Mon compte → Connexion → Autres modes de connexion, Discord et Google servent à te reconnecter. Un administrateur doit aussi relier ta fiche au compte Discord utilisé pour jouer.</p></details>';
     html += '<details><summary>Comment obtenir une invitation ?</summary><p>L’équipe traite chaque demande manuellement. Surveille tes messages et tes demandes d’amis sur Discord. Créer un compte ici ne donne pas accès au serveur.</p>' + inviteButton() + '</details>';
+    html += '<details><summary>Comment proposer mon Serment au MJ ?</summary><p>' +
+      (connected ? 'Dans <strong>Univers</strong>, sélectionne <strong>Serments</strong>' : 'Sur l’accueil public, sélectionne <strong>Les Serments</strong>') +
+      ' pour ouvrir directement l’arbre. Choisis une arme puis un sceau. Utilise <strong>Copier le lien</strong> pour partager la branche dans ton ticket. Le MJ valide ton choix sur Discord.</p></details>';
     html += '<details><summary>Ma fiche manque ou contient une erreur</summary><p>Après confirmation, actualise la page. Si besoin, indique ton pseudo et le nom de ton personnage à l’équipe dans ton ticket privé. Pour faire vérifier un effet de jeu, précise le message concerné.</p></details>';
     html += '<details><summary>Que puis-je faire sur le Compagnon ?</summary><p>Tu joues sur Discord. Ici, tu consultes ta fiche, ton inventaire et ton journal en lecture seule. Les MJ et les administrateurs peuvent aussi lire ton journal.</p>' + (connected ? button('Comprendre le système de jeu', 'system') : '') + '</details>';
     html += '</section><footer class="np-steps-footer">' + button(connected ? 'Revenir au tableau de bord' : 'Retour à l’accueil', 'dashboard') + '</footer></div>';

@@ -44,6 +44,10 @@ La reprise retient le plus avancé des deux anciens niveaux, puis la meilleure f
 
 La personnalisation utilise un catalogue partagé, un moteur de palette synchrone et des surfaces cohérentes. La collection distingue l’aperçu du thème confirmé. Un thème non possédé est présenté dans un échantillon isolé ; un thème utilisable peut être essayé puis appliqué ou annulé. Le serveur vérifie les droits et les éventuels blocages au moment de la sauvegarde. Voir [personnalisation-themes.md](personnalisation-themes.md). Ce lot a été publié le 24 septembre 2026 depuis le commit `f87f82e`, après sauvegarde vérifiée, 212 tests et neuf suites navigateur réussis. Voir la [fiche de publication](release-v298-2026-09-24.md).
 
+### Mise à jour des Serments
+
+L’entrée **Serments** ouvre directement l’arbre. Elle remplace le catalogue décrit dans l’inventaire historique ci-dessous. Le curseur et la comparaison affichent le maximum théorique de chaque réserve, la frappe d’arme et les gains par niveau. La fiche conserve les maxima réels du personnage. Voir la [progression commune](fusion-xp.md).
+
 ## 1. Ce qu'est NP aujourd'hui
 
 Le site se présente comme le compagnon officiel d'un serveur de roleplay textuel sur Discord, dans un univers post-apocalyptique original. Il rassemble trois ensembles :

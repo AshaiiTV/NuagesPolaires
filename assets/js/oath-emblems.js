@@ -206,5 +206,19 @@ window.NPOathEmblems = (function () {
   };
   const stat=key=>svg(stats[key]||'',24,'ot-stat');
 
-  return {icon,compass,rim,stat};
+  // Même dessin que la couverture « Les Serments » du portail.
+  const stars=[[12,72],[32,32],[89,16],[105,78],[57,94],[27,96]];
+  const constellation=svg(
+    '<g fill="none" stroke="currentColor" opacity=".29" stroke-width=".58">'+
+      '<circle cx="68" cy="52" r="44"/><circle cx="68" cy="52" r="48" stroke-dasharray="1 4"/>'+
+      '<path d="M4 90Q55 98 119 27M31 0Q41 75 110 102"/>'+
+    '</g>'+
+    '<path class="ot-starlines" d="M12 72L32 32 68 52 89 16 105 78 57 94 32 32M27 96L68 52 105 78" pathLength="1" fill="none" stroke="currentColor" stroke-width="1"/>'+
+    '<g class="ot-star-points">'+stars.map(([x,y],i)=>
+      group('translate('+x+' '+y+')','<circle r="3" fill="#0b2132" stroke="currentColor" stroke-width=".7"/>'+star(0,0,i%2?7:5,ivory))).join('')+
+    star(16,24,3)+star(81,103,4)+star(111,44,3)+star(40,66,2.5)+
+    '</g><g class="ot-polar-star">'+star(68,52,19)+star(68,52,12,ivory)+lozenge(68,52,2.7,3.8,ink)+lozenge(68,52,1.4,2.4,ivory)+'</g>',
+    120,'ot-constellation');
+
+  return {icon,compass,rim,stat,constellation};
 })();

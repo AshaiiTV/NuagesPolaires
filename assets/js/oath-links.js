@@ -48,9 +48,9 @@ window.NPOathLinks = (function () {
   }
   function publicRoute(trigger) {
     // Le portail peut déjà recevoir Retour pendant le chargement du moteur.
-    if(!document.querySelector('#s-home.active') || typeof getAllSD!=='function' || !window.NPOathTree) return;
+    if(!document.querySelector('#s-home.active, #s-first-steps.active') || typeof getAllSD!=='function' || !window.NPOathTree) return;
     if(matches(location.hash)){
-      show('public',trigger || document.querySelector('.np-public-nav [data-open-oath-tree]'));
+      show('public',trigger || document.querySelector('.screen.active [data-open-oath-tree="public"]'));
     }else if(view?.mode==='public'){
       dismiss();
     }

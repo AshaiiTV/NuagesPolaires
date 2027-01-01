@@ -24,6 +24,18 @@
     var custom = customDefinitions && Object.prototype.hasOwnProperty.call(customDefinitions, classe) ? customDefinitions[classe] : null;
     return Object.assign({ pvN: growth[0], epN: growth[1], emN: growth[2] }, custom && typeof custom === "object" ? custom : {});
   }
+  // Même départ au niveau 1 pour l’aperçu et les anciennes fiches sans maximum.
+  var resources = [["pv", 30, "pvN"], ["ep", 50, "epN"], ["em", 20, "emN"]];
+  function resourcesAtLevel(classe, definition, level) {
+    var growth = Object.assign(effectiveDefinition(classe), definition || {});
+    var steps = levelNumber(level) - 1;
+    var totals = {};
+    resources.forEach(function (resource) {
+      var key = resource[2], gain = Math.max(0, finite(growth[key], 0));
+      totals[key] = { value: resource[1] + steps * gain, gain: gain };
+    });
+    return totals;
+  }
   function legacyTrack(level, xp, threshold, scale) {
     level = levelNumber(level);
     xp = Math.max(0, Math.floor(finite(xp, 0)));
@@ -68,10 +80,10 @@
     }
     var delta = out.level - oldLevel;
     if (delta > 0) {
-      var growth = Object.assign(effectiveDefinition(out.classe || out.class || ""), definition || {});
-      [["pv", 30, "pvN"], ["ep", 50, "epN"], ["em", 20, "emN"]].forEach(function (resource) {
-        var stat = resource[0], gain = Math.max(0, finite(growth[resource[2]], 0));
-        var oldMaximum = Math.max(stat === "pv" ? 1 : 0, finite(out[stat + "Max"], finite(out[stat + "Cur"], resource[1] + gain * (oldLevel - 1))));
+      var previous = resourcesAtLevel(out.classe || out.class || "", definition, oldLevel);
+      resources.forEach(function (resource) {
+        var stat = resource[0], growth = previous[resource[2]], gain = growth.gain;
+        var oldMaximum = Math.max(stat === "pv" ? 1 : 0, finite(out[stat + "Max"], finite(out[stat + "Cur"], growth.value)));
         var current = Math.max(0, finite(out[stat + "Cur"], oldMaximum));
         var nextMaximum = oldMaximum + delta * gain;
         out[stat + "Max"] = nextMaximum;
@@ -85,5 +97,5 @@
     delete out.sXpMax;
     return out;
   }
-  return { VERSION: VERSION, normalizeEquipment: normalizeEquipment, xpRequired: xpRequired, effectiveDefinition: effectiveDefinition, normalizePlayer: normalizePlayer };
+  return { VERSION: VERSION, normalizeEquipment: normalizeEquipment, xpRequired: xpRequired, effectiveDefinition: effectiveDefinition, resourcesAtLevel: resourcesAtLevel, normalizePlayer: normalizePlayer };
 });
