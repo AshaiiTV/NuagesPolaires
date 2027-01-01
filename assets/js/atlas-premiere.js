@@ -1,6 +1,7 @@
 /* Projeter les découvertes de la campagne sans changer d’écran ni ouvrir une zone. */
 (()=>{
   'use strict';
+  if(window.NPAtlasLieux?.forestOnly)return;
   const byId=id=>document.getElementById(id);
   const home=byId('s-home'), app=byId('s-app'), dashboard=byId('accueil');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');

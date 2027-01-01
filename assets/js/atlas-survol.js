@@ -17,8 +17,25 @@
   };
   // Viser la clairière et le pont légèrement en amont du centre des régions.
   const focus={foret:[608,471],marais:[508,211],canyon:[526,722]};
-  function itinerary(regions,extra){
-    const stops=Object.entries(frames).map(([key,[lift,span,angle,pitch]])=>{
+  // En forêt seule, alterner les hauteurs de vue sans sortir du couvert.
+  // La reprise à la main attend la région, même après un détour par un lieu.
+  function forestCircuit(){
+    const {places}=typeof module!=='undefined'&&module.exports?require('./atlas-lieux'):window.NPAtlasLieux;
+    const views={
+      'arbre-geant':frames.foret,
+      'foret-aux-arbres-sombres':[5,26,17,45],
+      'foret-aux-lianes':[5,27,-4,38],
+      'foret-centrale':[5,23,-22,35],
+      'lisiere-du-canyon':[6,27,6,50]
+    };
+    return Object.entries(views).map(([place,[lift,span,angle,pitch]])=>{
+      const {x,y}=places.find(p=>p.key===place);
+      return {key:'foret',place,x:x/1000,y:y/1000,lift,span,angle,pitch};
+    });
+  }
+  function itinerary(regions,extra=[]){
+    if(regions.foret&&Object.keys(regions).length===1&&!extra.length)return forestCircuit();
+    const stops=Object.entries(frames).filter(([key])=>regions[key]).map(([key,[lift,span,angle,pitch]])=>{
       const [x,y]=focus[key]||regions[key].center;
       return {key,x:x/1000,y:y/1000,lift,span,angle,pitch};
     });

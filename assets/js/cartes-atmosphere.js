@@ -118,7 +118,7 @@
     }
     return {floats,texture,write,upload};
   }
-  window.NPAtmosphere=function(T,renderer,scene,camera,time,night,dusk,opening={value:0},exits=Array.from({length:exitSlots},()=>new T.Vector4()),links=Array.from({length:exitSlots},()=>new T.Vector4()),retreat={value:0},noise,smooth) {
+  window.NPAtmosphere=function(T,renderer,scene,camera,time,night,dusk,opening={value:0},exits=Array.from({length:exitSlots},()=>new T.Vector4()),links=Array.from({length:exitSlots},()=>new T.Vector4()),retreat={value:0},noise,smooth,forestOnly=false) {
     const gl2=renderer.capabilities.isWebGL2;
     const useDepth=gl2 || renderer.extensions.has('WEBGL_depth_texture');
     const target=new T.WebGLRenderTarget(1,1,{
@@ -143,7 +143,7 @@
         inverseView:{value:inverse}, eye:{value:eye},retreat,skyline:{value:1.},
         distantSky:{value:fogNoise},aurora:{value:sky.texture}
       },
-      defines:{INSPECTION:+(window.NPAtlasAdminReady===true&&window!==window.top),TABLE_FLOAT:+table.floats,TABLE_SIZE:columns,HAS_DEPTH:+useDepth,MIP_BLUR:+gl2,LENS_VIEW:+!!camera.isPerspectiveCamera},
+      defines:{FOREST_ONLY:+forestOnly,INSPECTION:+(window.NPAtlasAdminReady===true&&window!==window.top),TABLE_FLOAT:+table.floats,TABLE_SIZE:columns,HAS_DEPTH:+useDepth,MIP_BLUR:+gl2,LENS_VIEW:+!!camera.isPerspectiveCamera},
       vertexShader:`
         varying vec2 coord;
         void main(){
@@ -260,6 +260,14 @@
             float glow=.6+.4*cos(t*1.25+3.*banks.r);
             track=max(track,glow*(.17+.28*banks.b)*exp(-dot(offset,offset)/62.));
           }
+          #if FOREST_ONLY
+            // La clairière suit le sol de la forêt, de la rive ouest aux
+            // premiers rochers du sud. Les volutes restent sur la lisière.
+            vec2 grove=pos.xz-vec2(13.,-4.);
+            vec2 q=abs(grove)/vec2(grove.x<0.?31.:39.,grove.y<0.?24.:22.);
+            edge=max(q.x,q.y)+.22*pow(min(q.x,q.y),3.);
+            edge+=.055*sin(grove.x*.22+grove.y*.09)*smoothstep(.59,1.,edge);
+          #endif
           edge+=.103*(banks.g-.5)+.052*(banks.r-.5);
           float haze=smoothstep(.78,1.18,edge);
           float blur=smoothstep(.79,1.14,edge);
@@ -394,6 +402,14 @@
           #endif
           // La nappe du nord se dissipe sur les deux rives en même temps.
           float veil=0.;
+          #if FOREST_ONLY
+            // À pleine opacité, ni la couleur ni la silhouette des bâtiments
+            // voisins ne doivent réapparaître avec la rotation ou la nuit.
+            float billow=.54*cover+.28*b.g+.18*banks.r;
+            veil=smoothstep(.75,1.025,edge);
+            vec3 cloudTop=pearl*mix(.48,1.1,smoothstep(.21,.76,billow));
+            lit=mix(lit,cloudTop,veil);
+          #else
           if(opening<1.){
             float north=-pos.z;
             float billow=.54*cover+.28*b.g+.18*banks.r;
@@ -404,6 +420,7 @@
             cloudTop=mix(cloudTop,farColour,depthFog*.76);
             lit=mix(lit,cloudTop,veil);
           }
+          #endif
           #if LENS_VIEW
             // À ras du sol, les plans lointains se fondent dans le ciel.
             // Le soleil couchant et les étoiles restent visibles au-dessus.

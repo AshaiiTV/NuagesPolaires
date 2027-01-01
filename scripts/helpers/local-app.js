@@ -12,7 +12,15 @@ const ROOT = path.resolve(__dirname, '../..');
 const hashPassword = value => 'sha256:' + crypto.createHash('sha256').update(value).digest('hex');
 const clone = value => JSON.parse(JSON.stringify(value));
 
-async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
+async function createLocalApp({ fetchImpl, httpPreview = false, forestOnly = false } = {}) {
+  // Rejouer la campagne ouverte ou la brume temporaire avec le même réglage
+  // pour les fonctions en mémoire et le navigateur de cette seule simulation.
+  const atlasFile=path.join(ROOT,'assets/js/atlas-lieux.js');
+  function localSource(file,encoding){
+    const source=fs.readFileSync(file,encoding);
+    if(file!==atlasFile || forestOnly===require(atlasFile).forestOnly)return source;
+    return source+'\n;(typeof module!=="undefined" ? module.exports : window.NPAtlasLieux).forestOnly='+Boolean(forestOnly)+';\n';
+  }
   const database = new PGlite();
   await database.exec('CREATE TABLE np_store (key TEXT PRIMARY KEY, value JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT now())');
   const stamp = Date.now();
@@ -54,7 +62,7 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
       return require(name);
     };
     ctx.structuredClone=structuredClone;
-    vm.createContext(ctx);cache.set(filename,ctx);vm.runInContext(fs.readFileSync(filename,'utf8'),ctx,{filename});return ctx;
+    vm.createContext(ctx);cache.set(filename,ctx);vm.runInContext(localSource(filename,'utf8'),ctx,{filename});return ctx;
   }
   let auth, db, panel;
   function handlerFor(name) {
@@ -100,7 +108,7 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
       // WebKit upgrades even loopback assets to HTTPS. The optional preview is HTTP only.
       if(match) headers['Content-Security-Policy']=httpPreview ? match[1].replace('upgrade-insecure-requests;', '') : match[1];
     }
-    res.writeHead(200,headers);res.end(fs.readFileSync(file));
+    res.writeHead(200,headers);res.end(localSource(file));
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const origin='http://127.0.0.1:'+server.address().port;env.NP_SITE_URL=origin;

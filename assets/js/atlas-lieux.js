@@ -54,7 +54,9 @@
   });
   const siteParents=Object.freeze(Object.fromEntries(Object.entries(siteGroups)
     .flatMap(([parent,ids])=>ids.map(id=>[id,parent])).sort(([a],[b])=>a.localeCompare(b))));
-  const api={regions,places,valid,resolve,siteParents,siteGroups};
+  // Masque public temporaire, indépendant des découvertes enregistrées en RP.
+  const forestOnly=true;
+  const api={regions,places,valid,resolve,siteParents,siteGroups,forestOnly};
   if (typeof module!=='undefined' && module.exports) module.exports=api;
   else window.NPAtlasLieux=api;
 })();

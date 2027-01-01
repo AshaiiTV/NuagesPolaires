@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {regions}=require('../assets/js/atlas-lieux');
+const {regions,places}=require('../assets/js/atlas-lieux');
 const {itinerary,create}=require('../assets/js/atlas-survol');
 const start={x:.5,y:.5,lift:1.7,angle:711,pitch:42,span:96,minSpan:21,world:0,horizon:0};
 const extra=[
@@ -9,6 +9,29 @@ const extra=[
   {key:'s11',origin:[-171,4,43],small:true,scale:.72}
 ];
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,a+' ≠ '+b);
+
+test('Survol · la forêt seule garde un circuit continu sur ses cinq lieux',()=>{
+  const stops=itinerary({foret:regions.foret},[]);
+  const forest=places.filter(p=>p.region==='foret');
+  assert.equal(stops.length,5);
+  assert.deepEqual(new Set(stops.map(s=>s.place)),new Set(forest.map(p=>p.key)));
+  const tour=create(start,stops,'foret');
+  let previous=tour.advance(0);
+  const seen=new Set();
+  for(let i=0;i<30*145;i++){
+    const frame=tour.advance(1/30);
+    assert.equal(tour.destination,'foret');
+    assert.equal(tour.nearest(frame).key,'foret');
+    assert.ok(Object.values(frame).every(Number.isFinite));
+    assert.ok(Math.abs(frame.angle-previous.angle)<.65);
+    assert.ok(Math.hypot((frame.x-previous.x)*160,(frame.y-previous.y)*112)/frame.span<.014);
+    assert.ok(frame.x>.41&&frame.x<.64&&frame.y>.28&&frame.y<.65);
+    for(const {key,x,y} of forest)
+      if(Math.hypot((frame.x-x/1000)*160,(frame.y-y/1000)*112)<3)seen.add(key);
+    previous=frame;
+  }
+  assert.deepEqual(seen,new Set(forest.map(p=>p.key)));
+});
 
 test('Survol · départ exact depuis la caméra manuelle, même à l’horizon',()=>{
   for(const initial of [start,{...start,horizon:.9,world:1,span:363,pitch:57,angle:-755}]){

@@ -119,7 +119,8 @@
     const retry=panel.querySelector('[data-rp-refresh]'),label=panel.querySelector('span');
     const legend=doc.createElement('div');
     legend.className='np-rp-legend';
-    legend.innerHTML='<span>Sous la brume</span><span>Visible en RP</span>';
+    const forestOnly=window.NPAtlasLieux.forestOnly;
+    legend.innerHTML='<span>Sous la brume</span><span>'+(forestOnly?'Découvert en RP':'Visible en RP')+'</span>';
     root.querySelector('.np-at-list').before(legend);
     let visible,request,decision,failed=false,writing=false;
     function required(zone){
@@ -150,7 +151,7 @@
         parent.textContent='D’abord '+name(required(zone));
         parent.title='Découvre d’abord '+name(required(zone));
       }
-      label.textContent=writing?'Enregistrement…':now==='open'?'Visible en RP':now==='error'?'État inconnu':now==='loading'?'Vérification…':'';
+      label.textContent=writing?'Enregistrement…':now==='open'?(forestOnly?'Découvert en RP':'Visible en RP'):now==='error'?'État inconnu':now==='loading'?'Vérification…':'';
       label.hidden=!label.textContent;
     }
     function paint(){
@@ -208,6 +209,7 @@
           'Les lieux de cette région seront aussi masqués. ')+
           'Les découvertes déjà validées réapparaîtront à la réouverture.';
       }else note.textContent='Seules les découvertes déjà validées réapparaîtront avec la région.';
+      if(forestOnly)note.textContent='La carte des joueurs reste limitée à la Forêt calme. '+note.textContent;
       note.hidden=!note.textContent;
       confirm.textContent=hide?'Remettre la brume':'Lever la brume';
       prompt.showModal();

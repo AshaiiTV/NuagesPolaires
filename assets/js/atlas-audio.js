@@ -1,7 +1,10 @@
 /* Atlas RP. Une même scène sonore suit le cadrage manuel et le survol. */
 (() => {
   'use strict';
-  const tracks=['vent','feuilles','cascade','oiseaux','nuit','roseaux','aurore','pluie','canopee','tonnerre'];
+  const forestOnly=globalThis.NPAtlasLieux?.forestOnly===true;
+  const tracks=['vent','feuilles','cascade','oiseaux','nuit','roseaux','aurore','pluie','canopee','tonnerre']
+    .filter(key=>!forestOnly||(key!=='cascade'&&key!=='roseaux'));
+  const forestArea=area=>area.climateKey==='foret'&&(!area.key||area.key==='foret');
   // « aurore » reste le thème commun de la vue d'ensemble.
   const regional={
     foret:'sylve',cite:'vestiges',marais:'brumes',canyon:'canyon',north:'nord',
@@ -11,6 +14,7 @@
   const themes=[...melodies,'tempete','boreale'];
   const guarded=key=>/^(nord|z[1-5])$/.test(key);
   function themeFor(zone,parents=globalThis.NPAtlasLieux?.siteParents){
+    if(forestOnly&&zone!=='foret')return;
     const region=parents?.[zone]||zone;
     return region==='nord'?'nord':regional[region];
   }
@@ -67,10 +71,13 @@
     const parts={};
     let total=0,water=0,pan=0,rain=0,drops=0,storm=0,wind=0,approach=0,cloud=0,mist=0,snow=0;
     for(const area of zones){
+      if(forestOnly&&!forestArea(area))continue;
       const tone=colors[area.climateKey];
       if(!tone||area.amount<=0)continue;
       const dx=(x-area.x)/area.rx,dz=(z-area.z)/area.rz;
-      const weight=area.amount*Math.exp(-1.6*(dx*dx+dz*dz));
+      // Tant que la forêt est seule, déplacer la caméra dans la brume ne
+      // fait pas basculer le mix vers le paysage qu'elle masque.
+      const weight=forestOnly?area.amount:area.amount*Math.exp(-1.6*(dx*dx+dz*dz));
       for(let i=0;i<tone.length;i++)sum[i]+=weight*tone[i];
       const theme=regional[area.climateKey];
       if(theme)parts[theme]=(parts[theme]||0)+weight;
@@ -92,7 +99,7 @@
       }
       total+=weight;
     }
-    for(const fall of falls){
+    if(!forestOnly)for(const fall of falls){
       const dx=fall.x-x,dz=fall.z-z;
       const strength=Math.exp(-(dx*dx+dz*dz)/320);
       if(strength<=water)continue;
@@ -108,15 +115,15 @@
     const sound={
       vent:.19*(1-clamp(total/.24)*near)+.72*air*local*(1-.45*cover)+.31*breeze*near,
       feuilles:leaves*local*(.75+.32*breeze)*(1-.26*night)*(1-.61*wet-.45*cover),
-      cascade:Math.max(stream*local,.74*water*near),
+      cascade:forestOnly?0:Math.max(stream*local,.74*water*near),
       pluie:.78*rain*weather*near,canopee:.88*drops*weather*near,
       oiseaux:birds*local*(1-night)*(1-shelter),
-      nuit:owls*local*night*(1-.83*shelter),roseaux:pond*local*(.8+.2*night),
+      nuit:owls*local*night*(1-.83*shelter),roseaux:forestOnly?0:pond*local*(.8+.2*night),
       pan:pan*water,
       ...score({parts,norm,near,night,dusk,aurora,wet,storm:storm*weather,approach:approach*weather,
         cloud:cloud*weather,mist:mist*weather,snow:snow*weather})
     };
-    if(discovery&&melodies.includes(discovery.theme)){
+    if(!forestOnly&&discovery&&melodies.includes(discovery.theme)){
       const cue=crescendo(discovery.amount);
       for(const key of themes)sound[key]=0;
       sound.aurore=.31*(1-discovery.amount);
@@ -132,6 +139,7 @@
     if(frame.still||!frame.weatherFade)return null;
     let best=null;
     for(const area of frame.zones){
+      if(forestOnly&&!forestArea(area))continue;
       if(!(area.amount>0 && area.state?.storm>.08))continue;
       const {age,index,cycle}=meteo.impulse(area.climateKey,frame.seconds);
       if(age<0||age>1.47)continue;
@@ -411,7 +419,7 @@
       // Conserver la harpe pendant le décodage ou si un thème manque.
       // Un aller-retour sur la carte ne redémarre jamais une phrase à zéro.
       for(const key of themes){
-        if(layers.has(key)||(sound[key]<.025&&frame.discovery?.theme!==key))continue;
+        if(layers.has(key)||(sound[key]<.025&&(forestOnly||frame.discovery?.theme!==key)))continue;
         sound.aurore=Math.max(sound.aurore,.76*sound[key]);
         if(!pending.has(key)&&!failed.has(key)){
           const request=new AbortController();

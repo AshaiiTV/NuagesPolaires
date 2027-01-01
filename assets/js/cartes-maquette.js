@@ -157,7 +157,7 @@
     }
     return {paths,trail:(x,y)=>grid.has(floor(y/6)*256+floor(x/6))};
   }
-  function create(canvas,places,edges) {
+  function create(canvas,places,edges,forestOnly=false) {
     const T=window.THREE;
     const opts={alpha:true,antialias:true,powerPreference:'low-power'};
     const context=canvas.getContext('webgl2',opts)||canvas.getContext('webgl',opts);
@@ -697,11 +697,12 @@
     const vectors=()=>Array.from({length:5+Object.keys(parents).length},()=>new T.Vector4());
     const exits=vectors(), links=vectors();
     const heightOfView={value:0};
-    const weather=window.NPAtmosphere(T,renderer,scene,camera,time,night,dusk,opening,exits,links,heightOfView,noise,smooth);
+    const weather=window.NPAtmosphere(T,renderer,scene,camera,time,night,dusk,opening,exits,links,heightOfView,noise,smooth,forestOnly);
     streamShader.uniforms.aurora=weather.aurora;
     const climate=window.NPAtlasMeteo.create({T,scene,camera,renderer});
     const districts=new Map();
     function district(key,[x,y,z],rx,rz){
+      if(forestOnly&&key!=='foret')return;
       districts.set(key,{key,climateKey:weatherKey(key),x,y,z,rx,rz,amount:1,state:null});
     }
     district('cite',[-45,0,-12],39,33);

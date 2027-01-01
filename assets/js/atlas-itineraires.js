@@ -20,9 +20,10 @@
   const valid=id=>Number.isInteger(id) && places[id]?.id===id;
   const pos=id=>[places[id].x,places[id].y];
 
-  function graph(paths) {
+  function graph(paths,edgeIds) {
     const links=places.map(()=>[]);
     edges.forEach(([a,b,via,forward='',backward=forward],i)=>{
+      if(edgeIds&&!edgeIds.includes(i))return;
       // Privilégier les courbes échantillonnées par la maquette dès qu'elle est prête.
       const points=paths?.[i] || [pos(a),...via,pos(b)];
       let length=0;
@@ -63,11 +64,11 @@
     return legs.reverse();
   }
 
-  function plan(from,to,{via,paths}={}) {
+  function plan(from,to,{via,paths,edgeIds}={}) {
     const stops=via==null ? [from,to] : [from,via,to];
     const empty={ids:[],legs:[],length:0};
     if (!stops.every(valid)) return empty;
-    const links=graph(paths), legs=[];
+    const links=graph(paths,edgeIds), legs=[];
     for (let i=1;i<stops.length;i++) {
       const section=shortest(links,stops[i-1],stops[i]);
       if (!section) return empty;

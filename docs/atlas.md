@@ -6,6 +6,14 @@ La vue d’ensemble et les futurs terrains rapprochés partagent les altitudes d
 
 ## Découvertes
 
+### Brume temporaire autour de la Forêt calme
+
+Le réglage `forestOnly` de `assets/js/atlas-lieux.js` limite la carte ordinaire à la Forêt calme et à ses cinq repères. La lisière du canyon porte provisoirement le nom de **Lisière sud**. Le survol, les trajets, la recherche, la position affichée et le son respectent cette limite. La diffusion des découvertes et les signalements joueurs sont suspendus. Les validations de l’équipe restent enregistrées et consultables dans les outils privés.
+
+Pour retrouver la campagne normale, repasser `forestOnly` à `false`, reconstruire et publier. Cette opération ne demande aucune réécriture des sauvegardes. Avant la publication, tester les deux modes avec une campagne fictive.
+
+### Progression de la campagne
+
 Dans **Exploration RP**, un joueur peut signaler une avancée depuis sa dernière position RP confirmée. Le serveur vérifie la région de départ. Une même activité ne peut servir qu’une fois, même si deux pistes partent de cette région ou si une demande est écartée. Une seule demande peut être en attente par piste.
 
 Dans **Équipe → Suivi NP → Exploration RP**, le MJ peut valider deux étapes, **Premiers indices** puis **Passage repéré**. Un reflet dans la brume indique la progression sans ouvrir de passage. La confirmation révèle tout le secteur en un seul fondu. Le cadrage se resserre ensuite sur le lieu. Les commandes **Voir sur la carte** et **Régions** déplacent seulement la caméra. Le MJ peut aussi confirmer directement une arrivée jouée en RP. La seconde piste au nord dépend de la première découverte et reste pilotée par le MJ.

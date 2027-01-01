@@ -181,7 +181,7 @@
   // redimensionnable jusqu’à l’annulation, même une fois la promesse résolue.
   function projectDiscovery(canvas,{zone,zones,signal,still=false,onReady,onProgress}){
     return new Promise((resolve,reject)=>{
-      if(!/^https?:$/.test(location.protocol)||typeof zone!=='string'||!validZone(zone)||
+      if(window.NPAtlasLieux.forestOnly||!/^https?:$/.test(location.protocol)||typeof zone!=='string'||!validZone(zone)||
           !Array.isArray(zones)||!zones.includes(zone)||prerequisites(zone).some(id=>!zones.includes(id))){
         reject(new Error('Cette région n’est pas encore accessible.'));return;
       }
@@ -312,12 +312,13 @@
     return '<button type="button" class="np-at-tool" data-action="'+action+'" aria-label="'+label+'" title="'+label+'"'+
       (pressed===undefined?'':' aria-pressed="'+pressed+'"')+'>'+icon(symbol)+(caption?'<span>'+caption+'</span>':'')+'</button>';
   }
-  function field(key,label) {
+  function field(key,label,regions,places) {
     return '<label>'+label+'<select data-point="'+key+'"><option value="">'+(key==='via'?'Sans détour':'Choisir un lieu')+'</option>'+
       Object.entries(regions).map(([id,r])=>'<optgroup label="'+r.name+'">'+places.filter(p=>p.region===id)
         .map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('')+'</optgroup>').join('')+'</select></label>';
   }
-  function markup() {
+  function markup(regions,places,edgeIds) {
+    const select=(key,label)=>field(key,label,regions,places);
     return '<section data-atlas data-ui="polar" aria-label="Atlas de Nuages Polaires">'+
       '<div class="np-at-scene">'+
         '<div class="np-at-status"><p role="status">Chargement de la carte 3D…</p>'+
@@ -325,7 +326,7 @@
         '<div class="np-at-view" aria-label="Carte interactive. Glissez ou utilisez les flèches pour explorer. Maintenez Maj pour orienter la carte. Zoomez avec la molette, deux doigts ou les touches plus et moins. Début recentre la vue." tabindex="0" role="group">'+
           '<div class="np-at-sky" aria-hidden="true"></div>'+
           '<canvas class="np-at-three" aria-hidden="true"></canvas>'+
-          '<svg class="np-at-lines" aria-hidden="true">'+edges.map(()=>'<path/>').join('')+'</svg>'+
+          '<svg class="np-at-lines" aria-hidden="true">'+edgeIds.map(()=>'<path/>').join('')+'</svg>'+
           '<div class="np-at-pins"><svg class="np-at-leaders" aria-hidden="true"><path/></svg>'+Object.entries(regions).map(([key,r])=>
             '<button type="button" class="np-at-pin" data-region="'+key+'"><i>'+icon(r.symbol)+'</i><span>'+r.name+'</span></button>').join('')+
           places.map(p=>'<button type="button" data-place="'+p.id+'" title="'+p.name+'" aria-label="'+p.name+'"><span>'+p.name+'</span></button>').join('')+'</div>'+
@@ -370,7 +371,7 @@
           '<div class="np-at-master">'+tool('reel-sound','quiet','Activer le son',null,false)+'</div>'+
           '<button type="button" class="np-at-tool" data-action="skip">'+icon('play')+'Passer</button></div>'+
       '</div>'+
-      '<div class="np-at-journey" hidden><div class="np-at-fields">'+field('from','Départ')+tool('swap','swap','Inverser le trajet')+field('to','Arrivée')+field('via','Étape')+
+      '<div class="np-at-journey" hidden><div class="np-at-fields">'+select('from','Départ')+tool('swap','swap','Inverser le trajet')+select('to','Arrivée')+select('via','Étape')+
        tool('end','close','Fermer les itinéraires')+'</div><div class="np-at-directions" aria-live="polite"></div></div>'+
       '</section>';
   }
@@ -381,9 +382,16 @@
       host.firstElementChild.dispatchEvent(new Event('np:show'));
       return;
     }
-    host.innerHTML=markup();
-    const root=host.firstElementChild;
     const inspection=window.NPAtlasAdminReady===true&&window!==window.top;
+    const atlas=window.NPAtlasLieux,forestOnly=atlas.forestOnly&&!inspection;
+    const regions=forestOnly?{foret:atlas.regions.foret}:atlas.regions;
+    // Garder les indices de la maquette et des positions RP, même sous la brume.
+    const places=atlas.places.map(p=>forestOnly&&p.key==='lisiere-du-canyon'?{...p,name:'Lisière sud'}:p);
+    const visiblePlaces=places.filter(p=>regions[p.region]);
+    const edgeIds=edges.flatMap(([a,b],i)=>regions[places[a].region]&&regions[places[b].region]?[i]:[]);
+    host.innerHTML=markup(regions,visiblePlaces,edgeIds);
+    const root=host.firstElementChild;
+    if(forestOnly)root.dataset.fog='foret';
     const get=s=>root.querySelector(s), all=s=>Array.from(root.querySelectorAll(s));
     const action=name=>get('[data-action="'+name+'"]');
     const view=get('.np-at-view'), info=get('.np-at-info'), heading=get('.np-at-heading');
@@ -422,6 +430,7 @@
     const known=key=>key==='north'?north:discovered.get(key);
     const allKnown=()=>[...(north?['north']:[]),...[...identifiers,...siteKeys].filter(key=>discovered.has(key))];
     root.addEventListener('np:visit-discovery',({detail})=>{
+      if(forestOnly)return;
       const zone=detail?.zone;
       if(typeof zone!=='string'||!validZone(zone))return;
       requestedVisit=nameOf(zone);
@@ -630,7 +639,7 @@
       return task;
     }
     root.addEventListener('np:discovery',async ({detail})=>{
-      if(inspection||!/^https?:$/.test(location.protocol)||typeof detail?.discovered!=='boolean')return;
+      if(forestOnly||inspection||!/^https?:$/.test(location.protocol)||typeof detail?.discovered!=='boolean')return;
       const live=synchronized;
       synchronized=true;
       const open=new Set([...(detail.discovered?['nord']:[]),
@@ -656,6 +665,7 @@
       }
     });
     root.addEventListener('np:scout',({detail})=>{
+      if(forestOnly)return;
       const m=marches.find(m=>m.key===detail?.zone);
       if(!m||known(nameOf(m.key))||!model||film)return;
       m.points=trailFor(m.key);
@@ -685,13 +695,13 @@
     }
     root.addEventListener('np:position',({detail})=>{
       const {state,position:fix}=detail;
-      const next=places.find(p=>p.key===fix?.key) || null;
+      const next=visiblePlaces.find(p=>p.key===fix?.key) || null;
       const signature=[state,next?.key,fix?.at].join('|');
       if (signature===positionStamp) return;
       positionStamp=signature;
       const changed=next!==playerPlace;
       playerPlace=next;
-      locator.hidden=state==='hidden';
+      locator.hidden=state==='hidden'||(forestOnly&&!next);
       locate.disabled=!next;
       const date=next ? new Date(fix.at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}) : '';
       locationCaption.textContent=state==='offline'?'Hors ligne':next?'Dernière position RP':'Ma position';
@@ -865,7 +875,7 @@
       try {
         await loadModel();
         if(!root.isConnected) return;
-        model=window.NPAtlas3D.create(modelCanvas,places,edges);
+        model=window.NPAtlas3D.create(modelCanvas,places,edges,forestOnly);
         if(!model) {
           unavailable('La carte 3D nécessite WebGL. Vérifie que l’accélération graphique est activée dans ton navigateur.');
           return;
@@ -900,7 +910,7 @@
       if(h) root.style.setProperty('--scene-height',h+'px');
       if (!w || !h) return;
       titleOffsets=pins.map(pin=>10+(parseFloat(getComputedStyle(pin).marginTop)||0));
-      if (!active && !target.free && target.z===1) { target.x=.5; target.y=.5; }
+      if (!forestOnly && !active && !target.free && target.z===1) { target.x=.5; target.y=.5; }
       if(!tour){constrain(target);Object.assign(camera,target);}
       if(fitted&&model) {
         model.draw(camera,w,h,elapsed*.001);
@@ -910,6 +920,11 @@
     }
     function constrain(c) {
       if (!w || !h) return;
+      if(forestOnly){
+        c.x=limit(c.x,.405,.793);
+        c.y=limit(c.y,.28,.635);
+        return;
+      }
       const margin=c.free?0:.5*Math.max(0,1.3-c.z)/.3;
       // Les bornes des terres non découvertes ne sont jamais ajoutées à la caméra.
       let left=0,right=1,top=north?-1.11:0,bottom=1;
@@ -1066,8 +1081,8 @@
           labels.push({x,y:y+offset,half},{x,y:y+offset+(above?-16:16),half});
         }
       }
-      points.forEach((point,i)=>{
-        const p=places[i], [x,y]=model.project(p.x,p.y);
+      points.forEach((point,index)=>{
+        const p=visiblePlaces[index],i=p.id,[x,y]=model.project(p.x,p.y);
         position(point,x,y);
         if (p===playerPlace) {
           marker.hidden=!Number.isFinite(x+y)||x<0||x>w||y<0||y>h;
@@ -1090,7 +1105,8 @@
         point.classList.toggle('np-at-labelled',p===playerPlace?!!nameVisible:show);
         point.style.setProperty('--shift',limit(x,half+6,w-half-6)-x+'px');
       });
-      lines.forEach((line,i)=>{
+      lines.forEach((line,index)=>{
+        const i=edgeIds[index];
         const [a,b]=edges[i];
         const lit=route?.legs.some(l=>l.from===a&&l.to===b || l.from===b&&l.to===a)??false;
         const segments=model.paths[i];
@@ -1175,7 +1191,7 @@
       // valider de visite ou rétablir brutalement l’ancien cadrage.
       const pose=model.navigate(camera,1,0,0,0,0,expanded());
       const far=camera.horizon>.08||pose.span>115||(!expanded()&&pose.z<1.3);
-      active=far?(expanded()?'world':''):stopped.nearest(pose).key;
+      active=forestOnly?'foret':far?(expanded()?'world':''):stopped.nearest(pose).key;
       chosen=null;
       updateView();
       Object.assign(target,camera);
@@ -1237,7 +1253,7 @@
       root.dataset.routes=String(routes);
       action('routes').setAttribute('aria-pressed',String(routes));
       journey.hidden=!routes;
-      heading.innerHTML=(active||routes?tool('back','back','Vue d’ensemble'):'')+
+      heading.innerHTML=((active&&!forestOnly)||routes?tool('back','back','Vue d’ensemble'):'')+
         '<h1>'+(panorama?(inspection?'Atlas complet':'Monde exploré'):scope?scope.name:active?regions[active].name:routes?'Itinéraires':'Atlas du monde')+'</h1>';
       if(isSite(active)){
         const parent=siteParents[active],title=(regions[parent]||known(nameOf(parent))).name;
@@ -1250,9 +1266,14 @@
     }
     function overview() {
       openSearch(false);
-      active=''; routes=false; chosen=null; from.value=to.value=via.value='';
+      active=forestOnly?'foret':''; routes=false; chosen=null; from.value=to.value=via.value='';
       orient(-7,view.clientWidth<620 ? 54 : 42);
-      updateView(); aim(.5,.5,1);
+      updateView(); homeView();
+    }
+    function homeView(zoom,horizon=0){
+      const narrow=view.clientWidth<620;
+      if(forestOnly)aim(narrow?.552:.582,.464,zoom??(narrow?2.16:1.55),horizon);
+      else aim(.5,.5,zoom??1,horizon);
     }
     function enterRegion(key) {
       const r=regions[key];
@@ -1371,7 +1392,7 @@
       clearRoute();
       const a=from.value,b=to.value;
       if(a!=='' && b!=='') {
-        route=plan(+a,+b,{via:via.value===''?null:+via.value,paths:model?.paths});
+        route=plan(+a,+b,{via:via.value===''?null:+via.value,paths:model?.paths,edgeIds});
         path=route.ids;
       } else path=[a,b].filter(Boolean).map(Number);
       if (path.length>1) {
@@ -1399,7 +1420,7 @@
     function openRoutes(origin=playerPlace?.id) {
       active=''; routes=true; chosen=null;
       from.value=origin??''; to.value=via.value='';
-      updateView(); itinerary(); aim(.5,.5,1);
+      updateView(); itinerary(); homeView();
     }
     const expanded=()=>!routes&&!!(north||discovered.size);
     const atEdge=()=>target.z===1 && (panorama||!expanded());
@@ -1409,11 +1430,12 @@
       // Cinq crans supplémentaires après le cadrage des terres connues.
       // Les rapports successifs d'un pincement s'additionnent en échelle logarithmique.
       if(target.horizon || (factor<1 && atEdge() && !routes)){
-        return aim(.5,.5,1,target.horizon-Math.log(factor)/(5*Math.log(1.38)));
+        return homeView(1,target.horizon-Math.log(factor)/(5*Math.log(1.38)));
       }
       const wide=expanded();
       const next=model.navigate(target,factor,px,py,dx,dy,wide);
       if(factor<1 && next.z<=1.00001){
+        if(forestOnly)return homeView(1);
         if(wide)return visit('world');
         if(!routes && active)return overview();
         return aim(.5,.5,1);
@@ -1425,7 +1447,7 @@
     }
     function showPlace(id) {
       if (routes) {
-        if (!from.value||to.value) { from.value=id; to.value=via.value=''; aim(.5,.5,1); }
+        if (!from.value||to.value) { from.value=id; to.value=via.value=''; homeView(); }
         else to.value=id;
         itinerary();
         return;
@@ -1452,7 +1474,7 @@
       const term=normalize(query.value), words=term.split(' ');
       const candidates=routes?[]:Object.entries(regions).map(([key,r])=>({name:r.name,key}));
       if(!routes)for(const key of allKnown())candidates.push({name:known(key).name,key});
-      for(const {id,name,region} of places) {
+      for(const {id,name,region} of visiblePlaces) {
         if(!routes && regions[region].name===name) continue;
         candidates.push({id,name,key:region});
       }
@@ -1518,7 +1540,7 @@
       if(panorama)return;
       const hit=model.pick(x,y);
       if(!hit) return;
-      const nearest=places.map(p=>({p,d:Math.hypot((p.x-hit[0])*.16,(p.y-hit[1])*.112)}))
+      const nearest=visiblePlaces.map(p=>({p,d:Math.hypot((p.x-hit[0])*.16,(p.y-hit[1])*.112)}))
         .sort((a,b)=>a.d-b.d)[0];
       if(nearVisible(nearest.p,x,y) && nearest.d<9 && (active||routes)) {
         if(!routes && active!==nearest.p.region) enterRegion(nearest.p.region);

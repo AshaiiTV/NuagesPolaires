@@ -72,6 +72,44 @@ test('La lecture reste sans écriture, même à la première visite et avec une 
   }
 });
 
+test('La brume temporaire protège même les découvertes déjà ouvertes et conserve le suivi privé', async t => {
+  const masked = await createLocalApp({forestOnly:true});
+  t.after(() => masked.close());
+  const [user, designer, master, owner] = await Promise.all(['alice','designer','mj','admin'].map(masked.cookie));
+  const call = (cookie, action, data={}) => masked.call('db', {action, ...data}, cookie);
+  const request = (path, cookie) => fetch(masked.origin+'/.netlify/functions/'+path,
+    {headers:{origin:masked.origin, ...(cookie ? {cookie} : {})}});
+  const snapshot = () => masked.sql`SELECT key, xmin::text AS version FROM np_store ORDER BY key`;
+  for (const zone of ['nord','z3','s03','s51']) await masked.seed(key(zone),true);
+  await masked.seed('np_atlas_progress',{routes:{z1:{stage:1,pending:true}}});
+  const before = await snapshot();
+  for (const cookie of [undefined,user,designer,master,owner]) {
+    const manage = cookie===master || cookie===owner;
+    assert.deepEqual((await call(cookie,'atlas_discovery')).data,manage
+      ? {ok:true,canManage:true,discovered:true,zones:['z3'],sites:['s03','s51'],progress:{z1:1},pending:['z1']}
+      : hidden);
+    assert.deepEqual((await call(cookie,'atlas_premieres')).data,{ok:true,signedIn:!!cookie,scenes:[]});
+    for (const query of ['','?zone=z3','?zone=s03','?zone=s51']) {
+      await denied(await request('atlas-nord'+query,cookie));
+    }
+    for (const zone of ['nord','z3']) await denied(await request('atlas-musique?zone='+zone,cookie));
+  }
+  const [{revision}] = await masked.sql`SELECT md5(key || ':' || COALESCE(EXTRACT(EPOCH FROM updated_at)::text, '')) AS revision
+    FROM np_store WHERE key = 'np_atlas_nord'`;
+  assert.equal((await call(user,'atlas_seen',{zone:'nord',revision})).status,409);
+  assert.equal((await call(user,'atlas_explore',{zone:'s04',stage:0})).status,409);
+  await denied(await request('atlas-admin',master),403);
+  const atlas = await request('atlas-admin',owner);
+  assert.equal(atlas.status,200);
+  assert.ok((await atlas.text()).includes(masked.atlas.scenes.nord));
+  assert.deepEqual(await snapshot(),before);
+  // Les décisions explicites des MJ restent possibles sans lever le masque public.
+  assert.equal((await call(master,'atlas_reveal',{zone:'s04'})).status,200);
+  await denied(await request('atlas-nord?zone=s04',owner));
+  assert.equal((await call(owner,'atlas_conceal',{zone:'s04'})).status,200);
+  assert.deepEqual(masked.errors,[]);
+});
+
 test('Migration du booléen historique sans créer de zone ni réécrire la découverte du nord', async () => {
   await app.seed(key(), true);
   const before = await revisions();

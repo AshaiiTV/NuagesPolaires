@@ -5258,7 +5258,7 @@ function switchTab(id, btn, _isBack, managedPid){
   if(id==="cartes") {
     window.NPCartes.render(document.getElementById('p-cartes-c'));
     _atlasPosition.open();
-    _atlasDiscovery.open();
+    if(!window.NPAtlasLieux?.forestOnly)_atlasDiscovery.open();
   }
   if(id==="synopsis"){
     var c=ge("p-synopsis-c");
@@ -12055,7 +12055,9 @@ var _atlasDiscovery=(function(){
     var prompt=decision && {
       advance:'Valider l’étape '+(level+1)+' pour toute la campagne ? La zone restera sous la brume.',
       dismiss:'Écarter cette demande ? Les étapes déjà validées seront conservées.',
-      reveal:'Le groupe a-t-il atteint cette zone en RP ? La brume sera levée pour toute la campagne.'
+      reveal:window.NPAtlasLieux.forestOnly?
+        'Valider cette découverte en RP ? Elle restera masquée tant que seule la forêt est visible.':
+        'Le groupe a-t-il atteint cette zone en RP ? La brume sera levée pour toute la campagne.'
     }[decision];
     select.disabled=!!decision || writing;
     control.setAttribute('aria-busy',String(writing));
@@ -12070,7 +12072,7 @@ var _atlasDiscovery=(function(){
       local(key) ? 'Cette activité a déjà été signalée. Poursuis le RP pour signaler une nouvelle avancée.' :
       'Tu peux suivre cette piste sans déplacer ton personnage.');
     if(field('.np-exp-info').textContent!==info) field('.np-exp-info').textContent=info;
-    var show={scout:started(key),report:canReport(key),advance:level<2,dismiss:pending,reveal:true};
+    var show={scout:!window.NPAtlasLieux.forestOnly&&started(key),report:canReport(key),advance:level<2,dismiss:pending,reveal:true};
     control.querySelectorAll('button').forEach(function(button){
       var action=button.dataset.expedition;
       button.hidden=decision ? !['confirm','cancel'].includes(action) : !key || !show[action];
