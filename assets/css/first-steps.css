@@ -59,6 +59,8 @@ html[data-np-design="polar"] .np-guide-link {
 .np-steps-ticket summary::after { content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
 .np-steps-ticket[open] summary::after { transform: translateY(2px) rotate(225deg); }
 .np-steps-ticket p { padding: 14px 4px 4px; user-select: all; }
+.np-steps-ticket [data-copy-ticket] { margin-top: 6px; width: 100%; }
+.np-steps-ticket [role=status]:not(:empty) { display: block; padding: 10px 4px 0; color: var(--text); font-size: 15px; line-height: 1.5; }
 .np-steps-actions { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
 #s-first-steps .np-steps-heading {
   display: flex;

@@ -65,6 +65,16 @@ async function exercise(browser, app, errors, width, height, id) {
     await primary.press('Enter');
     await status.locator('details[open] p').filter({ hasText:'Bob' }).waitFor();
     await shot('ticket');
+    const copy = status.getByRole('button', {name:'Copier le message'});
+    await page.evaluate(() => {
+      Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.ticketCopy = text;}}});
+    });
+    await copy.click();
+    await status.getByRole('status').filter({hasText:'Message copié'}).waitFor();
+    assert.equal(await page.evaluate(()=>window.ticketCopy), 'Bonjour, je joins ma fiche pour validation. Mon pseudo sur le Compagnon est Bob. Pouvez-vous m’indiquer où commencer à jouer ?');
+    await page.evaluate(()=>{navigator.clipboard.writeText = async ()=>{throw new Error('Permission refusée');};});
+    await copy.click();
+    await status.getByRole('status').filter({hasText:'Sélectionne le message'}).waitFor();
     await primary.press('Space');
     assert.equal(await status.locator('details[open]').count(), 0);
     await guide.getByRole('button', { name:'Consulter mon compte' }).click();

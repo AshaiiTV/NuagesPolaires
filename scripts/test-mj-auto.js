@@ -98,6 +98,64 @@ test('Silence vérifié, fragments, concurrence et validation explicite du texte
   assert.equal(sent.length, 1);
 });
 
+test('Sans commande, préparer cinq changements puis équiper et retirer la même pièce sur deux tours', async t => {
+  const {app, store, add, quiet, sent} = await fixture(t);
+  const original = app.players.find(p=>p.id==='p_alice');
+  Object.assign(original, {pvCur:10,pvMax:12,epCur:4,epMax:5,emCur:4,emMax:5,xp:0,level:1,xpMax:30,
+    inventory:[{id:'p',name:'Potion',qty:2,category:'Consommable'},{id:'c',name:'Casque',qty:1,category:'Équipement'}],
+    equipment:{helmet:null}});
+  await app.seed('players',app.players);
+  const sheet = async pid => (await app.read('players')).value.find(p=>p.id===pid);
+  const other = await sheet('p_bob');
+  async function turn(seq, action) {
+    await add(post(seq,action));
+    await quiet();
+    await store.syncScenes();
+    const draft = await store.get(id(seq));
+    assert.equal(draft.status,'ready',draft.error);
+    assert.ok(draft.automatic);
+    return async text => {
+      const request = {id:draft.id,revision:draft.revision,text};
+      const {game} = await store.previewEffects(request,'mj');
+      const operations = game.proposals.filter(p=>p.origin==='mj' && !p.warning)
+        .map(({origin,...op})=>op);
+      return {proposals:game.proposals, operations, publish:()=>store.review({...request,action:'publish',
+        game:{ticket:game.ticket,operations}},'staff','mj')};
+    };
+  }
+  const review = await turn(20,'Je bois une potion. Je gagne 300 XP.');
+  const player = await review('La potion est amère.');
+  assert.equal(player.proposals.length,1);
+  assert.equal(player.proposals[0].origin,'rp');
+  assert.equal(player.operations.length,0);
+  assert.match((await review('Alice boit trois potions.')).proposals[0].warning,/quantité disponible insuffisante/i);
+  const text = 'Alice perd 2 PV. Alice dépense 1 EP. Alice récupère 1 EM. Alice gagne 5 XP. Alice boit une potion.';
+  assert.equal((await review(text.replace('Alice gagne 5 XP. ',''))).operations.length,4);
+  const first = await review(text);
+  assert.equal(first.proposals.length,5);
+  assert.equal(first.operations.length,5);
+  assert.equal(sent.length,0);
+  assert.equal((await sheet('p_alice')).inventory[0].qty,2);
+  assert.equal((await first.publish()).status,'sent');
+  await assert.rejects(first.publish(),{panelStatus:409});
+  const after = await sheet('p_alice');
+  assert.deepEqual([after.pvCur,after.epCur,after.emCur,after.xp,after.inventory[0].qty],[8,3,5,5,1]);
+  for (const [seq,action,reply,expected] of [
+    [30,'J’équipe mon casque.','Alice équipe un casque.','c'],
+    [40,'Je retire mon casque.','Alice retire son casque.',undefined]
+  ]) {
+    const next = await turn(seq,action);
+    const result = await next(reply);
+    assert.equal(result.operations.length,1);
+    assert.equal((await result.publish()).status,'sent');
+    const current = await sheet('p_alice');
+    assert.equal(current.equipment.helmet?.id,expected);
+    assert.equal(current.inventory[1].qty,1);
+  }
+  assert.equal(sent.length,3);
+  assert.deepEqual(await sheet('p_bob'),other);
+});
+
 test('Laisser jouer, reprendre au prochain RP et retirer les versions obsolètes, même pendant une validation', async t => {
   const options = { beforeWrite() { throw Object.assign(Error(), {waiting:true, panelMessage:'Un joueur peut répondre.'}); } };
   const {store, add, quiet, act, ai, sent} = await fixture(t, options);

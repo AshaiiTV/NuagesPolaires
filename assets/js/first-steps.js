@@ -70,8 +70,10 @@
     else if (current.kind === 'guest') html += inviteButton(true) + button(copy.actionLabel, copy.action);
     else if (current.kind === 'pending') {
       html += '<details class="np-steps-ticket"><summary class="np-steps-button is-primary">Exemple de ticket</summary>' +
-        '<p>« Bonjour, je joins ma fiche pour validation. Mon pseudo sur le Compagnon est ' +
-        escapeText(current.pseudo || '[mon pseudo]') + '. Pouvez-vous m’indiquer où commencer à jouer ? »</p></details>';
+        '<p>Bonjour, je joins ma fiche pour validation. Mon pseudo sur le Compagnon est ' +
+        escapeText(current.pseudo || '[mon pseudo]') + '. Pouvez-vous m’indiquer où commencer à jouer ?</p>' +
+        '<button type="button" class="np-steps-button" data-copy-ticket>Copier le message</button>' +
+        '<span role="status"></span></details>';
       html += button(copy.actionLabel, copy.action);
     } else html += button(copy.actionLabel, copy.action, true);
     return html + '</div></section>';
@@ -131,6 +133,17 @@
     html += '<details><summary>Que puis-je faire sur le Compagnon ?</summary><p>Tu joues sur Discord. Ici, tu consultes ta fiche, ton inventaire et ton journal en lecture seule. Les MJ et les administrateurs peuvent aussi lire ton journal.</p>' + (connected ? button('Comprendre le système de jeu', 'system') : '') + '</details>';
     html += '</section><footer class="np-steps-footer">' + button(connected ? 'Revenir au tableau de bord' : 'Retour à l’accueil', 'dashboard') + '</footer></div>';
     target.innerHTML = html;
+    var copy = target.querySelector?.('[data-copy-ticket]');
+    if (copy) copy.addEventListener('click', async function () {
+      var message = copy.previousElementSibling;
+      var status = copy.nextElementSibling;
+      try {
+        await navigator.clipboard.writeText(message.textContent);
+        status.textContent = 'Message copié. Colle-le dans ton ticket Discord et joins ta fiche.';
+      } catch (_error) {
+        status.textContent = 'Sélectionne le message ci-dessus et copie-le dans ton ticket Discord.';
+      }
+    });
     return true;
   };
 
