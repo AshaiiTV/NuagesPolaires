@@ -151,18 +151,6 @@ html[data-np-design] #s-app #app-root .np-book .np-reader {margin:0 auto}
   html[data-np-design] #s-app #app-root .np-book .np-reader {position:relative;top:auto}
 }
 
-/* Recherche de voie, contrôles et retours au clavier. */
-#serments .np-oath-search {position:relative;display:flex;align-items:center;width:100%;flex:0 0 100%;min-width:0;grid-column:1}
-html[data-np-design] #s-app #app-root #serments #serm-toolbar {flex-wrap:wrap}
-#serments .np-oath-search svg {position:absolute;left:16px;width:20px;pointer-events:none;color:var(--tm-link)}
-html[data-np-design] #s-app #app-root #serments #serm-query {
-  background:var(--tm-input-bg)!important;color:var(--tm-text)!important;min-width:0;width:100%;
-  min-height:46px;font:500 16px/1.4 var(--au-sans)!important; border:1px solid var(--tm-border-strong)!important;
-  border-radius:14px!important;padding:10px 12px 10px 46px!important;
-}
-#serm-query::placeholder {color:var(--tm-text-muted);opacity:1}
-html[data-np-design] #s-app #app-root #serments-grid .serm-lore,
-html[data-np-design] #s-app #app-root #serments-grid .serm-lore :is(summary,p),
 html[data-np-design] #s-app #app-root #bestiaire #p-bgrd :is(.bdesc,.beast-notes p) {
   font:450 clamp(15px,1.07vw,18px)/1.64 var(--au-sans)!important;letter-spacing:normal!important;
   text-wrap:pretty;color:var(--tm-text-soft)!important;

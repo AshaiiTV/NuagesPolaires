@@ -3,148 +3,23 @@
  * excludes creation workshops, character sheets and the combat simulator.
  * Personal themes supply the colors; the polar layer supplies the typography.
  */
-html[data-np-design="polar"] #s-app :is(#serments,#bestiaire,#p-combat-c) {
+html[data-np-design="polar"] #s-app :is(#bestiaire,#p-combat-c) {
   min-width: 0;
   color: var(--text) !important;
 }
-html[data-np-design="polar"] #s-app :is(#p-serments-c,#bestiaire) {
+html[data-np-design="polar"] #s-app #bestiaire {
   max-width: 1200px;
   margin-inline: auto;
 }
-html[data-np-design="polar"] #s-app :is(#p-serments-c,#p-combat-c) { clear: both; padding: 0 !important; width: 100%; }
+html[data-np-design="polar"] #s-app #p-combat-c { clear: both; padding: 0 !important; width: 100%; }
 
-/* Serments: a readable catalogue, with the branches kept progressively openable. */
-html[data-np-design="polar"] #s-app #serments .serm-shell { gap: 28px; }
-html[data-np-design="polar"] #s-app #serments .serm-rarity-guide {
-  padding: 4px 0 26px;
-  border: 0;
-  border-bottom: 1px solid var(--border2);
-  border-radius: 0;
-  background: none !important;
-  box-shadow: none;
-}
-html[data-np-design="polar"] #s-app #serments .serm-rarity-copy > span {
-  font: 500 clamp(32px,3.5vw,48px)/1.13 var(--np-editorial);
-  letter-spacing: -.015em;
-  text-transform: none;
-  color: var(--text) !important;
-  margin-bottom: 16px;
-}
-html[data-np-design="polar"] #s-app #serments .serm-rarity-copy p {
-  max-width: 82ch;
-  color: var(--dim) !important;
-  font: 400 14px/1.85 var(--fb);
-}
-html[data-np-design="polar"] #s-app #serments .serm-rarity-copy strong { color: var(--text) !important; font-weight: 600; }
-html[data-np-design="polar"] #s-app #serments .serm-toolbar {
-  align-items: flex-start;
-  gap: 24px;
-  padding: 0 0 26px;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  border-radius: 0;
-  background: none !important;
-  box-shadow: none;
-  overflow: visible;
-}
-html[data-np-design="polar"] #s-app #serments :is(.serm-rarity-guide,.serm-toolbar,.serm-card-premium)::before,
-html[data-np-design="polar"] #s-app #serments .serm-card-premium::after { display: none; }
-html[data-np-design="polar"] #s-app #serments .serm-filter-block { gap: 10px; min-width: 0; flex: 1 1 400px; }
-html[data-np-design="polar"] #s-app #serments .serm-filter-block > span {
-  font: 600 10px/1.5 var(--fb);
-  letter-spacing: .1em;
-  color: var(--dim) !important;
-}
-html[data-np-design="polar"] #s-app #serments .serm-filter { gap: 8px; flex-wrap: wrap; padding: 0; }
-html[data-np-design="polar"] #s-app #serments .serm-filter .btn {
-  min-height: 44px;
-  width: auto !important;
-  min-width: 0 !important;
-  flex: 0 1 auto !important;
-  padding: 10px 14px !important;
-  font-size: 12px !important;
-  background: transparent !important;
-}
-html[data-np-design="polar"] #s-app #serments .serm-filter .btn.active {
-  color: var(--text) !important;
-  background: var(--bg3) !important;
-  border-color: var(--glacier) !important;
-  box-shadow: inset 0 -2px var(--glacier) !important;
-}
-html[data-np-design="polar"] #s-app #serments .serm-grid {
-  grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: 24px;
-  align-items: start;
-}
-html[data-np-design="polar"] #s-app #serments .serm-card-premium {
-  padding: 28px;
-  border: 1px solid var(--border2) !important;
-  border-top: 2px solid var(--glacier) !important;
-  border-radius: 3px;
-  background: var(--bg2) !important;
-  box-shadow: none;
-  transform: none !important;
-}
-html[data-np-design="polar"] #s-app #serments .serm-head { gap: 16px; padding-right: 0 !important; margin-bottom: 16px; }
-html[data-np-design="polar"] #s-app #serments .serm-icon {
-  width: 46px; height: 52px;
-  border: 1px solid var(--border2);
-  border-radius: 22px 22px 2px 2px;
-  font-size: 24px;
-  background: var(--bg);
-  color: var(--glacier) !important;
-  box-shadow: none;
-}
-html[data-np-design="polar"] #s-app #serments .snm {
-  font: 500 clamp(28px,2.6vw,36px)/1.1 var(--np-editorial);
-  letter-spacing: -.01em;
-  text-transform: none;
-  color: var(--text) !important;
-}
-html[data-np-design="polar"] #s-app #serments .swp { font: 400 12px/1.65 var(--fb); color: var(--dim) !important; margin-top: 8px; }
-html[data-np-design="polar"] #s-app #serments .serm-lineage { color: var(--dim) !important; flex-wrap: wrap; line-height: 1.6; }
-html[data-np-design="polar"] #s-app #serments .serm-lineage b { font: 500 11px/1.5 var(--fb); letter-spacing: 0; text-transform: none; white-space: normal; }
-html[data-np-design="polar"] #s-app #serments :is(.serm-level-pill,.serm-cat,.serm-badge-new) {
-  font: 500 10px/1.6 var(--fb);
-  letter-spacing: .02em;
-  color: var(--glacier) !important;
-  background: var(--bg);
-  border: 1px solid var(--border2);
-  border-radius: 2px;
-  box-shadow: none;
-  text-transform: none;
-}
-html[data-np-design="polar"] #s-app #serments .serm-cat { position: static; display: inline-flex; width: fit-content; padding: 3px 9px; margin: 0 0 16px 62px; }
-html[data-np-design="polar"] #s-app #serments .serm-badge-new { position: static; width: fit-content; margin: 0 0 16px; padding: 3px 9px; color: var(--gold) !important; }
-html[data-np-design="polar"] #s-app #serments .serm-lore {
-  font: 400 13px/1.85 var(--fb);
-  color: var(--dim) !important;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  margin: 0 0 24px;
-  padding: 0;
-}
-html[data-np-design="polar"] #s-app #serments .serm-stats { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 0; margin-bottom: 24px; padding: 16px 0; border-block: 1px solid var(--border); }
-html[data-np-design="polar"] #s-app #serments .sst { padding: 0 10px; border: 0; border-left: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; }
-html[data-np-design="polar"] #s-app #serments .sst:first-child { border-left: 0; }
-html[data-np-design="polar"] #s-app #serments .sstv { font: 500 27px/1.2 var(--np-editorial); color: var(--text) !important; font-variant-numeric: lining-nums tabular-nums; }
-html[data-np-design="polar"] #s-app #serments .sstl { font: 500 10px/1.6 var(--fb); letter-spacing: .03em; color: var(--dim) !important; margin-top: 3px; }
-html[data-np-design="polar"] #s-app #serments .serm-branch-list { gap: 10px; }
-html[data-np-design="polar"] #s-app #serments .serm-branch { padding: 0 !important; border: 1px solid var(--border); border-radius: 3px; background: var(--bg); box-shadow: none; }
-html[data-np-design="polar"] #s-app #serments .serm-branch-head { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px 12px; padding: 15px 16px; min-height: 58px; }
-html[data-np-design="polar"] #s-app #serments .serm-branch-title { font: 500 13px/1.55 var(--fb); letter-spacing: 0; }
-html[data-np-design="polar"] #s-app #serments .serm-branch-style { grid-column: 1; width: fit-content; max-width: 100%; font: 500 10px/1.5 var(--fb); letter-spacing: .02em; color: var(--dim) !important; border-color: var(--border2) !important; }
-html[data-np-design="polar"] #s-app #serments .serm-branch-head::after { grid-column: 2; grid-row: 1 / span 2; border: 0; font: 400 21px var(--fb); color: var(--glacier) !important; }
-html[data-np-design="polar"] #s-app #serments :is(.serm-branch-phys,.serm-branch-desc) { margin: 0 16px 16px; padding: 0 0 0 12px; border-radius: 0; background: none; font: 400 12px/1.85 var(--fb); color: var(--dim) !important; border-left: 1px solid var(--border2) !important; }
-html[data-np-design="polar"] #s-app #serments .serm-branch-progress { margin: 0 16px 16px; border-top: 1px solid var(--border2); }
-/* Même lecture chiffrée dans le catalogue, la fiche et le formulaire MJ. */
+/* Même lecture chiffrée sur la fiche et dans le formulaire MJ. */
 .serm-level-preview {display:grid;gap:12px;padding:4px 0 14px;min-width:0}
 .serm-level-chooser {display:grid;grid-template-columns:minmax(0,1fr) 42px 42px;align-items:end;gap:7px}
 .serm-level-chooser label {display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0;font:600 13px/1.5 var(--fb)}
 .serm-level-chooser input[type=number] {min-width:0;flex:1 1 72px;width:70px;min-height:42px;padding:6px 8px;text-align:center;font-size:16px}
 .serm-level-chooser .btn {min-width:42px;min-height:42px;font-size:18px}
-.serm-base-hit {font-weight:600;color:var(--glacier);margin:0 0 8px}
+.serm-base-hit {font-weight:600;color:var(--tm-text,var(--text));margin:0 0 8px}
 .serm-level-result,#p-serm-c .serm-palier-next {font:500 13px/1.6 var(--fb);overflow-wrap:anywhere;min-width:0}
 .serm-level-result .serm-palier-chip,#p-serm-c .serm-palier-next .serm-palier-chip {
   display:grid!important;grid-template-columns:minmax(0,1fr);gap:4px;width:100%;margin-top:7px;white-space:normal;
@@ -157,17 +32,6 @@ html[data-np-design="polar"] #s-app #serments .serm-branch-progress { margin: 0 
 .serm-reference-editor label,.serm-reference-editor p {font:500 13px/1.5 var(--fb);color:var(--dim)}
 .serm-reference-editor input {margin-top:5px;width:100%;min-width:0}
 .serm-reference-editor .serm-admin-row-actions {display:flex;flex-wrap:wrap;gap:8px}
-html[data-np-design="polar"] #s-app #serments .serm-branch-progress > summary { min-height: 48px; color: var(--text) !important; gap: 8px; }
-html[data-np-design="polar"] #s-app #serments .serm-branch-progress > summary span { font: 500 11px/1.6 var(--fb); letter-spacing: 0; text-transform: none; }
-html[data-np-design="polar"] #s-app #serments .serm-branch-progress > summary strong { font: 400 10px/1.6 var(--fb); color: var(--dim) !important; }
-html[data-np-design="polar"] #s-app #serments .serm-palier-rail { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 0; overflow: visible; }
-html[data-np-design="polar"] #s-app #serments .serm-palier-chip { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 2px; background: var(--bg2); color: var(--dim) !important; }
-html[data-np-design="polar"] #s-app #serments .serm-palier-chip b { font: 500 10px/1.6 var(--fb); letter-spacing: .025em; color: var(--glacier) !important; }
-html[data-np-design="polar"] #s-app #serments .serm-palier-chip em { font: 500 12px/1.7 var(--fb); color: var(--text) !important; }
-html[data-np-design="polar"] #s-app #serments .serm-palier-chip small { font: 400 11px/1.7 var(--fb); color: var(--dim) !important; }
-html[data-np-design="polar"] #s-app #serments .serm-palier-chip :is(b,em,small) { white-space: normal; overflow-wrap: anywhere; }
-html[data-np-design="polar"] #s-app #serments .serm-palier-description { display: block; width: 100%; max-width: 100%; margin-top: 4px; font: 400 12px/1.85 var(--fb); color: var(--dim) !important; white-space: normal; overflow-wrap: anywhere; }
-
 /* Bestiary: spacious field notes with ordinary, tappable filter controls. */
 html[data-np-design="polar"] #s-app #bestiaire > div:has(> #beast-search-input) { margin-bottom: 16px !important; }
 html[data-np-design="polar"] #s-app #bestiaire #beast-search-input { padding: 14px 16px !important; min-height: 50px !important; border-radius: 3px !important; }
@@ -201,7 +65,6 @@ html[data-np-design="polar"] #s-app #bestiaire .bdrop > span { display: block; f
 html[data-np-design="polar"] #s-app #bestiaire .bgrd > p:only-child { grid-column: 1 / -1; padding: 32px 0 !important; color: var(--dim) !important; font: 400 14px/1.8 var(--fb); }
 
 /* Theme accents remain decorative; small labels need body-text contrast. */
-html[data-np-design="polar"] body[data-theme-tone="light"] #s-app #serments :is(.serm-level-pill,.serm-cat,.serm-badge-new,.serm-palier-chip b),
 html[data-np-design="polar"] body[data-theme-tone="light"] #s-app #bestiaire :is(.bclbl,.bdrop > span) { color: var(--dim) !important; }
 
 /* System documentation only. #combat-mj and its interactive controls stay intact. */
@@ -223,21 +86,10 @@ html[data-np-design="polar"] #s-app #p-combat-c .premium-doc-system .rtbl th { f
 html[data-np-design="polar"] #s-app #p-combat-c .premium-doc-system .rtbl td:first-child { color: var(--text) !important; }
 
 @media (max-width: 900px) {
-  html[data-np-design="polar"] #s-app #serments .serm-grid { grid-template-columns: 1fr; }
-  html[data-np-design="polar"] #s-app #serments .serm-toolbar { gap: 20px; }
   html[data-np-design="polar"] #s-app #bestiaire .bbody { padding: 22px; }
   html[data-np-design="polar"] #s-app #bestiaire .bimg { height: 180px; }
 }
 @media (max-width: 640px) {
-  html[data-np-design="polar"] #s-app #serments .serm-shell { gap: 24px; }
-  html[data-np-design="polar"] #s-app #serments .serm-card-premium { padding: 22px 18px; }
-  html[data-np-design="polar"] #s-app #serments .serm-rarity-copy p { font-size: 13px; }
-  html[data-np-design="polar"] #s-app #serments .serm-filter .btn { flex: 0 1 auto; font-size: 11px !important; padding-inline: 12px !important; }
-  html[data-np-design="polar"] #s-app #serments .serm-branch-head { padding: 14px 12px; }
-  html[data-np-design="polar"] #s-app #serments .serm-branch-title { font-size: 12px; }
-  html[data-np-design="polar"] #s-app #serments .serm-stats { gap: 0; }
-  html[data-np-design="polar"] #s-app #serments .sst { padding-inline: 5px; }
-  html[data-np-design="polar"] #s-app #serments .sstl { font-size: 9px; }
   html[data-np-design="polar"] #s-app #bestiaire .bgrd { grid-template-columns: 1fr !important; gap: 24px; }
   html[data-np-design="polar"] #s-app #bestiaire #beast-filters { gap: 7px !important; margin-bottom: 24px !important; }
   html[data-np-design="polar"] #s-app #bestiaire #beast-filters .bfilt { padding: 9px 11px; font-size: 11px; }

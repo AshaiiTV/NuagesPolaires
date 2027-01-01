@@ -46,23 +46,20 @@ const { createLocalApp } = require('./helpers/local-app');
     await query.press('ArrowUp');
     assert.equal(await first.evaluate(el=>el.classList.contains('active')),true);
     await capture('recherche');
-    await query.press('Escape');
-    await go('serments');
-    const search = p.locator('#serm-query'), visible = p.locator('#serments-grid article:visible');
-    for (const q of ['epee moyenne','elan tranchant','Duelliste']) {
-      await search.fill(q);
-      assert.equal(await visible.count(),1,q);
-      assert.equal(await visible.first().getAttribute('data-oath'),'Duelliste');
-    }
-    await p.locator('.serm-toggle').click();
-    await p.locator('#serm-filter [data-c=magie]').click();
-    assert.equal(await visible.count(),0);
-    await p.locator('#serm-reset').click();
-    assert.equal(await search.inputValue(),'');
-    assert.equal(await visible.count(),10);
-    await search.fill('arcaniste');
-    await p.evaluate(()=>NPOathLinks.open('Duelliste'));
-    await p.locator('[data-oath="Duelliste"]:focus').waitFor();
+    const tree = p.locator('dialog#np-oath-tree[open]');
+    await query.fill('taille double');
+    await p.locator('#cmdk-list .cmdk-item.active').filter({hasText:'Taille Double'}).waitFor();
+    await query.press('Enter');
+    await tree.locator('[data-tree-arm="1"][aria-pressed="true"]').filter({hasText:'Taille Double'}).waitFor();
+    assert.equal(await tree.locator('[data-tree-oath]:visible').count(),10);
+    assert.equal(await tree.locator('[data-tree-skill]:visible').count(),20);
+    assert.equal(await p.locator('#serments-grid, #serm-query').count(),0,'Aucun catalogue intermédiaire');
+    await tree.locator('[data-tree-oath="Arcaniste"]').click();
+    await tree.locator('[data-tree-detail] h3').filter({hasText:'Arcaniste'}).waitFor();
+    await tree.locator('[data-tree-skill="Duelliste"][data-arm="0"]').click();
+    await tree.locator('[data-tree-arm="0"][aria-pressed="true"]').filter({hasText:'Élan Tranchant'}).waitFor();
+    await tree.locator('[data-tree-close]').click();
+    await p.locator('#accueil.active .au-intro').waitFor();
     for(const [width,height] of [[1366,850],[390,844],[320,640],[768,940],[1440,900]]) {
       await p.setViewportSize({width,height});
       for (const route of ['combat','reglement','synopsis']) {
@@ -140,6 +137,6 @@ const { createLocalApp } = require('./helpers/local-app');
     assert.equal(await mj.locator('.au-vitals,.au-tile[data-au-route="inventory"]').count(),0);
     await mj.close();
     assert.deepEqual(errors,[]);
-    console.log('Accueil, recherche, filtres, lecture et séparation des personnages validés à cinq largeurs.');
+    console.log('Accueil, recherche, arbre des Serments et séparation des personnages validés. Lecture vérifiée à cinq largeurs.');
   } finally {await browser.close();await app.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

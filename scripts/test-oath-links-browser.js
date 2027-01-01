@@ -51,49 +51,52 @@ async function checkLibrary(page){
   }
   await page.setViewportSize({width:390,height:844});
 }
-async function checkCatalogue(context,origin){
+async function checkTree(context,origin){
   const page=await context.newPage();
   await page.goto(origin+'/#serments');
   await page.locator('#db-loader').waitFor({state:'detached'});
-  const cards=page.locator('#serments.active #serments-grid article');
-  await cards.first().waitFor();
+  const tree=page.locator('dialog#np-oath-tree[open]');
+  const nodes=tree.locator('[data-tree-oath]');
+  await nodes.first().waitFor();
   await page.evaluate(()=>document.fonts.ready);
-  assert.equal(await cards.locator('svg.serm-seal:visible').count(),10);
-  const outlines=await cards.locator('.serm-outline').evaluateAll(rows=>rows.map(path=>path.getAttribute('d')));
-  assert.equal(new Set(outlines).size,10,'Dix contours distincts, y compris sans couleur');
-  assert.equal(await cards.locator('img, svg image').count(),0);
-  const marks=await cards.evaluateAll(list=>list.map(card=>{
-    const cover=getComputedStyle(card,'::before').backgroundImage;
-    if(cover.includes('serments.jpg')) return null;
-    return [...card.querySelectorAll('.serm-seal path')].map(path=>path.getAttribute('d')).join(' ');
-  }));
-  assert.ok(marks.every(Boolean) && new Set(marks).size===10,'Dix signes distincts sans le portrait en arrière-plan');
-
-  const toolbar=page.locator('#serm-toolbar'),toggle=page.locator('.serm-toggle');
-  assert.deepEqual(await toolbar.locator('[aria-pressed=true]').allTextContents(),['Tous','Tous']);
+  assert.equal(await page.locator('#serments-grid, #serm-toolbar, #np-serments').count(),0);
+  assert.equal(await nodes.count(),10);
+  const marks=await nodes.evaluateAll(list=>list.map(b=>b.querySelector('svg.ot-mark')?.innerHTML));
+  assert.ok(marks.every(Boolean) && new Set(marks).size===10,'Dix pictogrammes distincts');
   for(const [width,height] of [[1440,900],[390,844],[320,640],[640,450],[568,320]]){
     await page.setViewportSize({width,height});
-    const label=width+' × '+height;
-    assert.equal(await toolbar.isVisible(),false,label+' · filtres à l’ouverture');
-    assert.equal(await toggle.isVisible(),true,label+' · accès aux filtres');
-    assert.ok(await page.locator('#serm-query').isVisible(),label+' · recherche directe');
-    const title=cards.first().locator('.snm');
-    assert.equal(await title.innerText(),'Duelliste');
-    const visible=await title.evaluate(el=>{
-      const box=el.getBoundingClientRect(),nav=document.getElementById('main-tabs').getBoundingClientRect();
-      const bottom=nav.width>nav.height ? nav.top : innerHeight;
-      return box.top>=0 && box.bottom<=bottom && el.contains(document.elementFromPoint(box.left+1,box.bottom-1));
+    await page.waitForFunction(()=>document.querySelector('.ot-field')?.getBoundingClientRect().width>0);
+    const first=tree.locator('[data-tree-oath="Duelliste"] .ot-name');
+    await first.waitFor();
+    assert.equal(await first.innerText(),'Duelliste');
+    const visible=await first.evaluate(node=>{
+      const r=node.getBoundingClientRect();
+      return r.top>=0 && r.bottom<=innerHeight && node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
     });
-    assert.ok(visible,label+' · première voie entièrement visible sans défiler');
+    assert.ok(visible,width+' × '+height+' · première voie visible sans défiler');
   }
-  await toggle.tap();
-  await toolbar.locator('[data-c=magie]').tap();
-  await toggle.tap();
-  await page.setViewportSize({width:390,height:844});
-  assert.equal(await toolbar.locator('[data-c=magie]').getAttribute('aria-pressed'),'true');
-  const remaining=await page.locator('#serments-grid article:visible').evaluateAll(list=>list.map(el=>el.dataset.cat));
-  assert.ok(remaining.length && remaining.every(category=>category==='magie'));
   await page.close();
+}
+async function publicLinks(page,origin){
+  await page.goto(origin+'/#np-serments');
+  const dialog=page.locator('dialog#np-oath-tree[open]');
+  await dialog.waitFor();
+  await dialog.locator('[data-tree-close]').tap();
+  await page.waitForURL(u=>!u.hash);
+  await page.locator('.np-discover [data-open-oath-tree="public"]').tap();
+  await dialog.locator('[data-tree-skill="Duelliste"][data-arm="1"]').tap();
+  const link=page.url();
+  assert.match(new URL(link).hash,/voie=Duelliste&branche=/);
+  await page.goBack();
+  await dialog.waitFor({state:'hidden'});
+  await page.goForward();
+  await dialog.locator('[data-tree-arm="1"][aria-pressed=true]').filter({hasText:'Taille Double'}).waitFor();
+  await page.reload();
+  await dialog.locator('[data-tree-arm="1"][aria-pressed=true]').waitFor();
+  await dialog.locator('[data-tree-return]').tap();
+  await dialog.locator('[data-tree-oath="Croisé"]').waitFor();
+  await dialog.locator('[data-tree-close]').tap();
+  await page.waitForURL(u=>!u.hash);
 }
 async function run(){
   const app=await createLocalApp({httpPreview:true}),errors=[];
@@ -109,6 +112,7 @@ async function run(){
     await p.goto(app.origin);
     await p.locator('#db-loader').waitFor({state:'detached'});
     assert.equal(await p.getByRole('link',{name:/Le Compagnon/}).count(),1);
+    await publicLinks(p,app.origin);
     await c.addCookies([{name:'np_session',value:(await app.cookie('alice')).split('=')[1],url:app.origin,httpOnly:true}]);
     await p.goto(app.origin);
     await p.locator('.au-intro').waitFor();
@@ -119,57 +123,50 @@ async function run(){
     await checkView(p,'Bestiaire');
     await checkLibrary(p);
     await search(p,'arcaniste');
-    await checkView(p,'Serments');
-    const card='[data-oath="Arcaniste"]',detail=card+' [data-branch]';
-    await p.locator(card+':focus').waitFor();
-    await p.locator(detail+' > summary').first().tap();
+    const tree='dialog#np-oath-tree[open]';
+    const arm=tree+' [data-tree-arm="0"][aria-pressed=true]';
+    await p.locator(arm).filter({hasText:'Domaine'}).waitFor();
+    assert.equal(await p.title(),'Serments — Nuages Polaires');
+    assert.equal(await p.getByRole('dialog',{name:'Arbre des Serments'}).count(),1);
+    await p.locator(arm).tap();
     await p.waitForURL(/branche=/);
-    assert.ok(await p.locator(card+' [data-branch][open] [data-copy-branch]').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=14));
+    const share=p.locator(tree+' [data-copy-branch]');
+    assert.ok(await share.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=14));
     const url=p.url();
     assert.match(decodeURIComponent(url),/Arcaniste.*Domaine/);
-    const openBranch=detail+'[open] > summary';
     if(engine===chromium){
-      await p.locator(card+' [data-branch][open] [data-copy-branch]').tap();
+      await share.tap();
       await p.waitForFunction(async ref=>await navigator.clipboard.readText()===ref,url);
     }
     const q=await c.newPage();
     await q.goto(url);
-    await q.locator(openBranch+':focus').waitFor();
-    await q.waitForTimeout(650);
-    const r=await q.locator(openBranch).boundingBox();
+    await q.locator(arm).filter({hasText:'Domaine'}).waitFor();
+    const r=await q.locator(arm).boundingBox();
     assert.ok(r.y>0&&r.y+r.height<755,'Branche visible après partage, y='+r.y);
     await shot(q,'18-lien');
-    const before=await q.evaluate(()=>scrollY);
-    await q.locator('#main-tabs [data-app-tab=accueil]').tap();
+    await q.locator(tree+' [data-tree-close]').tap();
     await checkView(q,'Accueil');
-    await q.goBack();
-    await q.locator(openBranch).waitFor();
-    await q.waitForTimeout(650);
-    assert.ok(Math.abs((await q.evaluate(()=>scrollY))-before)<4,'position conservée');
     await search(q,'domaine etoile');
-    await q.locator(openBranch+':focus').waitFor();
-    await q.locator('.serm-toggle').tap();
-    await q.locator('#serm-level-filter [data-level=corrupted]').tap();
-    assert.equal(await q.locator('#serments-grid article:visible').count(),0);
-    assert.match(await q.locator('#serm-count').innerText(),/Aucun Serment/);
-    await shot(q,'18-filtre');
-    await q.locator('#serm-reset').tap();
-    assert.equal(await q.locator('#serments-grid article:visible').count(),10);
-    await q.locator('#serm-filter [data-c=magie]').tap();
-    const count=await q.locator('#serments-grid article:visible').count();
-    assert.ok(count>0 && count<10);
-    assert.equal(parseInt(await q.locator('#serm-count').innerText()),count);
+    await q.locator(arm).waitFor();
+    await q.goBack();
+    await checkView(q,'Accueil');
+    await q.goForward();
+    await q.locator(arm).filter({hasText:'Domaine'}).waitFor();
+    await q.keyboard.press('Escape');
+    await checkView(q,'Accueil');
+    await search(q,'epee moyenne');
+    await q.locator(tree+' .ot-identity h3').filter({hasText:'Duelliste'}).waitFor();
     const other=await c.newPage();
     await other.goto(app.origin+'/#serments?voie=Inconnue&branche=absente');
     await other.getByText(/Ce lien est indisponible/).waitFor();
-    assert.ok(await other.locator('#serments-grid article:visible').count());
-    await checkCatalogue(c,app.origin);
+    assert.equal(await other.locator(tree+' [data-tree-oath]:visible').count(),10);
+    await checkTree(c,app.origin);
     assert.deepEqual(errors,[]);
     assert.deepEqual(app.errors,[]);
     console.log('16 · Ressources du bestiaire et effets du système à 320, 390, 430 et 1 440 px');
-    console.log('18 · Lien de branche, nouvelle fenêtre, Retour, filtres, recherche et lien indisponible OK');
-    console.log('Serments · 10 emblèmes, premier nom visible sur cinq formats et filtres conservés');
-    console.log('19 · Titres et zones principales de quatre vues OK');
+    console.log('18 · Lien de branche, ancien lien public, nouvelle fenêtre, Retour, Suivant, recherche et lien indisponible OK');
+    console.log('Serments · 10 emblèmes et premier nom visible sur cinq formats');
+    console.log('19 · Titres, zones principales et dialogue de l’arbre OK');
   }finally{await browser.close();await app.close();}
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

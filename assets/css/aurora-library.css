@@ -7,7 +7,7 @@
 html[data-np-design] #s-app #app-root :is(#serments,#bestiaire,#combat,#reglement,#synopsis,#premiers-pas) > .tab-popup-close {
   position:absolute!important;float:none!important;top:clamp(12px,1.3vw,24px)!important;right:clamp(12px,1.3vw,24px)!important;
 }
-html[data-np-design] #s-app #app-root :is(#p-serments-c,#p-synopsis-c,#p-regles-c,#p-combat-c,#p-first-steps-c){
+html[data-np-design] #s-app #app-root :is(#p-synopsis-c,#p-regles-c,#p-combat-c,#p-first-steps-c){
   padding:0!important;max-width:none;min-width:0;
 }
 html[data-np-design] #s-app #app-root #bestiaire.tab-popup-active{max-width:none!important}
@@ -32,111 +32,19 @@ html[data-np-design] #s-app #app-root .au-library-cover h1 {
   font:500 clamp(35px,3.8vw,56px)/1.08 var(--au-serif);letter-spacing:-.036em;
   color:var(--tm-text)!important;text-transform:none;
 }
-html[data-np-design] #s-app #app-root #serments .serm-shell { gap:10px }
-#s-app #serments .serm-ranks { color:var(--tm-text-soft);margin-top:-6px }
-#s-app #serments .serm-ranks summary {
-  display:flex;align-items:center;gap:8px;cursor:pointer;min-height:44px;width:fit-content;
-  font:600 14px/1.5 var(--au-sans);color:var(--tm-link);list-style:none;
-}
-#s-app #serments .serm-ranks summary::-webkit-details-marker {display:none}
-#s-app #serments .serm-ranks summary::after,#serments .serm-toggle::after {
-  content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
-  transform:translateY(-2px) rotate(45deg);
-}
-#s-app #serments .serm-ranks[open] summary::after,#serments .serm-toggle[aria-expanded=true]::after {
-  transform:translateY(2px) rotate(225deg);
-}
-#s-app #serments .serm-ranks p { margin:0 0 10px;max-width:84ch;line-height:1.6 }
-#s-app #serments .serm-ranks strong {color:var(--tm-text)}
-html[data-np-design] #s-app #app-root #serments .serm-toolbar {padding:14px 0;gap:16px;border-block:var(--book-line)}
-html[data-np-design] #s-app #app-root #serments .serm-filter {gap:6px;overflow:visible}
-html[data-np-design] #s-app #app-root :is(#serments .serm-filter button,#beast-filters .bfilt,.np-steps-button){
+html[data-np-design] #s-app #app-root :is(#beast-filters .bfilt,.np-steps-button){
   border-radius:30px!important;min-height:44px!important;padding:8px 13px!important;
   font:500 13px/1.3 var(--au-sans)!important;letter-spacing:0!important;
 }
-#s-app #serments .serm-toggle {display:none}
-#s-app #app-root :is(.serm-results,.beast-results) {
+#s-app #app-root .beast-results {
   display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;
   color:var(--tm-text-soft);font:500 13px/1.4 var(--au-sans);min-height:28px;
 }
-#s-app #app-root :is(.serm-results,.beast-results) [hidden] {display:none!important}
-#s-app #app-root :is(#serm-reset,#beast-reset) {min-height:44px!important;width:auto!important;flex:0 1 auto!important}
-html[data-np-design] #s-app #app-root :is(#serments-grid .scrd,#p-bgrd .bcrd,.np-steps-card,.np-steps-status,.np-steps-cards article,.np-steps-list li) {
+#s-app #app-root .beast-results [hidden] {display:none!important}
+#s-app #app-root #beast-reset {min-height:44px!important;width:auto!important;flex:0 1 auto!important}
+html[data-np-design] #s-app #app-root :is(#p-bgrd .bcrd,.np-steps-card,.np-steps-status,.np-steps-cards article,.np-steps-list li) {
   overflow:hidden;border-radius:20px!important;box-shadow:var(--au-shadow)!important;
   border:var(--book-line)!important;background-color:var(--tm-bg2)!important;
-}
-html[data-np-design] #s-app #app-root #serments-grid .scrd {
-  padding:var(--serm-space)!important;--serm-space:clamp(16px,1.6vw,26px);scroll-margin-top:24px;
-  min-width:0;overflow-wrap:anywhere;container-type:inline-size;
-}
-html[data-np-design] #s-app #app-root #serments-grid .scrd::before {display:none!important}
-html[data-np-design] #s-app #app-root #serments-grid .serm-head {
-  display:grid;grid-template-columns:minmax(0,1fr) clamp(70px,28%,138px);align-items:center;
-  position:relative;isolation:isolate;min-height:144px;gap:10px;overflow:hidden;
-  margin:calc(-1 * var(--serm-space)) calc(-1 * var(--serm-space)) 16px;
-  padding:12px 10px 12px var(--serm-space)!important;
-  background:radial-gradient(ellipse at 86% 54%,var(--seal-sky),transparent 91%),#102236;
-  border-bottom:1px solid #d5faff36;
-}
-#serments-grid .serm-head::before {
-  content:"";position:absolute;inset:0;z-index:-1;background:var(--seal-color);opacity:.2;
-  mask:url('../images/voies/relief.svg') center / 100% 100% no-repeat;
-}
-#serments-grid .scrd:nth-child(even) .serm-head::before {transform:scaleY(-1)}
-#serments-grid .serm-seal {
-  grid-area:1/2;width:100%;height:auto;max-height:138px;color:var(--seal-color);
-  pointer-events:none;
-}
-#serments-grid .serm-seal text { font:500 76px var(--au-serif) }
-#serments-grid .serm-head-copy {grid-area:1/1}
-html[data-np-design] #s-app #app-root #serments-grid .serm-head .snm {
-  color:#f8fbff!important;font:500 clamp(26px,8.75cqi,43px)/1.04 var(--au-serif)!important;
-  letter-spacing:-.03em;margin:0;text-transform:none;white-space:normal;
-}
-html[data-np-design] #s-app #app-root #serments-grid .serm-head :is(.swp,.serm-lineage,.serm-lineage b,.serm-lineage i){
-  color:#e4edf7!important;font:500 clamp(12px,3.6cqi,14px)/1.35 var(--au-sans)!important;
-  white-space:normal;margin:5px 0 0;overflow-wrap:anywhere;
-}
-#serments-grid .serm-badges {display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
-html[data-np-design] #s-app #app-root #serments-grid .serm-head :is(.serm-level-pill,.serm-cat,.serm-badge-new) {
-  display:inline-flex;position:static;margin:0;padding:3px 9px;border-radius:15px;
-  border:1px solid #defaff3b;color:var(--seal-color)!important;background:#07101dbd;
-  font:600 11px/1.4 var(--au-sans);letter-spacing:.01em;
-}
-html[data-np-design] #s-app #app-root #serments-grid .serm-lore {font:400 14px/1.55 var(--au-sans);margin:0 0 16px}
-#serments-grid .serm-lore summary {cursor:pointer;list-style:none;min-height:44px}
-#serments-grid .serm-lore summary::-webkit-details-marker {display:none}
-#serments-grid .serm-lore summary span {color:var(--tm-link);font-weight:600;white-space:nowrap}
-#serments-grid .serm-lore summary:hover span {text-decoration:underline}
-#serments-grid .serm-lore:not([open]) summary span:last-child,
-#serments-grid .serm-lore[open] summary span:first-child {display:none}
-#serments-grid .serm-lore p {margin:8px 0 0;white-space:pre-line}
-@supports(grid-template-rows:subgrid){
-  @media(min-width:965px){
-    /* Aligner les valeurs des cartes voisines quelle que soit la longueur du récit. */
-    html[data-np-design] #s-app #app-root #serments-grid .scrd {
-      display:grid;grid-row:span 4;grid-template-rows:subgrid;row-gap:0;
-    }
-  }
-}
-html[data-np-design] #s-app #app-root #serments-grid .sstl {font:600 11px/1.34 var(--au-sans)}
-html[data-np-design] #s-app #app-root #serments-grid .sst {padding-inline:3px}
-html[data-np-design] #s-app #app-root #serments-grid .serm-stats {margin-bottom:16px;padding-block:12px}
-html[data-np-design] #s-app #app-root #serments-grid .serm-branch{border-radius:14px!important;scroll-margin-top:clamp(14px,5vh,50px)}
-html[data-np-design] #s-app #app-root #serments-grid .serm-branch-head{margin:0!important;padding:12px 14px;gap:5px 12px}
-html[data-np-design] #s-app #app-root #serments-grid .serm-branch-head:focus {outline-offset:-3px!important;border-radius:12px}
-#serments-grid .serm-branch-oath {display:none}
-#serments-grid .serm-branch[open] .serm-branch-oath {
-  display:block;color:var(--tm-text-soft);font:600 11px/1.5 var(--au-sans);
-  letter-spacing:.08em;text-transform:uppercase;margin-bottom:5px;
-}
-html[data-np-design] #s-app #app-root #serments-grid .serm-branch[open] .serm-branch-title {
-  font:500 clamp(24px,6cqi,32px)/1.08 var(--au-serif);letter-spacing:-.02em;
-}
-#serments-grid .serm-branch[open] {outline:1px solid var(--tm-border-strong);outline-offset:-1px}
-html[data-np-design] #s-app #app-root #serments-grid [data-copy-branch] {
-  margin:0 14px 12px;min-height:44px;max-width:calc(100% - 28px)!important;
-  font:650 14px/1.35 var(--au-sans)!important;letter-spacing:0!important;
 }
 
 /* La liste garde son ordre de tabulation, les intertitres ne prennent pas le focus. */
@@ -237,10 +145,6 @@ html[data-np-design] #s-app #app-root #bestiaire #p-bgrd .bimg-ph {
   }
   html[data-np-design] #s-app #app-root #bestiaire #p-bgrd .bcrd:only-child .bbody {grid-column:2;padding:clamp(20px,2vw,34px) clamp(20px,2vw,34px) clamp(20px,2vw,34px) clamp(40px,4vw,68px)}
 }
-@container(max-width:375px){
-  html[data-np-design] #s-app #app-root #serments-grid .serm-head {min-height:112px;padding-block:14px!important}
-  #serments-grid .serm-seal {stroke-width:2.5}
-}
 @media(max-width:1020px) {
   html[data-np-design] #s-app #app-root #bestiaire #beast-filters {display:grid!important;grid-template-columns:1.1fr 1fr!important}
   html[data-np-design] #s-app #app-root #bestiaire #beast-filters .beast-behaviors {display:none}
@@ -249,7 +153,7 @@ html[data-np-design] #s-app #app-root #bestiaire #p-bgrd .bimg-ph {
 }
 @media(max-width:760px){
   html[data-np-design] #s-app #app-root :is(.np-steps-heading h1,.synopsis-hero h1){font-size:34px!important}
-  html[data-np-design] #s-app #app-root :is(#serments .serm-filter button,#beast-filters .bfilt){padding:8px 11px!important;font-size:12px!important}
+  html[data-np-design] #s-app #app-root #beast-filters .bfilt{padding:8px 11px!important;font-size:12px!important}
   html[data-np-design] #s-app #app-root :is(#p-regles-c,#p-combat-c) .rsec:first-child h2{padding-right:23px}
 }
 @media(max-width:365px) {
@@ -257,38 +161,6 @@ html[data-np-design] #s-app #app-root #bestiaire #p-bgrd .bimg-ph {
     grid-template-columns:1.26fr 1fr!important;gap:7px!important;
   }
   html[data-np-design] #s-app #app-root #bestiaire #beast-search-input {padding-inline:13px!important}
-}
-@media(min-width:366px) and (max-width:455px){
-  html[data-np-design] #s-app #app-root #serments #serm-filter {gap:4px}
-  html[data-np-design] #s-app #app-root #serments #serm-filter button {min-width:44px!important;padding-inline:7px!important}
-}
-@media(max-height:700px),(max-width:365px) {
-  html[data-np-design] #s-app #app-root #serments .serm-toggle {
-    display:flex;align-items:center;justify-content:space-between;gap:10px;
-    background:var(--tm-bg2);border:1px solid var(--tm-border-strong);border-radius:14px;
-    color:var(--tm-text);font:600 14px/1.35 var(--au-sans);padding:8px 16px;min-height:44px;
-  }
-  html[data-np-design] #s-app #app-root #serments .serm-toggle[aria-expanded=false] + .serm-toolbar {display:none}
-  html[data-np-design] #s-app #app-root #serments .serm-shell {gap:5px}
-}
-@media(max-height:500px){
-  html[data-np-design] #s-app #app-root #serments .serm-shell {display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}
-  html[data-np-design] #s-app #app-root #serments .serm-shell > * {grid-column:1/-1}
-  html[data-np-design] #s-app #app-root #serments .serm-shell > .au-library-cover {grid-column:1}
-  html[data-np-design] #s-app #app-root #serments .serm-shell > .serm-ranks:not([open]) {grid-column:2;padding-right:60px}
-  html[data-np-design] #s-app #app-root #serments .au-library-cover h1 {font-size:32px;padding:0}
-  html[data-np-design] #s-app #app-root #serments .serm-shell > .serm-results {min-height:20px}
-  html[data-np-design] #s-app #app-root #serments-grid .serm-head {min-height:104px}
-  #serments-grid .serm-seal {max-height:96px}
-}
-@media(min-width:485px) and (max-height:415px) {
-  html[data-np-design] #s-app #app-root #serments .serm-shell > .serm-toggle[aria-expanded=false]{grid-column:1}
-  html[data-np-design] #s-app #app-root #serments .serm-toggle[aria-expanded=false] ~ .serm-results{grid-column:2}
-}
-@media(min-width:485px) and (max-width:760px) and (max-height:360px) {
-  html[data-np-design] #s-app #app-root #serments .serm-shell {margin-top:-6px;row-gap:5px}
-  html[data-np-design] #s-app #app-root #serments-grid .serm-head {padding-block:8px!important;align-items:start}
-  html[data-np-design] #s-app #app-root #serments-grid .serm-head .snm {font-size:26px!important}
 }
 html[data-np-design] #s-app #app-root :is(#p-combat-c,#p-regles-c) .premium-doc {
   max-width:1100px!important;margin-inline:auto;clear:both;
@@ -364,15 +236,15 @@ html[data-np-design] #s-app #app-root #p-combat-c .rtbl th {font-size:13px;font-
 }
 
 /* Recherche d’abord, réglages à la demande. */
-html[data-np-design] #s-app #app-root :is(#serments,#bestiaire) .np-catalogue-search {
+html[data-np-design] #s-app #app-root #bestiaire .np-catalogue-search {
   display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;
   grid-column:1/-1;min-width:0;margin:6px 0;
 }
-html[data-np-design] #s-app #app-root :is(#serments,#bestiaire) .np-catalogue-search input {
+html[data-np-design] #s-app #app-root #bestiaire .np-catalogue-search input {
   min-width:0!important;min-height:46px!important;font:500 16px/1.35 var(--au-sans)!important;
   border-radius:14px!important;
 }
-html[data-np-design] #s-app #app-root :is(#serments,#bestiaire) .np-catalogue-search button {
+html[data-np-design] #s-app #app-root #bestiaire .np-catalogue-search button {
   display:flex!important;align-items:center;justify-content:center;gap:8px;
   min-height:46px!important;padding:8px 13px!important;font:650 15px/1.3 var(--au-sans)!important;
   letter-spacing:normal!important;text-transform:none!important;color:var(--tm-link)!important;
@@ -384,33 +256,21 @@ html[data-np-design] #s-app #app-root :is(#serments,#bestiaire) .np-catalogue-se
   transform:translateY(-2px) rotate(45deg);
 }
 #bestiaire .np-filter-beasts[aria-expanded=true]::after {transform:translateY(2px) rotate(225deg)}
-html[data-np-design] #s-app #app-root #serments .np-catalogue-search:has([aria-expanded=false]) + #serm-toolbar,
 html[data-np-design] #s-app #app-root #bestiaire .np-catalogue-search:has([aria-expanded=false]) + #beast-filters {
   display:none!important;
 }
-html[data-np-design] #s-app #app-root #serments-grid {align-items:start;gap:14px!important}
-html[data-np-design] #s-app #app-root #serments-grid .scrd {
-  align-self:start;height:auto!important;min-height:0!important;padding-bottom:0!important;
-}
-html[data-np-design] #s-app #app-root #serments-grid .serm-head {
-  min-height:110px;margin-bottom:0!important;
-}
-html[data-np-design] #s-app #app-root .np-oath-info,
 html[data-np-design] #s-app #app-root .np-beast-info {min-width:0;max-width:100%;margin:0;border:0;padding:0}
-html[data-np-design] #s-app #app-root .np-oath-info[open] {padding-bottom:var(--serm-space)}
-html[data-np-design] #s-app #app-root :is(.np-oath-info,.np-beast-info)>summary {
+html[data-np-design] #s-app #app-root .np-beast-info>summary {
   display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;padding:10px 0;
   cursor:pointer;color:var(--tm-link)!important;font:650 15px/1.45 var(--au-sans)!important;
   text-transform:none!important;letter-spacing:normal!important;min-height:46px;
 }
-#s-app #app-root :is(.np-oath-info,.np-beast-info)>summary::-webkit-details-marker {display:none}
-#s-app #app-root .np-oath-info[open]>summary>span:first-child,
-#s-app #app-root .np-oath-info:not([open])>summary>span:last-child {display:none}
-#s-app #app-root :is(.np-oath-info,.np-beast-info)>summary::after {
+#s-app #app-root .np-beast-info>summary::-webkit-details-marker {display:none}
+#s-app #app-root .np-beast-info>summary::after {
   content:"";width:8px;height:8px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
   transform:translateY(-2px) rotate(45deg);margin-right:5px;
 }
-#s-app #app-root :is(.np-oath-info,.np-beast-info)[open]>summary::after {transform:translateY(2px) rotate(225deg)}
+#s-app #app-root .np-beast-info[open]>summary::after {transform:translateY(2px) rotate(225deg)}
 html[data-np-design] #s-app #app-root .np-book .np-contents-list button {
   background:transparent!important;border-radius:0!important;
   border-bottom:1px solid var(--tm-border)!important;
@@ -420,24 +280,7 @@ html[data-np-design] #s-app #app-root .np-book .np-contents-list button:is([aria
 }
 #s-app #app-root .np-contents-list button span {flex-shrink:0;white-space:nowrap}
 @media(max-width:480px) {
-  #s-app #app-root .np-oath-search svg {display:none}
-  html[data-np-design] #s-app #app-root #serments .np-catalogue-search #serm-query,
   html[data-np-design] #s-app #app-root #bestiaire #beast-search-input {padding-inline:10px!important}
-}
-@media(max-height:415px) and (min-width:485px) {
-  html[data-np-design] #s-app #app-root #serments .serm-shell > .np-catalogue-search {grid-column:1; margin:0}
-  html[data-np-design] #s-app #app-root #serments .serm-shell .np-catalogue-search:has([aria-expanded=false]) ~ .serm-results {grid-column:2}
-  html[data-np-design] #s-app #app-root #serments .serm-shell>.serm-ranks:not([open]) {padding-right:0}
-}
-
-#s-app #serments-grid .np-oath-values {
-  margin:10px 0 16px;font:500 15px/1.5 var(--au-sans);color:var(--tm-text-soft);
-}
-#s-app #serments-grid .np-oath-values div {
-  padding:7px 0;display:grid;grid-template-columns:1fr auto;gap:12px;border-top:1px solid var(--tm-border);
-}
-#s-app #serments-grid .np-oath-values dd {
-  margin:0;color:var(--tm-link);font-weight:700;font-variant-numeric:tabular-nums;
 }
 #s-app #app-root #p-bgrd .beast-values dt {line-height:1.35;overflow-wrap:normal}
 #s-app #app-root #p-bgrd .beast-values {grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr))}

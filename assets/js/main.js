@@ -1603,7 +1603,7 @@ function _focusOnScreen(target, behavior){
   var el = (typeof target === 'string') ? ge(target) : target;
   // Les rappels différés de la vue précédente ne doivent pas annuler un lien profond.
   if(el && el.matches?.('.screen:not(.active),.tab-content:not(.active)')) return;
-  if(el && el.id==='s-app' && _navCurrent==='serments' && location.hash.startsWith('#serments?')) return;
+  if(ge('np-oath-tree')?.open) return;
   if(el && (el.id==='s-app' || el.id==='bestiaire') && document.activeElement?.matches('#bestiaire.active #p-bgrd .bnm')) return;
   var top = 0;
   try{
@@ -4131,7 +4131,7 @@ function _readLastAppTab(){
   var hash="";
   try{ hash=String(window.location.hash||"").replace(/^#/,"").trim(); }catch(e){}
   if(hash==='database/atlas'&&_canUseTabNow('database')) return {id:'database',dbTab:'atlas'};
-  if(hash.startsWith('serments?')&&_canUseTabNow('serments')) return {id:'serments',oathHash:'#'+hash};
+  if(NPOathLinks.matches('#'+hash)&&_canUseTabNow('serments')) return {id:'serments'};
   if(hash && _canUseTabNow(hash)){
     // Deux onglets peuvent consulter simultanément des sous-rubriques différentes.
     var same=history.state?.tab===hash;
@@ -4149,11 +4149,6 @@ function _readLastAppTab(){
 function _restoreRememberedAppTab(saved){
   if(!saved || !_canUseTabNow(saved.id)) return false;
   var id=String(saved.id||"");
-  if(saved.oathHash){
-    switchTab('serments',null,true);
-    NPOathLinks.restore({hash:saved.oathHash});
-    return true;
-  }
   if(id==="profil"){
     _settingsTab=saved.settingsTab==="collection"?"collection":"compte";
   }
@@ -4279,7 +4274,6 @@ initStorage(); }
   renderBGrid("p-bgrd",false);
   renderCombat("p-combat-c");
   renderRegles("p-regles-c");
-  renderAllSerments("p-serments-c");
   renderSynopsis("p-synopsis-c");
   setTimeout(function(){ updateNotifBadge(); }, 500);
   // La vue temporaire de démarrage ne doit pas créer une étape de navigation.
@@ -5014,6 +5008,7 @@ async function logout(checkDrafts,otherTab){
   document.body.removeAttribute('data-np-authenticated');
   if(typeof window.npResetMjPanel === 'function') window.npResetMjPanel();
   ge('np-arrival-link')?.close();
+  NPOathLinks.dismiss();
   _dbSetToken(null);
   if(window._offlineRetryInterval){ clearInterval(window._offlineRetryInterval); window._offlineRetryInterval=null; }
   _purgePrivateBrowserStorage();
@@ -5177,7 +5172,6 @@ function historyBack(){
 function _recordAppTab(id,replacing){
   if(_tabMemorySuspended) return;
   if(!replacing && _navCurrent && _navCurrent!==id){
-    if(_navCurrent==='serments') NPOathLinks.remember();
     if(_navCurrent==='accueil'){
       history.replaceState({...history.state,home:NPAurora.rememberHome()},'');
     }
@@ -5192,7 +5186,7 @@ function _recordAppTab(id,replacing){
   }else if(replacing && id==='database' && location.hash==='#database/atlas'){
     history.replaceState({...history.state,tab:id,dbTab:'atlas'},'');
   }else if(replacing && id==='serments' && location.hash.startsWith('#serments?')){
-    // NPOathLinks va appliquer la branche et la position de cette entrée.
+    // Le lien de la technique doit rester intact pendant la navigation.
     return;
   }else if(history.state?.tab!==id || location.hash!=='#'+id){
     var depth=history.state?.npDepth||0;
@@ -5287,6 +5281,7 @@ function switchTab(id, btn, _isBack, managedPid){
   if(id !== 'profil') window.NPOAuth?.dismissAccount();
 
   if(_navCurrent==='fiche') NPInventory.dismiss();
+  if(id!=='serments') NPOathLinks.dismiss();
   _recordAppTab(id,_isBack);
   if(_isBack && history.state?.tab===id){
     if(id==='profil') _settingsTab=history.state.settingsTab==='collection'?'collection':'compte';
@@ -5342,10 +5337,7 @@ function switchTab(id, btn, _isBack, managedPid){
     var c=ge("p-synopsis-c");
     if(c&&!c.innerHTML.trim()) renderSynopsis("p-synopsis-c");
   }
-  if(id==="serments"){
-    var c=ge("p-serments-c");
-    if(c&&!c.innerHTML.trim()) renderAllSerments("p-serments-c");
-  }
+  if(id==='serments') NPOathLinks.library();
   if(id==="bestiaire"){
     var c=ge("p-bgrd");
     if(c&&!c.innerHTML.trim()) renderBGrid("p-bgrd",false);
@@ -5409,7 +5401,7 @@ function switchTab(id, btn, _isBack, managedPid){
     el.prepend(title);
   }
   setTimeout(function(){
-    if(_navCurrent!==id || savedSheet || (id==='serments' && (location.hash.startsWith('#serments?') || history.state?.oath))) return;
+    if(_navCurrent!==id || savedSheet || id==='serments') return;
     if(_isBack && id==='accueil' && history.state?.home){
       NPAurora.restoreHome(history.state.home);
       return;
@@ -5427,11 +5419,10 @@ window.addEventListener("popstate", function(e){
   if(ge('mobile-drawer') && !ge('mobile-drawer').inert) closeMobileDrawer();
   if(ge('cmdk')?.classList.contains('open')) closeCommandPalette();
   var hash=location.hash;
-  var oath=hash.startsWith('#serments?');
+  var oath=NPOathLinks.matches(hash);
   var requested=hash==='#database/atlas'?'database':oath?'serments':(e.state?.tab || hash.slice(1));
   var id=_canUseTabNow(requested) ? requested : "accueil";
   switchTab(id,null,true);
-  if(id==='serments' && (oath || e.state?.oath)) NPOathLinks.restore(e.state?.oath||{hash:hash});
 });
 
 // ==========================================
@@ -6068,49 +6059,7 @@ function refreshSermPreview(el,delta){
     ?sermValuesHTML(br,s,n):'Choisis un niveau entier à partir de 1.';
 }
 
-function renderAllSerments(tid){
-  var el=ge(tid); if(!el) return;
-  var all=getAllSD();
-  var html='<div class="serm-shell">';
-  html+='<header class="au-library-cover"><h1>Les Serments</h1><button type="button" class="ot-entry" data-open-oath-tree="library" aria-label="Explorer l’arbre des Serments" aria-haspopup="dialog"><svg viewBox="0 0 256 256" aria-hidden="true"><use href="#np-rose-compacte"/></svg><span>Arbre<span class="ot-wide"> des Serments</span></span></button></header>';
-  html+='<details class="serm-ranks"><summary>Comprendre les rangs</summary>';
-  html+='<p>Ton Serment grandit avec toi. Tes capacités progressent avec ton niveau et ton expérience commune.</p>';
-  html+='<p>Tu commences avec un Serment <strong>Basique</strong>. Le premier rang d’évolution, <strong>Aguerri</strong>, est en cours de révision et reste hors du catalogue. Certaines voies atteignent ensuite le rang <strong>Émérite</strong>.</p>';
-  html+='<p>Les voies <strong>Singulières</strong> peuvent évoluer vers le rang <strong>Transcendé</strong> ou <strong>Corrompu</strong>.</p></details>';
-  html+='<div class="np-catalogue-search">';
-  html+='<label class="np-oath-search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="7"/><path stroke-linecap="round" d="m15 15 6 6"/></svg><input id="serm-query" type="search" placeholder="Rechercher…" title="Nom, arme ou branche" aria-label="Rechercher parmi les Serments" autocomplete="off"></label>';
-  html+='<button type="button" class="serm-toggle" aria-expanded="false" aria-controls="serm-toolbar">Filtres</button></div>';
-  html+='<div class="serm-toolbar" id="serm-toolbar">';
-  html+='<div class="serm-filter-block"><span>Type</span><div class="serm-filter" id="serm-filter" role="group" aria-label="Type">';
-  html+='<button class="btn btn-sm active" onclick="filterSerments(null,this)"><span>Tous</span></button>';
-  ["melee","distance","magie","soutien"].forEach(function(c){
-    html+='<button class="btn btn-sm" onclick="filterSerments(this.dataset.c,this)" data-c="'+c+'"><span>'+esc(getSermCatLabel(c))+'</span></button>';
-  });
-  html+='</div></div>';
-  html+='<div class="serm-filter-block"><span>Rang</span><div class="serm-filter" id="serm-level-filter" role="group" aria-label="Rang">';
-  html+='<button class="btn btn-sm active" onclick="filterSermentLevel(null,this)"><span>Tous</span></button>';
-  ["basic","emeritus","singular","transcended","corrupted"].forEach(function(level){
-    html+='<button class="btn btn-sm" onclick="filterSermentLevel(this.dataset.level,this)" data-level="'+level+'"><span>'+esc(SERM_LEVELS[level])+'</span></button>';
-  });
-  html+='</div></div>';
-  html+='</div>';
-  html+='<div class="serm-results"><span id="serm-count" role="status"></span> <button type="button" class="btn btn-sm btn-out" id="serm-reset" onclick="NPOathLinks.reset()" hidden>Réinitialiser les filtres</button></div>';
-  html+='<div id="serments-grid" class="serm-grid">';
-  Object.keys(all).forEach(function(nom){
-    if(!isSermVisibleInLibrary(nom,all[nom])) return;
-    html+=renderSermCard(nom,all[nom]);
-  });
-  html+='</div>';
-  html+='</div>';
-  el.innerHTML=html;
-  NPOathLinks.mount(el);
-}
-
 function _refreshSermentViews(){
-  try{
-    var publicEl=ge("p-serments-c");
-    if(publicEl&&publicEl.innerHTML.trim()) renderAllSerments("p-serments-c");
-  }catch(e){}
   try{
     var adminEl=ge("p-serments-admin-c");
     if(adminEl&&adminEl.innerHTML.trim()) renderSermentsAdminPage("p-serments-admin-c");
@@ -6424,99 +6373,6 @@ async function toggleSermVisibility(nomEnc){
   sysLog("serment_visibilite","Serment '"+esc(nom)+"' "+(nextHidden?"masqué":"rendu visible"),CU?CU.name:"Staff");
   _refreshSermentViews();
   notif(nextHidden?"Serment masqué dans la page Serments.":"Serment visible dans la page Serments.","ok");
-}
-
-function renderSermCard(nom,s){
-  var cat=normalizeSermCat(s.cat||SERM_CATS[nom]);
-  var sermLevelKey=getSermLevelKey(nom,s);
-  var sermLevel=getSermLevelLabel(nom,s);
-  var isCustom=!SD[nom];
-  var branches=getBranches(nom,s);
-  var h='<article class="scrd serm-card-premium" tabindex="-1" data-oath="'+escAttr(nom)+'" data-cat="'+escAttr(cat)+'" data-level="'+sermLevelKey+'">';
-  var name=nom==="Elementaliste"?"Élémentaliste":nom==="Evocateur"?"Évocateur":nom;
-  h+=NPLibrary.oathHeader(nom,'<h2 class="snm">'+esc(name)+'</h2><div class="swp">'+esc(s.arme)+'</div>'+
-    renderSermLineage(nom,s,false)+'<div class="serm-badges"><span class="serm-level-pill '+escAttr(getSermLevelClass(nom,s))+'">'+esc(sermLevel)+'</span>'+
-    '<span class="serm-cat">'+esc(getSermCatLabel(cat))+'</span>'+(isCustom?'<span class="serm-badge-new">Nouveau</span>':'')+'</div>');
-  h+='<details class="np-oath-info"><summary><span>Voir les capacités</span><span>Réduire la fiche</span></summary>';
-  h+=NPLibrary.story(s.lore);
-  h+='<dl class="np-oath-values">';
-  [['Points de vie par niveau',s.pvN],['Énergie physique par niveau',s.epN],['Énergie magique par niveau',s.emN],['Dégâts de l’arme',(s.dmg??'—')+' + niveau']].forEach(function(pair){
-    h+='<div><dt>'+pair[0]+'</dt><dd>'+esc(String(pair[1]??'—'))+'</dd></div>';
-  });
-  h+='</dl>';
-  if(branches.length>0){
-    h+='<div class="serm-branch-list">';
-    branches.forEach(function(br,bi){
-      var col=STYLE_COLORS[br.style]||"var(--glacier)";
-      h+='<details class="serm-branch" data-branch="'+escAttr(br.nom)+'">';
-      // En-tête branche
-      h+='<summary class="serm-branch-head">';
-      h+='<span class="serm-branch-title"><span class="serm-branch-oath">'+esc(name)+'</span>'+esc(br.nom)+'</span>';
-      if(br.style) h+='<span class="serm-branch-style" style="border-color:'+col+';color:'+col+';">'+esc(br.style)+'</span>';
-      h+='</summary>';
-      h+='<button type="button" class="btn btn-sm btn-out" data-copy-branch aria-label="Copier le lien de '+escAttr(br.nom)+'">Copier le lien</button>';
-      // Description physique de la capacité (staff/lore visuel)
-      if(br.descPhys) h+='<p class="serm-branch-phys">'+esc(br.descPhys)+'</p>';
-      // Description narrative joueur
-      if(br.desc) h+='<p class="serm-branch-desc" style="border-left-color:'+col+';">'+esc(br.desc)+'</p>';
-      if(NPSerments.levelRange(br)){
-        h+='<details class="serm-branch-progress"><summary><span>Montée en puissance</span><strong>Par niveau</strong></summary>';
-        h+=sermLevelPreview(nom,s,br,bi)+'</details>';
-      }
-      h+='</details>';
-    });
-    h+='</div>';
-  } else {
-    h+='<p style="color:var(--faint);font-style:italic;font-size:13px;">Aucune branche définie.</p>';
-  }
-  h+='</details></article>';
-  return h;
-}
-
-var _sermFilter=null,_sermLevelFilter=null;
-function filterSerments(cat,btn){
-  // Normaliser — undefined (pas de data-c) ou chaîne vide = "Tous"
-  if(!cat||cat==="undefined") cat=null;
-  _sermFilter=cat;
-  document.querySelectorAll("#serm-filter .btn").forEach(function(b){b.classList.remove("active");b.style.borderColor="";});
-  if(btn) btn.classList.add("active");
-  applySermentFilters();
-}
-function filterSermentLevel(level,btn){
-  if(!level||level==="undefined") level=null;
-  _sermLevelFilter=level;
-  document.querySelectorAll("#serm-level-filter .btn").forEach(function(b){b.classList.remove("active");b.style.borderColor="";});
-  if(btn) btn.classList.add("active");
-  applySermentFilters();
-}
-function applySermentFilters(){
-  var visible=0;
-  var words=normalizeFilterText(ge('serm-query')?.value).trim().split(/[^a-z0-9]+/).filter(Boolean);
-  document.querySelectorAll("#serments-grid .scrd").forEach(function(card){
-    var cardCat=card.getAttribute("data-cat")||"";
-    var cardLevel=card.getAttribute("data-level")||"";
-    var show=(!_sermFilter||cardCat===_sermFilter)&&(!_sermLevelFilter||cardLevel===_sermLevelFilter);
-    if(show && words.length){
-      var index=normalizeFilterText([card.dataset.oath,card.querySelector('.swp')?.textContent]
-        .concat(Array.from(card.querySelectorAll('[data-branch]'),function(el){return el.dataset.branch;})).join(' '));
-      show=words.every(function(word){return index.includes(word);});
-    }
-    card.style.display=show?"":"none";
-    if(show) visible++;
-  });
-  var count=ge('serm-count');
-  if(count) count.textContent=visible===0?'Aucun Serment pour ces filtres.':visible+' Serment'+(visible>1?'s':'');
-  var reset=ge('serm-reset');
-  if(reset) reset.hidden=!!visible && !_sermFilter && !_sermLevelFilter && !words.length;
-  var toggle=document.querySelector('#serments .serm-toggle');
-  if(toggle) toggle.textContent='Filtres'+((_sermFilter||_sermLevelFilter)?' ('+(Number(!!_sermFilter)+Number(!!_sermLevelFilter))+')':'');
-  if(visible===1 && words.length){
-    var match=document.querySelector('#serments-grid article:not([style*="display: none"]) .np-oath-info');
-    if(match) match.open=true;
-  }
-  document.querySelectorAll('.serm-filter .btn').forEach(function(b){
-    b.setAttribute('aria-pressed',String(b.classList.contains('active')));
-  });
 }
 
 function getBranches(nom,s){
@@ -9407,6 +9263,7 @@ if(pendingSignout()){
           _removeLoader();
           initHomePage();
           window.NPOAuth?.finish(false);
+          NPOathLinks.publicRoute();
           // Pas de bannière hors-ligne pour les visiteurs anonymes
           requestAnimationFrame(function(){
             requestAnimationFrame(function(){
@@ -16717,7 +16574,7 @@ function getCommandItems(){
   if(CU.pid || isStaffRole(CU)) page('archives','Archives de combat','historique récits');
   page('synopsis','Les origines du monde','univers contexte synopsis histoire récit');
   page('cartes','Régions, lieux et itinéraires','cartes atlas position localisation où suis-je');
-  page('serments','Voies et héritages','univers classes branches');
+  page('serments','Arbre des Serments','univers classes branches techniques');
   page('bestiaire','Créatures du monde','univers monstres ennemis');
   page('reglement','Les règles hors jeu','hors roleplay hors rp hrp règlement discord');
   page('combat','Règles de combat','mécaniques');
@@ -16776,7 +16633,7 @@ function commandResults(query){
     }
     var all=getAllSD();
     Object.keys(all).filter(function(n){return isSermVisibleInLibrary(n,all[n]);}).forEach(function(n){
-      if(fold(n).includes(q)) items.push({id:'serment',title:n,sub:'Serments',run:function(){
+      if(fold(n+' '+(all[n].arme||'')).includes(q)) items.push({id:'serment',title:n,aliases:all[n].arme,sub:'Serments',run:function(){
         NPOathLinks.open(n);
       }});
       getBranches(n,all[n]).forEach(function(branch){

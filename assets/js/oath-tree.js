@@ -19,6 +19,7 @@
     close:'M5 5L19 19M19 5L5 19', previous:'M15 5L8 12L15 19', next:'M9 5L16 12L9 19',
     help:'M12 7Q8 4 2 5V18Q8 17 12 20Q16 17 22 18V5Q16 4 12 7V20M16 6V12L18 10L20 12V5M5 9L9 10M5 13L9 14',
     copy:'M4 16V4Q4 2 6 2H15M8 19V8Q8 6 10 6H21V16M11 10H17M11 13H14M8 17H5Q5 21 9 21H13M21 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0M17 21L16 23M19 21L20 23',
+    link:'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19',
     check:'M4 13L9 18L20 6',
     compare:'M12 2L14 5L12 8L10 5Z M12 8V20M7 21H17M10 5L3 7M14 5L21 7M5 7L1 15H9L5 7M19 7L15 15H23L19 7M1 15Q5 20 9 15M15 15Q19 20 23 15',
     tree:'M12 4L15 7L12 10L9 7ZM5 15L8 18L5 21L2 18ZM19 15L22 18L19 21L16 18ZM12 10V12L5 13V15M12 12L19 13V15'
@@ -29,18 +30,16 @@
   const skillName = br=>String(br.nom||'Technique').replace(/^Branche\s+\w+\s*[—–-]\s*/i,'');
   const rose = compass(true);
   const pageSize = 10;
-  const compact = window.matchMedia('(max-width: 899px)');
-  const narrow = window.matchMedia('(max-width: 599px)');
   const metrics=[['pvN','PV','Points de vie'],['epN','EP','Énergie physique'],['emN','EM','Énergie magique'],['dmg','Dégâts','Dégâts de l’arme au niveau affiché']];
 
-  function catalogue(){
+  function catalogue(library=false){
     const all=getAllSD();
     return Object.keys(all).filter(n=>all[n] && isSermVisibleInLibrary(n,all[n]) &&
-      NPSerments.rankKey(n,all[n])==='basic' && !all[n].evolvesFrom).map(name=>{
+      (library || (NPSerments.rankKey(n,all[n])==='basic' && !all[n].evolvesFrom))).map(name=>{
       const s=all[name], art=[...identities.keys()].indexOf(name);
       const branches=getBranches(name,s).filter(Boolean);
       const native=NPSerments.native[name];
-      const standard=!!native && branches.length===2 && [native.bA,native.bB].every((b,i)=>b.nom===branches[i].nom);
+      const standard=identities.has(name) && !!native && branches.length===2 && [native.bA,native.bB].every((b,i)=>b.nom===branches[i].nom);
       const desc=standard?identities.get(name)?.[1]:String(s.lore||'').split(/(?<=[.!?])\s/)[0];
       return {name,title:label(name),s,branches,art,desc,color:identities.get(name)?.[0]||'#75d9e3'};
     });
@@ -51,14 +50,17 @@
     return target.isConnected && target.closest(creating?'#m-addp.open':'#m-changeserm.open') &&
       can(creating?'manage_players':'manage_stats') && !target.disabled;
   }
-  function launch(trigger){
+  function launch(key,trigger,onClose){
     if (document.getElementById('np-oath-tree')) return;
-    const key=trigger.dataset.openOathTree;
     const target=['np-c','mcs-sel'].includes(key)?document.getElementById(key):null;
     if (key!=='public' && key!=='library' && !allowed(target)) return;
-    const list=catalogue();
+    // Relire la taille à l’ouverture, même après une rotation hors de l’arbre.
+    const compact=window.matchMedia('(max-width: 899px)');
+    const narrow=window.matchMedia('(max-width: 599px)');
+    const list=catalogue(key==='library');
     const dialog=document.createElement('dialog');
     dialog.id='np-oath-tree';
+    dialog.dataset.treeMode=key;
     dialog.setAttribute('aria-labelledby','ot-heading');
     const card=name=>list.find(x=>x.name===name);
     let current=card(target?.value)||list[0], arm=0;
@@ -80,12 +82,22 @@
       <p>${target?'La sélection préremplit seulement le formulaire.':'Explorer une voie ou copier son nom ne change pas ta fiche.'}</p>
       <button type="button" class="ot-text" data-tree-help>Compris</button></div>`;
     document.body.append(dialog);
-    dialog.addEventListener('close',()=>{
+    function dispose(){
       compact.removeEventListener('change',layout);
       narrow.removeEventListener('change',layout);
       dialog.remove();
-      if(trigger.isConnected) trigger.focus({preventScroll:true});
-    },{once:true});
+      if(trigger?.isConnected && !document.querySelector('#np-oath-tree[open]')) trigger.focus({preventScroll:true});
+    }
+    function closed(){
+      dispose();
+      onClose?.();
+    }
+    function dismiss(){
+      dialog.removeEventListener('close',closed);
+      dialog.close();
+      dispose();
+    }
+    dialog.addEventListener('close',closed,{once:true});
     dialog.addEventListener('keydown',e=>{
       e.stopPropagation();
       if(e.key==='Escape'){
@@ -116,10 +128,12 @@
     }
     function layout(){
       if(!current) return;
+      const reading=dialog.classList.contains('ot-reading');
       dialog.classList.remove('ot-reading');
       $('[data-tree-return]').hidden=true;
       $('.ot-browse').hidden=true;
       drawMap(); renderDetail();
+      if(reading && compact.matches) read(true);
     }
     function circlePoint(degrees,rx,ry){
       const a=degrees*Math.PI/180;
@@ -132,7 +146,10 @@
       const frame=$('.ot-field');
       let links='', nodes='';
       const rows=Math.ceil(group.length/2),height=small?rows*116:760;
-      const line=(from,to,kind)=>`<path class="${kind}" d="M${from.join(' ')}L${to.join(' ')}"/>`;
+      const line=(from,to,kind)=>{
+        const d='M'+from.join(' ')+'L'+to.join(' ');
+        return '<path class="'+kind+'" d="'+d+'"/><path class="ot-flare" pathLength="100" d="'+d+'"/>';
+      };
       const diamond=([x,y],size)=>`<path class="ot-jewel" d="M${x} ${y-size}l${size} ${size} -${size} ${size} -${size} -${size}Z"/>`;
       const at=([x,y])=>`--x:${x/(small?3.6:10)}%;--y:${y*100/height}%;`;
       const ornament=small?`<path class="ot-stem" d="M180 11V${height-11}"/>${diamond([180,10],5)}${diamond([180,height-10],5)}`:
@@ -238,7 +255,8 @@
       });
     }
     function basics(v){
-      const cat=getSermCatLabel(normalizeSermCat(v.s.cat||SERM_CATS[v.name]));
+      const category=getSermCatLabel(normalizeSermCat(v.s.cat||SERM_CATS[v.name]));
+      const cat=NPSerments.rankKey(v.name,v.s)==='basic'?category:category+' · '+NPSerments.rankLabel(v.name,v.s);
       return `<div class="ot-hero">${art(v)}<div class="ot-identity"><span>${safe(cat)}</span><h3>${safe(v.title)}</h3></div></div>
         <div class="ot-main-copy">
         <p class="ot-weapon">${safe(v.s.arme)}</p>
@@ -247,14 +265,20 @@
         <dl class="ot-attributes">${metrics.map((m,i)=>`<div title="${m[2]}${i<3?' par niveau':''}"><dt>${m[1]}${i<3?' / niv.':''}</dt><dd>${statIcon(m[0])}${i<3&&v.s[m[0]]>0?'+':''}${stat(v,m)}</dd></div>`).join('')}</dl>
         </div>`;
     }
+    function story(v,br){
+      const paragraphs=[...new Set([v.s.lore,br?.descPhys,br?.flavor||br?.desc].filter(Boolean))];
+      if(!paragraphs.length) return '';
+      return '<details class="ot-story"><summary>Histoire et style de combat</summary>'+
+        paragraphs.map(text=>'<p>'+safe(text)+'</p>').join('')+'</details>';
+    }
     function techniques(v){
       const b=v.branches[arm];
-      if(!b) return '<p class="ot-empty">Aucune technique renseignée pour ce Serment.</p>';
+      if(!b) return '<p class="ot-empty">Aucune technique renseignée pour ce Serment.</p>'+story(v);
       return `<section class="ot-abilities">
-        <h4>Techniques</h4>
+        <div class="ot-tech-head"><h4>Techniques</h4>${target?'':'<button type="button" class="ot-text" data-copy-branch>'+icon('link')+' Copier le lien</button>'}</div>
         <div class="ot-arms">${v.branches.map((br,j)=>`<button type="button" data-tree-arm="${j}" aria-pressed="${arm===j}">
         <span class="ot-mini">${arms(v.name,j)}</span><span>${safe(skillName(br))}</span></button>`).join('')}</div>
-        ${branchEffect(v,arm)}</section>`;
+        ${branchEffect(v,arm)}${story(v,b)}</section>`;
     }
     function comparison(){
       const pair=[pinned,current];
@@ -297,26 +321,48 @@
         if(!on) back?.scrollIntoView({block:'nearest'});
       }
     }
-    function choose(v,j){
+    function choose(v,j,branch=true){
       const prev=Math.floor(list.indexOf(current)/pageSize);
       current=v;arm=j;
       comparing=!!pinned && pinned!==v;
       if(prev!==Math.floor(list.indexOf(v)/pageSize)) drawMap(); else decorate();
       renderDetail();read(true);
+      if(!target) NPOathLinks.select(v.name,branch?v.branches[j]?.nom:null);
     }
     function say(text){$('.ot-message').textContent=text;}
-    async function copy(){
-      const text='Mon souhait de Serment · '+current.title+(current.s.arme?' — '+current.s.arme:'');
-      const button=$('[data-tree-copy]');
+    function reveal(name,branch){
+      if(!current) return;
+      if(!name && !branch){
+        if(compact.matches) read(false);
+        return;
+      }
+      const v=card(name);
+      const j=branch ? v?.branches.findIndex(br=>br.nom===branch) : 0;
+      if(!v || j<0){
+        NPOathLinks.select();
+        read(false);
+        $('.ot-note').textContent='Ce lien est indisponible. Choisis un Serment dans l’arbre.';
+        return;
+      }
+      pinned=null;
+      choose(v,j,!!branch);
+      origin=branch?$('.ot-bud[aria-pressed="true"]'):$('.ot-root[aria-pressed="true"]');
+      if(!compact.matches) origin?.focus({preventScroll:true});
+    }
+    async function copy(link=false){
+      const branch=current.branches[arm]?.nom;
+      if(link) NPOathLinks.select(current.name,branch);
+      const text=link?new URL(location.pathname+NPOathLinks.address(current.name,branch),location.href).href:'Mon souhait de Serment · '+current.title+(current.s.arme?' — '+current.s.arme:'');
+      const button=$(link?'[data-copy-branch]':'[data-tree-copy]');
       try{
         await navigator.clipboard.writeText(text);
-        if(button.isConnected) say('Choix copié. Tu peux le partager sur Discord.');
+        if(button.isConnected) say(link?'Lien de la technique copié.':'Choix copié. Tu peux le partager sur Discord.');
       }catch{
         if(!button.isConnected) return;
-        say('Copie ce texte pour le partager avec le MJ.');
+        say(link?'Copie le lien de la technique.':'Copie ce texte pour le partager avec le MJ.');
         const field=document.createElement('textarea');
         field.value=text;field.readOnly=true;
-        field.setAttribute('aria-label','Choix à copier');
+        field.setAttribute('aria-label',link?'Lien à copier':'Choix à copier');
         $('.ot-message').append(field);field.focus();field.select();
       }
     }
@@ -330,25 +376,29 @@
       const d=b.dataset;
       if('treeClose' in d){dialog.close();return;}
       if('treeHelp' in d){help(true);return;}
-      if('treeReturn' in d){read(false);return;}
+      if('treeReturn' in d){read(false);if(!target) NPOathLinks.select();return;}
       if('treeShift' in d){
         const index=(list.indexOf(current)+Number(d.treeShift)+list.length)%list.length;
-        choose(list[index],0);
+        choose(list[index],0,false);
         origin=$('.ot-root[aria-pressed="true"]');
         b.focus({preventScroll:true});
         return;
       }
-      if('treeId' in d){origin=b;choose(list[Number(d.treeId)],Number(d.arm||0));return;}
+      if('treeId' in d){origin=b;choose(list[Number(d.treeId)],Number(d.arm||0),'arm' in d);return;}
       if('treePage' in d){
         const pages=Math.ceil(list.length/pageSize);
         const page=(Math.floor(list.indexOf(current)/pageSize)+Number(d.treePage)+pages)%pages;
         current=list[page*pageSize];arm=0;comparing=!!pinned && current!==pinned;
-        layout();$('.ot-root').focus();return;
+        layout();$('.ot-root').focus();
+        if(!target) NPOathLinks.select(current.name);
+        return;
       }
       if('treeDelta' in d){setLevel(level+Number(d.treeDelta));return;}
       if('treeArm' in d){
         arm=Number(d.treeArm);
-        renderDetail();decorate();return;
+        renderDetail();decorate();
+        if(!target) NPOathLinks.select(current.name,current.branches[arm]?.nom);
+        return;
       }
       if('treeCompare' in d){
         pinned=pinned?null:current;comparing=false;
@@ -361,11 +411,12 @@
         return;
       }
       if('keep' in d){
-        pinned=null;choose(list[Number(d.keep)],0);
+        pinned=null;choose(list[Number(d.keep)],0,false);
         origin=$('.ot-root[aria-pressed="true"]');
         if(!compact.matches) $('.ot-root[aria-pressed="true"]').focus();
         return;
       }
+      if('copyBranch' in d){copy(true);return;}
       if('treeCopy' in d){copy();return;}
       if('treePick' in d){
         const valid=allowed(target) && catalogue().some(n=>n.name===current.name) &&
@@ -377,10 +428,10 @@
       }
     });
     if(!current){
-      dialog.insertAdjacentHTML('beforeend','<p class="ot-empty">Aucun Serment de départ disponible pour le moment.</p>');
+      dialog.insertAdjacentHTML('beforeend','<p class="ot-empty">Aucun Serment disponible pour le moment.</p>');
     } else {
       dialog.insertAdjacentHTML('beforeend',`<div class="ot-body">
-        <section class="ot-map" aria-label="Serments de départ"><div class="ot-sky" aria-hidden="true"></div>
+        <section class="ot-map" aria-label="Serments disponibles"><div class="ot-sky" aria-hidden="true"></div>
           <div class="ot-board"><div class="ot-field"></div></div>
           <div class="ot-legend"><span class="ot-note" role="status"></span><span class="ot-pages"></span></div>
         </section><section class="ot-detail" aria-label="Détail du Serment" data-tree-detail></section>
@@ -391,9 +442,11 @@
     }
     dialog.showModal();
     if(current) $('.ot-root[aria-pressed="true"]').focus({preventScroll:true});
+    return {mode:key,dismiss,reveal};
   }
+  window.NPOathTree={launch};
   document.addEventListener('click',event=>{
     const trigger=event.target.closest('button[data-open-oath-tree]');
-    if(trigger) launch(trigger);
+    if(trigger && trigger.dataset.openOathTree!=='public') launch(trigger.dataset.openOathTree,trigger);
   });
 })();

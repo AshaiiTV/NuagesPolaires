@@ -117,7 +117,7 @@
   for (const [selector,key] of [
     ['.np-nav-login','profil'], ['.np-public-nav [data-public-section="np-home-content"]','accueil'],
     ['.np-public-nav [data-public-section="np-univers"]','univers'],
-    ['.np-public-nav [data-public-section="np-serments"]','serments'],
+    ['.np-public-nav [data-open-oath-tree="public"]','serments'],
     ['.np-public-nav [onclick*="openFirstSteps"]','premiers-pas'],
     ['.np-public-nav [onclick*="s-hrp"]','reglement']
   ]) mark(document.querySelector(selector), key);

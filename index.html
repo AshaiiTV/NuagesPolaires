@@ -3902,7 +3902,6 @@ body.light #database .db-theme-admin-field{background:rgba(255,255,255,.70);bord
 .tab-pane,
 #p-accueil-c > .card,
 #p-synopsis-c > .card,
-#p-serments-c > .card,
 #p-bgrd > .card,
 #p-events-c > .card,
 #p-regles-c > .card,
@@ -3966,7 +3965,7 @@ body.light #database .db-theme-admin-field{background:rgba(255,255,255,.70);bord
 .tab-content.active{
   animation: tabFadeIn .18s ease both !important;
 }
-#p-accueil-c, #p-synopsis-c, #p-serments-c, #p-bgrd, #p-events-c, #p-regles-c, #p-admin-dashboard-c, #p-database-c, #p-combat-mj-c, #p-fiche-c{
+#p-accueil-c, #p-synopsis-c, #p-bgrd, #p-events-c, #p-regles-c, #p-admin-dashboard-c, #p-database-c, #p-combat-mj-c, #p-fiche-c{
   display: grid;
   gap: 16px;
 }
@@ -4574,200 +4573,7 @@ body.light #database .db-theme-admin-field{background:rgba(255,255,255,.70);bord
 }
 
 
-/* === PATCH v68 — serments premium + logout robuste === */
-#p-serments-c{
-  max-width:min(1160px, 100%);
-  margin:0 auto;
-}
-#p-serments-c .serm-shell{
-  display:flex;
-  flex-direction:column;
-  gap:18px;
-}
-#p-serments-c .serm-rarity-guide{
-  position:relative;
-  padding:20px 22px;
-  border-radius:24px;
-  border:1px solid color-mix(in srgb, var(--glacier) 18%, rgba(255,255,255,.05));
-  background:
-    radial-gradient(circle at 12% 0%, rgba(201,168,76,.10), transparent 34%),
-    radial-gradient(circle at 92% 8%, rgba(126,184,212,.12), transparent 36%),
-    linear-gradient(180deg, rgba(13,18,31,.96), rgba(8,11,19,.98));
-  box-shadow:0 18px 42px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.045);
-  overflow:hidden;
-}
-#p-serments-c .serm-rarity-guide::before{
-  content:'';
-  position:absolute;
-  inset:auto 18px 0;
-  height:1px;
-  background:linear-gradient(90deg, transparent, rgba(126,184,212,.42), rgba(201,168,76,.30), transparent);
-}
-#p-serments-c .serm-rarity-copy{
-  position:relative;
-  z-index:1;
-}
-#p-serments-c .serm-rarity-copy span{
-  display:block;
-  margin-bottom:8px;
-  font-family:var(--fd);
-  font-size:15px;
-  letter-spacing:2.2px;
-  text-transform:uppercase;
-  color:var(--text);
-}
-#p-serments-c .serm-rarity-copy p{
-  max-width:900px;
-  margin:0;
-  color:rgba(231,240,247,.78);
-  font-size:13.5px;
-  line-height:1.72;
-}
-#p-serments-c .serm-rarity-copy strong{
-  color:var(--glacier);
-  font-weight:700;
-}
-#p-serments-c .serm-toolbar{
-  position:relative;
-  display:flex;
-  align-items:center;
-  gap:12px;
-  flex-wrap:wrap;
-  padding:18px 20px;
-  border-radius:24px;
-  border:1px solid color-mix(in srgb, var(--glacier) 16%, rgba(255,255,255,.05));
-  background:
-    radial-gradient(circle at top center, rgba(126,184,212,.08), transparent 48%),
-    linear-gradient(180deg, rgba(11,15,26,.96), rgba(8,11,18,.98));
-  box-shadow:0 18px 40px rgba(0,0,0,.26), inset 0 1px 0 rgba(255,255,255,.04);
-  overflow:hidden;
-}
-#p-serments-c .serm-toolbar::before{
-  content:'';
-  position:absolute;
-  top:0; left:12%; right:12%;
-  height:1px;
-  background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--glacier) 50%, transparent), transparent);
-}
-#p-serments-c .serm-filter{
-  display:flex;
-  gap:8px;
-  flex-wrap:wrap;
-  flex:1;
-  min-width:0;
-}
-#p-serments-c .serm-filter-block{
-  position:relative;
-  z-index:1;
-  display:flex;
-  flex-direction:column;
-  gap:8px;
-  min-width:min(100%, 260px);
-  flex:1 1 320px;
-}
-#p-serments-c .serm-filter-block > span{
-  font-family:var(--fm);
-  font-size:10px;
-  font-weight:700;
-  letter-spacing:1.2px;
-  color:var(--glacier-dim);
-  text-transform:uppercase;
-}
-#p-serments-c .serm-filter .btn,
-#p-serments-c .serm-create-btn{
-  min-height:38px;
-}
-#serments-grid .serm-badge-new{
-  display:flex;
-  align-items:center;
-  gap:6px;
-}
-#serments-grid .serm-badge-new{
-  position:absolute;
-  top:10px;
-  right:10px;
-  font-family:var(--fd);
-  font-size:8px;
-  letter-spacing:2px;
-  text-transform:uppercase;
-  padding:2px 8px;
-  border:1px solid var(--purple);
-  color:var(--purple);
-  background:rgba(192,132,212,.08);
-}
-#serments-grid .serm-head-copy,
-#serments-grid .serm-lore,
-#serments-grid .serm-branch-desc,
-#serments-grid .serm-branch-phys{
-  overflow-wrap:anywhere;
-}
-#p-serments-c .serm-grid{
-  display:grid;
-  grid-template-columns:repeat(auto-fit, minmax(420px, 1fr));
-  gap:18px;
-  align-items:start;
-}
-#serments-grid .serm-card-premium{
-  position:relative;
-  overflow:hidden;
-  padding:20px;
-  border-radius:24px;
-  border:1px solid rgba(126,184,212,.16) !important;
-  background:
-    radial-gradient(circle at top right, rgba(201,168,76,.10), transparent 26%),
-    radial-gradient(circle at top left, rgba(126,184,212,.10), transparent 34%),
-    linear-gradient(180deg, rgba(11,14,28,.94), rgba(7,10,20,.98)) !important;
-  box-shadow:0 20px 56px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.04);
-}
-#serments-grid .serm-card-premium::before{
-  content:'';
-  position:absolute;
-  top:0; left:10%; right:10%;
-  height:1px;
-  background:linear-gradient(90deg, transparent, rgba(126,184,212,.65), transparent);
-}
-#serments-grid .serm-card-premium::after{
-  content:'';
-  position:absolute;
-  inset:auto -8% -36% auto;
-  width:240px;
-  height:240px;
-  border-radius:50%;
-  background:radial-gradient(circle, rgba(126,184,212,.14), transparent 66%);
-  pointer-events:none;
-}
-#serments-grid .serm-head{
-  display:flex;
-  align-items:flex-start;
-  gap:16px;
-  margin-bottom:14px;
-}
-#serments-grid .serm-icon{
-  width:52px;
-  height:52px;
-  flex-shrink:0;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  border-radius:18px;
-  font-size:28px;
-  color:var(--text);
-  background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(11,18,30,.92));
-  border:1px solid rgba(126,184,212,.18);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 10px 24px rgba(0,0,0,.24);
-}
-#serments-grid .serm-head-copy{min-width:0;}
-#serments-grid .snm{
-  font-size:18px;
-  letter-spacing:2.4px;
-  color:#f1f6fb;
-  text-transform:uppercase;
-}
-#serments-grid .swp{
-  margin-top:7px;
-  font-size:13px;
-  color:rgba(228,238,245,.76);
-}
+/* Rangs, gestion MJ et fiche de personnage */
 .serm-level-pill{
   display:inline-flex;
   width:max-content;
@@ -4849,209 +4655,6 @@ body.light #database .db-theme-admin-field{background:rgba(255,255,255,.70);bord
 .serm-lineage.compact{
   margin-top:1px;
   font-size:10px;
-}
-#serments-grid .serm-cat{
-  position:absolute;
-  top:14px;
-  font-family:var(--fd);
-  font-size:8px;
-  letter-spacing:2px;
-  text-transform:uppercase;
-  padding:4px 10px;
-  border-radius:999px;
-  border:1px solid rgba(126,184,212,.24);
-  color:var(--glacier);
-  background:rgba(9,14,28,.58);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
-}
-#serments-grid .serm-lore{
-  margin:0 0 14px;
-  padding:12px 14px;
-  border-radius:16px;
-  border:1px solid rgba(126,184,212,.12);
-  border-left:2px solid rgba(126,184,212,.48);
-  background:linear-gradient(180deg, rgba(126,184,212,.05), rgba(255,255,255,.015));
-  color:rgba(229,238,246,.78);
-  font-size:13px;
-  line-height:1.64;
-  font-style:italic;
-}
-#serments-grid .serm-stats{
-  display:grid;
-  grid-template-columns:repeat(4, minmax(0, 1fr));
-  gap:8px;
-  margin-bottom:14px;
-}
-#serments-grid .sst{
-  padding:11px 9px;
-  border-radius:15px;
-  border:1px solid rgba(126,184,212,.14);
-  background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(9,14,26,.88));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
-}
-#serments-grid .sstv{font-size:18px;color:#f4f7fb;}
-#serments-grid .sstl{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:rgba(223,232,239,.62);}
-#serments-grid .serm-branch-list{
-  display:flex;
-  flex-direction:column;
-  gap:8px;
-}
-#serments-grid .serm-branch{
-  margin-top:0;
-  border-radius:16px;
-  border:1px solid rgba(126,184,212,.14);
-  background:linear-gradient(180deg, rgba(17,22,36,.72), rgba(10,14,24,.88));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-  padding:0;
-  overflow:hidden;
-}
-#serments-grid .serm-branch-head{
-  display:flex;
-  align-items:center;
-  gap:8px;
-  flex-wrap:wrap;
-  min-height:48px;
-  padding:0 14px;
-  cursor:pointer;
-  list-style:none;
-}
-#serments-grid .serm-branch-head::-webkit-details-marker{
-  display:none;
-}
-#serments-grid .serm-branch-head::after{
-  content:"+";
-  margin-left:auto;
-  width:22px;
-  height:22px;
-  display:grid;
-  place-items:center;
-  border:1px solid rgba(126,184,212,.18);
-  border-radius:999px;
-  color:var(--glacier);
-}
-#serments-grid .serm-branch[open] > .serm-branch-head::after{
-  content:"-";
-}
-#serments-grid .serm-branch-title{
-  font-family:var(--fd);
-  font-size:13px;
-  letter-spacing:1px;
-  color:var(--text);
-}
-#serments-grid .serm-branch-style{
-  font-family:var(--fd);
-  font-size:8px;
-  letter-spacing:2px;
-  text-transform:uppercase;
-  padding:2px 8px;
-  border:1px solid currentColor;
-}
-#serments-grid .serm-branch-phys,
-#serments-grid .serm-branch-desc{
-  margin:0 14px 10px;
-  line-height:1.66;
-  border-radius:14px;
-}
-#serments-grid .serm-branch-phys{
-  padding:10px 12px;
-  font-size:12px;
-  color:rgba(226,235,242,.68);
-  background:rgba(126,184,212,.05);
-  border-left:1px solid rgba(126,184,212,.22);
-}
-#serments-grid .serm-branch-desc{
-  padding-left:12px;
-  border-left:2px solid var(--glacier);
-  font-size:13px;
-  color:rgba(235,243,249,.82);
-  font-style:italic;
-}
-#serments-grid .serm-branch-progress{
-  margin:10px 14px 14px;
-  border-top:1px solid rgba(126,184,212,.10);
-}
-#serments-grid .serm-branch-progress > summary{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:12px;
-  min-height:38px;
-  cursor:pointer;
-  list-style:none;
-  color:rgba(220,233,242,.78);
-}
-#serments-grid .serm-branch-progress > summary::-webkit-details-marker{
-  display:none;
-}
-#serments-grid .serm-branch-progress > summary span{
-  font-family:var(--fd);
-  font-size:11px;
-  letter-spacing:1.8px;
-  text-transform:uppercase;
-}
-#serments-grid .serm-branch-progress > summary strong{
-  font-family:var(--fm);
-  font-size:10px;
-  font-weight:700;
-  color:var(--glacier-dim);
-}
-#serments-grid .serm-branch-progress > summary::after{
-  content:"+";
-  flex:0 0 auto;
-  width:22px;
-  height:22px;
-  display:grid;
-  place-items:center;
-  border:1px solid rgba(126,184,212,.16);
-  border-radius:999px;
-  color:var(--glacier);
-}
-#serments-grid .serm-branch-progress[open] > summary::after{
-  content:"-";
-}
-#serments-grid .serm-palier-rail{
-  display:flex;
-  flex-wrap:wrap;
-  align-items:center;
-  gap:7px;
-  padding:4px 0 0;
-}
-#serments-grid .serm-palier-chip{
-  display:flex;
-  flex-direction:column;
-  align-items:flex-start;
-  gap:7px;
-  min-height:30px;
-  max-width:100%;
-  padding:9px 10px;
-  border:1px solid rgba(126,184,212,.10);
-  border-radius:12px;
-  background:rgba(255,255,255,.025);
-  color:var(--text);
-}
-#serments-grid .serm-palier-chip b{
-  font-family:var(--fm);
-  font-size:9px;
-  color:var(--glacier);
-  white-space:nowrap;
-}
-#serments-grid .serm-palier-chip em{
-  max-width:100%;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-  font-family:var(--fd);
-  font-size:12px;
-  font-style:normal;
-  letter-spacing:.45px;
-  color:rgba(242,247,252,.90);
-}
-#serments-grid .serm-palier-chip small{
-  color:var(--faint);
-  font-size:10px;
-}
-#serments-grid .serm-card-premium .btn{
-  box-shadow:none;
 }
 .serm-admin-palier-list{
   display:flex;
@@ -5211,63 +4814,6 @@ body.light #database .db-theme-admin-field{background:rgba(255,255,255,.70);bord
   text-transform:none;
   letter-spacing:.2px;
 }
-@media(max-width:860px){
-  #p-serments-c .serm-grid{grid-template-columns:1fr;}
-  #serments-grid .serm-stats{grid-template-columns:repeat(2, minmax(0,1fr));}
-}
-@media(max-width:760px){
-  #p-serments-c .serm-toolbar{
-    align-items:stretch;
-    gap:10px;
-  }
-  #p-serments-c .serm-filter{
-    width:100%;
-    flex-wrap:nowrap;
-    overflow-x:auto;
-    overscroll-behavior-x:contain;
-    -webkit-overflow-scrolling:touch;
-    padding-bottom:2px;
-  }
-  #p-serments-c .serm-filter .btn{
-    flex:0 0 auto;
-    white-space:nowrap;
-  }
-  #p-serments-c .serm-create-btn{
-    width:100%;
-    justify-content:center;
-  }
-  #serments-grid .serm-branch-head{align-items:flex-start;}
-}
-@media(max-width:620px){
-  #p-serments-c .serm-toolbar{padding:14px; border-radius:18px;}
-  #p-serments-c .serm-rarity-guide{padding:16px 14px; border-radius:18px;}
-  #p-serments-c .serm-rarity-copy span{font-size:13px;letter-spacing:1.8px;}
-  #p-serments-c .serm-rarity-copy p{font-size:12.5px;line-height:1.65;}
-  #serments-grid .serm-card-premium{padding:16px 14px 14px; border-radius:20px;}
-  #serments-grid .serm-head{padding-right:0 !important; gap:12px; margin-bottom:14px;}
-  #serments-grid .serm-icon{width:46px;height:46px;font-size:24px;border-radius:15px;}
-  #serments-grid .snm{font-size:16px;letter-spacing:1.4px;line-height:1.2;}
-  #serments-grid .swp{font-size:12px;line-height:1.5;}
-  #serments-grid .serm-cat{position:static;display:inline-flex;margin:0 0 12px;max-width:100%;}
-  #serments-grid .serm-lore{padding:12px 13px;font-size:13px;line-height:1.66;}
-  #serments-grid .serm-stats{grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px;}
-  #serments-grid .sst{padding:12px 10px; border-radius:15px;}
-  #serments-grid .sstv{font-size:18px;}
-  #serments-grid .sstl{font-size:10px;letter-spacing:1.1px;}
-  #serments-grid .serm-branch{padding:14px; border-radius:18px;}
-  #serments-grid .serm-branch-phys,
-  #serments-grid .serm-branch-desc{font-size:12px;}
-  #serments-grid .serm-palier-rail{padding:4px 0 0; gap:6px;}
-  #serments-grid .serm-palier-chip{width:100%; justify-content:flex-start;}
-  #serments-grid .serm-badge-new{top:8px;left:8px;right:auto;}
-}
-@media(max-width:420px){
-  #p-serments-c .serm-toolbar{padding:12px; border-radius:16px;}
-  #serments-grid .serm-card-premium{padding:14px 12px 12px; border-radius:18px;}
-  #serments-grid .serm-stats{grid-template-columns:1fr;}
-  #serments-grid .serm-head{align-items:center;}
-}
-
 
 /* v92 unified popup panel system */
 #modal-root{position:fixed;inset:0;z-index:12030;pointer-events:none;}
@@ -6502,7 +6048,7 @@ body.theme-aquaris .home-title{
     <button type="button" data-public-section="np-univers">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.7 9.7 17 7l-2.7 7.3L7 17Z"/></svg>Univers
     </button>
-    <button type="button" data-public-section="np-serments">
+    <button type="button" data-open-oath-tree="public" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1C13.5 9 15 10.5 23 12 15 13.5 13.5 15 12 23 10.5 15 9 13.5 1 12 9 10.5 10.5 9 12 1ZM5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>Serments
     </button>
     <button type="button" onclick="openFirstSteps()">
@@ -6565,7 +6111,7 @@ body.theme-aquaris .home-title{
           <strong>Le monde</strong><span class="np-eyebrow">Après la chute</span>
           <span class="np-arrow" aria-hidden="true"></span>
         </button>
-        <button type="button" data-public-section="np-serments">
+        <button type="button" data-open-oath-tree="public" aria-haspopup="dialog">
           <span class="np-cover np-cover-oath" aria-hidden="true">
             <svg class="np-engraving" viewBox="0 0 120 120" focusable="false">
               <path d="M12 72L32 32 68 52 89 16 105 78 57 94 32 32M27 96L68 52 105 78" stroke-width="1.45"/>
@@ -6578,7 +6124,7 @@ body.theme-aquaris .home-title{
               <path opacity=".6" d="M16 20v9m-4-4.5h8M82 97v8m-4-4h8"/>
             </svg>
           </span>
-          <strong>Les Serments</strong><span class="np-eyebrow">La marque</span>
+          <strong>Les Serments</strong><span class="np-eyebrow">Explorer l’arbre</span>
           <span class="np-arrow" aria-hidden="true"></span>
         </button>
         <button type="button" data-public-section="np-communaute">
@@ -6622,18 +6168,6 @@ body.theme-aquaris .home-title{
         <p>L’Argonaute a perdu. Le Dimenséa a changé de mains. Alors les nuages ont couvert le ciel, et la réalité s’est pliée.</p>
         <p>L’humanité s’éveille dans un futur lointain. Les anciens repères se sont effacés. Un horizon méconnaissable s’étend dans le silence. Parmi les survivants, certains portent une marque intérieure : un <strong>Serment</strong>.</p>
         <p class="np-story-end">Ce qui reste à écrire dépend de ceux qui se relèvent.</p>
-      </div>
-    </section>
-
-    <section tabindex="-1" class="np-oath np-section" id="np-serments" aria-labelledby="np-oath-title">
-      <div class="np-section-label"><span>02</span> LES SERMENTS</div>
-      <div class="np-oath-visual" aria-hidden="true"><div class="np-oath-orbit"></div><svg class="np-rose" viewBox="0 0 256 256" width="260" height="260" aria-hidden="true"><use href="#np-rose"/></svg></div>
-      <div class="np-oath-copy">
-        <h2 id="np-oath-title">Votre <em>Serment</em></h2>
-        <blockquote>« Nul ne choisit son Serment.<br>C’est le Serment qui reconnaît son porteur. »</blockquote>
-        <p>Reconnaître une piste, protéger un allié ou manier la magie… Chaque voie donne à votre personnage des capacités qui évoluent au fil des parties.</p>
-        <button type="button" class="ot-entry" data-open-oath-tree="public" aria-haspopup="dialog"><svg viewBox="0 0 256 256" aria-hidden="true"><use href="#np-rose-compacte"/></svg> Explorer l’arbre des Serments</button>
-        <button type="button" class="np-text-link" data-np-help="invite" aria-haspopup="dialog">Demander une invitation Discord <span aria-hidden="true">↗</span></button>
       </div>
     </section>
 
@@ -6899,7 +6433,7 @@ body.theme-aquaris .home-title{
             <h3>Découvrir</h3>
             <div class="np-menu-items">
               <button type="button" class="drawer-item" data-drawer-page="synopsis"><span class="np-link-copy"><strong>Histoire du monde</strong><small>Le contexte de l’aventure</small></span></button>
-              <button type="button" class="drawer-item" data-drawer-page="serments"><span class="np-link-copy"><strong>Serments</strong><small>Les classes et leurs capacités</small></span></button>
+              <button type="button" class="drawer-item" data-drawer-page="serments"><span class="np-link-copy"><strong>Serments</strong><small>L’arbre et ses techniques</small></span></button>
               <button type="button" class="drawer-item" data-drawer-page="bestiaire"><span class="np-link-copy"><strong>Bestiaire</strong><small>Les créatures et leurs forces</small></span></button>
             </div>
           </section>
@@ -7095,7 +6629,7 @@ body.theme-aquaris .home-title{
     <div id="profil" class="tab-content" data-private="true"><div id="p-profil-c"></div></div>
 
     <!-- CATALOGUE SERMENTS -->
-    <div id="serments" class="tab-content"><div id="p-serments-c"></div></div>
+    <div id="serments" class="tab-content"></div>
 
     <!-- BESTIAIRE -->
     <div id="bestiaire" class="tab-content">
@@ -8312,176 +7846,6 @@ body.theme-aquaris .panel.empty{
 }
 
 
-/* v233 — serments mobile readability pass */
-@media (max-width: 760px){
-  #p-serments-c{
-    max-width:100%;
-  }
-  #p-serments-c .serm-shell{
-    gap:14px;
-  }
-  #p-serments-c .serm-toolbar{
-    padding:14px;
-    border-radius:20px;
-    background:
-      radial-gradient(circle at top center, rgba(126,184,212,.12), transparent 52%),
-      linear-gradient(180deg, rgba(14,20,36,.98), rgba(9,13,24,.99));
-  }
-  #p-serments-c .serm-filter{
-    gap:10px;
-    padding-bottom:4px;
-    scrollbar-width:none;
-  }
-  #p-serments-c .serm-filter::-webkit-scrollbar{display:none;}
-  #p-serments-c .serm-filter .btn,
-  #p-serments-c .serm-create-btn{
-    min-height:42px;
-    font-size:13px;
-    letter-spacing:.2px;
-  }
-  #serments-grid .serm-card-premium{
-    padding:18px 16px 16px;
-    border-radius:22px;
-    border-color:rgba(146,204,232,.24) !important;
-    background:
-      radial-gradient(circle at top right, rgba(201,168,76,.10), transparent 26%),
-      radial-gradient(circle at top left, rgba(126,184,212,.12), transparent 34%),
-      linear-gradient(180deg, rgba(15,20,35,.98), rgba(9,13,24,.995)) !important;
-    box-shadow:0 16px 36px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.05);
-  }
-  #serments-grid .serm-head{
-    gap:13px;
-    margin-bottom:14px;
-  }
-  #serments-grid .serm-icon{
-    width:48px;
-    height:48px;
-    font-size:24px;
-    border-radius:16px;
-  }
-  #serments-grid .snm{
-    font-size:17px;
-    letter-spacing:1.1px;
-    line-height:1.22;
-    color:#f6fbff;
-  }
-  #serments-grid .swp{
-    margin-top:6px;
-    font-size:13px;
-    line-height:1.55;
-    color:rgba(237,245,252,.86);
-  }
-  #serments-grid .serm-cat{
-    font-size:9px;
-    letter-spacing:1.6px;
-    padding:5px 10px;
-    color:#d9f2ff;
-    border-color:rgba(148,212,240,.32);
-    background:rgba(15,22,38,.78);
-  }
-  #serments-grid .serm-lore{
-    margin-bottom:16px;
-    padding:14px 14px;
-    font-size:14px;
-    line-height:1.78;
-    color:rgba(241,247,252,.92);
-    font-style:normal;
-    background:linear-gradient(180deg, rgba(126,184,212,.08), rgba(255,255,255,.03));
-    border-color:rgba(146,204,232,.18);
-    border-left-width:3px;
-  }
-  #serments-grid .serm-stats{
-    gap:10px;
-    margin-bottom:16px;
-  }
-  #serments-grid .sst{
-    padding:13px 11px;
-    border-radius:16px;
-    border-color:rgba(148,212,240,.18);
-    background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(12,18,32,.92));
-  }
-  #serments-grid .sstv{
-    font-size:19px;
-    color:#fbfdff;
-  }
-  #serments-grid .sstl{
-    margin-top:4px;
-    font-size:10px;
-    letter-spacing:1px;
-    color:rgba(230,239,246,.82);
-  }
-  #serments-grid .serm-branch{
-    margin-top:10px;
-    padding:15px;
-    border-radius:18px;
-    border-color:rgba(148,212,240,.16);
-    background:linear-gradient(180deg, rgba(17,22,37,.98), rgba(10,14,25,.995));
-    box-shadow:0 10px 22px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.04);
-  }
-  #serments-grid .serm-branch-head{
-    gap:10px;
-    margin-bottom:10px !important;
-  }
-  #serments-grid .serm-branch-phys{
-    padding:11px 12px;
-    font-size:12.5px;
-    line-height:1.7;
-    color:rgba(235,243,249,.82);
-    background:rgba(126,184,212,.07);
-    border-left-color:rgba(146,204,232,.34);
-  }
-  #serments-grid .serm-branch-desc{
-    padding:0 0 0 12px;
-    font-size:13px;
-    line-height:1.72;
-    color:rgba(240,246,252,.88);
-    font-style:normal;
-  }
-  #serments-grid .serm-palier-chip em{
-    color:#f7fbff;
-  }
-  #serments-grid .serm-badge-new{
-    top:8px;
-  }
-}
-
-@media (max-width: 520px){
-  #p-serments-c .serm-toolbar{
-    padding:12px;
-    border-radius:18px;
-  }
-  #serments-grid .serm-card-premium{
-    padding:16px 14px 14px;
-    border-radius:20px;
-  }
-  #serments-grid .serm-head{
-    align-items:flex-start;
-  }
-  #serments-grid .snm{
-    font-size:16px;
-  }
-  #serments-grid .swp{
-    font-size:12.5px;
-  }
-  #serments-grid .serm-lore,
-  #serments-grid .serm-branch-desc{
-    font-size:13.5px !important;
-  }
-  #serments-grid .serm-stats{
-    grid-template-columns:repeat(2, minmax(0,1fr));
-  }
-}
-
-@media (max-width: 400px){
-  #serments-grid .serm-stats{
-    grid-template-columns:1fr;
-  }
-  #p-serments-c .serm-filter .btn,
-  #p-serments-c .serm-create-btn{
-    min-height:40px;
-    font-size:12.5px;
-  }
-}
 </style>
 <script src="./assets/js/beast-admin.js"></script>
 <script src="./assets/js/bestiary-admin-pass2.js"></script>

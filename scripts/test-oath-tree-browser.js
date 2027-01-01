@@ -64,10 +64,29 @@ async function checkNodes(dialog) {
 }
 
 async function explore(page,width,anonymous) {
-  const trigger=page.locator((anonymous?'#np-serments':'#serments.active')+' [data-open-oath-tree]').first();
+  const trigger=page.locator('.np-discover [data-open-oath-tree="public"]');
   const keyboard=width>=1000;
-  const dialog=await open(page,trigger,keyboard);
+  const dialog=anonymous?await open(page,trigger,keyboard):tree(page);
+  await dialog.waitFor();
+  await fits(dialog);
+  assert.equal(await page.locator('#serments-grid,#np-serments').count(),0);
   await checkNodes(dialog);
+  if(anonymous) {
+    const effects=()=>dialog.evaluate(d=>[
+      getComputedStyle(d.querySelector('.ot-sky'),'::before').animationName,
+      getComputedStyle(d.querySelector('.ot-light > .ot-flare')).animationName,
+      getComputedStyle(d.querySelector('[aria-pressed=true] .ot-gem'),'::after').animationName
+    ]);
+    assert.deepEqual(await effects(),['none','none','none'],'Respect de la réduction des mouvements');
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    assert.deepEqual(await effects(),['ot-aurora','ot-trace','ot-shine']);
+    const tone=()=>dialog.evaluate(d=>d.style.getPropertyValue('--tone'));
+    const first=await tone();
+    await node(dialog,'Arcaniste').click();
+    assert.notEqual(await tone(),first,'L’éclairage suit le Serment sélectionné');
+    await node(dialog,'Duelliste').click();
+    await page.emulateMedia({reducedMotion:'reduce'});
+  }
   await capture(page,(anonymous?'accueil-':'catalogue-')+width);
   const blade=technique(dialog,'Duelliste',1);
   if(keyboard) await blade.press('Enter');
@@ -110,8 +129,16 @@ async function explore(page,width,anonymous) {
   await fits(dialog);
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
-  if(keyboard) assert.ok(await trigger.evaluate(el=>el===document.activeElement),'Retour clavier au déclencheur');
-  await open(page,trigger);
+  if(anonymous) {
+    await page.waitForURL(url=>!url.hash);
+    if(keyboard) assert.ok(await trigger.evaluate(el=>el===document.activeElement),'Retour clavier au déclencheur');
+    await open(page,trigger);
+  } else {
+    await page.locator('#accueil.active').waitFor();
+    await page.locator('#burger-btn').click();
+    await page.locator('[data-drawer-page="serments"]').click();
+    await dialog.waitFor();
+  }
   await node(dialog,'Croisé').click();
   await detail.filter({hasText:'Croisé'}).waitFor();
   await plus.click();
@@ -243,7 +270,8 @@ async function main() {
       Arcaniste:{...native.Arcaniste,hidden:true}
     });
     await visit('alice',1440,'#serments',async page=>{
-      const dialog=await open(page,page.locator('#serments.active [data-open-oath-tree]').first());
+      const dialog=tree(page);
+      await dialog.waitFor();
       assert.equal(await node(dialog,'Arcaniste').count(),0,'Base masquée par le MJ');
       await node(dialog,'Duelliste').click();
       await dialog.locator('[data-tree-detail]').filter({hasText:'Rapière des glaces'}).waitFor();

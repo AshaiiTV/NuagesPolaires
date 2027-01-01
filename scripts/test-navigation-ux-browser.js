@@ -132,9 +132,16 @@ async function mobile(app, browser, motion, errors) {
   }
   if(motion==='no-preference') await shot(page,'17-menu');
   await page.getByRole('dialog',{name:'Univers',exact:true}).getByRole('button',{name:/^Serments/}).tap();
-  await page.locator('#serments.active').waitFor();
+  const tree=page.locator('dialog#np-oath-tree[open]');
+  await tree.locator('[data-tree-oath="Duelliste"]').waitFor();
+  await page.locator('#serments.active').waitFor({state:'attached'});
+  await page.locator('#mobile-drawer[inert]').waitFor({state:'attached'});
+  await tree.locator('[data-tree-close]').tap();
+  await tree.waitFor({state:'hidden'});
+  await page.locator('#accueil.active .au-intro').waitFor();
+  assert.equal(await page.locator('#burger-btn').getAttribute('aria-expanded'),'false');
   await page.close();
-  console.log('17 · Navigation publique et joueur en haut, au milieu et en bas, menu utilisable · '+motion);
+  console.log('17 · Navigation publique et joueur, accès direct à l’arbre et retour à l’accueil · '+motion);
 }
 async function firstTap(app, browser, errors) {
   const page=await browser.newPage({viewport:{width:390,height:844},...touchOptions()});

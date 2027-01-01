@@ -45,10 +45,23 @@ const { createLocalApp } = require('./helpers/local-app');
     }
 
     await page.goto(app.origin);
-    for (const id of ['np-univers', 'np-serments', 'np-home-content']) {
-      await find('.np-public-nav [data-public-section="' + id + '"]').click();
-      await find('#' + id + ':focus').waitFor();
+    const tree = find('dialog#np-oath-tree[open]');
+    await find('.np-public-nav [data-public-section="np-univers"]').click();
+    await find('#np-univers:focus').waitFor();
+    for (const entry of ['.np-public-nav', '.np-discover']) {
+      const trigger = find(entry+' [data-open-oath-tree="public"]');
+      await trigger.scrollIntoViewIfNeeded();
+      const y = await page.evaluate(()=>window.scrollY);
+      await trigger.click();
+      await tree.locator('[data-tree-oath="Duelliste"]').waitFor();
+      assert.equal(await tree.locator('[data-tree-pick]').count(), 0);
+      await tree.locator('[data-tree-close]').click();
+      await tree.waitFor({state:'hidden'});
+      await find(entry+' [data-open-oath-tree="public"]:focus').waitFor();
+      assert.equal(await page.evaluate(()=>window.scrollY), y, entry+' conserve sa position');
     }
+    await find('.np-public-nav [data-public-section="np-home-content"]').click();
+    await find('#np-home-content:focus').waitFor();
     await page.waitForFunction(()=>window.scrollY<3);
     assert.ok(await find('.np-nav-login').evaluate(b=>b.getBoundingClientRect().top>=-1),'Le retour en haut révèle le bouton de connexion');
     await find('.np-start-card').click();
@@ -149,7 +162,10 @@ const { createLocalApp } = require('./helpers/local-app');
     await find('#cmdk-input').fill('duelliste');
     await find('.cmdk-item.active').filter({ hasText: 'Duelliste' }).waitFor();
     await find('#cmdk-input').press('Enter');
-    await find('#serments-grid [data-oath="Duelliste"]:focus').waitFor();
+    await tree.locator('[data-tree-oath="Duelliste"][aria-pressed="true"]:focus').waitFor();
+    await page.keyboard.press('Escape');
+    await tree.waitFor({state:'hidden'});
+    await find('#accueil.active .au-hero').waitFor();
     await search.click();
     await find('#cmdk-input').fill('loup');
     await find('.cmdk-item.active').filter({ hasText: 'Loup' }).waitFor();

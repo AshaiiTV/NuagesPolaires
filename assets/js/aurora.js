@@ -132,7 +132,7 @@
     } else if (staff) {
       shortcuts = shelf('Mon atelier',[
         ['bestiaire','Bestiaire','Créatures'],
-        ['serments','Serments','Héritages'],
+        ['serments','Serments','Explorer l’arbre'],
         ['collection','Collection','Thèmes']
       ],['bestiaire-admin','Atelier bestiaire']);
     } else if (character) {
@@ -144,7 +144,7 @@
     } else {
       shortcuts = shelf('Premiers repères',[
         ['profil','Mon compte','Mes accès'],
-        ['serments','Serments','Héritages'],
+        ['serments','Serments','Explorer l’arbre'],
         ['bestiaire','Bestiaire','Créatures']
       ]);
     }

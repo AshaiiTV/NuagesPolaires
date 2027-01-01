@@ -60,7 +60,7 @@ Les commandes `npm run backup:store -- --output <nouveau-fichier>` et `npm run b
 
 ## Arbre des Serments
 
-Sur l’accueil, ouvre **Serments → Explorer l’arbre des Serments**. Depuis la bibliothèque, choisis **Serments → Arbre**. Les grandes armes représentent les Serments basiques visibles du catalogue. Choisis un petit sceau puis un niveau pour consulter la technique à ce niveau. Pour comparer deux styles, sélectionne une arme, choisis **Comparer**, puis une seconde arme.
+Depuis l’accueil public ou le menu Univers du Compagnon, **Serments** ouvre directement l’arbre. Le bouton de fermeture et la touche Échap ramènent à la vue précédente. Un lien de technique ouvre son détail sur ordinateur et mobile. Les grandes armes représentent les Serments basiques visibles du catalogue. Choisis un petit sceau puis un niveau pour consulter la technique à ce niveau. Pour comparer deux styles, sélectionne une arme, choisis **Comparer**, puis une seconde arme.
 
 Les dégâts augmentent à chaque niveau. L’arbre, la fiche, le combat et le profil du Veilleur suivent la [même progression linéaire](docs/fusion-xp.md). Les montants affichés incluent déjà le niveau.
 

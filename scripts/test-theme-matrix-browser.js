@@ -176,7 +176,12 @@ function inspectFamily(selector) {
           await page.locator('#burger-btn').click();
           await page.locator('#mobile-drawer [data-drawer-page="' + target + '"]').click();
         }
-        await page.locator('#' + target + '.active').waitFor({ state: 'visible' });
+        await page.locator('#' + target + '.active').waitFor({ state: target === 'serments' ? 'attached' : 'visible' });
+        if (target === 'serments') await page.locator('dialog#np-oath-tree[open]').waitFor();
+      }
+      async function closeTree(previous) {
+        await page.locator('dialog#np-oath-tree[open] [data-tree-close]').click();
+        await page.locator('#' + previous + '.active').waitFor();
       }
       async function audit(theme, family, selector, target = page) {
         await target.waitForFunction(query => {
@@ -267,7 +272,11 @@ function inspectFamily(selector) {
         await audit(theme, 'agenda', '#evenements');
 
         await navigate('serments');
-        await audit(theme, 'reference', '#serments');
+        // La fiche présente les textes et actions sur fond uni aussi sur mobile.
+        await page.locator('#np-oath-tree [data-tree-oath="Duelliste"]').click();
+        await page.locator('#np-oath-tree [data-tree-detail] h3').waitFor();
+        await audit(theme, 'reference', 'dialog#np-oath-tree[open]');
+        await closeTree('evenements');
         await navigate('accueil');
         await page.locator('#hdr-profile').click();
         await page.locator('#profil.active').getByRole('heading', { name: 'Mon compte', exact: true }).waitFor();
@@ -290,7 +299,7 @@ function inspectFamily(selector) {
         await page.locator('#burger-btn').click();
         await audit(theme, 'menu', '#mobile-drawer:not([inert])');
         await page.locator('#mobile-drawer [data-drawer-page=serments]').click();
-        await page.locator('#serments.active').waitFor();
+        await page.locator('dialog#np-oath-tree[open] [data-tree-oath="Duelliste"]').waitFor();
         const motion = await page.evaluate(() => {
           const styles = [];
           for (const selector of ['html', 'body', '#s-app']) {
@@ -304,6 +313,7 @@ function inspectFamily(selector) {
           return { reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, styles, meteors: document.querySelectorAll('.tm-galaxy-meteor').length };
         });
         check(motion.reduced && !motion.styles.length && motion.meteors === 0, `${size}/${theme}: décors animés désactivés en mouvement réduit`, motion);
+        await closeTree('accueil');
         console.log(`Matrice ${size} / ${theme} : 11 vues inspectées.`);
       }
       await context.close();
