@@ -3,6 +3,7 @@
 const { panelInstructions, roleplayOnly, containsAnnotations } = require('./mj-narrator');
 const { createWorldAI } = require('./mj-world-ai');
 const { createNpcAI } = require('./mj-npcs-ai');
+const { adjudicate } = require('./mj-verdict');
 const profileRules = require('../../../assets/js/mj-profile');
 
 const API_BASE = 'https://api.openai.com/v1';
@@ -90,7 +91,10 @@ function characterExcerpt(player) {
   }
   fields.push(prose(profileRules.training(profile), 520));
   if (profile.focus) fields.push('Repère narratif : ' + prose(profile.focus, 170));
-  const equipment = ['helmet', 'chest', 'legs'].map(slot => prose(player.equipment?.[slot], 60)).filter(Boolean);
+  const equipment = ['helmet', 'chest', 'legs','weapon'].map(slot => {
+    const piece = player.equipment?.[slot];
+    return prose(typeof piece==='string' ? piece : piece?.name,60);
+  }).filter(Boolean);
   if (equipment.length) fields.push('Équipement : ' + equipment.join(', '));
   const statuses = Array.isArray(player.statuts) ? player.statuts.slice(0, 6)
     .map(status => prose(status?.id, 40)).filter(Boolean) : [];
@@ -427,6 +431,9 @@ async function generateDraft(input, options) {
   if (monde) scene.monde = monde;
   const npcs = monde && npcAI.context(input.world, sources);
   if (npcs) scene.pnj = npcs.input;
+  if (input.autonomous) {
+    return adjudicate({input,scene,sources,requestJSON,options});
+  }
   const worldFields = monde ? { ...worldAI.analysisFields(references), ...npcAI.fields(npcs, references) } : {};
   const answer = await requestJSON({
     name: 'analyse_mj', input: scene, budget: npcs ? 3000 : monde ? 1900 : 800,
@@ -480,9 +487,7 @@ async function generateDraft(input, options) {
       if (sheet >= 0) sceneForWriter.manifestationPossible = { fiche: references[sheet].ref, signe: prose(signal.cue, 180) };
     }
   }
-  const task = input.autonomous ?
-    'Écris un court passage public, en français, qui tranche la réaction du lieu ou du PNJ sans jouer à la place des joueurs. Le moteur gère seul les récompenses, objets, changements de tenue, statuts et points. Ne les attribue pas. Ne donne aucun chiffre de jeu, lien, mention Discord, consigne, référence de source ni information privée. Ne modifie pas durablement le lieu ou un PNJ.' :
-    'Écris le prochain passage à partir des sources, dans le prolongement de la dernière seconde jouée.';
+  const task = 'Confirme seulement la faisabilité ou l’effet immédiat du geste déclaré. Aucun choix, initiative, réplique, mouvement supplémentaire ou émotion à la place des joueurs. Aucun rebondissement, menace ni relance.';
   const text = await requestPassage(sceneForWriter,task,options);
   return { text, sources, ...worldChanges };
 }

@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium, webkit } = require('playwright');
 const { createLocalApp } = require('./helpers/local-app');
+const { mountCombatBench } = require('./helpers/combat-bench');
 
 const output = path.join(__dirname, '..', 'test-results', 'combat-effects');
 const armor = { helmet: 'Heaume de givre', chest: 'Plastron du guet', legs: 'Jambières de cuir' };
@@ -88,7 +89,8 @@ async function run(app, engine, width, height, mobile) {
     }]);
     await page.goto(app.origin + '/#combat-mj');
     await find('#db-loader').waitFor({ state: 'detached' });
-    await find('#combat-mj.active').waitFor();
+    await find('#panel-mj.active').waitFor();
+    await mountCombatBench(page, app);
 
     // Alice et Admin possèdent les mêmes objets. Seule Alice porte les trois pièces.
     await start('Loup', 'Alice', 'Admin');

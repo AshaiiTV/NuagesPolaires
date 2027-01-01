@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium, webkit } = require('playwright');
 const { createLocalApp } = require('./helpers/local-app');
+const { mountCombatBench } = require('./helpers/combat-bench');
 
 const output = path.join(__dirname, '..', 'test-results', 'combat');
 const pass = '[data-combat-action="passer"]';
@@ -70,12 +71,14 @@ async function run(app, engine, width, height, mobile) {
       combatStart();
       cDeclareAction(0, 'frappe', { target: 1 });
       combatResolve();
-      return !_cs.fighters.length && !document.querySelector('#combat-mj.active');
+      return !_cs.fighters.length && !!document.querySelector('#accueil.active') &&
+        !document.querySelector('#combat-mj.active,#panel-mj.active,[data-combat-action]');
     });
-    assert.ok(blocked, 'Panneau et commandes de combat réservés au MJ');
+    assert.ok(blocked, 'Un ancien accès de combat revient à l’accueil du joueur');
 
     await page.goto('about:blank');
-    await open('mj', 'combat-mj');
+    await open('mj', 'panel-mj');
+    await mountCombatBench(page, app);
     async function prepare(...names) {
       await page.evaluate(() => { _cs = combatBlankState(); rCombat('p-combat-mj-c'); });
       for (const fighter of names) await click(locate('.sim-select-row').filter({ hasText: fighter }));

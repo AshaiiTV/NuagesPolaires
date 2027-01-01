@@ -6,10 +6,8 @@ const { engine, touchOptions } = require('./helpers/ux-browser');
 const { createLocalApp } = require('./helpers/local-app');
 
 const output = path.resolve(process.env.NP_TEST_OUTPUT || 'test-results/journal');
-const db = '**/.netlify/functions/db';
 const field = '#journal-fiche-text';
 const save = '#p-journal-fiche-btns button';
-const status = '#journal-status';
 const journalButton = '.np-sheet-nav [aria-controls=np-sheet-stories]';
 const patches = app => app.requests.filter(r => r.action === 'patch_own_player');
 async function shot(page, key){
@@ -40,9 +38,6 @@ async function journal(page){
   }
   await page.locator('#np-sheet-stories:focus').waitFor();
 }
-async function ready(page){
-  await page.waitForFunction(() => !document.querySelector('#p-journal-fiche-btns button')?.disabled);
-}
 async function run(){
   const app = await createLocalApp({httpPreview:true});
   const alice = app.players.find(p => p.id === 'p_alice');
@@ -50,9 +45,8 @@ async function run(){
   Object.assign(alice,{level:4, xp:105, xpMax:120, pvCur:32, pvMax:48, epCur:42, epMax:68, emCur:19, emMax:26,
     inventory:[{id:'potion', name:'Potion boréale', category:'Consommable', qty:2}],
     history:[{ts:Date.now(), type:'item', text:'Réserve reçue', by:'MJ'}]});
-  Object.assign(admin, {inventory: structuredClone(alice.inventory), history: structuredClone(alice.history)});
+  Object.assign(admin, {journal:'Nous avons franchi le col au crépuscule.\n<em>Tempête au refuge.</em>', inventory: structuredClone(alice.inventory), history: structuredClone(alice.history)});
   await app.seed('players', app.players);
-  const player = async () => (await app.read('players')).value.find(p => p.id === admin.id);
   const errors = [];
   fs.mkdirSync(output, {recursive:true});
   let browser;
@@ -113,29 +107,32 @@ async function run(){
     await signIn('admin');
     await page.goto(app.origin);
     await journal(page);
-    const draft = 'Nous avons franchi le col au crépuscule.\nLa tempête a effacé les traces du groupe.';
-    await page.fill(field, draft);
-    const original = await page.locator(field).elementHandle();
+    const saved = page.locator('#p-journal-fiche-content > .np-journal-reading');
+    assert.equal(await saved.textContent(),admin.journal);
+    assert.equal(await saved.locator('em').count(),0);
+    assert.equal(await page.locator(field + ', ' + save).count(),0);
+    assert.equal(await page.evaluate(()=>npJournal.save(CU.pid)),false);
+    // Un brouillon antérieur à la lecture seule appartient à cet onglet et à ce compte.
+    const draft = 'Brouillon privé <img src=x>';
+    await page.evaluate(value=>{
+      const key='np:journal:'+encodeURIComponent(getCurrentAccount().id)+':'+encodeURIComponent(CU.pid);
+      sessionStorage.setItem(key,JSON.stringify({text:value,base:gpid(CU.pid).journal}));
+    },draft);
+    await page.reload();
+    await journal(page);
+    const local = page.locator('#p-journal-fiche-content details');
+    await local.locator('summary').click();
+    assert.equal(await local.locator('.np-journal-reading').textContent(),draft);
+    assert.equal(await local.locator('img').count(),0);
     await page.locator('.np-sheet-nav [aria-controls=np-sheet-inventory]').tap();
     await checkChapter(page,'inventory');
     await page.locator(journalButton).tap();
-    await page.locator(journalButton).tap();
     await page.locator('#np-sheet-stories:focus').waitFor();
-    assert.equal(await original.evaluate(el => el.isConnected), true);
-    assert.equal(await page.inputValue(field), draft);
-    await journal(page);
-    assert.equal(await page.inputValue(field), draft);
-    await page.reload();
-    await journal(page);
-    assert.equal(await page.inputValue(field), draft);
-    assert.match(await page.innerText(status), /Brouillon non enregistré/);
-    assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('franchi le col')), false);
-    await shot(page,'brouillon');
-    page.once('dialog', d => d.accept());
-    await page.click('#journal-discard');
-    assert.equal(await page.inputValue(field), admin.journal);
-    assert.equal(await page.evaluate(() => Object.keys(sessionStorage).some(k => k.startsWith('np:journal:'))), false);
-    console.log('07 · Double appui, changement de page, actualisation, abandon.');
+    assert.equal(await saved.textContent(),admin.journal);
+    assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('Brouillon privé')),false);
+    assert.equal((await app.read('players')).version,initial.version);
+    await shot(page,'ancien-journal');
+    console.log('07 · Anciennes notes et brouillon de session lisibles sans éditeur.');
 
     await page.click('#main-tabs [data-app-tab=accueil]');
     await ownChapter(page,'inventory');
@@ -163,153 +160,33 @@ async function run(){
     assert.equal((await app.read('players')).version,beforeReading.version);
     assert.equal(app.requests.filter(r => r.action==='consume_own_item').length,0);
     console.log('08 · Ma fiche reste en lecture seule après la gestion, le filtrage et le rechargement.');
+    await page.evaluate(()=>loadPlayer('p_alice'));
+    await page.locator(journalButton).tap();
+    await checkChapter(page,'stories');
+    assert.equal(await saved.textContent(),alice.journal);
+    assert.equal(await local.count(),0);
+    assert.equal(await page.locator(field + ', ' + save).count(),0);
     await journal(page);
+    assert.equal(await local.count(),1);
 
-    const note = 'Nous sommes arrivés au camp, le jour se lève.';
-    await page.fill(field,note);
-    await context.setOffline(true);
-    await page.click(save);
-    await page.locator(save).filter({hasText:'Réessayer'}).waitFor();
-    assert.match(await page.innerText(status), /connexion/);
-    assert.equal(await page.locator('#np-api-status-banner.show').count(),0);
-    assert.equal(await page.inputValue(field),note);
-    await shot(page,'reseau');
-    const privacy = await page.locator('#journal-privacy').boundingBox();
-    assert.ok(privacy.y>=0 && privacy.y+privacy.height <= (await page.locator(field).boundingBox()).y);
-    await context.setOffline(false);
-    const index = app.requests.length;
-    await page.click(save);
-    await ready(page);
-    assert.deepEqual(app.requests.slice(index).filter(r => r.key==='players' || r.action==='patch_own_player')
-      .map(r => r.action), ['get','patch_own_player']);
-    assert.equal((await player()).journal,note);
-    assert.equal(await page.evaluate(() => Object.keys(sessionStorage).some(k => k.startsWith('np:journal:'))), false);
-    const count = patches(app).length;
-    await page.fill(field, 'x'.repeat(25001));
-    assert.equal(await page.isDisabled(save), true);
-    assert.match(await page.innerText(status), /25 000/);
-    assert.equal(patches(app).length, count);
-    const short = 'Nouvelle note de voyage.';
-    await page.fill(field,short);
-    await page.click(save);
-    await ready(page);
-    assert.equal((await player()).journal,short);
-    assert.equal(patches(app).length,count+1);
-    await page.reload();
-    await journal(page);
-    assert.equal(await page.inputValue(field),short);
-    await shot(page,'reprise');
-    console.log('09 · Relecture avant reprise, limite locale, sauvegarde vérifiée après actualisation.');
-
-    // A definite validation refusal is safe to correct without a reload.
-    await page.route(db,async route => {
-      if(route.request().postDataJSON().action !== 'patch_own_player') return route.continue();
-      await route.fulfill({status:400,json:{error:'Journal invalide ou trop long.'}});
-    });
-    await page.fill(field, 'Version refusée');
-    await page.click(save);
-    await ready(page);
-    assert.match(await page.innerText(status), /refusé/);
-    await page.unroute(db);
-    await page.fill(field, 'Version corrigée');
-    await page.click(save);
-    await ready(page);
-    assert.equal((await player()).journal,'Version corrigée');
-    console.log('09 · Refus HTTP 400 suivi d’une écriture valide sans rechargement.');
-
-    // The server accepted this write but the transport lost the response.
-    const lost = 'Une seule trace dans la neige.';
-    const writes = patches(app).length;
-    await page.route(db,async route => {
-      if(route.request().postDataJSON().action !== 'patch_own_player') return route.continue();
-      const response = await route.fetch();
-      assert.equal(response.status(),200);
-      await route.abort();
-    });
-    await page.fill(field,lost);
-    await page.click(save);
-    await page.locator(save).filter({hasText:'Réessayer'}).waitFor();
-    await page.unroute(db);
-    await page.click(save);
-    await ready(page);
-    assert.equal((await player()).journal,lost);
-    assert.equal(patches(app).length,writes+1);
-    console.log('09 · Confirmation perdue après écriture, aucun doublon au nouvel essai.');
-
-    const other = await context.newPage();
-    await page.setViewportSize({width:1440,height:900});
-    await other.setViewportSize({width:1440,height:900});
-    await other.goto(app.origin);
-    await journal(other);
-    const first = lost + '\nLe camp est prêt.';
-    const second = lost + '\nLes ravitaillements sont arrivés.';
-    await other.fill(field,second);
-    await page.fill(field,first);
-    await page.click(save);
-    await ready(page);
-    await other.click(save);
-    await other.locator('#journal-compare summary').waitFor();
-    assert.equal(patches(app).at(-1).status,409);
-    assert.equal((await player()).journal, first);
-    await other.waitForTimeout(10000);
-    assert.match(await other.innerText(status), /autre version/);
-    assert.equal(await other.inputValue(field), second);
-    await other.reload();
-    await journal(other);
-    assert.equal(await other.inputValue(field), second);
-    assert.equal(await page.inputValue(field),first);
-    await other.click('#journal-compare summary');
-    assert.equal(await other.innerText('#journal-remote'),first);
-    assert.match(await other.innerText('#journal-remote mark'),/Le camp est prêt/);
-    assert.match(await other.innerText('#journal-draft-label'),/Mon brouillon/);
-    await shot(other,'conflit');
-    // Measure both destinations before clicking. Playwright would scroll them
-    // into view automatically and miss a fixed menu covering either choice.
-    for (const [width,height] of [[390,844],[320,640]]) {
-      await other.click('#journal-compare summary');
-      await other.setViewportSize({width,height});
-      await other.locator('#np-sheet-stories').evaluate(el=>{el.focus({preventScroll:true});el.scrollIntoView({block:'start',behavior:'instant'});});
-      await other.click('#journal-compare summary');
-      await other.waitForFunction(()=>['journal-merge','journal-keep'].every(id=>{
-        const button=document.getElementById(id);
-        const r=button.getBoundingClientRect();
-        return r.height>=44 && r.top>=0 && r.bottom<=document.getElementById('main-tabs').getBoundingClientRect().top-10 &&
-          button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-      }));
-      await shot(other,'conflit-'+width);
-    }
-    await other.click('#journal-merge');
-    const merged = first+'\nLes ravitaillements sont arrivés.';
-    assert.equal(await other.inputValue(field),merged);
-    assert.equal((await player()).journal,first);
-    await other.click(save);
-    await ready(other);
-    assert.equal((await player()).journal, merged);
-    await other.close();
-    console.log('10 · Conflit persistant à 10 s et après rechargement, comparaison et réunion explicite.');
-
-    await page.fill(field, 'Brouillon privé');
     let warned = false;
     page.once('dialog', async dialog => { warned = /brouillons/.test(dialog.message()); await dialog.dismiss(); });
     await page.evaluate(() => logout(true));
     assert.equal(warned,true);
-    assert.equal(await page.inputValue(field),'Brouillon privé');
+    assert.equal(await local.locator('.np-journal-reading').textContent(),draft);
     await signIn('bob');
-    await page.click(save);
-    await ready(page);
-    assert.equal(patches(app).at(-1).status,403);
     await page.reload();
     await journal(page);
     assert.equal(await reading.innerText(),'Journal bob');
     assert.equal(await page.locator(field + ', ' + save).count(),0);
     assert.equal(await page.evaluate(() => JSON.stringify(sessionStorage).includes('Brouillon privé')),false);
-    assert.equal((await player()).journal, merged);
-    assert.deepEqual((await app.read('players')).value.find(p => p.id === alice.id), alice);
+    assert.equal(patches(app).length,0);
+    assert.deepEqual(await app.read('players'),initial);
     await signIn('admin');
     await page.goto(app.origin);
     await journal(page);
-    await page.fill(field,'Brouillon de sortie');
-    page.once('dialog', d => d.accept());
+    assert.equal(await local.count(),0);
+    assert.equal(await saved.textContent(),admin.journal);
     await Promise.all([page.waitForEvent('load'), page.evaluate(() => logout(true))]);
     assert.equal(await page.evaluate(() => Object.keys(sessionStorage).some(k => k.startsWith('np:journal:'))),false);
     assert.deepEqual(errors,[]);

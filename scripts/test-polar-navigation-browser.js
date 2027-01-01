@@ -27,7 +27,7 @@ const {createLocalApp} = require('./helpers/local-app');
     Object.assign(accounts.find(a => a.id === 'bob'), {pid:null, selectedTheme:'light'});
     await app.seed('accounts',accounts);
 
-    const team = ['panel-mj','joueurs','apparitions','combat-mj'];
+    const team = ['panel-mj','joueurs'];
     const roles = {
       admin:[...team,'bestiaire-admin','serments-admin','database'],
       mj:team, designer:['bestiaire-admin'], alice:[], bob:[]
@@ -52,7 +52,7 @@ const {createLocalApp} = require('./helpers/local-app');
       assert.equal(await p.locator(staff?'#team-btn':menuButton).getAttribute('aria-expanded'),'true');
       const routes=await menu.locator('[data-drawer-page]:visible').evaluateAll(bs=>bs.map(b=>b.dataset.drawerPage));
       const tools=roles[role].slice();
-      if (tools.includes('panel-mj')) tools.splice(4,0,'archives');
+      if (tools.includes('panel-mj')) tools.splice(2,0,'archives');
       assert.deepEqual(routes,staff?tools:['synopsis','serments','bestiaire','premiers-pas','combat','reglement'],role);
       assert.equal(await menu.locator('#drawer-staff-section [data-drawer-page]').count(),tools.length);
       assert.equal(await menu.locator('button[data-drawer-page]:visible .np-link-copy small').count(),routes.length);
@@ -110,7 +110,7 @@ const {createLocalApp} = require('./helpers/local-app');
     await desktop.locator('#evenements.active').waitFor();
     await selected(desktop,'[data-app-tab=evenements]');
     await desktop.close();
-    console.log('Navigation commune, rotation, focus et retour au panneau MJ vérifiés.');
+    console.log('Navigation commune, rotation, focus et retour au suivi NP vérifiés.');
 
     for (const role of Object.keys(roles)) {
       const p=await visit(role,320,640,'accueil');

@@ -17,6 +17,7 @@ async function run(engine, width, height, mobile) {
   const alice=players.find(p=>p.id==='p_alice');
   alice.sexe='Mode ancien';
   alice.equipment.helmet=legacyArmor;
+  alice.equipment.weapon='Hache de givre';
   const bob=players.find(p=>p.id==='p_bob');
   bob.gender='female';
   await app.seed('players',players);
@@ -71,18 +72,18 @@ async function run(engine, width, height, mobile) {
     if(!sex) assert.ok(!Object.hasOwn(player,'sexe'));
     return player;
   }
-  async function edit(page,player,expected,next,weapon){
+  async function edit(page,player,expected,next){
     const card=page.locator('#pr-'+player.id);
     const manage=card.locator('.player-manage');
     if(await manage.getAttribute('aria-expanded')!=='true') await click(manage);
-    await click(card.getByRole('button',{name:'Statistiques',exact:true}));
+    await click(card.getByRole('button',{name:'Silhouette',exact:true}));
     const modal=page.locator('#m-edits.open');
     const field=modal.locator('#es-sexe');
     assert.equal(await field.inputValue(),expected,'Fiche de '+player.name);
     if(next!==undefined) await field.selectOption(next);
-    if(weapon!==undefined) await modal.locator('#es-weapon').fill(weapon);
+    assert.equal(await modal.locator('input,textarea,#es-weapon,#es-xp').count(),0);
     if(next==='masculin') await checkField(page,'#es-sexe','edition');
-    await click(modal.locator('[onclick="saveStats()"]'));
+    await click(modal.locator('[onclick="saveSilhouette()"]'));
     await modal.waitFor({state:'hidden'});
     return read(player.name);
   }
@@ -91,8 +92,8 @@ async function run(engine, width, height, mobile) {
     const mj=await visit('mj','joueurs');
     const newPlayer=await create(mj,'Ondine','feminin');
     await create(mj,'Brume');
-    assert.equal(await mj.locator('[onclick^="oES("]').count(),0);
-    await mj.evaluate(()=>oES('p_alice'));
+    assert.equal(await mj.locator('[onclick^="openSilhouette("]').count(),0);
+    await mj.evaluate(()=>openSilhouette('p_alice'));
     assert.equal(await mj.locator('#m-edits.open').count(),0);
     await mj.context().close();
 
@@ -104,16 +105,11 @@ async function run(engine, width, height, mobile) {
     await admin.locator('#joueurs.active').waitFor();
     assert.equal((await edit(admin,newPlayer,'masculin','neutre')).sexe,'neutre');
     assert.ok(!Object.hasOwn(await edit(admin,newPlayer,'neutre',''),'sexe'));
-    assert.equal((await edit(admin,newPlayer,'',undefined,'Hache de givre')).equipment.weapon,'Hache de givre');
-    await admin.reload();
-    await admin.locator('#joueurs.active').waitFor();
-    assert.equal((await edit(admin,newPlayer,'')).equipment.weapon,'Hache de givre');
-    assert.equal((await edit(admin,newPlayer,'',undefined,'Sans arme')).equipment.weapon,null);
-    assert.ok(!Object.hasOwn((await edit(admin,newPlayer,'',undefined,'')).equipment,'weapon'));
     const preserved=await edit(admin,alice,'');
     assert.equal(preserved.sexe,'Mode ancien');
     assert.deepEqual(preserved.equipment.helmet,legacyArmor);
-    assert.deepEqual((await edit(admin,alice,'','masculin')).equipment.helmet,legacyArmor);
+    assert.equal(preserved.equipment.weapon,'Hache de givre');
+    assert.deepEqual((await edit(admin,alice,'','masculin')).equipment,alice.equipment);
     const alias=await edit(admin,bob,'feminin');
     assert.equal(alias.gender,'female');
     assert.ok(!Object.hasOwn(alias,'sexe'));
@@ -155,6 +151,7 @@ async function run(engine, width, height, mobile) {
 (async()=>{
   fs.mkdirSync(output,{recursive:true});
   await run(chromium,1440,930,false);
-  await run(webkit,390,844,true);
-  await run(webkit,320,640,true);
+  const mobile = process.env.NP_BROWSER==='chromium' ? chromium : webkit;
+  await run(mobile,390,844,true);
+  await run(mobile,320,640,true);
 })().catch(err=>{console.error(err);process.exitCode=1;});

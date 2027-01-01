@@ -328,6 +328,16 @@
 #s-app #bestiaire-admin #p-badmin-grd {
   grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)) !important;
 }
+#s-app #bestiaire-admin .beast-detail-toggle { display:none !important; }
+@media (max-width:1179px) {
+  #s-app #bestiaire-admin .beast-detail-toggle:not([hidden]) {
+    display:flex !important; order:-2; justify-content:space-between; scroll-margin-top:86px;
+    min-width:0; overflow-wrap:anywhere; white-space:normal;
+  }
+  #s-app #bestiaire-admin .beast-detail-toggle::after { content:'+'; }
+  #s-app #bestiaire-admin .beast-detail-toggle[aria-expanded=true]::after { content:'−'; }
+  #s-app #bestiaire-admin .beast-detail-toggle[aria-expanded=false] ~ .beast-admin-detail { display:none !important; }
+}
 #s-app #bestiaire-admin #p-badmin-grd .beast-admin-card {
   min-width: 0;
   margin: 0 !important;
@@ -830,6 +840,12 @@
 #s-app #app-root #database #np-admin-dashboard-overview .np-admin-dashboard-title {
   margin:0; font:600 18px/1.35 var(--au-sans) !important; letter-spacing:normal !important;
 }
+#s-app #database .db-campaign-links {
+  display:flex; flex-wrap:wrap; gap:8px; align-items:stretch;
+}
+#s-app #database .db-campaign-links .btn {
+  min-width:0; white-space:normal; justify-content:center;
+}
 #s-app #database .db-totals {
   display: grid; grid-template-columns: repeat(4,minmax(0,1fr)) !important; gap: 8px; margin: 0;
 }
@@ -923,6 +939,7 @@
 @media(max-width:460px) {
   #s-app #app-root #database #t-database-c { gap:10px; }
   #s-app #database #p-admin-dashboard-c { gap:8px; }
+  #s-app #database .db-campaign-links .btn { flex:1 1 100%; }
   #s-app #database .db-heading { padding:12px; }
   #s-app #database .db-heading p { font-size:13px; }
   #s-app #database #t-database-c .np-db-admin-tabbar { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)); }

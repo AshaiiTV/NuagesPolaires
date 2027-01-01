@@ -34,7 +34,9 @@ function createGameReview(sql,problem) {
 
   function simulate(state,playerId,ops,role,now,sourceId) {
     const before = state.sheets.get(playerId).item;
-    const restricted = role!=='admin';
+    // The internal engine receives only re-simulated server operations.
+    // The panel can pass only the authenticated human role (mj or admin).
+    const restricted = role!=='admin' && role!=='np:engine';
     const weapon = () => problem(403,'Seul un administrateur peut changer l’arme équipée.');
     if (restricted && ops.some(op=>op.slot==='weapon')) throw weapon();
     let after;

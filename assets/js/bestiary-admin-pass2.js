@@ -41,7 +41,7 @@
     var uses=0, deaths=0, lastAt=0, combats=[];
     var arcs=[];
     try{
-      arcs = (canManage() && typeof getAllCombatArchives === 'function') ? (getAllCombatArchives() || []) : ((typeof getCombatArchives === 'function') ? (getCombatArchives() || []) : []);
+      arcs = (can('manage_mjs') && typeof getAllCombatArchives === 'function') ? (getAllCombatArchives() || []) : ((typeof getCombatArchives === 'function') ? (getCombatArchives() || []) : []);
     }catch(_e){ arcs = []; }
     arcs.forEach(function(arc){
       if(!arc || arc._inProgress) return;
@@ -108,7 +108,7 @@
       + 'body.light #bestiaire-admin .beast-admin-detail-stat, body.light #bestiaire-admin .beast-admin-detail-block, body.light #bestiaire-admin .beast-admin-hero-media{background:rgba(255,255,255,.88);border-color:rgba(40,84,110,.12);}'
       + 'body.light #bestiaire-admin .beast-admin-completeness span, body.light #bestiaire-admin .beast-admin-last-combats span{background:rgba(255,255,255,.86);border-color:rgba(40,84,110,.12);color:#456070;}'
       + '@media (max-width: 1179px){#bestiaire-admin .beast-admin-shell{grid-template-columns:1fr;}#bestiaire-admin .beast-admin-detail{position:relative;top:auto;order:-1;}}'
-      + '@media (max-width: 640px){#bestiaire-admin .beast-admin-hero{grid-template-columns:1fr;}#bestiaire-admin .beast-admin-detail-grid{grid-template-columns:1fr;}#bestiaire-admin .beast-admin-detail{padding:14px;}#bestiaire-admin .beast-admin-action-more>div{left:0;right:auto;}}';
+      + '@media (max-width: 640px){#bestiaire-admin .beast-admin-hero{grid-template-columns:1fr;}#bestiaire-admin .beast-admin-detail-grid{grid-template-columns:1fr 1fr;}#bestiaire-admin .beast-admin-detail{padding:14px;}#bestiaire-admin .beast-admin-action-more>div{left:0;right:auto;}}';
     var style = document.createElement('style');
     style.id = 'beast-admin-pass2-style';
     style.textContent = css;
@@ -127,6 +127,15 @@
       var parent = list.parentNode;
       if(!parent) return null;
       parent.insertBefore(shell, list);
+      var toggle=document.createElement('button');
+      toggle.type='button';
+      toggle.className='btn beast-detail-toggle';
+      toggle.setAttribute('aria-controls','beast-admin-detail');
+      toggle.setAttribute('aria-expanded','false');
+      toggle.addEventListener('click',function(){
+        toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded')!=='true'));
+      });
+      shell.appendChild(toggle);
       shell.appendChild(list);
       var detail = document.createElement('aside');
       detail.id = 'beast-admin-detail';
@@ -140,9 +149,9 @@
     if(!card) return '';
     var direct = card.getAttribute('data-beast-id');
     if(direct) return direct;
-    var btn = card.querySelector('button[onclick*="openEditBeast("]') || card.querySelector('button[onclick*="previewBeastAdmin("]') || card.querySelector('button[onclick*="duplicateBeast("]') || card.querySelector('[onclick*="bestiaryAddToCombat("]');
+    var btn = card.querySelector('button[onclick*="openEditBeast("]') || card.querySelector('button[onclick*="previewBeastAdmin("]') || card.querySelector('button[onclick*="duplicateBeast("]');
     var raw = btn && btn.getAttribute('onclick') || '';
-    var m = raw.match(/(?:openEditBeast|previewBeastAdmin|duplicateBeast|bestiaryAddToCombat)\(\s*['\"]([^'\"]+)['\"]/);
+    var m = raw.match(/(?:openEditBeast|previewBeastAdmin|duplicateBeast)\(\s*['\"]([^'\"]+)['\"]/);
     var id = m ? m[1] : '';
     if(id) card.setAttribute('data-beast-id', id);
     return id;
@@ -155,7 +164,7 @@
       if(card.dataset.beastPass2Bound === '1') return;
       card.dataset.beastPass2Bound = '1';
       card.addEventListener('click', function(ev){
-        if(ev.target && ev.target.closest('button,a,input,select,textarea,label,.bimg-wrap,.btn,.btn-sm')) return;
+        if(ev.target && ev.target.closest('button,a,input,select,textarea,label,summary,details,.bimg-wrap,.btn,.btn-sm')) return;
         selectBeast(id);
       });
     });
@@ -178,8 +187,10 @@
     syncSelectedClass();
     renderDetail();
     if(!isDesktop()){
-      var panel = ge('beast-admin-detail');
-      if(panel){ try{ panel.scrollIntoView({ behavior:'smooth', block:'start' }); }catch(_e){} }
+      var toggle = ge('beast-admin-shell').querySelector('.beast-detail-toggle');
+      toggle.setAttribute('aria-expanded','true');
+      toggle.focus({preventScroll:true});
+      toggle.scrollIntoView({block:'start'});
     }
   }
   function actionBtn(label, cls, onclick){
@@ -191,6 +202,10 @@
   function renderDetail(){
     var panel = ge('beast-admin-detail'); if(!panel || !canManage()) return;
     var b = getBeast(state.selectedId);
+    var toggle=ge('beast-admin-shell').querySelector('.beast-detail-toggle');
+    toggle.hidden=!b;
+    toggle.textContent=b ? 'Fiche · '+(b.nom||'Créature') : '';
+    toggle.setAttribute('aria-expanded','false');
     if(!b){
       panel.innerHTML = '<div class="beast-admin-detail-empty"><span class="ttl">Fiche staff</span><div style="font-family:var(--fd);font-size:22px;color:var(--text);letter-spacing:1px;">Sélectionne une créature</div><div style="font-size:13px;line-height:1.7;max-width:30ch;">Tu verras ici une fiche staff propre, les actions rapides, l’historique d’usage et les passerelles vers le simulateur.</div></div>';
       return;
@@ -220,12 +235,9 @@
           + '<div class="beast-admin-hero-sub">'+esc(b.sub||'Sans sous-titre')+'</div>'
           + '<div class="beast-admin-detail-actions">'
             + actionBtn('Éditer', 'btn btn-sm', 'openEditBeast(\''+jsesc(b.id)+'\')')
-            + actionBtn('+ Combat', 'btn btn-sm btn-grn', 'bestiaryAddToCombat(\''+jsesc(b.id)+'\',1)')
             + actionMenu([
               actionBtn('Aperçu', 'btn btn-sm', 'previewBeastAdmin(\''+jsesc(b.id)+'\')'),
               actionBtn('Dupliquer', 'btn btn-sm', 'duplicateBeast(\''+jsesc(b.id)+'\')'),
-              actionBtn('+ x2', 'btn btn-sm', 'bestiaryAddToCombat(\''+jsesc(b.id)+'\',2)'),
-              actionBtn('+ x3', 'btn btn-sm', 'bestiaryAddToCombat(\''+jsesc(b.id)+'\',3)'),
               actionBtn(b.archived ? 'Restaurer' : 'Archiver', 'btn btn-sm', 'toggleBeastArchived(\''+jsesc(b.id)+'\')'),
               actionBtn('JSON', 'btn btn-sm', 'beastExportJson(\''+jsesc(b.id)+'\')')
             ])
@@ -236,11 +248,11 @@
         + '<div class="beast-admin-detail-stat"><span class="k">Niveau</span><span class="v">'+esc(String(b.niv||1))+'</span></div>'
         + '<div class="beast-admin-detail-stat"><span class="k">PV</span><span class="v">'+esc(String(b.pv||0))+'</span></div>'
         + '<div class="beast-admin-detail-stat"><span class="k">EP</span><span class="v">'+esc(String(b.ep||0))+'</span></div>'
-        + '<div class="beast-admin-detail-stat"><span class="k">Apparitions</span><span class="v">'+esc(String(usage.uses||0))+'</span></div>'
+        + '<div class="beast-admin-detail-stat"><span class="k">Rencontres</span><span class="v">'+esc(String(usage.uses||0))+'</span></div>'
       + '</div>'
       + '<div class="beast-admin-detail-block"><span class="ttl">Résumé staff</span><div class="txt">'+esc((typeof _beastExtendedDesc === 'function' ? (_beastExtendedDesc(b)||b.desc||'') : (b.desc||'')) || 'Aucune description pour le moment.')+'</div></div>'
       + '<details class="beast-admin-detail-block"><summary>Complétude</summary><div class="txt" style="margin-top:8px;">'+(comp.complete ? 'La fiche est prête à être jouée.' : 'Cette fiche mérite encore une petite finition.')+'</div><div class="beast-admin-completeness">'+completenessBadges+'</div></details>'
-      + '<details class="beast-admin-detail-block"><summary>Combat & simulateur</summary><div class="txt" style="margin-top:8px;">Morts enregistrées : <strong style="color:var(--text);">'+esc(String(usage.deaths||0))+'</strong><br>Dernière apparition : <strong style="color:var(--text);">'+esc(relDate(usage.lastAt))+'</strong><br>Frappe : <strong style="color:var(--text);">'+esc(b.frappe||'—')+'</strong><br>Compétence : <strong style="color:var(--text);">'+esc(b.comp||'—')+'</strong></div></details>'
+      + '<details class="beast-admin-detail-block"><summary>Combat</summary><div class="txt" style="margin-top:8px;">Morts enregistrées : <strong style="color:var(--text);">'+esc(String(usage.deaths||0))+'</strong><br>Dernière apparition : <strong style="color:var(--text);">'+esc(relDate(usage.lastAt))+'</strong><br>Frappe : <strong style="color:var(--text);">'+esc(b.frappe||'—')+'</strong><br>Compétence : <strong style="color:var(--text);">'+esc(b.comp||'—')+'</strong></div></details>'
       + '<details class="beast-admin-detail-block"><summary>Historique</summary><div class="txt" style="margin-top:8px;">'+(usage.combats.length ? 'Dernières archives où cette créature a été utilisée.' : 'Cette créature n’a pas encore de trace dans les archives de combat.')+'</div><div class="beast-admin-last-combats">'+(usage.combats.length ? usage.combats.map(function(name){ return '<span>'+esc(name)+'</span>'; }).join('') : '<span>Aucune apparition</span>')+'</div></details>'
       + '<details class="beast-admin-detail-block"><summary>Suivi staff</summary><div class="txt" style="margin-top:8px;">Créée : <strong style="color:var(--text);">'+esc(fmtDate(b.createdAt||0))+'</strong>' + (b.createdBy ? ' · par <strong style="color:var(--text);">'+esc(b.createdBy)+'</strong>' : '') + '<br>Modifiée : <strong style="color:var(--text);">'+esc(fmtDate(b.updatedAt||0))+'</strong>' + (b.updatedBy ? ' · par <strong style="color:var(--text);">'+esc(b.updatedBy)+'</strong>' : '') + '</div></details>'
       + '<details class="beast-admin-detail-block"><summary>Notes admin</summary><div class="txt" style="margin-top:8px;">'+esc(String(b.adminNote||'').trim() || 'Aucune note staff pour le moment.')+'</div></details>';
@@ -251,52 +263,8 @@
     ensureValidSelection();
     renderDetail();
   }
-  function patchRender(){
-    if(window.__beastAdminPass2WrappedRender || typeof window.renderBGrid !== 'function') return;
-    window.__beastAdminPass2WrappedRender = true;
-    var orig = window.renderBGrid;
-    var guard = false;
-    window.renderBGrid = function(tid, staff){
-      if(guard) return orig.apply(this, arguments);
-      var out;
-      guard = true;
-      try{
-        out = orig.apply(this, arguments);
-      } finally {
-        guard = false;
-      }
-      if(tid === 'p-badmin-grd' && canManage()){
-        ensureShell();
-        enhanceCards();
-      }
-      return out;
-    };
-  }
-  function hookSwitchTab(){
-    if(window.__beastAdminPass2SwitchWrapped || typeof window.switchTab !== 'function') return;
-    window.__beastAdminPass2SwitchWrapped = true;
-    var orig = window.switchTab;
-    window.switchTab = function(){
-      var out = orig.apply(this, arguments);
-      if(String(arguments[0]||'') === 'bestiaire-admin'){
-        setTimeout(function(){
-          if(canManage()){
-            ensureShell();
-            enhanceCards();
-          }
-        }, 30);
-      }
-      return out;
-    };
-  }
-  function init(){
-    if(!canManage()) return;
-    patchRender();
-    hookSwitchTab();
-    ensureShell();
-    setTimeout(function(){
-      try{ enhanceCards(); }catch(_e){}
-    }, 80);
-  }
-  document.addEventListener('DOMContentLoaded', function(){ setTimeout(init, 60); });
+  // La session peut arriver après le catalogue. Le rendu autorisé déclenche le détail.
+  window.refreshBestiaryDetail = function(){
+    if(ensureShell()) enhanceCards();
+  };
 })();

@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const { createLocalApp } = require('./helpers/local-app');
+const { mountCombatBench } = require('./helpers/combat-bench');
 
 (async () => {
   const app = await createLocalApp();
@@ -122,11 +123,23 @@ const { createLocalApp } = require('./helpers/local-app');
     await staff.keyboard.press('Control+z');
     assert.deepEqual(await calls(), { pass: 0, next: 0, undo: 0 }, 'Inactive simulator ignores global shortcuts');
 
-    await staff.evaluate(() => { switchTab('combat-mj', null); if (document.activeElement) document.activeElement.blur(); });
+    for (const oldRoute of ['combat-mj', 'arena', 'apparitions']) {
+      await staff.evaluate(id => { switchTab(id); document.activeElement?.blur(); }, oldRoute);
+      await staff.locator('#panel-mj.active').waitFor();
+      assert.equal(await staff.locator('#combat-mj.active,#apparitions.active,[data-drawer-page="combat-mj"],[data-drawer-page="apparitions"]').count(), 0);
+      await staff.keyboard.press('Space');
+      await staff.keyboard.press('Shift+Enter');
+      await staff.keyboard.press('Control+z');
+      assert.deepEqual(await calls(), { pass: 0, next: 0, undo: 0 }, 'Ancien accès sans raccourcis de combat · ' + oldRoute);
+    }
+    // The following positive controls exercise the detached test renderer.
+    await staff.evaluate(() => { _cs.active = false; });
+    await mountCombatBench(staff, app);
+    await staff.evaluate(() => { _cs.active = true; document.activeElement?.blur(); });
     await staff.keyboard.press('Space');
     await staff.keyboard.press('Shift+Enter');
     await staff.keyboard.press('Control+z');
-    assert.deepEqual(await calls(), { pass: 1, next: 1, undo: 1 }, 'Simulator shortcuts remain available on its own page');
+    assert.deepEqual(await calls(), { pass: 1, next: 1, undo: 1 }, 'Raccourcis exercés dans le banc de test local');
     await staff.locator('#c-name').focus();
     await staff.keyboard.press('Space');
     await staff.keyboard.press('Control+z');
@@ -134,7 +147,6 @@ const { createLocalApp } = require('./helpers/local-app');
     await staff.keyboard.press('Shift+Enter');
     assert.deepEqual(await calls(), { pass: 1, next: 1, undo: 1 }, 'Inputs and buttons retain their own keyboard actions');
     await staff.evaluate(() => {
-      switchTab('combat-mj', null);
       document.activeElement.blur();
       document.body.addEventListener('keydown', event => event.preventDefault(), { once: true });
     });
@@ -147,7 +159,7 @@ const { createLocalApp } = require('./helpers/local-app');
     assert.deepEqual(await calls(), { pass: 1, next: 1, undo: 1 }, 'An open dialog suspends simulator shortcuts');
     assert.deepEqual(errors, []);
     assert.deepEqual(app.errors, []);
-    console.log('Clavier compte : thèmes possédés/actifs/verrouillés, focus avatar et restauration, activation derrière modale, raccourcis limités à la simulation OK.');
+    console.log('Clavier compte OK · thèmes, avatar, modales, anciens accès redirigés et simulation isolée en test.');
   } finally {
     if (browser) await browser.close();
     await app.close();

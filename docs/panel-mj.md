@@ -1,34 +1,37 @@
-# Activer le panel MJ de Nuages Polaires
+# Suivre NP sur Discord
 
-Dans **Équipe → Panel MJ**, les MJ et administrateurs suivent les personnages et relisent les propositions du Veilleur. La préparation des scènes est automatique pour les comptes liés dans les salons et fils suivis. La commande `/mj` reste disponible pour intervenir immédiatement, préciser une consigne ou choisir un groupe. Les commandes manuelles et annonces de Serment conservent leur parcours de relecture.
+Dans **Équipe → Suivi NP**, l’équipe retrouve les réponses de NP, les incidents, les dossiers des personnages et les liaisons Discord. La page s’ouvre sur le suivi quand l’arbitrage autonome est actif. Les anciennes commandes de validation quittent l’écran. Les brouillons restent privés.
 
 ## Mode autonome
 
-Dans **Veille des scènes**, un administrateur choisit **Activer le MJ autonome**. Les nouvelles scènes des salons suivis deviennent autonomes. Les anciens brouillons restent privés. **Repasser en validation manuelle** coupe les prochaines publications automatiques, y compris les préparations encore en cours avant la dernière vérification. La collecte des statuts RP continue.
+1. Dans **Suivi Discord**, un administrateur choisit les salons ou fils RP et relie chaque compte à son personnage. Seules les nouvelles contributions admissibles des comptes liés déclenchent un arbitrage.
+2. Dans **Veille des scènes**, vérifie le nombre de salons, la dernière lecture et les erreurs. Si nécessaire, un administrateur peut choisir **Activer le MJ autonome**. Les joueurs écrivent normalement dans Discord, sans commande.
+3. NP attend une lecture qui confirme au moins huit secondes de calme pour regrouper les fragments. Les délais de Discord et des services externes peuvent rallonger l’attente.
+4. Dans **Historique**, ouvre une réponse pour lire le résultat et revenir au salon. **Incidents** signale notamment un refus de Discord ou un envoi incertain. Vérifie le salon avant toute intervention. Un envoi incertain ne repart jamais automatiquement.
 
-- Un personnage lié peut agir en RP sans commande. Une blessure explicite est prise en compte à la lecture. NP ne répond pas à la place d’un autre joueur. En cas d’ambiguïté entre deux groupes, la veille attend la suite.
-- Après ouverture et fouille, le contenu dépend de la réserve, de la trousse, des provisions, de l’armurerie ou du sac exploré. Certaines récoltes donnent de l’eau, du bois ou des plantes. Résoudre un obstacle déjà établi par le passage précédent peut donner de l’expérience sans objet. Le récit du joueur et la narration générée ne fixent jamais le nombre de points.
-- Le serveur accorde 1 à 5 XP pour une action admissible, avec un lot par personnage sur quinze minutes, tous salons confondus. Il ne distribue pas de doublon d’un objet déjà dans le sac. Le délai ne bloque pas l’habillage. Un geste explicite peut mettre ou retirer une pièce de tête, de torse ou de jambes si elle est disponible. L’arme reste protégée.
-- Une tentative, un dialogue, une négation ou une action ambiguë ne suffit pas à gagner un objet. Les règles couvrent un catalogue limité. Le modèle rédige les autres réactions du monde et peut laisser les joueurs poursuivre. Les changements importants du monde ou des PNJ ne sont pas approuvés automatiquement.
-- Avant l’envoi, le serveur vérifie à nouveau la scène, le dernier RP, les liaisons et le mode actif. Les changements de jeu et le reçu sont inscrits ensemble après confirmation de Discord. Un envoi incertain ne part pas une seconde fois. L’historique identifie les réponses de **MJ autonome**.
+**Exploration RP** reste replié sous l’en-tête. Le MJ confirme les découvertes de l’Atlas qui ouvrent une zone à toute la campagne. La position personnelle sur la carte est suivie séparément.
+
+## Ce que NP arbitre
+
+NP donne le résultat immédiat du geste déclaré. Une question de faisabilité ne réalise aucune action. Pour « Puis-je ouvrir la porte ? », NP peut confirmer la possibilité. Pour « Je pousse la porte », il peut indiquer si elle s’ouvre. Le joueur reste seul à décider d’entrer. NP ne choisit aucune parole, émotion, réaction ou action suivante pour un personnage.
+
+Les dialogues entre joueurs, les apartés HRP et les gestes annulés ne demandent aucune intervention. Si une réponse appartient à un autre joueur ou si plusieurs groupes sont confondus, NP attend. Les fils séparés facilitent le suivi des scènes parallèles.
+
+- Les règles du serveur calculent les effets reconnus. Pour les autres gestes pris en charge, GPT choisit parmi des résultats proposés par le serveur ou laisse les joueurs continuer. Aucun texte libre du modèle n’est publié dans cet arbitrage.
+- L’ouverture suivie d’une fouille, certaines récoltes et la résolution de certains obstacles établis peuvent produire du butin ou de l’XP. Le serveur limite les récompenses à un lot de 1 à 5 XP par personnage sur quinze minutes, tous salons confondus. Fouiller ne déclenche aucun habillage.
+- Les changements de tenue ou d’arme exigent un geste explicite et un objet disponible. Les soins, la portée, les techniques et les dépenses s’appliquent aux actions reconnues. Le combat automatique est limité aux rencontres prises en charge contre une créature identifiée. NP ne décide pas du sort d’un autre joueur en combat entre personnages.
+- La reconnaissance d’un Serment exige un déclencheur RP récent et vérifié. Les anciens brouillons restent privés. Seules les conséquences prévues sur un lieu ou un PNJ identifié peuvent être enregistrées automatiquement.
+- Avant publication, NP vérifie la scène, les liaisons, les fiches et le mode de jeu. Les effets de l’arbitrage sont enregistrés avec le reçu Discord. Le relevé indépendant des blessures explicites continue même si les réponses sont suspendues.
 
 ## Veille des scènes
 
-1. Dans **Dossiers → Suivi Discord**, un administrateur lie les comptes et sélectionne chaque salon ou fil RP. Le suivi déjà configuré continue au prochain message admissible. Les anciens messages ne déclenchent aucune génération lors de la mise à jour.
-2. Le Veilleur regroupe les fragments. Une lecture réussie doit confirmer au moins **8 secondes de calme** depuis la collecte du dernier RP admissible dans le salon. Une file chargée, les limites de Discord ou une panne peuvent allonger le délai.
-3. Si un PNJ doit répondre, qu’une action demande un résultat observable ou qu’un arbitrage est attendu, le Veilleur prépare un passage. En mode autonome, NP publie les réponses admissibles et applique les changements autorisés sans passer par le panel. Si un autre joueur doit décider, il laisse la scène **En suspens**. La prochaine contribution RP relance l’examen. Une minute sans nouveau message ne déclenche aucun nouvel appel IA pour cette scène.
-4. Dans **À traiter**, filtre les états, recherche un personnage ou un salon, puis vérifie la provenance et le dernier RP. Déplie **Veille des scènes** pour consulter la dernière lecture et les salons en attente. L’indicateur de configuration ne garantit pas la disponibilité des services externes.
-5. En mode manuel, relis le passage, les messages et le repère privé. Tu peux modifier, demander une variante, sauvegarder ou archiver. **Vérifier l’envoi** présente le texte et les effets prévus. **Valider et envoyer sur Discord** est la seule action qui autorise la publication. Le repère, les sources et les scores restent privés.
+**Suspendre les réponses de NP** rétablit le mode manuel pour les prochains arbitrages. La collecte des salons suivis continue. Le changement de mode ne republie aucun brouillon. Une contribution plus récente ou un changement de liaison peut rendre une scène obsolète.
 
-Une nouvelle contribution du même groupe rend le brouillon automatique précédent obsolète. La nouvelle proposition le remplace dans la file et le texte déjà enregistré reste dans **Historique**. En cas de modification locale, copie ta version avant de changer de scène. Si la liaison change, si le suivi s’arrête ou si un message source est supprimé du dossier, la publication de la proposition concernée est bloquée. Juste avant d’envoyer un passage automatique validé, le serveur relit aussi les messages arrivés depuis le dernier relevé. En cas de doute, vérifie le salon. Les modifications et suppressions de messages sur Discord après collecte restent à corriger manuellement dans le dossier.
-
-La détection utilise les groupes déjà établis et respecte une demande manuelle ciblée. Dans un salon où deux scènes s’entremêlent, le Veilleur peut demander de préciser le groupe. Utilise alors des fils distincts ou `/mj groupe:Iris, Nils`. Une demande manuelle plus récente pour la même scène garde la priorité. Une annonce de Serment conserve son propre parcours de validation.
-
-**En cas d’erreur**, vérifie l’accès du bot et la configuration IA. **Relancer la préparation** permet de reprendre une génération échouée. Après un envoi incertain, vérifie Discord avant toute nouvelle demande manuelle. Le Veilleur ne rejoue jamais automatiquement cet envoi.
+Les procédures de rédaction, d’édition du monde et des PNJ, de relecture et de commande manuelle détaillées ci-dessous concernent le mode de secours. La configuration Discord, la consultation des dossiers et les retraits de données restent disponibles pendant l’arbitrage autonome.
 
 ## Mémoire du monde
 
-Dans **Équipe → Panel MJ → Monde**, les MJ et administrateurs partagent un registre par serveur Discord. Les quinze lieux reprennent les identifiants de l’Atlas. Le Veilleur utilise en priorité le lieu associé au salon ou au fil dans **Dossiers → Suivi Discord**. En détection automatique, il reconnaît un nom entier comme « la-taverne ». « Près de la taverne » reste sans correspondance. On peut associer plusieurs fils au même lieu. Le registre laisse les positions, les découvertes de l’Atlas et les droits des joueurs inchangés.
+Dans **Équipe → Suivi NP → Monde**, les MJ et administrateurs partagent un registre par serveur Discord. Les quinze lieux reprennent les identifiants de l’Atlas. Le Veilleur utilise en priorité le lieu associé au salon ou au fil dans **Dossiers → Suivi Discord**. En détection automatique, il reconnaît un nom entier comme « la-taverne ». « Près de la taverne » reste sans correspondance. On peut associer plusieurs fils au même lieu. Le registre laisse les positions, les découvertes de l’Atlas et les droits des joueurs inchangés.
 
 ### Faire vivre un lieu
 
@@ -53,7 +56,7 @@ Le serveur crée les tables privées au premier accès. Inclure `np_mj_world_pla
 
 ## PNJ persistants
 
-Dans **Équipe → Panel MJ → PNJ**, les MJ et administrateurs partagent un registre privé par serveur. **Fiches** permet de retrouver un personnage par son nom ou son lieu. **À arbitrer** réunit les propositions tirées du RP. **Chronologie** présente les 300 dernières entrées du serveur, y compris les rencontres mentionnées dans une narration publiée.
+Dans **Équipe → Suivi NP → PNJ**, les MJ et administrateurs partagent un registre privé par serveur. **Fiches** permet de retrouver un personnage par son nom ou son lieu. **À arbitrer** réunit les propositions tirées du RP. **Chronologie** présente les 300 dernières entrées du serveur, y compris les rencontres mentionnées dans une narration publiée.
 
 ### Créer un premier PNJ
 
@@ -105,13 +108,13 @@ Quand le panel est vide, **Essayer une scène** ouvre une conversation fictive a
 
    `https://nuages-polaires.netlify.app/.netlify/functions/discord-mj`
 
-6. Connecte-toi au compagnon avec ton compte **admin**. Dans **Équipe → Panel MJ**, ouvre les réglages Discord et IA. Si la configuration est incomplète, le panel indique les variables à corriger. Pour disposer de la commande manuelle facultative, clique sur **Enregistrer /mj sur Discord**. La commande est limitée au serveur configuré. La veille automatique peut fonctionner sans son enregistrement.
+6. Connecte-toi au compagnon avec ton compte **admin**. Dans **Équipe → Suivi NP**, ouvre les réglages Discord et IA. Si la configuration est incomplète, le panel indique les variables à corriger. Pour disposer de la commande manuelle facultative, clique sur **Enregistrer /mj sur Discord**. La commande est limitée au serveur configuré. La veille automatique peut fonctionner sans son enregistrement.
 
 Si la commande était déjà installée, enregistre-la à nouveau après le déploiement pour afficher l’option `groupe`.
 
 ## Dossiers des personnages
 
-Ouvre **Équipe → Panel MJ → Dossiers** et choisis une fiche. Le portrait, le Serment, le rang, l’expérience et les capacités acquises suivent la fiche du Compagnon. La chronologie réunit les lieux de la campagne. Tu peux filtrer les entrées par rubrique, chercher un mot ou un lieu, puis ouvrir le message source sur Discord si tu as accès au salon. **Souvenirs validés** ouvre la mémoire des scènes publiées.
+Ouvre **Équipe → Suivi NP → Dossiers** et choisis une fiche. Le portrait, le Serment, le rang, l’expérience et les capacités acquises suivent la fiche du Compagnon. La chronologie réunit les lieux de la campagne. Tu peux filtrer les entrées par rubrique, chercher un mot ou un lieu, puis ouvrir le message source sur Discord si tu as accès au salon. **Souvenirs validés** ouvre la mémoire des scènes publiées.
 
 **Ajouter une note** permet de consigner une apparence, une capacité, une connaissance, une parole, une pensée, une émotion, une relation, une action ou un autre fait. Une tentative peut échouer et un personnage peut mentir. Indique uniquement ce que la fiction établit. Réserve les pensées et les émotions à ce que le joueur a explicitement écrit pour son personnage. Ne consigne aucune interprétation sur la personne réelle.
 
@@ -133,7 +136,7 @@ Le suivi démarre sans salon ni compte sélectionné. **Seul un administrateur d
 2. Configure le serveur, le jeton du bot et **Message Content Intent**. Pour la lecture seule, le bot a besoin de voir le salon et son historique. L’envoi et l’enregistrement de `/mj` sont indépendants du suivi. Le site doit avoir sa base, son adresse de production `NP_SITE_URL` et son secret de session `NP_JWT_SECRET` d’au moins 32 caractères.
 3. Dans le dossier, ouvre **Suivi Discord**. Copie l’identifiant du compte avec le mode développeur de Discord et choisis **Lier le compte** sur la bonne fiche. Un compte correspond à un personnage et réciproquement. Un pseudo, même identique, ne suffit pas pour la collecte.
 4. Copie l’identifiant de chaque salon textuel ou fil RP, puis choisis **Suivre le salon**. Le serveur vérifie l’accès du bot et fixe le début de la lecture au dernier message présent, ou à l’heure actuelle si le salon est vide. Sélectionne chaque fil séparément. Le choix vaut pour tous les personnages liés du serveur.
-5. Après déploiement, utilise **Actualiser** et consulte **Suivi Discord** pour contrôler la dernière lecture et les erreurs. Aucun historique antérieur à l’activation ou à la liaison n’est importé. Le suivi peut préparer des narrations et des annonces de Serment. Les scènes autonomes peuvent être publiées directement par NP.
+5. Après déploiement, utilise **Actualiser** et consulte **Suivi Discord** pour contrôler la dernière lecture et les erreurs. Aucun historique antérieur à l’activation ou à la liaison n’est importé. En mode autonome, NP publie directement les résultats admissibles.
 
 ### Ce que garde le dossier
 
@@ -147,7 +150,7 @@ Si une clé IA est configurée, le modèle d’analyse reçoit les textes filtr�
 
 ### Résonance du Serment
 
-Ouvre **Équipe → Panel MJ → Dossiers → Résonance** et sélectionne un personnage. Chaque nouveau message RP admissible d’un compte lié dans un salon ou un fil suivi entre dans l’analyse, même sans commande. Les salons déjà suivis continuent à partir de leur position actuelle. Les anciennes entrées du dossier ne sont pas réanalysées.
+Ouvre **Équipe → Suivi NP → Dossiers → Résonance** et sélectionne un personnage. Chaque nouveau message RP admissible d’un compte lié dans un salon ou un fil suivi entre dans l’analyse, même sans commande. Les salons déjà suivis continuent à partir de leur position actuelle. Les anciennes entrées du dossier ne sont pas réanalysées.
 
 Le Veilleur cherche les décisions observables, y compris les décisions sociales. Il peut réunir plusieurs messages pour un seul geste ou distinguer des choix dans une même contribution. Il conserve une citation vérifiable pour chaque choix retenu. Une parole rapportée ou un sujet ambigu peuvent être écartés. Le classement peut manquer un geste ou mal interpréter son contexte.
 
@@ -162,7 +165,7 @@ Le Veilleur cherche les décisions observables, y compris les décisions sociale
 
 Une décision significative pèse au moins 2 sur 4. Un acte fondateur exige un coût ou un risque explicite et un poids d’au moins 3. Deux salons distincts ou un intervalle d’au moins 30 minutes entre décisions significatives servent de repère pour les scènes. Les deux styles de chacune des dix familles donnent accès aux trois voies. Les gains de caractéristiques et les règles du simulateur de combat restent ceux de la famille de départ.
 
-Une affinité nette peut suggérer au narrateur un signe discret, comme un reflet sur une lame. L’écriture de la scène reçoit uniquement ce signe pour un personnage présent. Le suivi prépare séparément un brouillon dans **À traiter**, destiné au dernier salon RP suivi du personnage. Une commande de scène ordinaire reste indépendante.
+En mode manuel, une affinité nette peut suggérer au narrateur un signe discret, comme un reflet sur une lame. L’écriture de la scène reçoit uniquement ce signe pour un personnage présent. Le suivi prépare séparément un brouillon dans **À traiter**, destiné au dernier salon RP suivi du personnage. Une commande de scène ordinaire reste indépendante.
 
 1. **Relire l’annonce** ouvre le texte modifiable. Contrôle le salon, le personnage et l’effet annoncé. Garde son nom et celui de l’acquis dans le texte.
 2. **Vérifier l’envoi** montre le message public. **Retour** permet de le modifier. **Archiver** range le brouillon sans publication.
@@ -235,7 +238,7 @@ Le panel écarte les apartés entre `((` et `))` et les fins de ligne précédé
 
 Dans **Joueurs → Nouveau joueur**, choisis un Serment pour voir le profil avant la création. Le personnage commence au niveau 1, à 0 / 30 XP, sans branche. Le serveur construit le profil en même temps que la fiche. Cette opération fonctionne sans Discord et sans appel à l’IA.
 
-Dans **Panel MJ → Mémoire**, choisis une fiche pour consulter son rang de Serment, son niveau, son XP et ses capacités de branche, même avant sa première scène. Le profil suit la [progression commune](fusion-xp.md) et les personnalisations du catalogue. Le Veilleur reçoit les dégâts de l’arme et les effets chiffrés des techniques natives au niveau actuel. Ces valeurs incluent déjà le niveau. Il ne les divulgue pas en narration. Les descriptions libres du catalogue personnalisé restent hors de ce profil. Une branche absente ou ambiguë ne donne aucune capacité.
+Dans **Suivi NP → Mémoire**, choisis une fiche pour consulter son rang de Serment, son niveau, son XP et ses capacités de branche, même avant sa première scène. Le profil suit la [progression commune](fusion-xp.md) et les personnalisations du catalogue. Le Veilleur reçoit les dégâts de l’arme et les effets chiffrés des techniques natives au niveau actuel. Ces valeurs incluent déjà le niveau. Il ne les divulgue pas en narration. Les descriptions libres du catalogue personnalisé restent hors de ce profil. Une branche absente ou ambiguë ne donne aucune capacité.
 
 Un profil de Duelliste peut suggérer au Veilleur de prêter attention aux distances et au rythme. Le joueur reste libre du caractère, des réactions et du passé de son personnage. Seuls les événements joués peuvent créer des souvenirs.
 
@@ -249,7 +252,7 @@ Quand tu cliques sur **Valider et envoyer sur Discord**, Luna relit le texte ret
 
 Seule la confirmation de Discord déclenche l’enregistrement des souvenirs. Un brouillon archivé ou un envoi refusé ou incertain n’ajoute rien. Si Luna est indisponible pendant cette étape, le panel poursuit l’envoi. En cas de modification du brouillon, il peut alors conserver une courte citation de la version finale ou du dernier message du personnage. Sinon, il peut ne rien enregistrer.
 
-Dans **Équipe → Panel MJ → Mémoire**, les MJ et administrateurs peuvent choisir un personnage, ouvrir le message source sur Discord et retrouver les souvenirs plus anciens. **Corriger** conserve la citation d’origine. **Épingler** donne la priorité à trois souvenirs au maximum par personnage. **Oublier** retire le souvenir des prochains rappels, y compris des sources d’une variante. Relis le texte déjà écrit si le fait y apparaissait. Les échanges Discord et les passages rédigés restent intacts.
+Dans **Équipe → Suivi NP → Mémoire**, les MJ et administrateurs peuvent choisir un personnage, ouvrir le message source sur Discord et retrouver les souvenirs plus anciens. **Corriger** conserve la citation d’origine. **Épingler** donne la priorité à trois souvenirs au maximum par personnage. **Oublier** retire le souvenir des prochains rappels, y compris des sources d’une variante. Relis le texte déjà écrit si le fait y apparaissait. Les échanges Discord et les passages rédigés restent intacts.
 
 ## Contexte et consommation
 
@@ -272,7 +275,8 @@ Les deux modèles utilisent la même clé API, conservée dans les fonctions Net
 | Classer automatiquement les messages RP des comptes liés | Un appel au modèle d’analyse par lot de un à six textes, avec nouvelles tentatives possibles |
 | Détecter les décisions de Serment | Jusqu’à trois appels supplémentaires par déclenchement, chacun sur un à six nouveaux textes du même personnage et du même salon, avec jusqu’à trois extraits de contexte. Les lots en échec sont repris ultérieurement. |
 | Calculer les affinités, relire les preuves, préparer ou valider une annonce de Serment | Aucun appel IA supplémentaire |
-| Examiner une scène automatique, demander un brouillon ou le relancer | Une analyse avec Luna, puis une rédaction avec Terra seulement si une intervention est indiquée |
+| Arbitrer en mode autonome | Aucun appel de rédaction. Un appel de choix parmi les résultats autorisés si nécessaire, en plus des analyses privées de suivi. |
+| En mode manuel, examiner une scène, demander un brouillon ou le relancer | Une analyse avec Luna, puis une rédaction avec Terra seulement si une intervention est indiquée |
 | Repérer les statuts, vérifier les effets, actualiser la fiche | Aucun |
 | Vérifier les conséquences sur le monde et les PNJ pour un lieu reconnu | Un appel commun au modèle d’analyse à chaque ouverture de l’aperçu du texte final |
 | Consulter les registres, modifier une fiche PNJ, corriger un fait, prévoir une suite ou arbitrer une proposition RP | Aucun |
@@ -280,6 +284,6 @@ Les deux modèles utilisent la même clé API, conservée dans les fonctions Net
 | Valider un texte avec au moins un participant reconnu | Une extraction avec Luna avant la tentative d’envoi, même si Discord refuse ensuite le message |
 | Essayer la scène fictive, ouvrir, corriger, enregistrer ou archiver un brouillon | Aucun |
 
-Chaque appel est facturé selon le modèle et la quantité de texte. Les brouillons et leurs références sont enregistrés dans la table privée `np_mj_drafts`. Le panel affiche les 100 demandes les plus récentes en donnant priorité aux scènes à traiter.
+Chaque appel est facturé selon le modèle et la quantité de texte. Les brouillons et leurs références sont enregistrés dans la table privée `np_mj_drafts`. Le suivi privilégie les 100 envois et incidents les plus récents. En mode manuel, les scènes à traiter sont prioritaires.
 
 Si une génération échoue, corrige la configuration puis utilise le bouton de relance. Si l’état d’un envoi est incertain, vérifie le dernier message du bot dans le salon. Le panel bloque un deuxième envoi de ce brouillon pour éviter de publier deux fois le même passage.

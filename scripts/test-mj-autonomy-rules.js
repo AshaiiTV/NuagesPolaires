@@ -47,7 +47,8 @@ test('Une seule récompense et la tenue complète après la fouille, sans mutati
   ]);
   assert.deepEqual(result.rewarded,[a.playerId]);
   assert.match(result.text,/Aube trouve un bandage et des bottes de cuir/);
-  assert.match(result.text,/Aube chausse les bottes de cuir/);
+  assert.match(result.text,/Équipement confirmé pour Aube · Bottes de cuir/);
+  assert.doesNotMatch(result.text,/Aube (enfile|chausse|décide|prend)/);
   assert.doesNotMatch(result.text,/Brume|8100000|p1|crochet|Je saigne/);
   const after=commit(result);
   assert.equal(after.equipment.legs.name,'Bottes de cuir');

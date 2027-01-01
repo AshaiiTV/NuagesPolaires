@@ -23,7 +23,7 @@
     if (!tools.querySelector('button')) tools.remove();
     else {
       trigger.hidden = false;
-      if (role === 'mj') tools.querySelector('[data-drawer-page="panel-mj"] small').textContent = 'Scènes et dossiers des personnages';
+      if (role === 'mj') tools.querySelector('[data-drawer-page="joueurs"] small').textContent = 'Création et consultation';
     }
   }
   window.refreshStaffNavigation = refresh;

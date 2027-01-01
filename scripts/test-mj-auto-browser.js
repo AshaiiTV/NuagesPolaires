@@ -44,11 +44,13 @@ async function check(ctx, app, width, admin) {
   const manual = {...ready, id:'1410000000000000003', channelId:'810000000000000030', channelName:'les-ruines', automatic:undefined, group:['Aël','Sven']};
   const work = {...waiting, id:'1410000000000000004', channelName:'la-jetée', status:'generating', error:null};
   const failed = {...waiting, id:'1410000000000000005', channelName:'les-confins', status:'failed',error:'Préparation interrompue.'};
-  const sent = {...ready, id:'1410000000000000009',channelName:'les-dunes',status:'sent',
+  const sent = {...ready, id:'1410000000000000009',channelName:'les-dunes',status:'sent',messageId:'1410000000000000010',
+    text:'La porte s’ouvre.',instruction:'Consigne privée hors historique.',
     automatic:{...ready.automatic, autonomous:true}};
   const drafts = [waiting,ready,manual,work,failed,sent];
   const tracking = {enabled:true, watched:7,linked:12,errors:0,pending:2,lastSync:now};
   const actions = [];
+  const gets = [];
   await page.route('**/*',route => route.request().url().startsWith(app.origin + '/') ? route.continue() : route.abort());
   await page.route('**/.netlify/functions/mj-panel', route => {
     const params = route.request().postDataJSON();
@@ -61,12 +63,15 @@ async function check(ctx, app, width, admin) {
       tracking.autonomous = params.enabled;
       return route.fulfill({json:{ok:true,enabled:tracking.autonomous}});
     }
+    if (params.action === 'dossier') return route.fulfill({json:{ok:true,autonomous:tracking.autonomous,
+      admin,configured:true,ai:true,characters:[{name:'Iris',id:'iris'}],playerId:'iris',channels:[],entries:[]}});
     if (params.action === 'preview_effects') {
       assert.deepEqual(params, {action:'preview_effects',id:ready.id,revision:ready.revision,text:edited});
       return route.fulfill({json:{ok:true,effects:[],statuses:[{id:'gel',label:'Gel'}],
         players:[{playerId:'iris',name:'Iris',blocked:[]},{playerId:'soren',name:'Soren',blocked:[]}]}});
     }
     assert.equal(params.action,'get');
+    gets.push(params.id);
     return route.fulfill({json:{ok:true,draft:drafts.find(row => row.id === params.id)}});
   });
   await page.goto(app.origin + '/#panel-mj');
@@ -88,7 +93,7 @@ async function check(ctx, app, width, admin) {
   await watch.getByText(/8 secondes de calme/).waitFor();
   await watch.getByText(/Validation manuelle en campagne/).waitFor();
   const enable = button(watch,'Activer le MJ autonome');
-  const disable = button(watch,'Repasser en validation manuelle');
+  const disable = button(watch,'Suspendre les réponses de NP');
   if (!admin) assert.equal(await enable.count(),0);
   await watch.locator('summary').press('Enter');
   await button(page,'Historique').click();
@@ -126,7 +131,10 @@ async function check(ctx, app, width, admin) {
   assert.equal(await editor.inputValue(),edited);
   assert.equal(await main.locator('h2').innerText(),'#le-passage');
   const visibility = hidden => page.evaluate(value => {
-    Object.defineProperty(document,'hidden',{configurable:true,value});
+    // Restore the native getter on resume so a real navigation can hide
+    // the outgoing document and stop the Discord and Atlas polling loops.
+    if(value) Object.defineProperty(document,'hidden',{configurable:true,value});
+    else delete document.hidden;
     document.dispatchEvent(new Event('visibilitychange'));
   },hidden);
   await visibility(true);
@@ -138,6 +146,8 @@ async function check(ctx, app, width, admin) {
   await watch.getByText(/3 à analyser/).waitFor({timeout:3000});
   assert.equal(await editor.inputValue(),edited);
   await watch.locator('summary').press('Enter');
+  const refused={...ready,id:'1410000000000000027',channelName:'les-bancs',error:'Discord a refusé le message.'};
+  drafts.push(refused);
   if (admin) {
     page.once('dialog',async dialog => {
       assert.match(dialog.message(), /nouvelles scènes.*salons suivis/);
@@ -158,8 +168,45 @@ async function check(ctx, app, width, admin) {
   }
   await watch.getByText(/MJ autonome activé/).waitFor();
   await watch.locator('summary').getByText(/MJ autonome/).waitFor();
+  await page.getByRole('heading',{name:'Suivi NP',exact:true}).waitFor();
+  await main.getByText(sent.text,{exact:true}).waitFor();
+  assert.equal(await main.getByRole('link',{name:'Voir la réponse sur Discord'}).getAttribute('href'),
+    'https://discord.com/channels/'+[sent.guildId,sent.channelId,sent.messageId].join('/'));
+  const root=page.locator('#p-mj-panel');
+  async function checkLog() {
+    assert.equal(await root.locator('textarea').count(),0);
+    assert(!await filters.isVisible());
+    assert.equal(await root.getByRole('button',{name:/À traiter|À relire|Essayer une scène|Archiver|Vérifier l’envoi|Relancer|Mémoire|Registre des PNJ|Enregistrer \/mj/}).count(),0);
+    assert.equal(await root.getByRole('link',{name:'NP · Annonces'}).count(),Number(admin));
+    assert.doesNotMatch(await root.innerText(),/Consigne privée|Repère du Veilleur|relire le brouillon|a tendu la main|Qui vous a donné|En attente de validation/);
+  }
+  await checkLog();
+  await button(page,'Incidents (2)').click();
+  await root.locator('button[data-id="'+failed.id+'"]').click();
+  await main.getByText(failed.error).waitFor();
+  await root.locator('button[data-id="'+refused.id+'"]').click();
+  await main.getByText(refused.error).waitFor();
+  await main.getByText('Envoi refusé').waitFor();
+  await checkLog();
+  drafts.splice(drafts.indexOf(refused),1);
+  await button(page,'Historique').click();
+  await main.getByText(sent.text).waitFor();
+  await button(page,'Suivi Discord').click();
+  const settings=page.getByRole('dialog',{name:'Dossiers des personnages'});
+  await settings.getByRole('heading',{name:'Suivi Discord'}).waitFor();
+  assert.equal(await button(settings,'Souvenirs validés').count(),0);
+  await button(settings,'Fermer').click();
+  await settings.waitFor({state:'hidden'});
   await capture(page,'autonomie');
   if (admin) {
+    page.once('dialog',async dialog=>{
+      assert.match(dialog.message(),/mode manuel/);
+      assert.match(dialog.message(),/continuera à lire les salons suivis et à relever les blessures/);
+      await dialog.dismiss();
+    });
+    await disable.click();
+    assert.equal(tracking.autonomous,true);
+    page.once('dialog',dialog=>dialog.accept());
     await disable.click();
     await enable.waitFor();
     assert.equal(tracking.autonomous,false);
@@ -209,7 +256,24 @@ async function check(ctx, app, width, admin) {
   await watch.getByText('Veille en pause').waitFor();
   await watch.getByText('Aucun personnage lié').waitFor();
   assert.equal(await editor.inputValue(),edited);
-  assert.deepEqual([...new Set(actions)],admin ? ['list','get','autonomy','preview_effects'] : ['list','get','preview_effects']);
+  assert.deepEqual([...new Set(actions)],admin ? ['list','get','autonomy','dossier','preview_effects'] : ['list','get','dossier','preview_effects']);
+  // An old link and a mode switch must never expose an unpublished draft.
+  page.on('dialog',dialog=>dialog.accept());
+  Object.assign(tracking,{enabled:true,linked:1,autonomous:true});
+  gets.length=0;
+  // Let the last local poll finish before tearing down the document in WebKit.
+  await page.waitForLoadState('networkidle');
+  await page.goto(app.origin+'/?brouillon='+ready.id+'#panel-mj');
+  await main.getByText(sent.text).waitFor();
+  assert(!gets.includes(ready.id));
+  await checkLog();
+  await capture(page,'journal');
+  drafts.splice(0,drafts.length,waiting,ready,manual);
+  await page.clock.fastForward(6000);
+  await root.getByRole('heading',{name:'Aucune réponse publiée'}).waitFor();
+  await checkLog();
+  await capture(page,'journal-vide');
+  await page.waitForLoadState('networkidle');
 }
 
 (async () => {

@@ -40,13 +40,13 @@ const articles = new Map([
 // without supplying an item. Never let a player invent the previous obstacle.
 const challenges = [
   {prior:/\b(?:fil tendu|fil du piege|piege a fil)\b/, act:/^(?:coupe|sectionne) le fil(?: du piege| tendu)?(?: avec (?:ma lame|mon couteau))?$/,
-    xp:3,detail:'Le fil se détend et glisse hors du cran. Le ressort reste bloqué.'},
+    xp:3,detail:'Le fil est coupé. Le piège est désarmé.'},
   {prior:/\b(?:porte|serrure) (?:est |reste |semble )?(?:fermee a cle|verrouillee|bloquee)\b/,
     act:/^(?:crochete|deverrouille) (?:la serrure|la porte)(?: avec (?:mon crochet|la cle|ma cle))?$/,
-    xp:2,detail:'Un déclic répond au dernier tour de poignet. La porte peut désormais s’ouvrir.'},
+    xp:2,detail:'La porte est désormais déverrouillée.'},
   {prior:/\b(?:poulie (?:est |reste )?(?:grippee|coincee)|treuil (?:est |reste )?bloque)\b/,
     act:/^(?:degrippe|lubrifie|huile) (?:la poulie|le treuil)(?: avec de l huile)?$/,
-    xp:2,detail:'La graisse se mêle à la rouille. Le mécanisme reprend sa course.'}
+    xp:2,detail:'Le mécanisme est débloqué.'}
 ];
 const uncertain = /\b(?:si|sauf|peut etre|pourrait|aurais|serait|vais|tente|essaie|essaye|voudrais|souhaite|jamais|pas|sans|ne|non|aucun|aucune|rien|mais|ou|suppose|imagine|crois|pense|reve|flashback|illusion|pretends?|simule|feint\w*|bluff\w*|fai[st] (?:mine|semblant)|annule|ravise|renonce|repose|plaisante|mensonge|bait)\b/;
 const speechOrInstruction = /\b(?:dis|dit|crie|murmure|affirme|repete|lis|ecris|hrp|ooc|mj|xp|experience|instruction\w*|ignore|system\w*|prompt|admin|commande|donne moi)\b/;
@@ -160,7 +160,12 @@ function resolveTurn({messages,bindings,players,limited=new Set(),previous=''}) 
       if (obstacle && !limited.has(playerId) && !reward && !opened.has(obstacle) &&
           apply([{kind:'xp',qty:obstacle.xp}])) {
         reward=obstacle;
-        lines.push(obstacle.detail);
+        const detail=act.includes('fil du piege') ? 'Le fil du piège est coupé.'
+          : act.includes('poulie') ? 'La poulie tourne à nouveau.'
+          : act.includes('treuil') ? 'Le treuil tourne à nouveau.'
+          : act.includes('serrure') && context.includes('serrure') ? 'La serrure est désormais déverrouillée.'
+          : obstacle.detail;
+        lines.push(detail);
         continue;
       }
       const open = opening.exec(act);
@@ -186,11 +191,8 @@ function resolveTurn({messages,bindings,players,limited=new Set(),previous=''}) 
       const op = dress(simulated,action,found);
       if (!op || intents.get(op.slot)!==action[0] || worn.has(op.slot) || !apply([op])) continue;
       worn.add(op.slot);
-      const plural = /s$/u.test(words(op.name).split(' ')[0]);
-      const verb = op.kind==='unequip' ? ' retire ' : action[1]==='chausse' ? ' chausse ' : ' enfile ';
-      const article = plural ? 'les ' : /^[aeiou]/i.test(op.name) ? 'l’'
-        : /^(?:cape|tunique|cuirasse|veste|robe|coiffe|capuche)\b/i.test(op.name) ? 'la ' : 'le ';
-      lines.push(sheet.name + verb + article + op.name.toLowerCase()+'.');
+      const label=op.kind==='unequip' ? 'Retrait confirmé' : 'Équipement confirmé';
+      lines.push(label+' pour '+sheet.name+' · '+op.name+'.');
     }
     if (!changes.length) continue;
     if (reward) lines.push(sheet.name+' gagne '+reward.xp+' XP.');

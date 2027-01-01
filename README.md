@@ -64,14 +64,12 @@ Les commandes `npm run backup:store -- --output <nouveau-fichier>` et `npm run b
 
 Le grand nombre indique le **maximum théorique au niveau choisi**. Le gain par niveau figure en dessous. Au niveau 1, tu as 30 PV, 50 EP et 20 EM. Au niveau 6, le Duelliste atteint **60 PV, 80 EP, 30 EM et 17 dégâts** avant défense. Il gagne +6 PV, +6 EP, +2 EM et +1 dégât d’arme par niveau. Le niveau s’ajoute aux dégâts de base de l’arme. Chaque technique suit [sa propre progression](docs/fusion-xp.md).
 
-**Copier le lien** donne un accès direct à la branche affichée. **Copier mon choix** prépare un texte à partager avec le MJ. Rien n’est envoyé automatiquement. Le MJ valide ton choix sur Discord. Les évolutions et la Résonance restent liées au RP. Dans **Nouveau joueur** et **Changer de Serment**, les membres de l’équipe habilités peuvent reprendre un nom depuis l’arbre puis confirmer dans le formulaire habituel.
+**Copier le lien** ouvre la branche affichée. **Copier mon choix** prépare un texte à partager sans envoyer de message sur Discord. Les évolutions et la Résonance restent liées au RP. À la création d’un personnage, l’équipe peut reprendre un nom depuis l’arbre et confirmer le formulaire.
 
 Le parcours se vérifie avec `npm run test:oath-tree` sur des comptes fictifs. Il couvre aussi les Serments personnalisés, la sélection du niveau, le clavier et le mobile.
 
-## Panel MJ pour Discord
+## Suivi NP pour Discord
 
-**Panel MJ → PNJ** conserve les voix, les relations, les souvenirs et les promesses des personnages récurrents. Le Veilleur propose des changements à partir des scènes. Le MJ vérifie les citations, arbitre les conséquences importantes et valide chaque publication. [Créer une fiche et relire une rencontre](docs/panel-mj.md#pnj-persistants).
+Dans **Équipe → Suivi NP**, l’équipe consulte l’historique, les incidents et les dossiers. **Suivi Discord** réunit les liaisons et les salons sélectionnés. Les joueurs gardent la main sur toutes leurs décisions. NP arbitre le geste annoncé sans écrire la suite de la scène. Les effets admissibles sont appliqués après confirmation de Discord.
 
-**Panel MJ → Monde** réunit les 15 lieux RP de l’Atlas. Le Veilleur s’appuie sur les faits visibles et propose les changements à vérifier avec le texte final. Le MJ tranche les conséquences importantes et garde la main sur chaque envoi. [Utiliser la Mémoire du monde](docs/panel-mj.md#mémoire-du-monde).
-
-Dans les salons et fils suivis, le Veilleur examine les nouvelles contributions RP des personnages liés à la première relecture confirmant huit secondes de calme. En mode autonome, NP répond sur Discord et applique les conséquences autorisées sur les fiches après confirmation de l’envoi. Un administrateur peut activer ou suspendre ce mode dans **Équipe → Panel MJ → Veille des scènes**. Les commandes manuelles et les annonces de Serment restent dans le parcours de relecture. La commande facultative `/mj` permet de préciser un groupe ou une consigne. [Configurer la veille et relire une scène](docs/panel-mj.md).
+La veille regroupe les messages des personnages liés jusqu’à une lecture confirmant huit secondes de calme. Un administrateur peut suspendre les réponses automatiques dans **Veille des scènes** pour repasser en mode manuel. [Configurer le suivi et comprendre les arbitrages](docs/panel-mj.md).

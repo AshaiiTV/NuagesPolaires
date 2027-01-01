@@ -20,7 +20,7 @@ Utiliser la [rubrique d’assistance de Netlify](https://docs.netlify.com/manage
 
 À adapter selon l’activation réelle de l’IA et à diffuser seulement lorsque les liens sont en ligne. Aucun message n’a été envoyé.
 
-> **Ce salon RP est suivi par le bot NP.** Il relève régulièrement les nouveaux messages. Une fois ton personnage lié, tes actions peuvent mettre à jour ta fiche et ton dossier de jeu. Le Veilleur utilise l’IA pour analyser les choix RP et préparer les réponses. En mode autonome, NP peut répondre dans ce salon et appliquer les gains, l’équipement et les points d’expérience sans relecture de l’équipe. Identifie les échanges hors rôle et contacte l’équipe si une correction est nécessaire.
+> **Ce salon RP est suivi par le bot NP.** Il relève régulièrement les nouveaux messages. Une fois ton personnage lié, tes actions peuvent mettre à jour ta fiche et ton dossier de jeu. NP utilise l’IA pour analyser le RP et arbitrer les actions déclarées. Tes choix et tes paroles t’appartiennent. En mode autonome, NP peut répondre dans ce salon et appliquer les gains, l’équipement et les points d’expérience sans relecture de l’équipe. Identifie les échanges hors rôle et contacte l’équipe si une correction est nécessaire.
 >
 > Si l’assistance par IA est activée, des extraits de scène peuvent être envoyés à OpenAI. Une scène préparée par un MJ peut aussi inclure les messages de joueurs sans fiche liée. Évite les informations personnelles. Pour demander une vérification humaine, une correction, un retrait ou t’opposer au suivi, consulte [les explications du Compagnon](https://nuages-polaires.netlify.app/confidentialite/#discord) ou [contacte l’éditeur](https://nuages-polaires.netlify.app/mentions-legales/#contact).
 

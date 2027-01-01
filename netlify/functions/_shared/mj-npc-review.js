@@ -76,7 +76,8 @@ function createNpcReview({sql,guild,problem,registry,actors,dossiers}) {
     // A named appearance is a reference for the MJ, not a new belief or a
     // change of allegiance. A dialogue alone cannot consume a favour.
     const passage=' '+words(roleplayOnly(row.draft_text))+' ';
-    for (const id of ref.npcIds||[]) {
+    // A name in a feasibility ruling never initiates an encounter.
+    for (const id of row.reviewed_by==='np:autonomous' ? [] : ref.npcIds||[]) {
       const p=rows.find(n=>n.id===id)?.profile;
       if (!p || changes.has(id) || !passage.includes(' '+words(p.name)+' ')) continue;
       const names=roster.filter(r=>ref.npcActors.some(a=>a.id===r.id)).map(r=>r.name);

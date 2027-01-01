@@ -24,7 +24,7 @@ async function fixture(t, options = {}) {
     generateDraft: async input => {
       ai.push(input);
       if (options.beforeWrite) await options.beforeWrite(input);
-      return {text: options.answer || 'Le battant grince.', sources:input.messages.map(m => ({
+      return {text: options.answer || 'Le battant grince.', verdict:!options.answer, sources:input.messages.map(m => ({
         kind:'message', id:m.id, label:m.author, excerpt:m.content, reason:'La porte résiste.',
         playerId:input.bindings.find(l => l.discordId === m.authorId).playerId
       }))};
@@ -510,6 +510,21 @@ test('Arrêt pendant la lecture de sécurité ou nouveau RP, aucune attribution 
   assert.equal((await app.sql`SELECT * FROM np_mj_reward_claims`).length,0);
 });
 
+test('Un changement d’état pendant la dernière lecture annule le verdict préparé',async t=>{
+  const {app,store,add,quiet,sent}=await fixture(t,{beforeSend:async()=>{
+    const players=(await app.read('players')).value;
+    players.find(p=>p.id==='p_alice').pvCur=0;
+    await app.seed('players',players);
+  }});
+  await store.setAutonomy(true);
+  await add(post(21,'Je pousse la porte.'));
+  await quiet();
+  await store.syncScenes();
+  assert.equal((await store.get(id(21))).status,'failed');
+  assert.equal(sent.length,0);
+  assert.equal((await app.read('players')).value.find(p=>p.id==='p_alice').pvCur,0);
+});
+
 for (const failure of ['declined','uncertain']) test('Envoi autonome '+failure+' sans paiement ni renvoi aveugle',async t=>{
   const {app,store,add,quiet,sent}=await fixture(t,{[failure]:true});
   await store.setAutonomy(true);
@@ -517,6 +532,9 @@ for (const failure of ['declined','uncertain']) test('Envoi autonome '+failure+'
   await store.syncScenes();
   const draft=await store.get(id(21));
   assert.equal(draft.status,failure==='declined'?'ready':'uncertain',draft.error);
+  const log=(await app.call('mj-panel',{action:'list'},await app.cookie('admin'))).data;
+  assert.ok(log.configuration.tracking.autonomous);
+  assert.ok(log.drafts.some(d=>d.id===draft.id && d.error));
   assert.equal(sent.length,1);
   assert.equal((await app.sql`SELECT * FROM np_mj_reward_claims`).length,failure==='declined'?0:1);
   assert.deepEqual((await app.read('players')).value,app.players);

@@ -22,7 +22,7 @@
     collection:'<path d="M50 8 86 36 50 91 14 36Zm0 0L34 36l16 55 16-55zM14 36h72M4 78h17m-9-9v17M82 12v13m-7-6h14"/>',
     'panel-mj':'<path d="M5 50Q50-6 95 50 50 106 5 50ZM50 7v9M24 13l6 9m40 0 6-9m-26 71v9"/><circle cx="50" cy="50" r="20"/><path fill="currentColor" d="m50 37 3 10 8 3-8 3-3 10-3-10-8-3 8-3Z"/>',
     joueurs:'<path d="M31 22q19 0 19 29Q30 46 31 22Zm38 0q-19 0-19 29 20-5 19-29ZM50 51v38M14 29v15m72-15v15M14 65q3-18 17-16m55 16q-3-18-17-16M25 80q1-18 25-18t25 18"/>',
-    apparitions:'<path d="M24 81V40a26 26 0 0 1 52 0v41M16 81h68M34 81V42a16 16 0 0 1 32 0v39M50 42v25M40 54h20M50 7v10M11 46h13m52 0h13"/>'
+    database:'<path d="M50 8Q28 22 15 22v23q0 30 35 46 35-16 35-46V22Q72 22 50 8ZM50 19Q35 28 24 29v16q0 23 26 36 26-13 26-36V29Q65 28 50 19Z"/><circle cx="50" cy="43" r="8"/><path d="M47 51l-3 13h12l-3-13"/>'
   };
   function monogram(character) {
     const avatar = character && _normalizeImageDataUrl(character.avatar);
@@ -30,7 +30,7 @@
     return '<b class="au-monogram" aria-hidden="true">' + esc(avatarInitial(character)) + portrait + '</b>';
   }
   function tileArt(route) {
-    const drawing = drawings[route] || drawings[route === 'combat-mj' ? 'combat' : 'panel-mj'];
+    const drawing = drawings[route] || drawings['panel-mj'];
     const motif = route === 'profil' ? monogram()
       : '<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round">' + drawing + '</svg>';
     return '<span class="au-engraving" aria-hidden="true">' + motif + '</span>';
@@ -124,11 +124,11 @@
     if (lead) {
       const count = pendingCount ? pendingCount + (pendingCount > 1 ? ' comptes à lier' : ' compte à lier')
         : playerCount + (playerCount > 1 ? ' fiches' : ' fiche');
-      shortcuts = shelf('Préparer une partie',[
+      shortcuts = shelf('Campagne',[
+        ['panel-mj','Suivi NP','Scènes et dossiers RP'],
         ['joueurs','Personnages',count],
-        ['apparitions','Apparitions','Rencontres'],
-        ['combat-mj','Simulation','Combat']
-      ],['panel-mj','Panel MJ']);
+        can('manage_mjs') ? ['database','Administration','Accès et comptes'] : ['archives','Archives','Combats passés']
+      ]);
     } else if (staff) {
       shortcuts = shelf('Mon atelier',[
         ['bestiaire','Bestiaire','Créatures'],
@@ -153,7 +153,7 @@
       '<div class="au-overview"><span>'+esc(character.classe || 'Serment à définir')+' · Niveau '+esc(String(character.level || 1))+'</span>'+
       '<button type="button" class="au-condition" aria-live="polite" hidden></button></div>'+vitals(character) :
       '<div class="au-kicker">'+hello+'</div><h1>Nuages <br>Polaires</h1><p>'+
-      (staff ? (lead ? 'Retrouve les scènes en cours et les dossiers des personnages.' : 'Prépare les créatures des prochaines rencontres.') : CU.pid ? 'Ta fiche est momentanément indisponible.' :
+      (staff ? (lead ? 'Consulte les décisions de NP et les fiches des personnages.' : 'Prépare les créatures des prochaines rencontres.') : CU.pid ? 'Ta fiche est momentanément indisponible.' :
         'Pour relier ta fiche, transmets ton pseudo à un administrateur sur Discord.') + '</p>';
     // La fiche suit uniquement la liaison du compte. Sans lien, ouvrir l’aide.
     const profile = character || CU.pid ? 'fiche' : 'premiers-pas';

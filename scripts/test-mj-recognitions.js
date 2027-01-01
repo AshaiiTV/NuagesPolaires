@@ -31,19 +31,19 @@ async function setup(n, extra = {}) {
   const d = store.dossiers;
   await d.manage({action:'dossier_link', playerId, discordId}, 'admin');
   await d.manage({action:'dossier_watch', enabled:true, channelId, channelName:'Quai',cursor:id(200)}, 'admin');
-  async function choices(count=1) {
+  async function choices(count=1, {offset=0, start=201, style='B'}={}) {
     await app.sql`UPDATE np_mj_channels SET next_poll=now() WHERE guild_id=${guildId}`;
     const claim = await d.claimChannel();
     const messages = Array.from({length:count}, (_,i) => ({
-      text:'Je tiens ma promesse numéro ' + i + ' malgré les risques.', playerId, discordId,
-      messageId:id(201+i), createdAt: new Date(Date.now() + i * 3600000).toISOString()
+      text:'Je tiens ma promesse numéro ' + (start+i) + ' malgré les risques.', playerId, discordId,
+      messageId:id(start+i), createdAt: new Date(Date.now() + offset + i * 3600000).toISOString()
     }));
     await d.ingest(claim, {messages, cursor:messages.at(-1).messageId});
     while (true) {
       const job = await d.resonance.claim();
       if (!job) break;
       await d.resonance.finish(job, job.messages.filter(m=>!m.context).map(m => ({
-        sourceIds:[m.id], quote:m.text, summary:m.text, style:'B', traits:['Honneur','Loyauté'],
+        sourceIds:[m.id], quote:m.text, summary:m.text, style, traits:['Honneur','Loyauté'],
         weight:4, founding:true, path:"Lame d'Honneur"
       })));
     }
@@ -214,4 +214,171 @@ test('Un changement de salon bloque le brouillon précédent avant tout envoi', 
   assert.equal(next.channelId,id(104));
   assert.equal((await store.get(old.id)).status,'archived');
   assert.equal(posts.length,0);
+});
+
+test('Style autonome, confirmation minimale et unique sur un choix RP récent malgré deux travailleurs', async () => {
+  const {store,choices,posts,getPlayer} = await setup(9);
+  await store.setAutonomy(true);
+  await choices();
+  await Promise.all([store.syncRecognitions(),store.syncRecognitions()]);
+  await store.syncRecognitions();
+  assert.equal(posts.length,1);
+  assert.equal(posts[0].channelId,id(101));
+  assert.equal(posts[0].content,'**Alice** · Style reconnu · **Taille Double**');
+  assert.equal((await getPlayer()).branch,native.Duelliste.bB.nom);
+  const [draft] = await store.list();
+  assert.equal(draft.status,'sent');
+  assert.equal(draft.recognition.autonomous,true);
+  assert.doesNotMatch(JSON.stringify(draft),/trigger|bindings?|event|promesse|score|Honneur|Loyauté/i);
+});
+
+test('Évolution autonome au seuil officiel après plusieurs scènes, avec arme et progression héritée', async () => {
+  const {store,choices,posts,getPlayer,change} = await setup(10);
+  await change({level:10,branch:'Taille Double'});
+  await app.sql`UPDATE np_mj_bindings SET linked_at=now()-interval '2 days' WHERE guild_id=${id(10)}`;
+  await store.setAutonomy(true);
+  await choices(20, {offset:-19*3600000});
+  await store.syncRecognitions();
+  await store.syncRecognitions();
+  assert.equal(posts.length,1);
+  assert.equal(posts[0].content,"**Alice** · Évolution reconnue · **Lame d'Honneur**");
+  const player = await getPlayer();
+  assert.equal(player.sermentEveille.name,"Lame d'Honneur");
+  assert.equal(player.arme,player.sermentEveille.weapon);
+  assert.equal(player.branch,'Taille Double');
+  assert.equal(build(player).rank,'Aguerri');
+});
+
+test('Un ancien brouillon, une montée de niveau manuelle ou un nom avec mention ne déclenchent rien', async () => {
+  const old = await setup(11);
+  await old.choices();
+  const draft = await old.draft();
+  await old.store.setAutonomy(true);
+  await old.store.syncRecognitions();
+  assert.equal((await old.store.get(draft.id)).status,'ready');
+  assert.equal(old.posts.length,0);
+  const manual = await setup(12);
+  await manual.store.setAutonomy(true);
+  await manual.change({level:1});
+  await manual.choices();
+  await manual.store.syncRecognitions();
+  await manual.change({level:2});
+  await manual.store.syncRecognitions();
+  assert.equal(manual.posts.length,0);
+  assert.equal((await manual.getPlayer()).branch,'Aucune');
+  const unsafe = await setup(13);
+  await unsafe.store.setAutonomy(true);
+  await unsafe.change({name:'Alice @everyone discord.gg/xyz'});
+  await unsafe.choices();
+  await unsafe.store.syncRecognitions();
+  assert.equal(unsafe.posts.length,0);
+  assert.equal((await unsafe.getPlayer()).branch,'Aucune');
+});
+
+test('Un choix pertinent peut remplacer un ancien brouillon intact sans reprendre son texte ni écraser une édition', async () => {
+  for (const n of [20,21]) {
+    const {store,choices,posts,draft} = await setup(n);
+    await choices();
+    const first = await draft();
+    if(n===21) await store.review({...first,action:'save',text:first.text+' Texte personnel.'},'mj');
+    await store.setAutonomy(true);
+    await choices(1,{start:202,style:null});
+    await store.syncRecognitions();
+    assert.equal(posts.length,0);
+    await choices(1,{start:203});
+    await store.syncRecognitions();
+    assert.equal(posts.length,n===20 ? 1 : 0);
+    assert.equal((await store.get(first.id)).status,n===20 ? 'archived' : 'ready');
+    if (n===20) {
+      assert.notEqual(posts[0].id,first.id);
+      assert.equal(posts[0].content,'**Alice** · Style reconnu · **Taille Double**');
+    }
+  }
+});
+
+test('Aucune annonce pour un acte antérieur à l’activation ou dont la source a expiré', async () => {
+  for (const n of [22,23]) {
+    const {store,choices,posts,getPlayer} = await setup(n);
+    await app.sql`UPDATE np_mj_bindings SET linked_at=now()-interval '1 hour' WHERE guild_id=${id(n)}`;
+    await store.setAutonomy(true);
+    if(n===23) await app.sql`UPDATE np_mj_autonomy SET changed_at=now()-interval '1 hour' WHERE guild_id=${id(n)}`;
+    await choices(1,{offset:n===22 ? -10000 : -360000});
+    await store.syncRecognitions();
+    assert.equal(posts.length,0);
+    assert.equal((await getPlayer()).branch,'Aucune');
+  }
+});
+
+async function busyChannel(n) {
+  await app.sql`INSERT INTO np_mj_drafts(id,guild_id,channel_id,channel_name,requested_by,status)
+    VALUES (${id(2000+n)},${id(n)},${id(101)},'Quai','mj','sending')`;
+  return () => app.sql`UPDATE np_mj_drafts SET status='archived' WHERE id=${id(2000+n)}`;
+}
+
+test('Le salon occupé suspend un envoi neuf, la désactivation avec réactivation annule cet envoi', async () => {
+  for (const n of [14,15]) {
+    const {store,choices,posts,getPlayer} = await setup(n);
+    await store.setAutonomy(true);
+    await choices();
+    const release = await busyChannel(n);
+    await store.syncRecognitions();
+    assert.equal(posts.length,0);
+    if (n===15) {
+      await store.setAutonomy(false);
+      await store.setAutonomy(true);
+    }
+    await release();
+    await store.syncRecognitions();
+    assert.equal(posts.length,n===14 ? 1 : 0);
+    assert.equal((await getPlayer()).branch,n===14 ? native.Duelliste.bB.nom : 'Aucune');
+    if (n===15) {
+      await choices(1,{start:202});
+      await store.syncRecognitions();
+      assert.equal(posts.length,1);
+      assert.equal((await getPlayer()).branch,native.Duelliste.bB.nom);
+    }
+  }
+});
+
+test('Refus et envoi incertain ne donnent aucune progression et ne sont jamais rejoués', async () => {
+  for (const n of [16,17]) {
+    let attempts=0;
+    const {store,choices,getPlayer} = await setup(n,{sendApproved:async()=>{
+      attempts++;
+      throw Object.assign(new Error('Discord indisponible'),{definitelyNotSent:n===16});
+    }});
+    await store.setAutonomy(true);
+    await choices();
+    await store.syncRecognitions();
+    await store.syncRecognitions();
+    assert.equal(attempts,1);
+    assert.equal((await getPlayer()).branch,'Aucune');
+    assert.equal((await store.list())[0].status,n===16 ? 'ready' : 'uncertain');
+  }
+});
+
+test('Essai autonome isolé du mode de campagne, annulé si l’auteur réel est délié', async t => {
+  const before = process.env.DISCORD_APPLICATION_ID;
+  t.after(() => {
+    if (before === undefined) delete process.env.DISCORD_APPLICATION_ID;
+    else process.env.DISCORD_APPLICATION_ID = before;
+  });
+  process.env.DISCORD_APPLICATION_ID=id(102);
+  for (const n of [18,19]) {
+    const {store,d,choices,getPlayer,posts} = await setup(n);
+    const channelId=id(101), trialAuthor=id(103);
+    await d.manage({action:'dossier_watch',channelId,enabled:false},'admin');
+    await d.manage({action:'dossier_link',playerId:'p_bob',discordId:trialAuthor},'admin');
+    await d.manage({action:'dossier_watch',channelId,enabled:true,channelName:'np-test-style',
+      cursor:id(200),trialAuthor,playerId,autonomousTrial:true},'admin');
+    await choices();
+    const release = await busyChannel(n);
+    await store.syncRecognitions();
+    if(n===19) await d.manage({action:'dossier_link',playerId:'p_bob',discordId:''},'admin');
+    await release();
+    await store.syncRecognitions();
+    assert.equal(posts.length,n===18 ? 1 : 0);
+    assert.equal((await getPlayer()).branch,n===18 ? native.Duelliste.bB.nom : 'Aucune');
+    assert.equal((await app.read('players')).value.find(p=>p.id==='p_bob').branch,'Aucune');
+  }
 });

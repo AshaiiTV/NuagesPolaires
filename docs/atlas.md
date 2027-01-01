@@ -8,7 +8,7 @@ La vue d’ensemble et les futurs terrains rapprochés partagent les altitudes d
 
 Dans **Exploration RP**, un joueur peut signaler une avancée depuis sa dernière position RP confirmée. Le serveur vérifie la région de départ. Une même activité ne peut servir qu’une fois, même si deux pistes partent de cette région ou si une demande est écartée. Une seule demande peut être en attente par piste.
 
-Dans **Équipe → Panel MJ → Exploration RP**, le MJ peut valider deux étapes, **Premiers indices** puis **Passage repéré**. Un reflet dans la brume indique la progression sans ouvrir de passage. La confirmation révèle tout le secteur en un seul fondu. Le cadrage se resserre ensuite sur le lieu. Les commandes **Voir sur la carte** et **Régions** déplacent seulement la caméra. Le MJ peut aussi confirmer directement une arrivée jouée en RP. La seconde piste au nord dépend de la première découverte et reste pilotée par le MJ.
+Dans **Équipe → Suivi NP → Exploration RP**, le MJ peut valider deux étapes, **Premiers indices** puis **Passage repéré**. Un reflet dans la brume indique la progression sans ouvrir de passage. La confirmation révèle tout le secteur en un seul fondu. Le cadrage se resserre ensuite sur le lieu. Les commandes **Voir sur la carte** et **Régions** déplacent seulement la caméra. Le MJ peut aussi confirmer directement une arrivée jouée en RP. La seconde piste au nord dépend de la première découverte et reste pilotée par le MJ.
 
 Une confirmation MJ ou administrateur ouvre une scène pour la campagne. La fonction `atlas-nord` vérifie la découverte côté serveur avant de déchiffrer le seul script demandé. Les lectures ne modifient aucune découverte. Ne jamais valider une découverte sur le site en ligne pour tester une livraison.
 

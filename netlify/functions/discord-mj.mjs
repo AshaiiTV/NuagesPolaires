@@ -52,7 +52,10 @@ async function updatePrivateResponse(interaction, content) {
 async function queueAndNotify(job, interaction, enqueue) {
   let content;
   try {
-    await enqueue(job);
+    const mode = await enqueue(job);
+    if (mode?.autonomous) {
+      return updatePrivateResponse(interaction, 'NP arbitre déjà les actions déclarées dans les salons RP suivis. Aucun brouillon créé.');
+    }
     content = 'Demande enregistrée. Le MJ pourra relire et valider sa réponse sur le site. ';
   } catch (error) {
     if (error?.panelStatus === 400 && job.group) {
@@ -124,6 +127,7 @@ export async function handleDiscordRequest(request, context, enqueue) {
 export default function handle(request, context) {
   return handleDiscordRequest(request, context, async job => {
     const { default: store } = await import('./_shared/mj-store.js');
+    if (await store.autonomous()) return {autonomous:true};
     return store.enqueue(job);
   });
 }

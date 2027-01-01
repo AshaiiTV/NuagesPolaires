@@ -120,6 +120,5 @@
     var pager=node('nav','np-archives-pagination');pager.setAttribute('aria-label','Pages des archives');var prev=node('button','btn','Précédent'),next=node('button','btn','Suivant'),pageLabel=node('span');prev.type=next.type='button';pager.append(prev,pageLabel,next);left.append(list,pager);layout.append(left,detail);host.replaceChildren(heading,toolbar,layout);
     var state={host:host,generation:window._dbSessionGeneration,items:collect(),ticket:0,page:0,selected:null,search:search,filter:filter,count:count,list:list,detail:detail,prev:prev,next:next,pager:pager,pageLabel:pageLabel};current=state;
     search.oninput=filter.onchange=function(){state.page=0;renderList(state);};prev.onclick=function(){state.page--;renderList(state);};next.onclick=function(){state.page++;renderList(state);};renderList(state);
-    if(typeof can==='function'&&can('manage_players')){var tools=node('button','btn np-archive-tools','Ouvrir la simulation et ses outils');tools.type='button';tools.onclick=function(){switchDropTab('combat-mj',null,'dd-staff');};host.append(tools);}
   };
 })();

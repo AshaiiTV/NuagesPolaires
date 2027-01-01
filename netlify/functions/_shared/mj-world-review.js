@@ -4,6 +4,22 @@ const {randomUUID} = require('node:crypto');
 const {digest,subject,stale,worldRules} = require('./mj-world');
 const {words,prose} = require('./mj-ai');
 const {major} = require('./mj-world-ai');
+const {directConsequences} = require('./mj-world-actions');
+
+// Only an internal preview built from this turn can consent to a change.
+// In particular an AI/manual preview, a JSON copy or a different passage
+// cannot be approved by taking one of its quotes out of context.
+const verified = new WeakMap();
+function worldInput(preview,text) {
+  if (!preview) return;
+  if (verified.get(preview)!==digest(JSON.stringify([text,preview]))) {
+    throw new Error('Cet aperçu ne correspond pas au tour autonome.');
+  }
+  const {ticket,items,npcItems}=preview;
+  const decisions=items.map(({topic,text,previousId})=>({choice:'accept',topic,text,important:true,previousId}));
+  const npcDecisions=npcItems.map(()=>({choice:'accept',important:true}));
+  return {ticket,decisions,npcDecisions};
+}
 
 function createWorldReview({sql,guild,world,problem,previewWorld,actors,npcReview}) {
   const {base,field,day,fail} = worldRules(problem);
@@ -19,7 +35,7 @@ function createWorldReview({sql,guild,world,problem,previewWorld,actors,npcRevie
     return snap.facts;
   }
 
-  async function preview(row,text,mechanical=false) {
+  async function preview(row,text,mechanical=false,autonomous=false) {
     if (!row.world_context || row.recognition) return;
     const facts = await current(row);
     const ref = row.world_context;
@@ -27,7 +43,7 @@ function createWorldReview({sql,guild,world,problem,previewWorld,actors,npcRevie
     let npc={npcItems:[],npcWarnings:[]};
     let unavailable = false;
     try {
-      const result = mechanical ? [] : await previewWorld({text,world:row.world});
+      const result = autonomous ? directConsequences(row,text) : mechanical ? [] : await previewWorld({text,world:row.world});
       const proposed = Array.isArray(result)?result:result?.items;
       if (!Array.isArray(proposed)) throw Error();
       npc=await actors.preview(row,text,result.npcItems||[]);
@@ -53,6 +69,10 @@ function createWorldReview({sql,guild,world,problem,previewWorld,actors,npcRevie
       WHERE guild_id=${guild()} AND id=${row.id} AND status='ready' AND revision=${row.revision}
       RETURNING id`;
     if (!saved) throw conflict();
+    if (autonomous && !unavailable && !npc.npcWarnings.length && !ref.warnings?.length && !ref.npcWarnings?.length &&
+        row.automatic?.policy && row.requested_by==='veilleur' && row.draft_text===text) {
+      verified.set(view,digest(JSON.stringify([text,view])));
+    }
     return view;
   }
 
@@ -132,4 +152,4 @@ function createWorldReview({sql,guild,world,problem,previewWorld,actors,npcRevie
   return {preview,prepare,reserve,release};
 }
 
-module.exports={createWorldReview};
+module.exports={createWorldReview,worldInput};

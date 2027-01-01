@@ -3,6 +3,9 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {createLocalApp} = require('./helpers/local-app');
+const {directConsequences} = require('../netlify/functions/_shared/mj-world-actions');
+const {createWorldReview,worldInput} = require('../netlify/functions/_shared/mj-world-review');
+const {generateDraft}=require('../netlify/functions/_shared/mj-ai');
 const id = n => String(830000000000000000n+BigInt(n));
 const guildId = id(1), channelId = id(2), alice = id(3);
 const text = 'Le pont vient de céder. Une lanterne éclaire le seuil.';
@@ -15,6 +18,118 @@ const change = (version,values={},opts={}) => ({
   action:'world_save',placeKey,version,confirmed:true,fact:{...fact,...values},...opts
 });
 const conflict = {panelStatus:409}, invalid = {panelStatus:400};
+
+function automaticRow(excerpt,text,previous='') {
+  const npc={name:'Mérén',id:'actor',life:'alive',locked:false};
+  return {
+    requested_by:'veilleur',automatic:{policy:'campaign',fresh:[id(25)]},revision:3,id:id(25),draft_text:text,
+    world:{facts:[],npcs:[npc],npcPlayers:[{name:'Alice'}]},
+    world_context:{placeKey,watch:'1',version:0,ids:[]},
+    sources:[{kind:'message',id:id(25),playerId:'p_alice',bindingId:'3',label:'Alice',excerpt},
+      ...(previous?[{kind:'previous',excerpt:previous}]:[])]
+  };
+}
+
+test('Monde autonome, uniquement le résultat observable du geste sur un élément déjà établi',()=>{
+  const examples=[
+    ['Je pousse la porte.','La porte s’ouvre.','La porte est fermée.'],
+    ['Je déverrouille le portail avec ma clé.','Le portail peut désormais s’ouvrir.','Le portail est verrouillé.'],
+    ['Alice ferme la grille.','La grille se referme.','La grille est ouverte.'],
+    ['Je coupe le fil du piège.','Le fil du piège est coupé.','Le fil du piège est tendu.'],
+    ['Je désarme le piège.','Le piège est désarmé.','Le piège est armé.'],
+    ['J’éteins la lanterne.','La lanterne s’éteint.','La lanterne est allumée.'],
+    ['Je répare le pont.','Le pont est réparé.','Le pont est brisé.'],
+    ['Je brise la vitre.','La vitre se brise.','La vitre est intacte.'],
+    ['Je tente d’ouvrir la trappe.','La trappe s’ouvre.','La trappe est fermée.'],
+    ['Je tire le levier.','Le levier bascule.','Le levier est abaissé.'],
+    ['Je débloque la poulie.','La poulie tourne à nouveau.','La poulie est coincée.']
+  ];
+  for (const [act,quote,old] of examples) {
+    const row=automaticRow(act,quote,old);
+    const out=directConsequences(row,quote);
+    assert.equal(out.items.length,1,act);
+    assert.equal(out.items[0].quote,quote);
+    assert.equal(out.items[0].text,quote);
+    assert.equal(out.npcItems.length,0);
+    assert.equal(directConsequences(row,old).items.length,0);
+    assert.equal(directConsequences(automaticRow(act,quote),quote).items.length,0);
+  }
+});
+
+test('Monde autonome, une rumeur, un ancien geste, un secret ou une initiative ne deviennent pas des faits',()=>{
+  const open='La porte s’ouvre.', old='La porte est fermée.', push='Je pousse la porte.';
+  const empty={items:[],npcItems:[]};
+  for (const [act,text,prior=old] of [
+    ['Je regarde la porte.',open],['Je pousse la grille.',open],['J’ouvre la porte.',open,'« La porte est fermée. »'],
+    ['Si je pousse la porte.',open],['Je ne pousse pas la porte.',open],['(( Je pousse la porte. ))',open],
+    ['Je pousse la porte. Je me ravise.',open],['Je pousse la porte. Je referme la porte.',open],
+    ['« Je pousse la porte. »',open],['Je dis que je pousse la porte.',open],
+    [push,'« La porte s’ouvre. »'],[push,'La porte s’ouvre et le bâtiment explose.'],
+    [push,'La porte est brisée.'],[push,'La porte s’ouvre. La porte se ferme.'],
+    [push,'La quête commence.'],[push,'La porte s’ouvre. [HRP] secret'],[push,'Une rumeur prétend que la porte s’ouvre.'],
+    [push,'Une personne arrive.'],[push,'Mérén promet son aide à Alice.'],[push,'Bob · La porte s’ouvre.']
+  ]) assert.deepEqual(directConsequences(automaticRow(act,text,prior),text),empty,act+' / '+text);
+  const row=automaticRow(push,open);
+  row.world.facts=[{topic:'Porte',visibility:'secret',text:old}];
+  assert.deepEqual(directConsequences(row,open),empty);
+  row.world.facts[0].visibility='visible';
+  row.automatic.fresh=[id(26)];
+  assert.deepEqual(directConsequences(row,open),empty);
+  row.automatic.fresh=[id(25)];
+  row.world.facts[0].text='La porte est ouverte.';
+  assert.deepEqual(directConsequences(row,open),empty);
+});
+
+test('PNJ autonomes, une conséquence physique explicite sans création, réaction inventée ni déplacement',()=>{
+  const hit='Mérén est blessé.';
+  const row=automaticRow('Je frappe Mérén.',hit);
+  assert.deepEqual(directConsequences(row,hit).npcItems,[{kind:'life',name:'Mérén',npcId:'actor',
+    value:'wounded',quote:hit,text:hit,important:true}]);
+  const healing='Mérén est guéri.';
+  const care=automaticRow('Je soigne Mérén.',healing);
+  care.world.npcs[0].life='wounded';
+  assert.equal(directConsequences(care,healing).npcItems[0].value,'alive');
+  for (const patch of [{locked:true},{life:'dead'},{life:'missing'},{life:'wounded'},{name:'Autre'}]) {
+    const other=structuredClone(row);
+    Object.assign(other.world.npcs[0],patch);
+    assert.deepEqual(directConsequences(other,hit).npcItems,[]);
+  }
+  for (const [act,text] of [['Je regarde Mérén.',hit],['Je frappe Alice.',hit],['Je frappe Mérén.','Mérén meurt.'],
+    ['Je soigne Mérén.',hit],['Je frappe Mérén.','Mérén se dirige vers la caserne.']]) {
+    assert.deepEqual(directConsequences(automaticRow(act,text),text).npcItems,[]);
+  }
+});
+
+test('Seul le visa interne du passage final autorise un remplacement automatique',async()=>{
+  const text='La porte s’ouvre.';
+  const row=automaticRow('Je pousse la porte.',text);
+  row.world.facts=[{id:'door',topic:'Porte',text:'La porte est fermée.',visibility:'visible'}];
+  row.world_context.ids=['door'];
+  let saved, modelCalls=0;
+  const review=createWorldReview({
+    guild:()=>guildId, sql:async (_,json)=>{saved=JSON.parse(json);return [{id:row.id}];},
+    world:{resolvePlace:async()=>({key:placeKey,watch:'1'}),snapshot:async()=>({facts:row.world.facts,version:0})},
+    actors:{check:async()=>{},preview:async()=>({npcItems:[],npcWarnings:[]})},
+    npcReview:{prepare:async()=>({})},
+    problem:(status,msg)=>Object.assign(Error(msg),{panelStatus:status}),
+    previewWorld:async()=>{modelCalls++;return [];}
+  });
+  const view=await review.preview(row,text,false,true);
+  assert.equal(modelCalls,0);
+  const decision=worldInput(view,text);
+  assert.equal(decision.decisions[0].previousId,'door');
+  assert.equal(decision.decisions[0].important,true);
+  const plan=await review.prepare({...row,revision:row.revision+1,world_preview:saved},decision);
+  assert.equal(plan.events[0].details.text,text);
+  assert.equal(plan.events[0].previous,'door');
+  assert.throws(()=>worldInput(view,'La porte reste fermée.'));
+  assert.throws(()=>worldInput(structuredClone(view),text));
+  view.items[0].text='Le monde est détruit.';
+  assert.throws(()=>worldInput(view,text));
+  const manual=await review.preview(row,text);
+  assert.equal(modelCalls,1);
+  assert.throws(()=>worldInput(manual,text));
+});
 
 async function fixture(t, options = {}) {
   const app = await createLocalApp({fetchImpl:async()=>{throw Error('Réseau interdit');}});
@@ -60,6 +175,78 @@ async function fixture(t, options = {}) {
   const read = ()=>store.world(world);
   return {app,store,draft,publish,preview,read,generated,sends,previews};
 }
+
+test('Sans validation MJ, le reçu Discord lie l’état du monde et celui du PNJ aux gestes du groupe',async t=>{
+  let answer=['La porte s’ouvre.','Mérén est blessé.'], refuse=false;
+  const bob=id(4);
+  const requests=[];
+  const {app,store,read,sends,previews}=await fixture(t,{
+    generate:async input=>generateDraft(input,{
+      env:{NP_MJ_OPENAI_API_KEY:'test'},
+      fetchImpl:async(_,opts)=>{
+        const request=JSON.parse(JSON.parse(opts.body).input);
+        requests.push(request);
+        const resultats=answer.map(wanted=>request.choix.find(c=>c.resultat===wanted)?.code);
+        const text=JSON.stringify({decision:'arbitrer',resultats});
+        return {ok:true,json:async()=>({status:'completed',output:[
+          {type:'message',role:'assistant',content:[{type:'output_text',text}]}
+        ]})};
+      }
+    }),
+    sending:async()=>{if(refuse) throw Object.assign(Error(),{definitelyNotSent:true});}
+  });
+  const old=await store.world(change(0,{topic:'Porte',text:'La porte est fermée.'}));
+  const npc={name:'Mérén',role:'Marchand',placeKey,rank:'secondary',life:'alive',portrait:'merchant',
+    locked:false,memories:[],relations:[],secret:'Information privée.'};
+  await store.npcs({action:'npc_save',npc,confirmed:true});
+  const cast=()=>store.npcs({action:'npcs'});
+  const manage=body=>store.dossiers.manage(body,'admin');
+  await manage({action:'dossier_link',playerId:'p_alice',discordId:alice});
+  await manage({action:'dossier_link',playerId:'p_bob',discordId:bob});
+  await manage({action:'dossier_watch',channelId,enabled:true,channelName:placeKey,cursor:id(10)});
+  await store.setAutonomy(true);
+  async function act(n,gesture,second) {
+    await app.sql`UPDATE np_mj_channels SET next_poll=now()`;
+    const claim=await store.dossiers.claimChannel();
+    const createdAt=new Date().toISOString();
+    const messages=[
+      {messageId:id(n-1),discordId:alice,text:gesture,createdAt,playerId:'p_alice'},
+      {messageId:id(n),discordId:bob,text:second,createdAt,playerId:'p_bob'}
+    ];
+    await store.dossiers.ingest(claim,{cursor:id(n),messages});
+    await app.sql`UPDATE np_mj_dossiers SET scene_due=now()-interval '2 seconds' WHERE scene_due IS NOT NULL`;
+    await app.sql`UPDATE np_mj_channels SET last_sync=now(),error=NULL`;
+    await store.syncScenes();
+    return store.get(id(n));
+  }
+  const first=await act(21,'Je pousse la porte.','Je frappe Mérén.');
+  assert.equal(first.status,'sent',first.error);
+  assert.equal(sends[0].content,'Alice · La porte s’ouvre.\nBob · Mérén est blessé.');
+  assert.doesNotMatch(JSON.stringify(requests),/Information privée/);
+  assert.equal(previews.length,0);
+  const next=await read();
+  assert.equal(next.facts.length,1);
+  assert.equal(next.facts[0].previousId,old.facts[0].id);
+  assert.equal(next.facts[0].text,'La porte s’ouvre.');
+  assert.equal(next.facts[0].messageId,id(22));
+  const actors=await cast();
+  assert.equal(actors.npcs[0].life,'wounded');
+  assert.equal(actors.npcs[0].secret,npc.secret);
+  assert.equal(actors.events[0].messageId,id(22));
+  assert.equal(actors.events[0].quote,'Mérén est blessé.');
+  answer=['La porte se referme.','Mérén est guéri.'];
+  refuse=true;
+  const refused=await act(31,'Je ferme la porte.','Je soigne Mérén.');
+  assert.notEqual(refused.status,'sent');
+  assert.equal(sends.length,2);
+  assert.equal((await read()).version,next.version);
+  assert.equal((await cast()).npcs[0].life,'wounded');
+  refuse=false;
+  const accepted=await act(41,'Je referme la porte.','Je soigne Mérén.');
+  assert.equal(accepted.status,'sent',accepted.error);
+  assert.equal((await read()).facts[0].text,'La porte se referme.');
+  assert.equal((await cast()).npcs[0].life,'alive');
+});
 
 test('Monde privé du serveur, lieux Atlas, corrections, retrait et journal',async t=>{
   const {app,store,read,sends} = await fixture(t);

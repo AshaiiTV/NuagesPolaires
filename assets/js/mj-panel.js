@@ -121,14 +121,15 @@
       p.autonomy = button('Activer le MJ autonome', () => toggleAutonomy(p));
       actions.append(p.autonomy);
     }
-    actions.append(button('Ouvrir les dossiers', () => p.dossiers.click(), 'mj-link'));
+    p.openDossiers = button('Ouvrir les dossiers', () => p.dossiers.click(), 'mj-link');
+    actions.append(p.openDossiers);
     info.append(summary, p.watchInfo, actions);
     p.stageFilters = create('div', null, 'mj-stage-filters');
     p.stageFilters.setAttribute('role','group');
     p.stageFilters.setAttribute('aria-label','Filtrer les scènes à traiter');
     for (const [key,label] of Object.entries(stages)) {
       const filter = button('', () => {
-        if (p.writing) return;
+        if (p.monitor || p.writing) return;
         const next = p.stage === key ? null : key;
         p.stage = next;
         p.search.value = '';
@@ -152,7 +153,9 @@
   async function toggleAutonomy(p) {
     if (!active(p) || roleKey(CU) !== 'admin' || p.demo || p.writing || p.autonomyBusy || !p.configuration.tracking) return;
     const enabled = p.configuration.tracking.autonomous !== true;
-    if (enabled && !window.confirm('Activer le MJ autonome pour les nouvelles scènes des salons suivis ?\n\nNP publiera ses réponses sur Discord et appliquera les effets autorisés sur les fiches sans relecture, y compris le butin, l’équipement et l’XP. Les anciens brouillons resteront privés.')) return;
+    if (!window.confirm(enabled
+      ? 'Activer le MJ autonome pour les nouvelles scènes des salons suivis ?\n\nNP arbitrera les gestes déclarés sur Discord et appliquera leurs effets sur les fiches sans relecture. Les anciens brouillons resteront privés.'
+      : 'Suspendre les réponses de NP et repasser en mode manuel ?\n\nNP continuera à lire les salons suivis et à relever les blessures. Les prochains arbitrages attendront une validation manuelle. Tu pourras réactiver NP ici.')) return;
     p.autonomyBusy = p.autonomy.disabled = true;
     try {
       const result = await request('autonomy', {enabled});
@@ -161,7 +164,8 @@
       // Une lecture lancée avant cette réponse peut encore contenir l’ancien mode.
       p.autonomyRevision = (p.autonomyRevision || 0) + 1;
       if (p.configuration.tracking) p.configuration.tracking.autonomous = enabled;
-      renderWatch(p, p.rows.filter(row => !inHistory(row)));
+      setMonitor(p, enabled);
+      renderRows(p);
       await refresh(p, true);
     } catch (error) {
       if (active(p)) feedback(p, error.message, true);
@@ -180,7 +184,7 @@
     if (p.autonomy) {
       p.autonomy.hidden = !t || roleKey(CU) !== 'admin';
       p.autonomy.disabled = Boolean(p.autonomyBusy || p.writing);
-      p.autonomy.textContent = autonomous ? 'Repasser en validation manuelle' : 'Activer le MJ autonome';
+      p.autonomy.textContent = autonomous ? 'Suspendre les réponses de NP' : 'Activer le MJ autonome';
     }
     const key = JSON.stringify(t || {});
     if (key !== p.watchKey) {
@@ -204,15 +208,17 @@
           !t.linked || !t.watched ? 'Un administrateur doit lier les personnages et choisir les salons dans le suivi Discord des dossiers.' :
           'Vérifie la connexion à Discord et à l’IA avec un administrateur.', 'mj-warning'));
       }
-      p.watchInfo.append(create('p', 'Après 8 secondes de calme, le Veilleur examine le RP à la lecture suivante.'),
-        create('p', autonomous
-          ? 'MJ autonome activé. NP répond sur Discord et applique le butin, l’équipement et l’XP autorisés. Retrouve ses réponses dans l’historique.'
-          : 'Validation manuelle en campagne. Seuls les essais privés lancés depuis le suivi Discord utilisent le MJ autonome.'));
+      if (autonomous) {
+        p.watchInfo.append(create('p', 'MJ autonome activé. NP arbitre les gestes déclarés sur Discord et actualise les fiches.'));
+      } else {
+        p.watchInfo.append(create('p', 'Après 8 secondes de calme, NP examine le RP à la lecture suivante.'),
+          create('p', 'Validation manuelle en campagne. La lecture des salons et le suivi des blessures continuent.'));
+      }
     }
     const counts = {review:0,issue:0,work:0,wait:0};
     for (const row of pending) counts[stage(row)]++;
     if (!counts[p.stage]) p.stage = null;
-    p.stageFilters.hidden = !pending.length;
+    p.stageFilters.hidden = autonomous || !pending.length;
     for (const filter of p.stageFilters.children) {
       const type = filter.dataset.stage;
       filter.hidden = !counts[type];
@@ -378,12 +384,14 @@
     {id:'nils', name:'Nils', classe:'Hikari', level:3, xp:27, pv:'16 PV sur 20'}
   ];
 
-  function openDossier(p, playerId, initialResonance = false) {
+  function openDossier(p, playerId, initialResonance = false, initialSettings = false) {
     if (!active(p) || p.demo) return;
     p.lastDossierId = playerId;
     return window.npOpenMjDossiers({
-      create, button, request, channel, date, discordLink, playerId, initialResonance,
+      create, button, request, channel, date, discordLink, playerId, initialResonance, initialSettings,
+      autonomous:p.monitor === true,
       openRecognition(id) {
+        if (p.monitor) return;
         if (!p.layout.closest('.tab-content').classList.contains('active')) {
           if (p.draft?.id !== id) {
             if (p.writing || !allowChange(p)) return;
@@ -400,13 +408,13 @@
         }
         select(p, id, true);
       },
-      layout:p.layout, active:() => active(p), memories:id => memoryDialog(p, id),
+      layout:p.layout, active:() => active(p), memories:p.monitor ? undefined : id => memoryDialog(p, id),
       // Une source RP oubliée peut aussi avoir plusieurs observations. Relire
       // les références du serveur sans remplacer le texte en cours de rédaction.
       async onChange() {
         const draft = p.draft;
         const fromDossier = s => s.kind === 'memory' && String(s.id).startsWith('dossier-');
-        if (!draft?.sources?.some(fromDossier)) return;
+        if (p.monitor || !draft?.sources?.some(fromDossier)) return;
         // L’arrêt d’un salon peut invalider les sources de plusieurs personnages.
         // En cas de coupure, masquer les anciens extraits en attendant une relecture.
         let current;
@@ -464,7 +472,7 @@
   }
 
   function memoryDialog(p, initialPlayerId) {
-    if (!active(p)) return;
+    if (!active(p) || p.monitor) return;
     const dialog = create('dialog', null, 'mj-confirm mj-memories');
     const heading = create('div', null, 'mj-scene-title');
     const title = create('h2', 'Mémoire des personnages');
@@ -654,7 +662,7 @@
   }
 
   function startSample(p) {
-    if (!active(p) || p.writing || !allowChange(p)) return;
+    if (!active(p) || p.monitor || p.writing || !allowChange(p)) return;
     p.sequence++;
     clearTimeout(timer);
     p.demo = true;
@@ -710,37 +718,141 @@
     p.detail.replaceChildren(welcome);
   }
 
+  // Only past publications and delivery problems belong in the log. A player
+  // taking time to reply is neither a failure nor work for the administrator.
+  function incident(row) {
+    return row.status === 'uncertain' || (row.status === 'failed' && !row.outdated) ||
+      (row.status === 'ready' && !row.outdated && Boolean(row.error)) ||
+      (row.status === 'sent' && Boolean(row.error));
+  }
+
+  function visibleInLog(row) {
+    return row.status === 'sent' || incident(row);
+  }
+
+  function setMonitor(p, enabled) {
+    if (p.monitor === enabled) return;
+    const first = p.monitor == null;
+    p.monitor = enabled;
+    p.root.classList.toggle('mj-monitor', enabled);
+    p.tools.replaceChildren(p.dossiers, ...(enabled ? [p.follow] : [p.memories,p.world,p.npcs]), ...(p.studio ? [p.studio] : []));
+    p.openDossiers.hidden = enabled;
+    p.todo.hidden = false;
+    p.tools.hidden = false;
+    p.configKey = null;
+    if (first && !enabled) return;
+    p.sequence++;
+    // Close any confirmation or manual screen before changing views. Keep
+    // unsaved text in memory only, without saving, sending or archiving it.
+    p.root.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+    if (enabled && dirty(p) && !p.demo) p.pausedEdit = {draft:p.draft, text:p.editor.value};
+    p.draft = p.editor = p.controls = p.updateVariant = null;
+    p.selected = first ? p.selected : null;
+    p.stage = null;
+    p.stale = false;
+    p.past = enabled;
+    p.search.value = '';
+    p.detail.replaceChildren();
+    p.layout.classList.remove('mj-first');
+    if (enabled) {
+      p.trial.remove();
+      p.stageFilters.remove();
+      p.rows = p.rows.filter(visibleInLog);
+    } else {
+      p.watch.before(p.trial);
+      p.watch.append(p.stageFilters);
+    }
+    if (!enabled && p.pausedEdit) {
+      const {draft,text} = p.pausedEdit;
+      p.pausedEdit = null;
+      p.selected = draft.id;
+      p.draft = draft;
+      detailView(p);
+      if (p.editor) {
+        p.editor.value = text;
+        p.editor.dispatchEvent(new Event('input'));
+      }
+    }
+    feedback(p,'');
+    configurationView(p);
+  }
+
+  function logLabel(row) {
+    if (row.status === 'uncertain') return 'Envoi incertain';
+    if (row.status === 'ready' && row.error) return 'Envoi refusé';
+    if (row.status === 'failed') return 'Échec';
+    return row.error ? 'Envoyé avec alerte' : 'Envoyé';
+  }
+
+  function logDetail(p, draft) {
+    const main = create('section', null, 'mj-main mj-log');
+    const title = create('h2',channel(draft));
+    title.tabIndex = -1;
+    const heading = create('div',null,'mj-scene-title');
+    heading.append(title,create('span',logLabel(draft),'mj-state'));
+    main.dataset.stage = incident(draft) ? 'issue' : 'past';
+    main.append(heading);
+    appendGroup(main,draft,title);
+    const meta = create('div',null,'mj-meta');
+    meta.append(create('time',date(draft.updatedAt || draft.createdAt)));
+    const jump = discordLink(draft,draft.messageId,draft.messageId ? 'Voir la réponse sur Discord' : 'Ouvrir le salon Discord');
+    if (jump) meta.append(jump);
+    main.append(meta);
+    if (incident(draft)) {
+      const error = draft.error?.replace(/(?:[.!]\s+|,\s+)(?:puis )?(?:relance|réessaie|recharge|actualise|vérifie le brouillon|ouvre le panel)\b.*$/iu,'.');
+      const note = draft.status === 'uncertain' ? hints.uncertain : error || 'NP n’a pas pu traiter ce tour.';
+      main.append(create('p',note,'mj-warning'));
+    }
+    if (draft.status === 'sent' && draft.text) {
+      main.append(create('h3','Réponse publiée'),create('p',draft.text,'mj-prose mj-preview'));
+      const messages = (draft.sources || []).filter(s=>s.kind==='message');
+      if (messages.length) {
+        const context = create('details',null,'mj-sources');
+        const list = create('ul');
+        appendMessages(list,draft,messages.map(({reason,...line})=>line));
+        context.append(create('summary',amount(messages.length,'message RP','messages RP')),list);
+        main.append(context);
+      }
+    }
+    p.detail.append(main);
+  }
+
   function renderRows(p, revealSelection = false) {
     const query = p.search.value.trim().toLocaleLowerCase('fr');
     const pending = p.rows.filter(draft => !inHistory(draft));
     if (p.past) p.stage = null;
     renderWatch(p, pending);
-    p.todo.textContent = 'À traiter (' + pending.length + ')';
+    const errors = p.monitor ? p.rows.filter(incident).length : 0;
+    p.todo.hidden = p.monitor && !errors;
+    p.todo.textContent = p.monitor ? 'Incidents (' + errors + ')' : 'À traiter (' + pending.length + ')';
     p.history.textContent = 'Historique';
     p.todo.setAttribute('aria-pressed', String(!p.past));
     p.history.setAttribute('aria-pressed', String(p.past));
     p.search.hidden = p.rows.length < 5 && !query;
-    const rows = p.rows.filter(draft => inHistory(draft) === p.past && (!p.stage || stage(draft) === p.stage) &&
+    const rows = p.rows.filter(draft => (p.monitor ? (p.past ? draft.status === 'sent' : incident(draft)) :
+      inHistory(draft) === p.past && (!p.stage || stage(draft) === p.stage)) &&
       [channel(draft),draft.recognition?.displayName,draft.recognition?.title, ...(draft.group || []),
         ...(draft.automatic?.participants || [])].join(' ').toLocaleLowerCase('fr').includes(query));
     const focused = p.list.contains(document.activeElement) && document.activeElement.dataset.id;
     const {scrollTop, scrollLeft} = p.list;
     p.list.replaceChildren();
     if (!rows.length) {
-      const message = query ? 'Aucune scène trouvée.' : (p.past ? 'Aucune scène terminée.' : 'Toutes les scènes sont traitées.');
+      const message = query ? 'Aucune scène trouvée.' : p.monitor ? 'Aucune réponse publiée.' :
+        p.past ? 'Aucune scène terminée.' : 'Toutes les scènes sont traitées.';
       p.list.append(create('p', message, 'mj-note'));
     }
     for (const draft of rows) {
       const item = button('', () => select(p, draft.id, true), 'mj-item');
       item.disabled = p.writing;
       item.dataset.id = draft.id;
-      item.dataset.stage = stage(draft);
+      item.dataset.stage = p.monitor && incident(draft) ? 'issue' : stage(draft);
       item.setAttribute('aria-pressed', String(draft.id === p.selected));
       if (draft.recognition) item.append(create('span','✧ Résonance · ' + draft.recognition.displayName,'mj-award-label'));
-      else item.append(create('small',draft.automatic?.autonomous === true ? 'MJ autonome' : draft.automatic ? 'Détection auto' : 'Commande /mj','mj-origin'));
+      else if (!p.monitor) item.append(create('small',draft.automatic?.autonomous === true ? 'MJ autonome' : draft.automatic ? 'Détection auto' : 'Commande /mj','mj-origin'));
       item.append(create('strong', channel(draft)));
       appendGroup(item, draft);
-      item.append(create('span', statusLabel(draft), 'mj-stage-label'), create('small', date(draft.automatic?.lastAt || draft.createdAt)));
+      item.append(create('span', p.monitor ? logLabel(draft) : statusLabel(draft), 'mj-stage-label'),
+        create('small', date((p.monitor ? draft.updatedAt : draft.automatic?.lastAt) || draft.createdAt)));
       p.list.append(item);
       if (focused === draft.id) item.focus({preventScroll:true});
     }
@@ -772,8 +884,8 @@
       detailView(p);
       renderRows(p);
       feedback(p, '');
-      const first = p.rows.find(row => inHistory(row) === past);
-      if (first) select(p, first.id);
+      const first = p.list.querySelector('button');
+      if (first) select(p, first.dataset.id);
       else poll(p);
     }
     p.todo = button('À traiter', () => showGroup(false), 'mj-filter');
@@ -1485,7 +1597,7 @@
   }
 
   function reviewDialog(p, action) {
-    if (p.writing || p.stale || !active(p)) return;
+    if (p.monitor || p.writing || p.stale || !active(p)) return;
     const publish = action === 'publish';
     const dialog = create('dialog', null, 'mj-confirm');
     dialog.setAttribute('aria-labelledby', 'mj-confirm-title');
@@ -1694,13 +1806,13 @@
   }
 
   function openWorld(p, placeKey) {
-    if (!active(p) || p.demo || p.writing) return;
+    if (!active(p) || p.monitor || p.demo || p.writing) return;
     if (!window.npOpenMjWorld) return feedback(p, 'La Mémoire du monde est indisponible. Recharge la page.', true);
     window.npOpenMjWorld({request, ...(placeKey ? {placeKey} : {}), active:() => active(p), onChange:() => refresh(p, true)});
   }
 
   function openNpcs(p, npcId, placeKey) {
-    if (!active(p) || p.demo || p.writing) return;
+    if (!active(p) || p.monitor || p.demo || p.writing) return;
     if (!window.npOpenMjNpcs) return feedback(p, 'Le registre des PNJ est indisponible. Recharge la page.', true);
     window.npOpenMjNpcs({request, npcId, placeKey, active:() => active(p), onChange:() => refresh(p, true)});
   }
@@ -1787,6 +1899,10 @@
     detail.replaceChildren();
     p.editor = p.controls = p.updateVariant = null;
     if (!draft) return;
+    if (p.monitor) {
+      if (visibleInLog(draft)) logDetail(p,draft);
+      return;
+    }
     const main = create('section', null, 'mj-main');
     const heading = create('div', null, 'mj-scene-title');
     const name = create('h2', channel(draft));
@@ -1902,6 +2018,7 @@
 
   async function select(p, id, focus = false) {
     if (!active(p) || p.writing || !allowChange(p)) return;
+    if (p.monitor && !p.rows.some(row=>row.id===id && visibleInLog(row))) return;
     const sequence = ++p.sequence;
     p.selected = id;
     p.stale = false;
@@ -1909,12 +2026,17 @@
     clearTimeout(timer);
     detailView(p);
     renderRows(p);
-    feedback(p, 'Chargement du brouillon…');
+    feedback(p, p.monitor ? 'Chargement de l’historique…' : 'Chargement du brouillon…');
     try {
       const {draft} = await request('get', {id});
       if (!active(p) || p.sequence !== sequence) return;
+      if (p.monitor && !visibleInLog(draft)) {
+        p.selected = null;
+        feedback(p,'Cette entrée n’est plus disponible.');
+        return;
+      }
       p.draft = draft;
-      p.past = inHistory(draft);
+      if (!p.monitor) p.past = inHistory(draft);
       detailView(p);
       renderRows(p, true);
       feedback(p, '');
@@ -1946,6 +2068,34 @@
       Boolean(a.world?.npcStale) === Boolean(b.world?.npcStale);
   }
 
+  function refreshLog(p, drafts, quiet) {
+    const records = drafts.filter(visibleInLog).sort((a,b)=>
+      Date.parse(b.updatedAt || b.createdAt) - Date.parse(a.updatedAt || a.createdAt));
+    const current = records.find(row=>row.id === p.selected);
+    p.rows = records;
+    if (!current) {
+      p.selected = p.draft = null;
+      p.detail.replaceChildren();
+    } else if (current.status !== 'sent') p.past = false;
+    if (!records.some(incident)) p.past = true;
+    if (!records.some(row=>row.status==='sent')) p.past = false;
+    p.layout.hidden = false;
+    p.layout.classList.toggle('mj-first',!records.length);
+    renderRows(p, !quiet);
+    if (!records.length) {
+      const empty = create('section',null,'mj-log-empty');
+      empty.append(create('h2','Aucune réponse publiée'),
+        create('p','Les arbitrages de NP apparaîtront ici après leur envoi sur Discord.'));
+      p.detail.replaceChildren(empty);
+      feedback(p,'');
+      return;
+    }
+    if (quiet && current && p.draft && sameDraft(current,p.draft)) return;
+    const next = current?.id || p.list.querySelector('button')?.dataset.id;
+    if (next) return select(p,next);
+    feedback(p,'');
+  }
+
   async function refresh(p, quiet = false) {
     if (!active(p) || p.demo || p.writing || p.loading) return;
     if (quiet && !canPoll(p)) return;
@@ -1960,17 +2110,23 @@
         configuration.tracking.autonomous = p.configuration.tracking?.autonomous === true;
       }
       p.readFailed = false;
+      p.configuration = configuration;
+      const changedMode = p.monitor !== (configuration.tracking?.autonomous === true);
+      setMonitor(p,configuration.tracking?.autonomous === true);
+      configurationView(p);
+      if (p.monitor) {
+        await refreshLog(p,drafts,quiet);
+        return;
+      }
       if (drafts.some(row => row.automatic)) drafts.sort((a,b) => priority(a) - priority(b));
       const unchanged = drafts.length === p.rows.length && drafts.every((row, i) => sameDraft(p.rows[i], row));
-      if (!p.rows.length && !p.selected && drafts.length) p.past = drafts.every(inHistory);
+      if ((!p.rows.length || changedMode) && !p.selected && drafts.length) p.past = drafts.every(inHistory);
       const current = drafts.find(row => row.id === p.selected);
       if (p.stage && current && p.draft && stage(p.draft) === p.stage && stage(current) !== p.stage) p.stage = null;
       p.rows = drafts;
-      p.configuration = configuration;
-      configurationView(p);
       p.layout.hidden = false;
       p.layout.classList.toggle('mj-first', !drafts.length && !p.selected);
-      if (!quiet || !unchanged) renderRows(p);
+      if (!quiet || !unchanged || changedMode) renderRows(p);
       else renderWatch(p, drafts.filter(row => !inHistory(row)));
       const target = p.selected || drafts.find(row => inHistory(row) === p.past)?.id;
       if (!target) {
@@ -2023,7 +2179,7 @@
   }
 
   async function change(p, action, effects, world, game) {
-    if (!active(p) || p.writing || p.stale || !p.draft) return;
+    if (!active(p) || p.monitor || p.writing || p.stale || !p.draft) return;
     const draft = p.draft;
     const params = {id:draft.id, revision:draft.revision};
     if (action === 'publish' && !p.demo && draft.world) {
@@ -2095,7 +2251,7 @@
     }
     const incomplete = !ai || (!discord && !tracking?.enabled);
     const admin = roleKey(CU) === 'admin';
-    const key = JSON.stringify([admin, ai, discord, missing, models, tracking?.enabled]);
+    const key = JSON.stringify([admin, ai, discord, missing, models, tracking?.enabled,p.monitor]);
     if (p.configKey === key) return;
     p.configKey = key;
     p.config.replaceChildren();
@@ -2107,16 +2263,22 @@
     setup.append(create('summary', incomplete ? 'Terminer la configuration' : 'Réglages Discord et IA'));
     if (models) {
       const roles = create('ul');
-      roles.append(create('li', models.analysis + ' · Analyse et mémoire des personnages'),
+      if (p.monitor) roles.append(create('li', models.analysis + ' · Arbitrage des gestes'));
+      else roles.append(create('li', models.analysis + ' · Analyse et mémoire des personnages'),
         create('li', models.narration + ' · Narration et variantes du Veilleur'));
       setup.append(roles);
     }
-    if (missing.length) {
-      setup.append(create('p', !discord && tracking?.enabled ? 'Pour utiliser aussi la commande /mj, complète ces variables dans Netlify.' :
+    if (missing.length && (!p.monitor || incomplete)) {
+      setup.append(create('p', !p.monitor && !discord && tracking?.enabled ? 'Pour utiliser aussi la commande /mj, complète ces variables dans Netlify.' :
         'Variables de production à renseigner ou corriger dans Netlify'));
       const keys = create('ul');
       for (const name of missing) keys.append(create('li', name));
       setup.append(keys, link('Ouvrir les variables Netlify', 'https://app.netlify.com/projects/nuages-polaires/configuration/env'));
+    }
+    if (p.monitor) {
+      setup.append(link('Guide de configuration', 'https://github.com/AshaiiTV/NuagesPolaires/blob/main/docs/panel-mj.md'));
+      p.config.append(setup);
+      return;
     }
     const endpoint = create('code', location.origin + '/.netlify/functions/discord-mj');
     setup.append(create('p', 'Adresse à indiquer dans « Interactions Endpoint URL » sur Discord'), endpoint);
@@ -2153,17 +2315,19 @@
     const root = document.getElementById('p-mj-panel');
     const requested = new URLSearchParams(location.search).get('brouillon');
     const selected = /^\d{17,20}$/.test(requested) ? requested : null;
-    const p = panel = {rows:[], selected, configuration:{}, sequence:0, past:false};
+    const p = panel = {root, rows:[], selected, configuration:{}, sequence:0, past:false};
     const heading = create('header', null, 'mj-header');
     p.refresh = button('Actualiser', () => refresh(p));
     // Les libellés accessibles distinguent les faits du dossier des souvenirs de narration.
-    const tools = create('div', null, 'mj-shortcuts');
+    const tools = p.tools = create('div', null, 'mj-shortcuts');
+    tools.hidden = true;
     tools.setAttribute('role','group');
     tools.setAttribute('aria-label','Outils de la partie');
-    p.dossiers = button('Dossiers', () => openDossier(p, gpid(p.lastDossierId)?.id || gpid(getViewPid())?.id), 'mj-button mj-open-dossiers');
+    const dossier = settings => openDossier(p, gpid(p.lastDossierId)?.id || gpid(getViewPid())?.id,false,settings);
+    p.dossiers = button('Dossiers', () => dossier(false), 'mj-button mj-open-dossiers');
     p.dossiers.setAttribute('aria-label','Dossiers des personnages');
     p.dossiers.title = 'Consulter les faits de jeu et la Résonance du Serment de chaque personnage';
-    const memories = button('Mémoire', () => memoryDialog(p), 'mj-button mj-open-memory');
+    const memories = p.memories = button('Mémoire', () => memoryDialog(p), 'mj-button mj-open-memory');
     memories.setAttribute('aria-label','Mémoire des personnages');
     memories.title = 'Choisir les souvenirs utilisés dans les réponses du MJ';
     p.dossiers.append(create('small','Faits et résonance'));
@@ -2190,8 +2354,17 @@
     p.npcCount = create('span', null, 'mj-npc-count');
     p.npcCount.hidden = true;
     p.npcs.append(create('small','Relations et voix'), p.npcCount);
-    tools.append(p.dossiers, memories, p.world, p.npcs);
-    heading.append(create('h1', 'Panel MJ'), p.refresh, tools);
+    p.follow = button('Suivi Discord', () => dossier(true),'mj-button mj-follow-discord');
+    const followIcon = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    followIcon.setAttribute('viewBox','0 0 24 24');
+    followIcon.setAttribute('aria-hidden','true');
+    followIcon.innerHTML = '<path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 4a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>';
+    p.follow.prepend(followIcon);
+    p.follow.append(create('small','Salons et liaisons'));
+    p.follow.setAttribute('aria-label','Suivi Discord');
+    p.follow.title = 'Vérifier les salons suivis et les personnages liés à Discord';
+    tools.append(p.dossiers,memories,p.world,p.npcs);
+    heading.append(create('h1', 'Suivi NP'), p.refresh, tools);
     if (roleKey(CU) === 'admin') {
       const studio = link('Annonces', './assets/annonces/index.html');
       studio.setAttribute('aria-label', 'NP · Annonces');
@@ -2210,7 +2383,7 @@
     p.trial = create('div', null, 'mj-trial');
     p.trial.append(create('strong', 'Scène d’essai'), create('span', 'Simulation locale, sans publication sur Discord.'), button('Quitter l’essai', () => endSample(p), 'mj-link'));
     p.trial.hidden = true;
-    p.status = create('p', 'Chargement des brouillons…', 'mj-status');
+    p.status = create('p', 'Chargement du suivi…', 'mj-status');
     p.status.setAttribute('role','status');
     p.watch = watchView(p);
     p.watch.hidden = true;
@@ -2232,7 +2405,7 @@
     if (!document.querySelector('#joueurs.active') || document.querySelector('dialog[open]')) return;
     const p = getPanel();
     if (!p || !gpid(playerId)) return;
-    if (p.demo) return notif('Quitte la scène d’essai dans le Panel MJ pour consulter les dossiers.', 'inf');
+    if (p.demo) return notif('Quitte la scène d’essai dans Suivi NP pour consulter les dossiers.', 'inf');
     const dialog = openDossier(p, playerId);
     dialog?.addEventListener('close', () => {
       if (!active(p) || !document.querySelector('#joueurs.active')) return;
@@ -2250,7 +2423,7 @@
   window.addEventListener('online', resumeWatch);
   window.addEventListener('offline', resumeWatch);
   window.addEventListener('beforeunload', event => {
-    if (!panel || panel.demo || !dirty(panel)) return;
+    if (!panel || panel.demo || (!dirty(panel) && !panel.pausedEdit)) return;
     event.preventDefault();
     event.returnValue = true;
   });

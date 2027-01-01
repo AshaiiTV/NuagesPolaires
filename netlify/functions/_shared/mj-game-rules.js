@@ -186,6 +186,14 @@ function applyGame(player, operations, {serments = {}, now = Date.now(), sourceI
     check(Number.isSafeInteger(qty) && qty > 0 && qty <= MAX_QTY, 'Quantité d’objets invalide.');
     let item = stock(sheet.inventory,name);
     if (kind === 'equip') {
+      // The native weapon already belongs to the character. Removing the
+      // null override restores it without creating an inventory copy.
+      if (!item && slot==='weapon' && sheet.equipment.weapon===null &&
+          name===(sheet.arme || definition.arme)) {
+        delete sheet.equipment.weapon;
+        log('item','Équipement — '+name);
+        continue;
+      }
       equip(sheet,item,slot);
       log('item','Équipement — '+item.name,item.id);
       continue;

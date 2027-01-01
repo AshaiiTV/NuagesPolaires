@@ -1,7 +1,8 @@
 'use strict';
 
-// Recognitions are independent drafts. They never consume a /mj scene, expose
-// the affinity ledger to the writer, or post anything from the collection job.
+// Recognitions are independent drafts. They never consume a /mj scene or expose
+// the affinity ledger to the writer. Only a fresh, supporting RP event can
+// authorize an automatic receipt through the regular Discord publication path.
 const { randomBytes } = require('node:crypto');
 const { native } = require('../../../assets/js/serments');
 const { catalogue } = require('./mj-resonance');
@@ -61,8 +62,70 @@ function patchFor(grant) {
   return { arme: weapon, sermentEveille: { from, name, style, weapon, skills } };
 }
 
-function createRecognitions({sql, guild, readPlayers, dossiers, ensureSchema, problem}) {
+// A recognition confirms only the earned progression. Never narrate a new
+// gesture, broadcast private evidence or interpolate Discord markup from a name.
+function receipt(grant) {
+  if (!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} '’‐‑–—-]*$/u.test(grant.displayName)) return '';
+  const result = grant.kind === 'style' ? 'Style reconnu' : 'Évolution reconnue';
+  return `**${grant.displayName}** · ${result} · **${grant.title}**`;
+}
+
+function createRecognitions({sql, guild, readPlayers, dossiers, ensureSchema, problem, review}) {
   const ledger = dossiers.resonance;
+
+  // Tie authority to the source watch, the exact analysis and the current
+  // activation. A trial never inherits the campaign's authority or vice versa.
+  async function policy(plan, channelId, event, version) {
+    const [active] = await sql`SELECT CASE WHEN c.trial IS NULL THEN a.generation ELSE 'trial' END AS policy
+      FROM np_mj_resonance_events e JOIN np_mj_dossiers d ON d.id=e.source_id
+      JOIN np_mj_channels c ON c.guild_id=d.guild_id AND c.channel_id=d.channel_id AND c.watch_id=d.resonance_watch
+      JOIN np_mj_resonance_state r ON r.guild_id=d.guild_id AND r.player_id=d.player_id
+      LEFT JOIN np_mj_autonomy a ON a.guild_id=d.guild_id
+      WHERE d.guild_id=${guild()} AND d.player_id=${plan.playerId} AND d.binding_id=${plan.bindingId}::bigint
+        AND d.kind='rp' AND d.channel_id=${channelId} AND c.active AND c.error IS NULL
+        AND d.created_at>now()-interval '5 minutes' AND d.created_at<=now()+interval '5 seconds'
+        AND e.id=${event}::bigint AND NOT e.excluded AND e.player_id=d.player_id AND e.guild_id=d.guild_id
+        AND r.revision=${version}::bigint AND d.resonance_due IS NULL
+        AND (CASE WHEN c.trial IS NULL THEN a.enabled AND a.changed_at<=d.created_at
+          ELSE c.trial->>'autonomous'='true' AND c.trial->>'actor'=d.binding_id::text
+            AND (c.trial->>'until')::timestamptz>now()
+            AND EXISTS (SELECT 1 FROM np_mj_bindings b WHERE b.guild_id=c.guild_id
+              AND b.binding_id=(c.trial->>'speaker')::bigint) END)`;
+    return active?.policy;
+  }
+
+  async function triggerFor(plan, snapshot, row) {
+    if (!plan || !receipt(plan) || row.previous === row.version) return;
+    const style = native[plan.from].bA.nom === plan.name ? 'A' : 'B';
+    const event = snapshot.events.find(e => !e.excluded && e.channelId === snapshot.latestChannelId &&
+      e.serment === plan.from && (!row.checked_at || Date.parse(e.createdAt) > new Date(row.checked_at).getTime()) &&
+      (plan.kind === 'style' ? e.style === style : e.path === plan.name));
+    if (!event) return;
+    const mode = await policy(plan, snapshot.latestChannelId, event.id, row.version);
+    if (mode) return { event:event.id, version:row.version, mode };
+  }
+
+  // Only an untouched first revision is dispatchable. If another sender owns
+  // the channel, the next poll can claim it. An edit, refusal or uncertain POST
+  // can never turn into an automatic resend.
+  async function publishDue() {
+    if (typeof review !== 'function') return;
+    const drafts = await sql`SELECT id,revision,draft_text FROM np_mj_drafts d
+      WHERE guild_id=${guild()} AND requested_by='resonance' AND recognition ? 'trigger'
+        AND status='ready' AND revision=1 AND reviewed_by IS NULL
+        AND created_at>now()-interval '5 minutes'
+        AND NOT EXISTS (SELECT 1 FROM np_mj_drafts busy WHERE busy.guild_id=d.guild_id
+          AND busy.channel_id=d.channel_id AND busy.status='sending')
+      ORDER BY created_at,id LIMIT 12`;
+    for (const draft of drafts) {
+      try {
+        await review({ action:'publish', id:draft.id, revision:draft.revision, text:draft.draft_text }, 'np:autonomous', 'mj');
+      } catch (error) {
+        if (error.panelStatus !== 409) throw error;
+      }
+    }
+  }
+
   async function sync() {
     if (!guild()) return;
     await ensureSchema();
@@ -70,7 +133,8 @@ function createRecognitions({sql, guild, readPlayers, dossiers, ensureSchema, pr
     // A level-up can happen long after the last choice. Compare both the
     // character's progression and the server-side ledger checkpoint.
     const candidates = await sql`
-      SELECT r.player_id, r.revision::text AS version, b.binding_id::text AS binding, k.value AS fingerprint
+      SELECT r.player_id, r.revision::text AS version, b.binding_id::text AS binding, k.value AS fingerprint,
+        prev.revision::text AS previous, prev.checked_at
       FROM np_mj_resonance_state r
       JOIN np_mj_bindings b USING (guild_id,player_id)
       JOIN np_store s ON s.key='players'
@@ -85,8 +149,7 @@ function createRecognitions({sql, guild, readPlayers, dossiers, ensureSchema, pr
         AND NOT EXISTS (SELECT 1 FROM np_mj_drafts d WHERE d.guild_id=r.guild_id
           AND d.recognition->>'playerId'=r.player_id AND d.status IN ('sending','uncertain'))
       ORDER BY prev.checked_at NULLS FIRST, r.player_id LIMIT 12`;
-    if (!candidates.length) return;
-    const players = await readPlayers();
+    const players = candidates.length ? await readPlayers() : [];
     for (const row of candidates) {
       const player = players.find(p => String(p.id) === row.player_id);
       if (!player) continue;
@@ -96,8 +159,9 @@ function createRecognitions({sql, guild, readPlayers, dossiers, ensureSchema, pr
       const channelId = snapshot.latestChannelId || '';
       const id = (8000000000000000000n + randomBytes(8).readBigUInt64BE(0) % 1000000000000000000n).toString();
       const plan = grant && channelId ? { ...grant, bindingId: row.binding } : null;
-      // The scan claim and the draft are atomic. Preserve a reviewer's edits
-      // when a later choice leaves the same recognition in place.
+      const trigger = await triggerFor(plan, snapshot, row);
+      // A new confirming act can supersede an untouched private suggestion.
+      // Never reuse its text or overwrite a reviewer's edits to the same award.
       await sql`WITH checkpoint AS (
         INSERT INTO np_mj_recognition_scan (guild_id,player_id,revision,fingerprint,checked_at)
         SELECT guild_id,player_id,revision,${JSON.stringify(row.fingerprint)}::jsonb,now()
@@ -119,14 +183,21 @@ function createRecognitions({sql, guild, readPlayers, dossiers, ensureSchema, pr
         UPDATE np_mj_drafts d SET status='archived',updated_at=now(),revision=d.revision+1,
           error='Le parcours a changé depuis cette proposition.'
         FROM checkpoint c WHERE d.guild_id=c.guild_id AND d.recognition->>'playerId'=c.player_id
-          AND d.status='ready' AND NOT EXISTS (SELECT 1 FROM candidate a WHERE a.plan=d.recognition)
+          AND d.status='ready' AND (
+            NOT EXISTS (SELECT 1 FROM candidate a WHERE a.plan=(d.recognition-'trigger'))
+            OR (${Boolean(trigger)} AND ((d.revision=1 AND d.reviewed_by IS NULL)
+              OR (d.reviewed_by='np:autonomous' AND d.error IS NULL))))
+        RETURNING d.id
       )
       INSERT INTO np_mj_drafts(id,guild_id,channel_id,channel_name,requested_by,status,draft_text,recognition)
-      SELECT ${id},a.guild_id,a.channel_id,a.channel_name,'resonance','ready',${plan ? announcement(plan) : ''},a.plan
+      SELECT ${id},a.guild_id,a.channel_id,a.channel_name,'resonance','ready',
+        ${trigger ? receipt(plan) : plan ? announcement(plan) : ''},
+        a.plan || ${JSON.stringify(trigger ? {trigger} : {})}::jsonb
       FROM candidate a WHERE NOT EXISTS (SELECT 1 FROM np_mj_drafts d WHERE d.guild_id=a.guild_id
-        AND d.recognition->>'playerId'=a.player_id AND
-        (d.status IN ('sending','uncertain') OR (d.status='ready' AND d.recognition=a.plan)))`;
+        AND d.recognition->>'playerId'=a.player_id AND d.status IN ('sending','uncertain','ready')
+        AND NOT EXISTS (SELECT 1 FROM obsolete o WHERE o.id=d.id))`;
     }
+    await publishDue();
   }
 
   async function check(row) {
@@ -140,6 +211,14 @@ function createRecognitions({sql, guild, readPlayers, dossiers, ensureSchema, pr
     const fresh = grantFor(player, current.decision);
     if (!fresh || current.latestChannelId !== row.channel_id || Object.keys(fresh).some(key => fresh[key] !== plan[key])) {
       throw problem(409, 'La Résonance a évolué ou une analyse reste en attente. Actualise le dossier.');
+    }
+    if (row.reviewed_by === 'np:autonomous') {
+      const trigger = plan.trigger;
+      if (!trigger?.mode || row.requested_by !== 'resonance' || row.revision !== 2 ||
+          row.draft_text !== receipt(fresh) || trigger.version !== current.revision ||
+          await policy(plan,row.channel_id,trigger.event,trigger.version) !== trigger.mode) {
+        throw problem(409, 'La décision RP ou le suivi a changé. Aucune annonce automatique.');
+      }
     }
     if (!row.draft_text.includes(plan.title) || !row.draft_text.includes(plan.displayName)) {
       throw problem(400, 'Conserve le nom du personnage et le nom du style ou de l’évolution dans l’annonce.');
@@ -157,6 +236,9 @@ function createRecognitions({sql, guild, readPlayers, dossiers, ensureSchema, pr
       JOIN np_mj_resonance_state r ON r.guild_id=b.guild_id AND r.player_id=b.player_id
       WHERE b.guild_id=${guild()} AND b.player_id=${plan.playerId} AND b.binding_id::text=${plan.bindingId}
         AND c.watch_id::text=${plan.watchId} AND c.active AND r.revision=${version}::bigint
+        AND (c.trial IS NULL OR (c.trial->>'actor'=b.binding_id::text AND (c.trial->>'until')::timestamptz>now()
+          AND EXISTS (SELECT 1 FROM np_mj_bindings s WHERE s.guild_id=c.guild_id
+            AND s.binding_id=(c.trial->>'speaker')::bigint FOR SHARE)))
       FOR SHARE OF b,c,r
     ), locked AS (
       SELECT value FROM np_store WHERE key='players' AND EXISTS (SELECT 1 FROM eligible) FOR UPDATE

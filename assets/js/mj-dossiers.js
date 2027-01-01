@@ -11,7 +11,7 @@
 
   window.npOpenMjDossiers = function ({
     create, button, request, channel, date, discordLink, playerId, layout, active, memories, onChange,
-    initialResonance = false, openRecognition
+    initialResonance = false, initialSettings = false, autonomous = false, openRecognition
   }) {
     if (!active()) return;
     const dialog = create('dialog', null, 'mj-confirm mj-dossiers');
@@ -25,7 +25,8 @@
     status.setAttribute('role', 'status');
     const body = create('div', null, 'mj-dossier-body');
     dialog.append(heading, status, body);
-    let data, editing, search = '', category = '', busy = false, settings = false, resonance = initialResonance, poll;
+    let data, editing, search = '', category = '', busy = false, settings = initialSettings, resonance = initialResonance, poll;
+    const supervised = () => autonomous || data?.autonomous===true;
 
     function canLeave() {
       return !busy && (!editing?.dirty() || window.confirm('Abandonner la modification de cette note ?'));
@@ -102,14 +103,14 @@
           progress.max = profile.xpMax;
           progress.value = profile.xp;
           section.append(progress, create('p', NPMJProfile.training(profile)));
-          if (profile.focus) {
+          if (profile.focus && !supervised()) {
             const cue = create('details');
             cue.append(create('summary', 'Repère de narration'), create('p', profile.focus));
             section.append(cue);
           }
           aside.append(section);
         }
-        aside.append(button('Souvenirs validés', () => memories(playerId), 'mj-link'));
+        if (!supervised() && memories) aside.append(button('Souvenirs validés', () => memories(playerId), 'mj-link'));
       }
       const sync = create('section', null, 'mj-dossier-sync');
       const count = data.channels.length;
@@ -196,10 +197,11 @@
     function discordSettings(main) {
       const title = create('h3', 'Suivi Discord');
       title.tabIndex = -1;
-      main.append(title, create('p', 'Le Compagnon vérifie les salons suivis environ toutes les 12 secondes et conserve les nouveaux messages RP des comptes liés, même sans /mj. Une blessure explicite peut mettre à jour la fiche de son auteur.'),
-        create('p', 'Consulte « Veille des scènes » dans le Panel MJ pour voir le mode de campagne. En mode autonome, NP répond sur Discord et applique les effets autorisés sur les fiches.'));
+      main.append(title, create('p', supervised()
+        ? 'NP vérifie les salons suivis environ toutes les 12 secondes. Il arbitre les gestes déclarés par les personnages liés et actualise leurs fiches.'
+        : 'Le Compagnon vérifie les salons suivis environ toutes les 12 secondes et conserve les nouveaux messages RP des comptes liés, même sans /mj. Une blessure explicite peut mettre à jour la fiche de son auteur.'));
       if (data.admin) main.append(create('p', 'Préviens les joueurs avant d’activer le suivi. L’IA utilise les textes RP et les noms des personnages pour classer les extraits et analyser les choix qui orientent leur Serment. Les affinités restent privées dans le panel MJ.', 'mj-note'));
-      if (!data.configured) main.append(create('p', 'Termine la configuration du bot et du serveur dans le Panel MJ pour activer le suivi.', 'mj-warning'));
+      if (!data.configured) main.append(create('p', 'Termine la configuration du bot et du serveur dans Suivi NP pour activer le suivi.', 'mj-warning'));
       if (!data.admin) main.append(create('p', 'Seul un administrateur peut gérer les comptes et les salons.', 'mj-note'));
       else if (data.configured) main.append(create('p', 'Avec le mode développeur de Discord, fais un clic droit sur le compte ou le salon pour copier son identifiant.', 'mj-note'));
       if (data.admin && playerId && (data.configured || data.discordId)) {
@@ -333,6 +335,7 @@
         quote.append(create('summary', 'Extrait d’origine'), create('blockquote', entry.quote, 'mj-prose'));
         row.append(quote);
       }
+      if (supervised()) return row;
       if (entry.type !== 'rp') actions.append(button('Modifier', () => edit(entry), 'mj-link'));
       actions.append(button('Supprimer', () => {
         const message = entry.type === 'rp'
@@ -355,7 +358,8 @@
       const refresh = button('Actualiser', () => update(), 'mj-link mj-dossier-refresh');
       refresh.setAttribute('aria-label', 'Actualiser');
       refresh.title = 'Actualiser';
-      head.append(title, refresh, button('Ajouter une note', () => edit(), primary));
+      head.append(title, refresh);
+      if (!supervised()) head.append(button('Ajouter une note', () => edit(), primary));
       const filters = create('form', null, 'mj-dossier-controls');
       const select = categorySelect(true, category);
       const input = create('input');
@@ -435,15 +439,15 @@
       box.append(rose(traits), copy);
       const note = create('div', null, 'mj-res-reason');
       note.append(create('p', decision?.reason || reason));
-      if (decision) note.append(create('p', 'La fiche changera après ta validation et la confirmation de l’envoi sur Discord.', 'mj-res-manual'));
-      if (r.draftId && openRecognition) {
+      if (decision) note.append(create('p', supervised()
+        ? 'NP confirme les acquis du Serment sur Discord à partir des décisions RP du personnage.'
+        : 'La fiche changera après ta validation et la confirmation de l’envoi sur Discord.', 'mj-res-manual'));
+      if (!supervised() && r.draftId && openRecognition) {
         note.append(button('Relire l’annonce', () => {
           if (!active() || busy) return;
           dialog.close();
           openRecognition(r.draftId);
         }, primary));
-      } else if (r.draftId) {
-        note.append(create('p', 'Annonce à relire dans Panel MJ → À traiter.', 'mj-res-manual'));
       }
       box.append(note);
       container.append(box);
@@ -548,7 +552,7 @@
           if (link) actions.append(link);
           const toggle = button(e.excluded ? 'Réintégrer au calcul' : 'Écarter du calcul', () => change(e, filter.value), 'mj-link');
           toggle.title = 'Le message RP restera dans le dossier.';
-          actions.append(toggle);
+          if (!supervised()) actions.append(toggle);
           row.append(actions);
           if (restore?.open.has(String(e.id))) row.open = true;
           history.append(row);
@@ -693,7 +697,7 @@
         let feedback = action === 'dossier' ? '' : action === 'dossier_delete' ? 'Entrée supprimée.' : 'Modification enregistrée.';
         if (['dossier_delete', 'dossier_edit', 'dossier_link', 'dossier_watch'].includes(action)) {
           try { await onChange(); }
-          catch { feedback += ' Actualise le brouillon pour revoir ses sources.'; }
+          catch { feedback += ' Actualise le suivi pour voir les changements.'; }
           if (!active() || !dialog.open) return;
         }
         if (more) response.entries = [...data.entries, ...response.entries];

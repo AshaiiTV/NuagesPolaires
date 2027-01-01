@@ -3,6 +3,8 @@
 const {randomUUID} = require('node:crypto');
 const {isSnowflake} = require('./mj-discord');
 const {resolveTurn} = require('./mj-autonomy-rules');
+const {resolveAdventure} = require('./mj-adventure');
+const {MAX_OPS} = require('./mj-game-rules');
 const {gameProposals} = require('./mj-game-text');
 const {publishedEffects} = require('./mj-effects');
 const {words,prose} = require('./mj-ai');
@@ -76,15 +78,50 @@ function createAutonomy({sql,guild,problem,ensureSchema}) {
     const locked=await sql`SELECT player_id FROM np_mj_reward_claims WHERE guild_id=${guild()}
       AND ${JSON.stringify(ids)}::jsonb ? player_id AND claimed_at>now()-interval '15 minutes'`;
     const limited=new Set(locked.map(r=>r.player_id));
-    const decide=sheets=>resolveTurn({messages:current,bindings:links,players:sheets,previous,limited});
+    const config=await sql`SELECT key,value FROM np_store WHERE key IN ('beasts','serments_custom')`;
+    const beasts=config.find(r=>r.key==='beasts')?.value;
+    const serments=config.find(r=>r.key==='serments_custom')?.value||{};
+    const prior=previous?.automatic;
+    // A public channel may contain several parties. Encounter HP belongs
+    // only to the same watch, activation and established participants.
+    const carry=prior && prior.policy===row.automatic.policy && prior.watch===row.automatic.watch &&
+      previous.reviewed_by==='np:autonomous' && !previous.error &&
+      (row.automatic.scope || prior.party?.some(id=>links.some(l=>l.bindingId===id)));
+    const encounter=carry ? prior.encounter : null;
+    const decide=sheets=>{
+      const input={messages:current,bindings:links,players:sheets,previous:previous?.draft_text||'',
+        limited,encounter,beasts:Array.isArray(beasts)?beasts:[],serments};
+      const action=resolveAdventure(input);
+      const claimed=new Set(action.resolvedPlayers||[...action.operations,...action.effects].map(op=>op.playerId));
+      // One resolution per author. Never let a chained search bypass a
+      // blocked combat or consume the same resource in two simulations.
+      if (action.text && !claimed.size && links.length===1) claimed.add(links[0].playerId);
+      const rest=links.filter(l=>!claimed.has(l.playerId));
+      const other=resolveTurn({...input,bindings:rest});
+      const operations=action.operations.concat(other.operations);
+      const text=[action.text,other.text].filter(Boolean).join('\n\n');
+      if (operations.length>MAX_OPS || text.length>1800) throw changed();
+      const resolved=links.filter(l=>claimed.has(l.playerId) || operations.some(o=>o.playerId===l.playerId));
+      return {text,operations,effects:action.effects,rewarded:[...new Set(action.rewarded.concat(other.rewarded))],
+        resolved:current.filter(m=>resolved.some(l=>l.discordId===m.authorId)).map(m=>m.id),
+        encounter:Object.hasOwn(action,'encounter') ? action.encounter : encounter};
+    };
     const result=decide(players);
+    // Keep a participant in an ongoing fight even if a teammate was
+    // the only speaker last turn. Limit continuity to current bindings.
+    const party=new Set(links.map(l=>l.bindingId));
+    for (const [id] of result.encounter?.positions || []) {
+      if (bindings.some(b=>b.bindingId===id)) party.add(id);
+    }
+    const basis=sheets=>JSON.stringify(sheets.filter(p=>ids.includes(String(p.id))).map(p=>
+      [p.id,p.name,p.classe,p.branch,p.level,p.pvCur,p.epCur,p.emCur,p.statuts,p.equipment]));
+    const before=basis(players);
     const checkSheets=sheets=>{
-      if (JSON.stringify(decide(sheets))!==JSON.stringify(result)) throw changed();
+      if (basis(sheets)!==before || JSON.stringify(decide(sheets))!==JSON.stringify(result)) throw changed();
     };
     const speakers=new Set(messages.map(m=>m.authorId));
-    // A single, unambiguous resolved action needs no model. Multiple
-    // speakers still go through the turn and group decision first.
-    return {...result,checkSheets,direct:Boolean(result.text && speakers.size===1 && current.length===messages.length)};
+    return {...result,checkSheets,party:[...party],incoming:encounter,
+      direct:Boolean(result.text && speakers.size===1 && current.length===messages.length)};
   }
 
   async function reserve(row,ids) {
@@ -101,15 +138,4 @@ function createAutonomy({sql,guild,problem,ensureSchema}) {
   return {set,resolve,assertActive,reserve,release};
 }
 
-// Do not invent a review for major world changes or private NPC decisions.
-// Only new minor facts can enter continuity from an autonomous turn.
-function worldInput(preview) {
-  if (!preview) return;
-  const decisions=preview.items.map(i=>!i.important && !i.previousId && !preview.unavailable
-    ? {choice:'accept',topic:i.topic,text:i.text} : {choice:'dismiss'});
-  const npcDecisions=preview.npcItems.map(i=>!i.important && ['memory','relation'].includes(i.kind)
-    && !preview.npcWarnings?.length ? {choice:'accept'} : {choice:'dismiss'});
-  return {ticket:preview.ticket,decisions,npcDecisions};
-}
-
-module.exports={createAutonomySchema,createAutonomy,suitable,worldInput};
+module.exports={createAutonomySchema,createAutonomy,suitable};

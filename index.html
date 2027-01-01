@@ -6447,13 +6447,11 @@ body.theme-aquaris .home-title{
           </section>
         </div>
         <div class="np-menu-groups" id="drawer-staff-section" hidden>
-          <section aria-label="Parties">
-            <h3>Parties</h3>
+          <section aria-label="Campagne">
+            <h3>Campagne</h3>
             <div class="np-menu-items">
-              <button type="button" class="drawer-item perm-mj" data-drawer-page="panel-mj"><span class="np-link-copy"><strong>Panel MJ</strong><small>Scènes, dossiers et annonces</small></span></button>
-              <button type="button" class="drawer-item perm-mj" data-drawer-page="joueurs"><span class="np-link-copy"><strong>Personnages</strong><small>Fiches, comptes et progression</small></span><span id="dd-joueurs-pending-badge" style="display:none"></span></button>
-              <button type="button" class="drawer-item perm-mj" data-drawer-page="apparitions"><span class="np-link-copy"><strong>Apparitions</strong><small>Préparer les rencontres</small></span></button>
-              <button type="button" class="drawer-item perm-mj" data-drawer-page="combat-mj"><span class="np-link-copy"><strong>Simulation</strong><small>Tester un combat</small></span></button>
+              <button type="button" class="drawer-item perm-mj" data-drawer-page="panel-mj"><span class="np-link-copy"><strong>Suivi NP</strong><small>Scènes et dossiers RP</small></span></button>
+              <button type="button" class="drawer-item perm-mj" data-drawer-page="joueurs"><span class="np-link-copy"><strong>Personnages</strong><small>Fiches et liaisons Discord</small></span><span id="dd-joueurs-pending-badge" style="display:none"></span></button>
               <button type="button" class="drawer-item perm-mj" data-drawer-page="archives"><span class="np-link-copy"><strong>Archives de combat</strong><small>Relire les combats passés</small></span></button>
             </div>
           </section>
@@ -6501,14 +6499,13 @@ body.theme-aquaris .home-title{
           <div id="p-av"></div>
           <div class="sinfo">
             <div class="sheet-identity">
-              <div class="np-sheet-level"><span id="np-sheet-management" hidden>Gestion MJ</span><span id="p-cls"></span><span id="p-niv"></span></div>
+              <div class="np-sheet-level"><span id="np-sheet-management" hidden>Consultation</span><span id="p-cls"></span><span id="p-niv"></span></div>
               <h1 id="p-nom"></h1>
               <div class="np-sheet-experience">
                 <div class="np-sheet-label"><span>Expérience</span><span id="xp-v"></span></div>
                 <div class="bar" aria-hidden="true"><div class="bf bxp" id="xp-b"></div></div>
               </div>
             </div>
-            <div id="shero-admin-btns" class="panel-admin sheet-admin-actions" style="display:none;"></div>
           </div>
         </header>
       </div>
@@ -6523,7 +6520,6 @@ body.theme-aquaris .home-title{
         <section class="card" id="p-statuts-card" aria-labelledby="np-sheet-status-title">
           <h2 class="card-title" id="np-sheet-status-title">État actuel</h2>
           <div id="p-statuts-content"></div>
-          <div id="p-statuts-admin" class="panel-mj" style="display:none;"></div>
         </section>
         <section id="np-sheet-resources" class="np-sheet-bars" tabindex="-1" aria-labelledby="np-sheet-resources-title" aria-describedby="p-statuts-content">
           <h2 id="np-sheet-resources-title">Vie et énergie</h2>
@@ -6564,15 +6560,6 @@ body.theme-aquaris .home-title{
             <div id="np-inv-filters" role="group" aria-label="Filtrer les objets par catégorie"></div>
             <div id="p-inv-c"></div>
           </section>
-          <template id="p-inv-controls">
-          <div class="staff-panel panel-mj mt16" id="p-inv-staff">
-            <div class="staff-panel-title">⚙ MJ — Inventaire</div>
-            <div class="fx">
-              <button class="btn btn-sm btn-grn" onclick="oAI(getViewPid())"><span>+ Ajouter un objet</span></button>
-              <button class="btn btn-sm btn-red" onclick="oRI(getViewPid())"><span>− Retirer un objet</span></button>
-            </div>
-          </div>
-          </template>
         </div>
         <dialog id="np-inv-detail" aria-labelledby="np-inv-name">
           <div class="np-inv-dialog-inner">

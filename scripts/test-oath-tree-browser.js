@@ -247,9 +247,11 @@ async function form(page,mode) {
   } else {
     await page.locator('#pr-p_alice .player-view').click();
     await page.locator('#np-sheet-management').waitFor();
-    await page.locator('#shero-admin-btns button[onclick^="openChangeSerm"]').click();
+    assert.equal(await page.locator('#m-changeserm, #mcs-sel, #shero-admin-btns, #m-changebranch').count(),0);
+    assert.equal(await page.locator('[onclick^="openChangeSerm"]').count(),0);
+    return;
   }
-  const parent=page.locator(creating?'#m-addp.open':'#m-changeserm.open');
+  const parent=page.locator('#m-addp.open');
   const select=parent.locator('#'+mode), trigger=parent.locator('[data-open-oath-tree="'+mode+'"]');
   const before=await select.inputValue();
   const dialog=await open(page,trigger);

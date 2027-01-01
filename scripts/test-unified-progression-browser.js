@@ -7,16 +7,15 @@ const { chromium } = require('playwright');
 const { createLocalApp } = require('./helpers/local-app');
 
 // Exercise real browser controls, production handlers and isolated PostgreSQL.
-// The only fabricated API response is the intentional save-failure scenario.
+// Discord delivery and the clock are simulated locally.
 (async () => {
-  const app = await createLocalApp();
+  const app = await createLocalApp({fetchImpl:async()=>{throw new Error('Offline');}});
   const output = path.resolve(process.env.NP_TEST_OUTPUT || 'test-results/unified-progression');
   fs.mkdirSync(output, { recursive: true });
   let browser;
   let page;
   const errors = [];
   const observations = [];
-  const dbUrl = '**/.netlify/functions/db';
 
   function progression(player) {
     return { level: player.level, xp: player.xp, xpMax: player.xpMax, version: player.progressionVersion };
@@ -89,11 +88,6 @@ const { createLocalApp } = require('./helpers/local-app');
       });
       promise.catch(() => {});
       return promise;
-    }
-    async function clickSave(selector) {
-      const response = saveResponse();
-      await page.locator(selector).click();
-      return response;
     }
     async function assertTechnique(niv, ranged, melee) {
       await openProfile();
@@ -195,102 +189,57 @@ const { createLocalApp } = require('./helpers/local-app');
     await page.locator('#team-btn').click();
     await page.locator('#drawer-staff-section [data-drawer-page=joueurs]').click();
     const aliceCard = page.locator('#pr-p_alice');
-    const manage = aliceCard.locator('.player-manage');
-    const progression = aliceCard.getByRole('button', { name: 'Progression', exact: true });
-    assert.equal(await manage.getAttribute('aria-expanded'), 'false');
-    assert.equal(await progression.isVisible(), false);
-    await manage.click();
-    assert.equal(await manage.getAttribute('aria-expanded'), 'true');
-    await progression.click();
-    await page.locator('#m-prog').waitFor({ state: 'visible' });
-    assert.equal(await page.locator('#m-prog .prog-tab').filter({ hasText: /^Expérience$/ }).count(), 1);
-    assert.doesNotMatch(await page.locator('#m-prog').innerText(), /XP Serment|XP Personnage|Niv\. Serment/);
-    assert.equal(await page.locator('#prog-serm, #adj-slvl, #adj-sxp').count(), 0);
-    await page.locator('#xpp-mob').selectOption('visible');
-    assert.match(await page.locator('#xpp-gain').textContent(), /\+10 XP/);
-    assert.equal((await clickSave('button[onclick="applyXP(\'p_alice\')"]')).status(), 200);
-    await waitProgression(4, 115);
-    assertUnified(await storedAlice(), { level: 4, xp: 115, xpMax: 120 });
-    await page.locator('#gbtn-b').click();
-    assert.equal((await clickSave('button[onclick="applyGemXP(\'p_alice\')"]')).status(), 200);
-    await waitProgression(5, 0);
-    assertUnified(await storedAlice(), { level: 5, xp: 0, xpMax: 150 });
-    assert.equal((await storedAlice()).inventory.find(item => item.id === 'gemme-blanche').qty, 2);
-    for (const [stat, increase] of [['pvMax', 6], ['epMax', 6], ['emMax', 2]]) {
-      assert.equal((await storedAlice())[stat], migrated[stat] + increase, 'La gemme doit donner le gain de statistique commun : ' + stat);
-    }
-    await page.locator('#m-prog .mclose').click();
-    await assertTechnique(5, 16, 20);
-    await page.screenshot({ path: path.join(output, 'fiche-progression-unifiee.png'), fullPage: true, animations: 'disabled' });
-    observations.push('Combat et gemme alimentent le même compteur. Au niveau 5, les deux portées progressent et une gemme est consommée.');
+    await aliceCard.waitFor();
+    assert.equal(await aliceCard.getByRole('button',{name:'Progression',exact:true}).count(),0);
+    assert.equal(await page.locator('#m-prog, #mcs-sel, #m-changebranch, #shero-admin-btns').count(),0);
 
-    await page.evaluate(() => openProgPanel('p_alice'));
-    await page.locator('#gbtn-b').click();
-    const beforeFailure = await alice();
-    const storedBeforeFailure = await app.read('players');
-    await page.evaluate(() => {
-      window.__progressionNotices = [];
-      const notify = window.notif;
-      window.notif = function (message, type) {
-        window.__progressionNotices.push({ message, type });
-        return notify.apply(this, arguments);
-      };
+    // Time advances only for the reward guard. Exercise real arbitration,
+    // database writes and a refused Discord delivery, with no external I/O.
+    const id=n=>String(830000000000000000n+BigInt(n));
+    const playerId='p_alice',discordId=id(2),channelId=id(3);
+    Object.assign(app.env,{DISCORD_GUILD_ID:id(1),DISCORD_BOT_TOKEN:'test',NP_MJ_OPENAI_API_KEY:'test'});
+    const store=app.panel.require('./_shared/mj-store').createStore({
+      readBatch:async()=>({messages:[]}),
+      sendApproved:async m=>{
+        if(m.id===id(60)) throw Object.assign(new Error('Refus Discord'),{definitelyNotSent:true});
+        return {id:String(BigInt(m.id)+1n)};
+      }
     });
-    const failSave = route => {
-      const body = route.request().postDataJSON();
-      return body.action === 'set' && body.key === 'players'
-        ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"ok":false,"error":"Échec de sauvegarde simulé"}' })
-        : route.continue();
-    };
-    await page.route(dbUrl, failSave);
-    try {
-      assert.equal((await clickSave('button[onclick="applyGemXP(\'p_alice\')"]')).status(), 503);
-      await page.waitForFunction(() => __progressionNotices.some(notice => notice.type === 'err'));
-      assert.deepEqual(await alice(), beforeFailure, 'Un échec ne doit ni ajouter de XP ni consommer une gemme dans le cache.');
-      assert.equal((await app.read('players')).version, storedBeforeFailure.version);
-      assert.equal(await page.evaluate(() => __progressionNotices.some(notice => notice.type === 'ok')), false);
-    } finally { await page.unroute(dbUrl, failSave); }
-    await page.evaluate(() => { __progressionNotices = []; changeGemQty(99); });
-    const writesBeforeInsufficient = app.requests.filter(request => request.action === 'set' && request.key === 'players').length;
-    await page.locator('button[onclick="applyGemXP(\'p_alice\')"]').click();
-    assert.deepEqual(await alice(), beforeFailure);
-    assert.equal(app.requests.filter(request => request.action === 'set' && request.key === 'players').length, writesBeforeInsufficient);
-    assert.match(await page.locator('#m-prog').innerText() + await page.evaluate(() => __progressionNotices.map(notice => notice.message).join(' ')), /insuffisant|disponible|possède|stock/i);
-    await page.locator('#m-prog .mclose').click();
-    observations.push('Échec de sauvegarde : aucune XP, gemme ou notification de succès ; stock insuffisant refusé avant écriture.');
-
-    // A rejected write deliberately holds its queue until a fresh server revision
-    // is read; reload before the next independent mutation.
-    await page.reload({ waitUntil: 'load' });
+    await store.dossiers.manage({action:'dossier_link',playerId,discordId},'admin');
+    await store.dossiers.manage({action:'dossier_watch',channelId,enabled:true,cursor:id(5),channelName:'quai'},'admin');
+    await store.setAutonomy(true);
+    async function turn(n,text) {
+      await app.database.exec("UPDATE np_mj_channels SET next_poll=now(); UPDATE np_mj_reward_claims SET claimed_at=now()-interval '16 minutes'");
+      const claim=await store.dossiers.claimChannel();
+      await store.dossiers.ingest(claim,{cursor:id(n),messages:[{messageId:id(n),text,playerId,discordId,createdAt:new Date().toISOString()}]});
+      await app.database.exec("UPDATE np_mj_dossiers SET scene_due=now()-interval '1 second' WHERE scene_due IS NOT NULL; UPDATE np_mj_channels SET last_sync=now(),error=NULL");
+      await store.syncScenes();
+      return store.get(id(n));
+    }
+    const turns=['J’ouvre et fouille le coffre de la réserve.', 'J’ouvre et fouille le coffre de l’armurerie.',
+      'J’ouvre et fouille le coffre.', 'Je cueille les plantes médicinales en forêt.', 'J’ouvre et fouille la caisse de provisions.'];
+    for(const [i,text] of turns.entries()) {
+      const row=await turn((i+1)*10,text);
+      assert.equal(row.status,'sent',row.error||text);
+      if(i<4)assertUnified(await storedAlice(),{level:4,xp:[110,114,117,118][i],xpMax:120});
+    }
+    const gained=await storedAlice();
+    assertUnified(gained,{level:5,xp:0,xpMax:150});
+    assert.equal(gained.inventory.find(i=>i.id==='gemme-blanche').qty,3);
+    assert.equal(gained.branch,migrated.branch);
+    assert.equal((await turn(60,'Je ramasse du bois mort.')).status,'ready');
+    assert.deepEqual(await storedAlice(),gained,'Aucun gain si Discord refuse le message.');
+    await page.reload({waitUntil:'load'});
     await ready('Admin');
-    // Une actualisation ramène à la fiche personnelle. Il faut rouvrir
-    // le personnage depuis l’équipe pour retrouver les outils de gestion.
-    await page.locator('#fiche.active').waitFor();
-    assert.equal(await page.evaluate(() => openChangeSerm('p_alice')), false);
-    assert.equal(await page.locator('#mcs-sel').isVisible(), false);
-    await page.locator('#team-btn').click();
-    await page.locator('#drawer-staff-section [data-drawer-page=joueurs]').click();
-    await aliceCard.locator('.player-view').click();
-    await page.locator('#np-sheet-management').waitFor();
-    await page.locator('#shero-admin-btns button[onclick^="openChangeSerm"]').click();
-    await page.locator('#mcs-sel').selectOption('Croisé');
-    assert.equal((await clickSave('button[onclick="saveChangeSerm()"]')).status(), 200);
-    await page.waitForFunction(() => gpid('p_alice').classe === 'Croisé');
-    assertUnified(await storedAlice(), { level: 5, xp: 0, xpMax: 150 });
-    assert.equal((await storedAlice()).branch, 'Aucune');
-    await page.reload({ waitUntil: 'load' });
-    await ready('Admin');
-    assertUnified(await alice(), { level: 5, xp: 0, xpMax: 150 });
-    assert.equal((await alice()).classe, 'Croisé');
-    assert.equal((await alice()).inventory.find(item => item.id === 'gemme-blanche').qty, 2);
+    await assertTechnique(5,16,20);
     await login('Alice');
     await openProfile();
-    assertUnified(await alice(), { level: 5, xp: 0, xpMax: 150 });
-    assert.equal(await page.locator('#sxp-b, #p-sniv').count(), 0);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({ path: path.join(output, 'fiche-progression-mobile.png'), fullPage: true, animations: 'disabled' });
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
-    observations.push('Changement de serment conserve le niveau et l’XP ; nouvelles données et inventaire persistants après reload puis connexion joueur, sans débordement mobile.');
+    assertUnified(await alice(),{level:5,xp:0,xpMax:150});
+    assert.equal(await page.locator('#sxp-b, #p-sniv').count(),0);
+    await page.setViewportSize({width:390,height:844});
+    await page.screenshot({path:path.join(output,'fiche-progression-mobile.png'),fullPage:true,animations:'disabled'});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+    observations.push('XP attribuée par NP, niveau 5, branche et gemmes conservées. Aucun gain après un refus de Discord. Fiche relue sur mobile.');
 
     await page.setViewportSize({ width: 1440, height: 1000 });
     await login('Admin');

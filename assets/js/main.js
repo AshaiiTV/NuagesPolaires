@@ -3117,66 +3117,15 @@ function _buildStaffModals(){
 
   root.innerHTML =
 
-  // ══ ÉDITION STATS (m-edits) ══════════════════════════
+  // Apparence de la silhouette, réservée aux administrateurs.
   '<div id="m-edits" class="moverlay">'
   +'<div class="modal" style="max-width:520px;">'
   +'<button class="mclose" onclick="closeModal(\'m-edits\')">✕</button>'
-  +'<div class="mtit" id="m-edits-n">Modifier les statistiques</div>'
+  +'<div class="mtit" id="m-edits-n">Silhouette du personnage</div>'
   +characterSexField('es-sexe')
-  +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">'
-    +'<div class="frow"><label class="flbl">PV actuels</label><input type="number" id="es-pvc" min="0"></div>'
-    +'<div class="frow"><label class="flbl">PV max</label><input type="number" id="es-pvm" min="0"></div>'
-    +'<div class="frow"><label class="flbl">EP actuels</label><input type="number" id="es-epc" min="0"></div>'
-    +'<div class="frow"><label class="flbl">EP max</label><input type="number" id="es-epm" min="0"></div>'
-    +'<div class="frow"><label class="flbl">EM actuels</label><input type="number" id="es-emc" min="0"></div>'
-    +'<div class="frow"><label class="flbl">EM max</label><input type="number" id="es-emm" min="0"></div>'
-    +'<div class="frow"><label class="flbl">Niveau</label><input type="number" id="es-niv" min="1"></div>'
-    +'<div class="frow"><label class="flbl">XP</label><input type="number" id="es-xp" min="0"></div>'
-  +'</div>'
-  +'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px;">'
-    +'<div class="frow"><label class="flbl">Casque</label><input type="text" id="es-hel" placeholder="—"></div>'
-    +'<div class="frow"><label class="flbl">Torse</label><input type="text" id="es-che" placeholder="—"></div>'
-    +'<div class="frow"><label class="flbl">Jambes</label><input type="text" id="es-leg" placeholder="—"></div>'
-    +'<div class="frow"><label class="flbl" for="es-weapon">Arme portée</label><input type="text" id="es-weapon" maxlength="160" placeholder="Par défaut" aria-describedby="es-weapon-help"></div>'
-    +'<small id="es-weapon-help" style="grid-column:1/-1">Laissez le champ vide pour reprendre l’arme de la fiche. Écrivez « Sans arme » pour désarmer le personnage.</small>'
-  +'</div>'
-  +'<div class="frow"><label class="flbl">Branche</label><div id="es-bropts" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;"></div></div>'
   +'<div class="factions">'
     +'<button class="btn btn-sm" onclick="closeModal(\'m-edits\')"><span>Annuler</span></button>'
-    +'<button class="btn btn-sm btn-grn" onclick="saveStats()"><span>Enregistrer</span></button>'
-  +'</div>'
-  +'</div></div>'
-
-  // ══ AJOUTER ITEM (m-addi) ═════════════════════════════
-  +'<div id="m-addi" class="moverlay">'
-  +'<div class="modal" style="max-width:400px;">'
-  +'<button class="mclose" onclick="closeModal(\'m-addi\')">✕</button>'
-  +'<div class="mtit" id="m-addi-t">Ajouter un item</div>'
-  +'<div class="frow"><label class="flbl">Nom de l\'item</label><input type="text" id="ai-n" placeholder="Nom de l\'item"></div>'
-  +'<div class="frow"><label class="flbl">Quantité</label><input type="number" id="ai-q" value="1" min="1"></div>'
-  +'<div class="frow"><label class="flbl">Catégorie</label>'
-    +'<select id="ai-c"><option value="Équipement">Équipement</option><option value="Consommable">Consommable</option><option value="Gemme">Gemme</option><option value="Divers">Divers</option></select>'
-  +'</div>'
-  +'<div class="frow"><label class="flbl">Note IRP</label><textarea id="ai-note" placeholder="Contexte narratif..." style="min-height:60px;"></textarea></div>'
-  +'<p class="errmsg" id="ai-err"></p>'
-  +'<div class="factions">'
-    +'<button class="btn btn-sm" onclick="closeModal(\'m-addi\')"><span>Annuler</span></button>'
-    +'<button class="btn btn-sm btn-grn" onclick="addItem()"><span>Ajouter</span></button>'
-  +'</div>'
-  +'</div></div>'
-
-  // ══ RETIRER ITEM (m-remi) ═════════════════════════════
-  +'<div id="m-remi" class="moverlay">'
-  +'<div class="modal" style="max-width:400px;">'
-  +'<button class="mclose" onclick="closeModal(\'m-remi\')">✕</button>'
-  +'<div class="mtit" id="m-remi-t">Retirer un item</div>'
-  +'<div class="frow"><label class="flbl">Item</label><select id="ri-s"></select></div>'
-  +'<div class="frow"><label class="flbl">Quantité</label><input type="number" id="ri-q" value="1" min="1"></div>'
-  +'<div class="frow"><label class="flbl">Note IRP</label><textarea id="ri-note" placeholder="Contexte narratif..." style="min-height:60px;"></textarea></div>'
-  +'<p class="errmsg" id="ri-err"></p>'
-  +'<div class="factions">'
-    +'<button class="btn btn-sm" onclick="closeModal(\'m-remi\')"><span>Annuler</span></button>'
-    +'<button class="btn btn-sm btn-red" onclick="removeItem()"><span>Retirer</span></button>'
+    +'<button class="btn btn-sm btn-grn" onclick="saveSilhouette()"><span>Enregistrer</span></button>'
   +'</div>'
   +'</div></div>'
 
@@ -3312,35 +3261,6 @@ function _buildStaffModals(){
   +'<div class="factions">'
     +'<button class="btn btn-sm" onclick="closeModal(\'m-branch\')"><span>Annuler</span></button>'
     +'<button class="btn btn-sm btn-grn" onclick="saveBranch()"><span>Enregistrer</span></button>'
-  +'</div>'
-  +'</div></div>'
-
-  // ══ CHANGER SERMENT (m-changeserm) ════════════════════
-  +'<div id="m-changeserm" class="moverlay">'
-  +'<div class="modal" style="max-width:420px;">'
-  +'<button class="mclose" onclick="closeModal(\'m-changeserm\')">✕</button>'
-  +'<div class="mtit">Changer de Serment</div>'
-  +'<div style="margin-bottom:16px;font-size:13px;color:var(--dim);">Personnage : <strong id="mcs-pname" style="color:var(--text);"></strong></div>'
-  +'<div style="margin-bottom:16px;font-size:12px;color:var(--faint);font-style:italic;">Serment actuel : <span id="mcs-cur"></span></div>'
-  +'<div class="frow"><label class="flbl" for="mcs-sel">Nouveau Serment</label><select id="mcs-sel"></select></div>'
-  +'<button type="button" class="ot-entry" data-open-oath-tree="mcs-sel" aria-haspopup="dialog">Choisir dans l’arbre des Serments</button>'
-  +'<div class="factions">'
-    +'<button class="btn btn-sm" onclick="closeModal(\'m-changeserm\')"><span>Annuler</span></button>'
-    +'<button class="btn btn-sm btn-red" onclick="saveChangeSerm()"><span>Changer</span></button>'
-  +'</div>'
-  +'</div></div>'
-
-  // ══ CHANGER BRANCHE (m-changebranch) ══════════════════
-  +'<div id="m-changebranch" class="moverlay">'
-  +'<div class="modal" style="max-width:420px;">'
-  +'<button class="mclose" onclick="closeModal(\'m-changebranch\')">✕</button>'
-  +'<div class="mtit">Changer de branche</div>'
-  +'<div style="margin-bottom:8px;font-size:13px;color:var(--dim);">Personnage : <strong id="mcb-pname" style="color:var(--text);"></strong></div>'
-  +'<div style="margin-bottom:16px;font-size:12px;color:var(--faint);font-style:italic;">Serment : <span id="mcb-serm"></span></div>'
-  +'<div id="mcb-options" style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;"></div>'
-  +'<div class="factions">'
-    +'<button class="btn btn-sm" onclick="closeModal(\'m-changebranch\')"><span>Annuler</span></button>'
-    +'<button class="btn btn-sm btn-red" onclick="saveChangeBranch()"><span>Confirmer</span></button>'
   +'</div>'
   +'</div></div>'
 
@@ -4085,8 +4005,8 @@ function _canUseTabNow(id){
   if(id==='archives'&&(!CU||['admin','mj','joueur'].indexOf(roleKey(CU))<0)) return false;
   var baseTabs=["accueil","synopsis","serments","bestiaire","combat","evenements","reglement","premiers-pas"];
   var authTabs=["fiche","profil","archives","cartes"];
-  var staffTabs=["joueurs","combat-mj","apparitions","panel-mj","bestiaire-admin","serments-admin","database"];
-  var mjTabs=["joueurs","combat-mj","apparitions","panel-mj"];
+  var staffTabs=["joueurs","panel-mj","bestiaire-admin","serments-admin","database"];
+  var mjTabs=["joueurs","panel-mj"];
   var adminTabs=["serments-admin","database"];
   if(baseTabs.indexOf(id)>=0) return !!CU;
   if(authTabs.indexOf(id)>=0) return !!CU;
@@ -4127,9 +4047,16 @@ function _databaseSection(name){
   return ['dashboard','atlas','comptes','demandes','themes','historiques'].includes(name) ? name : 'dashboard';
 }
 
+// Les anciens favoris de préparation de combat aboutissent au suivi en lecture.
+function _currentAppRoute(id){
+  if(!['arena','combat-mj','apparitions'].includes(id)) return id;
+  return _canUseTabNow('panel-mj')?'panel-mj':'accueil';
+}
+
 function _readLastAppTab(){
   var hash="";
   try{ hash=String(window.location.hash||"").replace(/^#/,"").trim(); }catch(e){}
+  hash=_currentAppRoute(hash);
   if(hash==='database/atlas'&&_canUseTabNow('database')) return {id:'database',dbTab:'atlas'};
   if(NPOathLinks.matches('#'+hash)&&_canUseTabNow('serments')) return {id:'serments'};
   if(hash && _canUseTabNow(hash)){
@@ -4140,6 +4067,7 @@ function _readLastAppTab(){
   try{
     var raw=localStorage.getItem(_lastAppTabKey);
     var data=raw?JSON.parse(raw):null;
+    if(data && data.id) data.id=_currentAppRoute(data.id);
     if(data && _canUseTabNow(data.id)) return data;
     if(data && data.id && !ge(data.id)) localStorage.removeItem(_lastAppTabKey);
   }catch(e){}
@@ -4172,7 +4100,7 @@ function launchApp(){
   if(!window._storageInitDone){ window._storageInitDone=true; _primeGlobalUiLayers();
 initStorage(); }
   _showLegacyCombatArchiveRecovery();
-  try{ _migrateLegacyCombatArchivesForCurrentSession().then(function(migrated){ if(migrated){ try{ notif("Archives du simulateur restaurées.","ok"); }catch(e){} } }).catch(function(){}); }catch(e){}
+  try{ _migrateLegacyCombatArchivesForCurrentSession().then(function(migrated){ if(migrated){ try{ notif("Archives de combat restaurées.","ok"); }catch(e){} } }).catch(function(){}); }catch(e){}
 
   // Bandeau hors-ligne si DB indisponible
   var banner=ge("offline-banner");
@@ -4716,7 +4644,7 @@ async function runQaSmokeAndRefresh(){
     var routes = [
       { key:'accueil', tab:'accueil', el:'p-accueil-c' },
       { key:'joueurs', tab:'joueurs', el:'p-joueurs-c' },
-      { key:'simulation', tab:'combat-mj', el:'p-combat-mj-c' },
+      { key:'suivi-np', tab:'panel-mj', el:'p-mj-panel' },
       { key:'database', tab:'database', el:'t-database-c' }
     ];
     var cur = (typeof _navCurrent!=='undefined' ? _navCurrent : null);
@@ -5194,7 +5122,7 @@ function _recordAppTab(id,replacing){
   }
 }
 
-var TAB_POPUP_IDS=['synopsis','cartes','serments','bestiaire','bestiaire-admin','serments-admin','combat','reglement','profil','fiche','joueurs','combat-mj','apparitions','panel-mj','evenements','carte','database','premiers-pas','archives'];
+var TAB_POPUP_IDS=['synopsis','cartes','serments','bestiaire','bestiaire-admin','serments-admin','combat','reglement','profil','fiche','joueurs','panel-mj','evenements','carte','database','premiers-pas','archives'];
 var _activePopupTab=null;
 function _isTabPopup(id){ return !!id && TAB_POPUP_IDS.indexOf(id)>=0; }
 function _ensureTabPopupBackdrop(){
@@ -5249,14 +5177,14 @@ if(!window.__npPopupEscBound){
 }
 
 function switchTab(id, btn, _isBack, managedPid){
-  if(id==='arena') id='combat-mj';
+  id=_currentAppRoute(id);
   if(id==='stats'){
     id='database';
     if(!window._dbTab) window._dbTab='dashboard';
   }
   // ── SECURITY GUARDS ─────────────────────────────────────
-  var STAFF_TABS=["joueurs","combat-mj","apparitions","panel-mj","bestiaire-admin","serments-admin","database"];
-  var MJ_TABS=["joueurs","combat-mj","apparitions","panel-mj"];
+  var STAFF_TABS=["joueurs","panel-mj","bestiaire-admin","serments-admin","database"];
+  var MJ_TABS=["joueurs","panel-mj"];
   var ADMIN_TABS=["serments-admin","database"];
   var isStaffUser = !!(CU && ((CU.type==="staff") || ["admin","mj","designer"].indexOf((CU.role||"").toLowerCase())>=0));
   if(STAFF_TABS.indexOf(id)>=0){
@@ -5371,16 +5299,9 @@ function switchTab(id, btn, _isBack, managedPid){
   }
   if(id==="fiche" || id==="accueil") _playerStatusSync.refresh();
   if(id==="database"){ if(!window._dbTab) window._dbTab="dashboard"; if(window._dbTab==="audit"){ loadAuditLogAdmin(false).then(function(){ renderDatabase(); }); } else { renderDatabase(); } }
-  if(id==="combat-mj"){
-    rCombat("p-combat-mj-c");
-    _startCombatMJPoll();
-  }
   if(id==="panel-mj"){
     renderMjPanel();
     _atlasDiscovery.open(true);
-  }
-  if(id==="apparitions"){
-    renderSpawnLab("p-apparitions-c");
   }
 
   if(id==="evenements"){ renderEvents("p-events-c"); }
@@ -5423,6 +5344,7 @@ window.addEventListener("popstate", function(e){
   var hash=location.hash;
   var oath=NPOathLinks.matches(hash);
   var requested=hash==='#database/atlas'?'database':oath?'serments':(e.state?.tab || hash.slice(1));
+  requested=_currentAppRoute(requested);
   var id=_canUseTabNow(requested) ? requested : "accueil";
   switchTab(id,null,true);
 });
@@ -5433,8 +5355,6 @@ window.addEventListener("popstate", function(e){
 
 function renderFicheState(title,msg){
   _showSheetChapter('np-sheet-oath');
-  ge('p-inv-staff')?.remove();
-  ge('shero-admin-btns')?.replaceChildren();
   ge('p-hist-filters')?.replaceChildren();
   if(ge('np-sheet-management')) ge('np-sheet-management').hidden=true;
   if(ge("p-av")) ge("p-av").innerHTML='<div class="savph">'+esc((title||'?').slice(0,1))+'</div>';
@@ -5444,7 +5364,7 @@ function renderFicheState(title,msg){
   if(ge("p-br")) ge("p-br").innerHTML="";
   ["pv-v","ep-v","em-v","p-niv","xp-v"].forEach(function(id){ if(ge(id)) ge(id).textContent='—'; });
   ["pv-b","ep-b","em-b","xp-b"].forEach(function(id){ if(ge(id)) ge(id).style.width='0%'; });
-  ["p-gems","p-equip","p-inv-c","p-hist","p-journal-fiche-content","p-combat-hist-content","p-statuts-content","p-statuts-admin","p-statuts-live","p-inv-statuts"].forEach(function(id){ if(ge(id)) ge(id).innerHTML=""; });
+  ["p-gems","p-equip","p-inv-c","p-hist","p-journal-fiche-content","p-combat-hist-content","p-statuts-content","p-statuts-live","p-inv-statuts"].forEach(function(id){ if(ge(id)) ge(id).innerHTML=""; });
   if(ge("p-statuts-content")) _renderedStatuses.delete(ge("p-statuts-content"));
   if(ge("p-serm-c")) ge("p-serm-c").innerHTML='<div class="card mt16"><div class="card-title">'+esc(title||'Ma fiche')+'</div><p style="color:var(--dim);line-height:1.8;">'+esc(msg||'La fiche est momentanément indisponible.')+'</p></div>';
 }
@@ -5603,21 +5523,6 @@ function renderView(){
       wm.textContent=(NPMJProfile.awakening(p)?.name||p.classe||"").toUpperCase();
       wm.style.cssText="position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding-right:16px;font-family:'Cinzel',serif;font-size:clamp(36px,6vw,64px);font-weight:700;letter-spacing:6px;color:"+sCol+";opacity:.06;pointer-events:none;white-space:nowrap;overflow:hidden;user-select:none;z-index:0;";
     }
-    var adminBtnsEl=ge("shero-admin-btns");
-    if(adminBtnsEl){
-      if(canManageSheet(p.id,'manage_stats')){
-        adminBtnsEl.style.display="";
-        adminBtnsEl.style.position="relative";
-        adminBtnsEl.style.zIndex="2";
-        adminBtnsEl.innerHTML=''
-          +'<button class="btn btn-sm btn-gold" onclick="oES(\''+jsesc(p.id)+'\')" style="white-space:nowrap;"><span>✎ Stats</span></button>'
-          +'<button class="btn btn-sm" onclick="openChangeSerm(\''+jsesc(p.id)+'\')" style="border-color:var(--glacier-dim);color:var(--glacier-dim);white-space:nowrap;"><span>⇄ Serment</span></button>'
-          +'<button class="btn btn-sm" onclick="openChangeBranch(\''+jsesc(p.id)+'\')" style="border-color:var(--purple);color:var(--purple);white-space:nowrap;"><span>⇄ Branche</span></button>';
-      }else {
-        adminBtnsEl.replaceChildren();
-        adminBtnsEl.style.display="none";
-      }
-    }
     ge("pv-v").textContent=p.pvCur+" / "+p.pvMax;
     ge("ep-v").textContent=p.epCur+" / "+p.epMax;
     ge("em-v").textContent=p.emCur+" / "+p.emMax;
@@ -5645,6 +5550,21 @@ function renderJournalReading(p, content){
   text.className='np-journal-reading';
   text.textContent=p.journal || 'Aucune entrée pour le moment.';
   content.replaceChildren(heading,text);
+  // Permettre de relire un ancien brouillon avant sa purge à la déconnexion.
+  if(!canManageSheet(p.id)) return;
+  var account=getCurrentAccount()?.id;
+  if(!account) return;
+  try {
+    var key='np:journal:'+encodeURIComponent(account)+':'+encodeURIComponent(p.id);
+    var draft=JSON.parse(sessionStorage.getItem(key));
+    if(typeof draft?.text!=='string' || !draft.text || draft.text===p.journal) return;
+    var panel=document.createElement('details'), label=document.createElement('summary');
+    label.textContent='Ancien brouillon de cet onglet · à copier avant déconnexion';
+    var copy=text.cloneNode(false);
+    copy.textContent=draft.text;
+    panel.append(label,copy);
+    content.append(panel);
+  } catch { /* Sans stockage local, le journal enregistré reste disponible. */ }
 }
 
 function renderJournalFiche(p){
@@ -5652,7 +5572,6 @@ function renderJournalFiche(p){
   if(!contentEl) return;
 
   var isOwner=CU&&CU.pid===p.id;
-  var canEdit=canManageSheet(p.id) && (can("manage_stats") || isOwner);
   var canRead=isOwner||can("manage_players");
 
   if(!canRead){
@@ -5660,11 +5579,7 @@ function renderJournalFiche(p){
     return;
   }
 
-  if(canEdit){
-    npJournal.render(p, contentEl, isOwner);
-  } else {
-    renderJournalReading(p,contentEl);
-  }
+  renderJournalReading(p,contentEl);
 }
 
 async function saveJournalFiche(pid){
@@ -5738,9 +5653,6 @@ function renderCombatHistFiche(p){
 
 function renderInv(p,weapon){
   NPInventory.render(p,weapon||getPlayerSermentBundle(p).weapon||p.arme);
-  var controls=ge('p-inv-controls');
-  if(!canManageSheet(p.id,'manage_items')) ge('p-inv-staff')?.remove();
-  else if(controls && !ge('p-inv-staff')) controls.before(controls.content.cloneNode(true));
   renderInventoryHistory(p);
 }
 // Les anciennes entrées de consommation peuvent déjà contenir des entités HTML.
@@ -5749,7 +5661,6 @@ function sheetHistoryText(value){
   return esc(value).replace(/&amp;(amp|lt|gt|quot|#39);/g,'&$1;');
 }
 function renderInventoryHistory(p){
-  var canDelHist=canManageSheet(p.id);
   var allHist=[...(p.history||[])].reverse();
   // Construire les filtres disponibles selon les types présents
   var HIST_TYPES={
@@ -5781,26 +5692,22 @@ function renderInventoryHistory(p){
     var filterType=activeFilter==="all"?null:activeFilter;
     var hist=filterType?allHist.filter(function(h){return (h.type||"add")===filterType;}):allHist;
     hist=hist.slice(0,60);
-    ge("p-hist").innerHTML=hist.length?hist.map(function(h,i){
-      var realIdx=p.history.length-1-allHist.indexOf(h);
+    ge("p-hist").innerHTML=hist.length?hist.map(function(h){
       var typeInfo=HIST_TYPES[h.type||"add"]||HIST_TYPES["add"];
       var typeCol={level:"var(--gold)",xp:"var(--glacier)",gemme:"var(--purple)",combat:"var(--red)",item:"var(--green)",stat:"var(--dim)",serment:"var(--glacier-dim)",de:"var(--gold)",add:"var(--faint)"}[h.type||"add"]||"var(--faint)";
-      return'<div class="hent '+escAttr(h.type||"add")+'" style="position:relative;'+(canDelHist?'padding-right:28px;':'')+';border-left:2px solid '+typeCol+';padding-left:8px;">'
+      return'<div class="hent '+escAttr(h.type||"add")+'" style="position:relative;border-left:2px solid '+typeCol+';padding-left:8px;">'
         +'<span class="hdate">'+fdt(h.ts)+'</span>'
         +(typeInfo.icon?'<span style="font-size:9px;color:'+typeCol+';margin:0 4px;">'+typeInfo.icon+'</span>':'')
         +'<span class="htxt">'+sheetHistoryText(h.text)+'<br><span class="hby">'+sheetHistoryText(h.by)+'</span></span>'
-        +(canDelHist?'<button onclick="delHistEntry(\''+jsesc(p.id)+'\','+realIdx+')" title="Supprimer" style="position:absolute;top:50%;right:6px;transform:translateY(-50%);background:none;border:none;color:var(--faint);cursor:pointer;font-size:16px;padding:2px 4px;transition:color .15s;" onmouseover="this.style.color=\'var(--red)\'" onmouseout="this.style.color=\'var(--faint)\'">✕</button>':'')
       +'</div>';
     }).join(""):'<p style="color:var(--faint);font-style:italic;font-size:13px;">Aucune entrée pour ce filtre.</p>';
   } else {
     var hist=allHist.slice(0,40);
     if(filterEl){filterEl.innerHTML="";filterEl.dataset.active="all";}
-    ge("p-hist").innerHTML=hist.length?hist.map(function(h,i){
-      var realIdx=p.history.length-1-i;
-      return'<div class="hent '+escAttr(h.type||"add")+'" style="position:relative;'+(canDelHist?'padding-right:28px;':'')+'">'
+    ge("p-hist").innerHTML=hist.length?hist.map(function(h){
+      return'<div class="hent '+escAttr(h.type||"add")+'" style="position:relative;">'
         +'<span class="hdate">'+fdt(h.ts)+'</span>'
         +'<span class="htxt">'+sheetHistoryText(h.text)+'<br><span class="hby">'+sheetHistoryText(h.by)+'</span></span>'
-        +(canDelHist?'<button onclick="delHistEntry(\''+jsesc(p.id)+'\','+realIdx+')" title="Supprimer" style="position:absolute;top:50%;right:6px;transform:translateY(-50%);background:none;border:none;color:var(--faint);cursor:pointer;font-size:16px;padding:2px 4px;transition:color .15s;" onmouseover="this.style.color=\'var(--red)\'" onmouseout="this.style.color=\'var(--faint)\'">✕</button>':'')
       +'</div>';
     }).join(""):'<p style="color:var(--faint);font-style:italic;font-size:13px;">Aucun historique.</p>';
   }
@@ -6929,16 +6836,9 @@ function renderSerm(p){
 
     html+='<div class="np-sheet-branch'+(isChosen?' is-chosen':'')+'" style="border:1px solid '+borderCol+';background:'+bgCol+';padding:16px;position:relative;">';
 
-    // Badge "Ma branche" + boutons admin
+    // Badge de la branche reconnue.
     if(isChosen){
-      var adminBtns='';
-      if(canManageSheet(p.id,'manage_stats')){
-        adminBtns+='<button class="btn btn-sm btn-gold" onclick="oES(\''+jsesc(p.id)+'\')" style="font-size:10px;padding:2px 10px;"><span>✎ Stats</span></button>';
-        adminBtns+='<button class="btn btn-sm" onclick="openChangeSerm(\''+jsesc(p.id)+'\')" style="font-size:10px;padding:2px 10px;border-color:var(--glacier-dim);color:var(--glacier-dim);"><span>⇄ Serment</span></button>';
-        adminBtns+='<button class="btn btn-sm" onclick="openChangeBranch(\''+jsesc(p.id)+'\')" style="font-size:10px;padding:2px 10px;border-color:var(--purple);color:var(--purple);"><span>⇄ Branche</span></button>';
-      }
       html+='<div class="np-sheet-branch-tools">';
-      if(adminBtns) html+=adminBtns;
       html+='<span class="np-sheet-branch-badge">'+(awakening?'Technique héritée':'Ma branche')+'</span>';
       html+='</div>';
     }
@@ -7077,7 +6977,7 @@ function renderBeastAdminToolbar(total, filteredCount){
       +'<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;">'
         +'<div>'
           +'<div class="card-title beast-admin-title-line"><span>Pilotage admin du bestiaire</span><b class="beast-admin-mini-tag">Admin</b></div>'
-          +'<div style="font-size:12px;color:var(--faint);margin-top:4px;">'+esc(_beastAdminSummaryText(total||0, filteredCount||0))+' · filtres cumulables · duplication, aperçu, archivage, JSON et simulateur.</div>'
+          +'<div style="font-size:12px;color:var(--faint);margin-top:4px;">'+esc(_beastAdminSummaryText(total||0, filteredCount||0))+' · filtres cumulables · duplication, aperçu, archivage et JSON.</div>'
         +'</div>'
         +'<div style="display:flex;gap:8px;flex-wrap:wrap;">'
           +'<button class="btn btn-sm" onclick="openBeastZoneManager()"><span>Zones</span></button>'
@@ -7719,8 +7619,6 @@ function previewBeastAdmin(id){
         +'<div style="display:flex;gap:8px;flex-wrap:wrap;">'
           +'<button class="btn btn-sm" onclick="openEditBeast(\''+jsesc(b.id)+'\')"><span>Éditer</span></button>'
           +'<button class="btn btn-sm" onclick="duplicateBeast(\''+jsesc(b.id)+'\')"><span>Dupliquer</span></button>'
-          +'<button class="btn btn-sm" onclick="beastSendToCombat(\''+jsesc(b.id)+'\',1)"><span>+ Simu</span></button>'
-          +'<button class="btn btn-sm" onclick="beastSendToCombat(\''+jsesc(b.id)+'\',3)"><span>+3 Simu</span></button>'
           +'<button class="btn btn-sm" onclick="exportBeastJson(\''+jsesc(b.id)+'\')"><span>Exporter JSON</span></button>'
           +(b.archived?'<button class="btn btn-sm btn-grn" onclick="restoreBeast(\''+jsesc(b.id)+'\')"><span>Restaurer</span></button>':'<button class="btn btn-sm" onclick="archiveBeast(\''+jsesc(b.id)+'\')"><span>Archiver</span></button>')
           +'<button class="btn btn-sm btn-red" onclick="hardDeleteBeast(\''+jsesc(b.id)+'\')"><span>Supprimer</span></button>'
@@ -7879,8 +7777,6 @@ function bCard(b,staff){
     adminActions='<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">'
       +'<button class="btn btn-sm" onclick="previewBeastAdmin(\''+jsesc(b.id)+'\')"><span>Aperçu</span></button>'
       +'<button class="btn btn-sm" onclick="duplicateBeast(\''+jsesc(b.id)+'\')"><span>Dupliquer</span></button>'
-      +'<button class="btn btn-sm" onclick="beastSendToCombat(\''+jsesc(b.id)+'\',1)"><span>+ Simu</span></button>'
-      +'<button class="btn btn-sm" onclick="beastSendToCombat(\''+jsesc(b.id)+'\',3)"><span>+3 Simu</span></button>'
       +'<button class="btn btn-sm" onclick="exportBeastJson(\''+jsesc(b.id)+'\')"><span>Exporter JSON</span></button>'
       +'</div>'
       +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center;justify-content:space-between;">'
@@ -8410,9 +8306,6 @@ function togglePlayerTools(trigger){
 function renderSPList(){
   if(!CU||CU.type!=="staff"){ var el3=ge("s-plist"); if(el3) el3.innerHTML=""; return; }
   var canDossier=["admin","mj"].includes(roleKey(CU));
-  var canItems=can("manage_items");
-  var canStats=can("manage_stats");
-  var canXP=can("manage_xp");
   var canDel=can("delete_player");
   var plistEl=ge("s-plist"); if(!plistEl) return;
   var players = gp();
@@ -8450,10 +8343,6 @@ function renderSPList(){
     var isCurrent=(_viewPid||CU.pid)===p.id;
     var pid=jsesc(p.id), title=escAttr(p.name);
     var controls='player-tools-'+p.id, id=escAttr(controls);
-    var btns='';
-    if(canItems) btns+='<button type="button" class="btn btn-sm btn-grn" onclick="oAI(\''+pid+'\')"><span>Ajouter un objet</span></button><button type="button" class="btn btn-sm" onclick="oRI(\''+pid+'\')"><span>Retirer un objet</span></button>';
-    if(canStats) btns+='<button type="button" class="btn btn-sm" onclick="oES(\''+pid+'\')"><span>Statistiques</span></button>';
-    if(canXP) btns+='<button type="button" class="btn btn-sm" onclick="openProgPanel(\''+pid+'\')"><span>Progression</span></button>';
     var account=_playerAccountAdminBlock(p,accounts);
     var deleting=canDel?'<button type="button" class="btn btn-sm btn-red player-delete" onclick="delP(\''+pid+'\')"><span>Supprimer le personnage</span></button>':'';
     var linked=_accountForPlayer(p.id,accounts);
@@ -8466,7 +8355,7 @@ function renderSPList(){
         +'<div class="pcls">'+esc(NPMJProfile.awakening(p)?.name||p.classe||'Serment à définir')+' · Niveau '+p.level+'</div></div>'
       +'<button type="button" class="btn player-view" aria-label="Voir la fiche · '+title+'" onclick="loadPlayer(\''+pid+'\')"><span>Voir la fiche</span></button>'
       +(canDossier?'<button type="button" class="btn player-dossier" aria-haspopup="dialog" aria-label="Dossier MJ · '+title+'" data-player-id="'+escAttr(p.id)+'" onclick="npOpenPlayerDossier(this.dataset.playerId)"><span>Dossier MJ</span></button>':'')
-      +'<button type="button" class="btn player-manage" aria-label="Gérer '+title+'" aria-expanded="'+managing+'" aria-controls="'+id+'" onclick="togglePlayerTools(this)"><span>Gérer</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6l5 5 5-5"/></svg></button>'
+      +'<button type="button" class="btn player-manage" aria-label="'+(canDel?'Gérer ':'Détails de ')+title+'" aria-expanded="'+managing+'" aria-controls="'+id+'" onclick="togglePlayerTools(this)"><span>'+(canDel?'Gérer':'Détails')+'</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6l5 5 5-5"/></svg></button>'
       +'<div class="player-tools" id="'+id+'"'+(managing?'':' hidden')+'>'
         +'<div class="player-vitals">'
           +'<span>Vie <b>'+p.pvCur+'/'+p.pvMax+'</b></span>'
@@ -8474,9 +8363,10 @@ function renderSPList(){
           +'<span>Énergie magique <b>'+p.emCur+'/'+p.emMax+'</b></span>'
           +'<span>Expérience <b>'+p.xp+'/'+p.xpMax+'</b></span>'
         +'</div>'
-        +(btns?'<div class="player-actions">'+btns+'</div>':'')
         +(extra?'<p class="player-history">'+extra+'</p>':'')
-        +account+deleting
+        +account
+        +(can("manage_stats")?'<div class="player-appearance"><button type="button" class="btn btn-sm" aria-haspopup="dialog" onclick="openSilhouette(\''+pid+'\')"><span>Silhouette</span></button></div>':'')
+        +deleting
       +'</div></div>';
   }).join("");
 }
@@ -8491,7 +8381,6 @@ function loadPlayer(pid){
   document.querySelectorAll(".prow").forEach(function(r){r.classList.remove("sel");});
   var row=ge("pr-"+pid);if(row)row.classList.add("sel");
   switchTab("fiche", null, false, pid);
-  renderProgPanel(pid);
 }
 
 function ensureProgModal(){
@@ -8901,45 +8790,44 @@ async function removeItem(){
 // ==========================================
 // STATS EDITING
 // ==========================================
-function oES(pid){
+function openSilhouette(pid){
   if(_navCurrent==='fiche' && !canManageSheet(pid)) return false;
   if(!can("manage_stats")){notif("Réservé à l'Admin.","err");return;}
   ePid=pid;var p=gpid(pid);if(!p)return;
-  var s=getAllSD()[p.classe]||SD[p.classe];
-  ge("m-edits-n").textContent=p.name+" — "+p.classe;
+  ge("m-edits-n").textContent="Silhouette de "+p.name;
   var sexField=ge("es-sexe");
   var variant=window.NPCharacterSkins?.variant(p);
   sexField.value=["feminin","masculin","neutre"].includes(p.sexe)?p.sexe:
     variant==="f"?"feminin":variant==="m"?"masculin":"";
   sexField.dataset.initial=sexField.value;
-  ge("es-pvc").value=p.pvCur;
-  ge("es-epc").value=p.epCur;
-  ge("es-emc").value=p.emCur;
-  // Max calculés automatiquement — affichage info
-  ge("es-pvm").value=p.pvMax;ge("es-pvm").readOnly=true;ge("es-pvm").style.opacity=".6";ge("es-pvm").title="Calculé automatiquement selon le niveau";
-  ge("es-epm").value=p.epMax;ge("es-epm").readOnly=true;ge("es-epm").style.opacity=".6";ge("es-epm").title="Calculé automatiquement selon le niveau";
-  ge("es-emm").value=p.emMax;ge("es-emm").readOnly=true;ge("es-emm").style.opacity=".6";ge("es-emm").title="Calculé automatiquement selon le niveau";
-  ge("es-niv").value=p.level;ge("es-xp").value=p.xp;
-  var eq=p.equipment||{helmet:null,chest:null,legs:null};
-  for(const [slot,id] of [["helmet","es-hel"],["chest","es-che"],["legs","es-leg"]]){
-    const field=ge(id), piece=eq[slot];
-    field.value=typeof piece==="string"?piece:piece?.name||piece?.nom||piece?.id||"";
-    field.dataset.initial=field.value;
-  }
-  const weaponField=ge("es-weapon");
-  weaponField.value=!Object.hasOwn(eq,"weapon")?"":typeof eq.weapon==="string"?eq.weapon:eq.weapon?.name||eq.weapon?.nom||eq.weapon?.id||"Sans arme";
-  weaponField.dataset.initial=weaponField.value;
-  weaponField.placeholder=NPCombatEffects.activeName(p.arme || s?.arme)||"Par défaut";
-  var sd=SD[p.classe];var opts=ge("es-bropts");
-  if(sd&&sd.bA&&sd.bB){
-    var ch=[{v:"Aucune",l:"Aucune"},{v:sd.bA.nom,l:"A — "+sd.bA.style},{v:sd.bB.nom,l:"B — "+sd.bB.style}];
-    opts.innerHTML=ch.map(function(o){return'<button type="button" class="bropt'+(p.branch===o.v?" sel":"")+'" data-val="'+o.v+'" onclick="selBr(this)">'+o.l+'</button>';}).join("");
-  } else {opts.innerHTML='<span style="color:var(--dim);font-size:13px;font-style:italic;">Sans branches.</span>';}
   openModal("m-edits");
 }
+async function saveSilhouette(){
+  if(!can('manage_stats')) return false;
+  var p=_npClone(gpid(ePid)), field=ge('es-sexe');
+  if(!p || !field) return false;
+  if(field.value!==field.dataset.initial){
+    if(field.value && !['feminin','masculin','neutre'].includes(field.value)) return false;
+    // Un ancien champ de sexe reste intact, mais ne doit pas masquer « Non précisé ».
+    if(field.value) p.sexe=field.value;
+    else {
+      delete p.sexe;
+      if(['f','m'].includes(window.NPCharacterSkins?.variant(p))) p.sexe='non_precise';
+    }
+    if(!await saveProgressionPlayer(p)) return false;
+    sysLog('apparence','Silhouette de '+esc(p.name)+' modifiée.',CU.name);
+    if(String(getViewPid())===String(p.id)) renderView();
+    renderSPList();
+    notif('Silhouette enregistrée.','ok');
+  }
+  closeModal('m-edits');
+}
+
+// Compatibilité avec les anciens formulaires de progression hors navigation.
 function selBr(btn){document.querySelectorAll(".bropt").forEach(function(b){b.classList.remove("sel");});btn.classList.add("sel");}
 async function saveStats(){
   if(!can("manage_stats")){notif("Réservé à l'Admin.","err");return;}
+  if(!ge("es-niv")) return false;
   var p=_npClone(gpid(ePid));if(!p)return;
   // Conserver les anciens formats tant que ce champ n’a pas changé.
   var sexField=ge("es-sexe");
@@ -9546,19 +9434,7 @@ function renderJournal(tid){
   var el=ge(tid); if(!el) return;
   if(!CU||!CU.pid){ el.innerHTML='<p style="color:var(--faint);">Non connecté.</p>'; return; }
   var p=gpid(CU.pid); if(!p) return;
-  if(!canManageSheet(p.id)) return renderJournalReading(p,el);
-  var journal=p.journal||"";
-  var h='<div style="max-width:720px;">';
-  h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px;">';
-  h+='<div class="card-title">📓 Journal de bord — '+esc(p.name)+'</div>';
-  h+='<button class="btn btn-sm btn-grn" onclick="saveJournal()"><span>Sauvegarder</span></button>';
-  h+='</div>';
-  h+='<div class="card mb16" style="padding:0;">';
-  h+='<textarea id="journal-text" style="width:100%;min-height:420px;background:transparent;border:none;color:var(--text);font-family:var(--fb);font-size:15px;line-height:1.8;padding:20px;resize:vertical;outline:none;" placeholder="Tes notes, ton lore, tes secrets… Personne ne peut lire ceci sauf toi et les admins.">'+escHtml(journal)+'</textarea>';
-  h+='</div>';
-  h+='<p style="font-size:12px;color:var(--faint);font-style:italic;">Visible uniquement par toi et les administrateurs.</p>';
-  h+='</div>';
-  el.innerHTML=h;
+  return renderJournalReading(p,el);
 }
 
 function escHtml(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -9642,6 +9518,10 @@ function renderStats(tid){
   }
   var h='<dl class="db-totals">'+stat('Comptes',accounts.length)+stat('Actifs sur 7 jours',actifs)
     +stat('Personnages',totalJ)+stat('Joueurs sans personnage',attente)+'</dl>';
+  h+='<nav class="db-campaign-links" aria-label="Accès à la campagne">'
+    +'<button type="button" class="btn btn-sm" onclick="switchTab(\'panel-mj\')"><span>Suivi NP</span></button>'
+    +'<button type="button" class="btn btn-sm" onclick="switchTab(\'joueurs\')"><span>Personnages et liaisons</span></button>'
+    +'<button type="button" class="btn btn-sm" onclick="openDatabaseInnerTab(\'comptes\')"><span>Gérer les comptes</span></button></nav>';
   h+='<div class="db-list"><details class="db-disclosure"><summary>Dernières connexions</summary><div class="db-body">';
   if(!connRecentes.length) h+='<p>Aucune connexion enregistrée.</p>';
   connRecentes.forEach(function(a){
@@ -12526,7 +12406,6 @@ function _renderPlayerStatuses(p, live){
   if(!sheet || !inventory) return;
   var previous=_renderedStatuses.get(sheet);
   if(live && previous?.pid!==p.id) return;
-  var manage=canManageSheet(p.id,'manage_stats');
   var effects=(p.statuts||[]).map(function(st){
     var def=STATUT_EFFECTS[st.id]||{};
     var origin=st.source==='mj'?'MJ Discord':st.source==='rp'?'RP':'';
@@ -12536,7 +12415,7 @@ function _renderPlayerStatuses(p, live){
     }
     return {label:def.label||st.id,color:def.col||'var(--tm-text-muted)',desc:desc,origin:origin};
   });
-  var key=JSON.stringify([manage,effects]);
+  var key=JSON.stringify(effects);
   if(previous?.pid===p.id && previous.key===key) return;
   _renderedStatuses.set(sheet,{pid:p.id,key:key});
   function element(tag,text){
@@ -12549,20 +12428,13 @@ function _renderPlayerStatuses(p, live){
     var list=document.createElement('ul');
     list.className='np-sheet-effects';
     list.setAttribute('aria-label','Statuts actifs');
-    effects.forEach(function(effect,index){
+    effects.forEach(function(effect){
       var row=document.createElement('li');
       row.style.setProperty('--effect-color',effect.color);
       row.append(element('strong',effect.label));
       if(!compact){
         if(effect.desc && effect.desc!==effect.label) row.append(element('span',effect.desc));
         if(effect.origin) row.append(element('small',effect.origin));
-        if(manage){
-          var remove=element('button','×');
-          remove.type='button';
-          remove.setAttribute('aria-label','Retirer le statut '+effect.label);
-          remove.addEventListener('click',function(){removeStatutFiche(p.id,index);});
-          row.append(remove);
-        }
       }
       list.append(row);
     });
@@ -12578,22 +12450,6 @@ function _renderPlayerStatuses(p, live){
 
 function renderStatutsFiche(p){
   _renderPlayerStatuses(p,false);
-  var adminEl=ge("p-statuts-admin"),cm=canManageSheet(p.id,'manage_stats');
-  if(adminEl){
-    if(cm){
-      // Un rendu différé de la même fiche ne doit pas effacer la saisie du MJ.
-      if(adminEl.contains(ge('statut-add-sel-'+p.id)) && adminEl.dataset.session===String(_dbSessionGeneration)) return;
-      adminEl.dataset.session=String(_dbSessionGeneration);
-      var opts=Object.keys(STATUT_EFFECTS).map(function(k){return'<option value="'+k+'">'+STATUT_EFFECTS[k].label+'</option>';}).join("");
-      adminEl.style.display="flex";adminEl.style.gap="6px";adminEl.style.flexWrap="wrap";
-      adminEl.innerHTML='<select id="statut-add-sel-'+escAttr(p.id)+'" style="font-size:12px;padding:4px 8px;background:var(--bg3);border:1px solid var(--border2);color:var(--text);"><option value="">+ Ajouter…</option>'+opts+'</select>'
-        +'<input type="text" id="statut-add-desc-'+escAttr(p.id)+'" placeholder="Note (optionnel)" style="font-size:12px;padding:4px 8px;width:150px;">'
-        +'<button class="btn btn-sm" onclick="addStatutFiche(\''+jsesc(p.id)+'\')" style="border-color:var(--glacier-dim);color:var(--glacier-dim);"><span>Poser</span></button>';
-    } else {
-      adminEl.replaceChildren();
-      adminEl.style.display="none";
-    }
-  }
 }
 async function addStatutFiche(pid){
   if(!canManageSheet(pid,'manage_stats')) return false;
@@ -16366,9 +16222,7 @@ function _runtimeViewLabel(id){
     "fiche":"Ma fiche",
     "joueurs":"Personnages",
     "combat":"Système de jeu",
-    "combat-mj":"Simulation",
-    "apparitions":"Apparitions",
-    "panel-mj":"Panel MJ",
+    "panel-mj":"Suivi NP",
     "stats":"Statistiques",
     "database":"Administration",
     "s-home":"Accueil public",
@@ -16630,10 +16484,8 @@ function getCommandItems(){
     add('journal','Mon journal','Notes de voyage','carnet',()=>openOwnChapter('np-sheet-stories'));
     add('inventory','Mon inventaire','Équipement et objets','sac matériel',()=>openOwnChapter('np-sheet-inventory'));
   }
-  page('panel-mj','Scènes, dossiers et exploration RP','maître du jeu discord brouillons souvenirs équipe personnages atlas pistes découvertes');
-  page('joueurs','Joueurs et comptes liés','registre annuaire équipe');
-  page('apparitions','Préparer une rencontre','équipe');
-  page('combat-mj','Outils de combat','équipe');
+  page('panel-mj','Scènes, dossiers et exploration RP','maître du jeu mj discord suivi np historique équipe atlas pistes découvertes');
+  page('joueurs',can('manage_mjs')?'Fiches et liaisons Discord':'Création et consultation','registre annuaire personnages comptes équipe');
   page('bestiaire-admin','Gérer les créatures','équipe');
   page('serments-admin','Gérer les serments','équipe');
   page('database','Comptes et données','équipe logs accès');
@@ -16651,7 +16503,7 @@ function commandShortcuts(items){
   if(!CU) return items;
   const byId=new Map(items.map(item=>[item.id,item]));
   let ids;
-  if(byId.has('panel-mj')) ids=['panel-mj','joueurs','cartes','evenements','horibot'];
+  if(byId.has('panel-mj')) ids=['panel-mj','joueurs',byId.has('database')?'database':'archives','cartes','evenements'];
   else if(byId.has('bestiaire-admin')) ids=['bestiaire-admin','bestiaire','serments','synopsis'];
   else if(byId.has('inventory')) ids=['inventory','journal','cartes','synopsis','bestiaire'];
   else ids=['premiers-pas','profil','cartes','synopsis','reglement'];

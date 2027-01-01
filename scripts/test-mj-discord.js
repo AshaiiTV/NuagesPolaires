@@ -101,6 +101,19 @@ test('la commande accuse réception immédiatement même si la mise en file atte
   assert.equal(headers.Authorization, undefined);
 });
 
+test('en mode autonome /mj ne propose ni publication ni brouillon au MJ', async t => {
+  let work, message;
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    message = JSON.parse(init.body).content;
+    return Response.json({});
+  });
+  const response=await handle(request(command()), {waitUntil(task) {work=task;}}, async()=>({autonomous:true}));
+  assert.deepEqual(await response.json(),{type:5,data:{flags:64}});
+  await work;
+  assert.match(message,/Aucun brouillon créé/);
+  assert.doesNotMatch(message,/brouillon=|https:|givre/);
+});
+
 test('un échec de mise en file est signalé dans la réponse privée', async t => {
   let work, message;
   t.mock.method(globalThis, 'fetch', async (_url, init) => {

@@ -23,7 +23,8 @@ async function dossier(body, role) {
       throw store.problem(502, error.panelMessage || 'Impossible de vérifier le salon Discord.');
     }
   }
-  return { ok: true, configured, ai: aiConfigured(), ...await store.dossiers.manage(body, role) };
+  return { ok: true, configured, ai: aiConfigured(), autonomous:await store.autonomous(),
+    ...await store.dossiers.manage(body, role) };
 }
 
 function configurationFor(role) {
@@ -93,11 +94,20 @@ exports.handler = async event => {
     }
     if (body.action === 'list') {
       const configuration = configurationFor(caller.role);
-      const drafts = await store.list();
-      [configuration.worldPending,configuration.npcPending] = await Promise.all([store.worldPending(),store.npcPending()]);
       const tracking = await store.tracking();
+      const drafts = await store.list(tracking.autonomous);
+      [configuration.worldPending,configuration.npcPending] = tracking.autonomous ? [0,0] :
+        await Promise.all([store.worldPending(),store.npcPending()]);
       tracking.enabled = Boolean(tracking.watched && tracking.linked && configuration.ai && process.env.DISCORD_BOT_TOKEN?.trim());
       return reply(200, { ok: true, configuration: { ...configuration, tracking }, drafts });
+    }
+    // Older tabs cannot submit a manual decision over an autonomous scene.
+    // Keep channel management, linking and privacy withdrawals operational.
+    if (['world_save','world_retire','world_defer','world_dismiss','npc_save','npc_dismiss',
+      'resonance_exclude','dossier_add','dossier_edit','edit_memory','pin_memory',
+      'preview_effects','rewrite','save','archive','retry','publish'].includes(body.action) &&
+      await store.autonomous()) {
+      throw store.problem(409,'NP arbitre les scènes. Les commandes de jeu manuelles sont suspendues.');
     }
     if (['npcs','npc_save','npc_dismiss'].includes(body.action)) {
       return reply(200,{ok:true,...await store.npcs(body)});

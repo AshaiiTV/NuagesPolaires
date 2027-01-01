@@ -188,17 +188,14 @@ async function checkStaffSheet(browser, app) {
     assert.equal(await page.locator('#fiche :is(select,input,textarea),#p-statuts-admin button').count(),0);
     await page.evaluate(()=>loadPlayer(CU.pid));
     await page.locator('#np-sheet-management').waitFor();
-    const note = page.locator('#statut-add-desc-p_admin');
-    const choice = page.locator('#statut-add-sel-p_admin');
-    await choice.selectOption('gel');
-    await note.fill('Note de test non enregistrée');
+    const manual = page.locator('#fiche :is(select,input,textarea),#p-statuts-admin,#p-statuts-content button,#p-inv-staff');
+    assert.equal(await manual.count(),0);
     admin.statuts = [wound];
     await app.seed('players',players);
     await Promise.all([read(),page.evaluate(() => window.dispatchEvent(new Event('online')))]);
     await page.locator('#p-statuts-content').getByText('Blessé',{exact:true}).waitFor();
-    assert.equal(await choice.inputValue(), 'gel');
-    assert.equal(await note.inputValue(), 'Note de test non enregistrée');
-    assert(await note.evaluate(el => el === document.activeElement));
+    assert.equal(await manual.count(),0);
+    assert.match(await page.locator('#p-inv-statuts').textContent(),/Blessé/);
     admin.statuts = [inspired];
     await app.seed('players',players);
     await Promise.all([read(),page.evaluate(() => loadPlayer('p_bob'))]);
@@ -215,7 +212,7 @@ async function checkStaffSheet(browser, app) {
     await page.locator('#p-statuts-content').getByText('Blessé',{exact:true}).waitFor({timeout:18000});
     assert.equal(await page.locator('#fiche :is(select,input,textarea),#p-statuts-admin button,#p-statuts-content button,#p-inv-staff').count(),0);
     assert.equal(await page.locator('#np-sheet-management').isVisible(),false);
-    console.log('Saisie du MJ préservée et retour à Ma fiche sans réactiver les commandes lors d’une actualisation.');
+    console.log('Suivi des statuts en lecture seule, sans fuite entre deux fiches, avant et après actualisation.');
   } finally { await ctx.close(); }
 }
 

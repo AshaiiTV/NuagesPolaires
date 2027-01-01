@@ -19,6 +19,17 @@ const equip = name => ({kind:'equip',name});
 const takeOff = slot => ({kind:'unequip',slot});
 const xp = qty => ({kind:'xp',qty});
 
+test('Reprendre une arme du Serment rangée ne crée aucune copie ni nouvel objet', () => {
+  const before=sheet({arme:'Épée du serment'});
+  const bare=applyGame(before,[takeOff('weapon')]);
+  const take={kind:'equip',slot:'weapon',name:before.arme};
+  const restored=applyGame(bare,[take]);
+  assert.equal(Object.hasOwn(restored.equipment,'weapon'),false);
+  assert.deepEqual(restored.inventory,[]);
+  assert.throws(()=>applyGame(bare,[{...take,name:'Arc de cristal'}]));
+  assert.throws(()=>applyGame(restored,[take]));
+});
+
 test('Un lot est reproductible, sans mutation ni transmission de la source à la fiche', () => {
   const player = sheet(), original = structuredClone(player);
   const ops = [gain('Potions de soin',3),use('potion de soin'),gain('Clé du phare')];

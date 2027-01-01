@@ -235,7 +235,7 @@ async function checkWaiting(page, requests, waiting, account) {
       await page.waitForFunction(() => window.CU && document.querySelector('#s-app.active'));
       if (account === 'admin') {
         await page.locator('#team-btn').click();
-        await page.locator('#drawer-staff-section').getByRole('button', {name:'Panel MJ'}).click();
+        await page.locator('#drawer-staff-section').getByRole('button', {name:'Suivi NP'}).click();
       }
       if (account === 'alice' || account === 'designer') {
         await page.evaluate(() => switchTab('panel-mj', null));
@@ -341,7 +341,7 @@ async function checkWaiting(page, requests, waiting, account) {
       }
       assert.deepEqual(errors, []);
       await ctx.close();
-      console.log('Panel MJ vérifié pour', account, 'à', width, 'px');
+      console.log('Suivi NP vérifié pour', account, 'à', width, 'px');
     }
   } finally {
     if (browser) await browser.close();
