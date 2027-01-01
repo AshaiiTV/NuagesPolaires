@@ -2,7 +2,7 @@
    staff peuvent reprendre un nom, et ils gardent leur validation habituelle. */
 (function () {
   'use strict';
-  const arms = window.NPOathEmblems.icon;
+  const {icon:arms,compass,rim,stat:statIcon} = window.NPOathEmblems;
   const identities = new Map([
     ['Duelliste',    ['#72ecff', 'Impose la distance du duel ou force ton adversaire à se défendre deux fois.']],
     ['Sauvageon',    ['#ff9558', 'Frappe tout ce qui t’entoure ou risque de perdre ta hache pour atteindre une cible lointaine.']],
@@ -17,16 +17,17 @@
   ]);
   const symbols = {
     close:'M5 5L19 19M19 5L5 19', previous:'M15 5L8 12L15 19', next:'M9 5L16 12L9 19',
-    help:'M12 17v-.25M9 9a3 3 0 1 1 4.7 2.45Q12 12.35 12 13.7M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0',
-    copy:'M9 9H20V21H9ZM15 6V3H4V15H6', check:'M4 13L9 18L20 6',
-    compare:'M12 3V21M3 9L6 6L9 9M6 6V18M21 15L18 18L15 15M18 18V6',
+    help:'M12 7Q8 4 2 5V18Q8 17 12 20Q16 17 22 18V5Q16 4 12 7V20M16 6V12L18 10L20 12V5M5 9L9 10M5 13L9 14',
+    copy:'M4 16V4Q4 2 6 2H15M8 19V8Q8 6 10 6H21V16M11 10H17M11 13H14M8 17H5Q5 21 9 21H13M21 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0M17 21L16 23M19 21L20 23',
+    check:'M4 13L9 18L20 6',
+    compare:'M12 2L14 5L12 8L10 5Z M12 8V20M7 21H17M10 5L3 7M14 5L21 7M5 7L1 15H9L5 7M19 7L15 15H23L19 7M1 15Q5 20 9 15M15 15Q19 20 23 15',
     tree:'M12 4L15 7L12 10L9 7ZM5 15L8 18L5 21L2 18ZM19 15L22 18L19 21L16 18ZM12 10V12L5 13V15M12 12L19 13V15'
   };
   const icon = key => `<svg class="ot-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${symbols[key]}"/></svg>`;
   const safe = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
   const label = n=>n==='Evocateur'?'Évocateur':n==='Elementaliste'?'Élémentaliste':n;
   const skillName = br=>String(br.nom||'Technique').replace(/^Branche\s+\w+\s*[—–-]\s*/i,'');
-  const rose = '<svg aria-hidden="true" viewBox="0 0 256 256"><use href="#np-rose"/></svg>';
+  const rose = compass(true);
   const pageSize = 10;
   const compact = window.matchMedia('(max-width: 899px)');
   const narrow = window.matchMedia('(max-width: 599px)');
@@ -148,7 +149,7 @@
           const align=point[0]>810?'right':point[0]<190?'left':'center';
           return `<button type="button" class="ot-node ${main?'ot-root':'ot-bud'}" style="${tone}${at(point)}" data-tree-id="${id}" ${attr}
             aria-label="${safe(main?v.title:v.title+' · '+caption)}" aria-pressed="false">
-            <span class="ot-gem">${arms(v.name,j)}</span>${main?`<span class="ot-name">${safe(v.title)}</span>`:
+            <span class="ot-gem">${main?rim:''}${arms(v.name,j)}</span>${main?`<span class="ot-name">${safe(v.title)}</span>`:
               `<span class="ot-tip ot-${align} ${point[1]>height/2?'ot-above':''}" aria-hidden="true">${safe(caption)}</span>`}</button>`;
         };
         nodes+=action(base);
@@ -163,7 +164,7 @@
         links+='</g>';
       });
       frame.innerHTML=`<svg class="ot-lines" viewBox="0 0 ${small?360:1000} ${height}" preserveAspectRatio="none" aria-hidden="true">${ornament}${links}</svg>
-        ${!small?`<div class="ot-core" aria-hidden="true">${rose}</div>`:''}${nodes}`;
+        ${!small?`<div class="ot-core" aria-hidden="true">${compass()}</div>`:''}${nodes}`;
       $('.ot-pages').innerHTML=list.length>pageSize?`<button type="button" data-tree-page="-1" aria-label="Groupe précédent">${icon('previous')}</button>
         ${page+1} / ${Math.ceil(list.length/pageSize)} <button type="button" data-tree-page="1" aria-label="Groupe suivant">${icon('next')}</button>`:'';
       decorate();
@@ -194,7 +195,7 @@
         <div class="ot-main-copy">
         <p class="ot-weapon">${safe(v.s.arme)}</p>
         ${v.desc?`<p class="ot-pitch">${safe(v.desc)}</p>`:''}
-        <dl class="ot-attributes">${metrics.map((m,i)=>`<div title="${m[2]}${i<3?' par niveau':''}"><dt>${m[1]}${i<3?' / niv.':''}</dt><dd>${i<3&&v.s[m[0]]>0?'+':''}${stat(v,m)}</dd></div>`).join('')}</dl>
+        <dl class="ot-attributes">${metrics.map((m,i)=>`<div title="${m[2]}${i<3?' par niveau':''}"><dt>${m[1]}${i<3?' / niv.':''}</dt><dd>${statIcon(m[0])}${i<3&&v.s[m[0]]>0?'+':''}${stat(v,m)}</dd></div>`).join('')}</dl>
         </div>`;
     }
     function techniques(v){

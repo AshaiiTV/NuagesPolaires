@@ -49,6 +49,15 @@ async function checkNodes(dialog) {
   const skills=await dialog.locator('[data-tree-skill]').evaluateAll(list=>list.map(n=>[n.dataset.treeSkill,n.dataset.arm]));
   assert.deepEqual(names.sort(),[...roots].sort(),'Les dix bases du catalogue');
   assert.deepEqual(skills.sort(),roots.flatMap(name=>[[name,'0'],[name,'1']]).sort(),'Les deux techniques de chaque base');
+  const marks=await dialog.locator('.ot-node').evaluateAll(nodes=>nodes.map(node=>{
+    const svg=node.querySelector('.ot-gem > svg.ot-mark');
+    if(!svg || !svg.querySelector('path') || svg.querySelector('image') || svg.getAttribute('aria-hidden')!=='true') return null;
+    const {width,height}=svg.getBoundingClientRect();
+    return width>=22 && Math.abs(width-height)<1 ? svg.innerHTML : null;
+  }));
+  assert.ok(marks.every(Boolean),'Pictogrammes vectoriels visibles et carrés, avec le nom accessible porté par le bouton');
+  assert.equal(new Set(marks).size,names.length+skills.length,'Un dessin distinct par Serment et par technique');
+  assert.equal(await dialog.locator('.ot-node .ot-rim').count(),names.length,'Une monture par Serment de départ');
   const content=clean(await dialog.innerText());
   for(const name of hidden) assert.ok(!content.includes(clean(name)),name+' doit rester masqué');
   assert.equal(await dialog.locator('[data-tree-pick]:visible').count(),0,'Aucune attribution en consultation');

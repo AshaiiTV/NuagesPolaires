@@ -27,7 +27,6 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
 #np-oath-tree {
   --pale:#f1f6fc;--muted:#aec4d5;--gold:#ffdf9a;--rim:#a4966b;--panel:#0a1826;
   --edge:#91bec540;--ink:#07121d;--serif:'Cormorant Garamond',Georgia,serif;
-  --rose-lumiere:#fff2c4;--rose-ombre:#bd8944;
   --rim-metal:conic-gradient(from 25deg,#876847,#ffe9a8 10%,#76634b 21%,#c39652 29%,#5a4f4a 38%,#fff5b2 54%,#d1a069 59%,#735d41 70%,#ffe4a0 82%,#7e7364 94%,#876847);
   position:fixed;inset:0;isolation:isolate;box-sizing:border-box;
   width:min(1550px,97vw);height:min(1010px,96dvh);max-width:100%;max-height:100dvh;
@@ -55,7 +54,7 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
   background:linear-gradient(100deg,#132739,#091625);border-bottom:1px solid #c1a97766;
 }
 #np-oath-tree .ot-heading,#np-oath-tree .ot-tools {display:flex;align-items:center;gap:16px}
-#np-oath-tree .ot-heading span {display:flex;width:37px;flex:none}
+#np-oath-tree .ot-heading span {display:flex;width:40px;aspect-ratio:1;flex:none;color:#80deee}
 #np-oath-tree .ot-heading h2 {font:600 clamp(26px,2.4vw,36px)/1.07 var(--serif);color:#fff7e2;letter-spacing:-.02em}
 #np-oath-tree .ot-tool {color:#c6d7e5!important;min-height:41px;font-size:14px;font-weight:600}
 #np-oath-tree .ot-close {width:42px;flex:none;border:1px solid var(--edge)!important;border-radius:50%}
@@ -105,26 +104,26 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
 #np-oath-tree .ot-lines path {vector-effect:non-scaling-stroke}
 #np-oath-tree .ot-rings {transform:translate(500px,380px);stroke:#adcbd540;stroke-width:1}
 #np-oath-tree .ot-rings :nth-child(2n) {stroke:#e7ca8373}
-#np-oath-tree .ot-route,#np-oath-tree .ot-stem {stroke:#afb9b5b3;stroke-width:1.5}
-#np-oath-tree .ot-jewel {stroke:#bfb894;fill:#364e5b;stroke-width:1.4}
-#np-oath-tree .ot-branch {stroke:color-mix(in srgb,var(--tone) 65%,#9fb5bb);stroke-width:1.6;opacity:.8}
+#np-oath-tree .ot-route,#np-oath-tree .ot-stem {stroke:#c5c6b8a6;stroke-width:1.4}
+#np-oath-tree .ot-jewel {stroke:#f7d492;fill:#0a1f2c;stroke-width:1.3}
+#np-oath-tree .ot-branch {stroke:color-mix(in srgb,var(--tone) 70%,#9fb5bb);stroke-width:1.6;opacity:.87}
+#np-oath-tree .ot-lines [data-link] {filter:drop-shadow(0 1px 1px #000b)}
 #np-oath-tree .ot-light>.ot-route,#np-oath-tree .ot-light>.ot-branch,#np-oath-tree .ot-light>.ot-jewel {
   stroke:var(--gold);stroke-width:2.8;opacity:1;filter:drop-shadow(0 0 4px #ffce63);
 }
 #np-oath-tree .ot-light>.ot-jewel {fill:var(--gold)}
 #np-oath-tree .ot-core {
-  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:calc(var(--diam)*1.42);aspect-ratio:1;
-  display:grid;place-items:center;border-radius:50%;background:var(--rim-metal);padding:3px;
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:calc(var(--diam)*1.48);aspect-ratio:1;
+  display:grid;place-items:center;border-radius:50%;background:var(--rim-metal);padding:2px;color:#65d5e0;
   box-shadow:0 0 0 3px #081727,0 0 0 4px #cda26199,0 0 45px #66dbf455,0 0 12px #000;
 }
-#np-oath-tree .ot-core svg {
-  display:block;width:100%;height:100%;padding:2px;background:radial-gradient(circle,#3c869b 0%,#0b2f48 41%,#061423 78%);
-  border-radius:50%;border:2px solid #031425;box-shadow:inset 0 0 0 1px #8bc5c8;
+#np-oath-tree .ot-core:before {
+  content:"";position:absolute;inset:2px;border-radius:50%;border:2px solid #031425;
+  background:radial-gradient(circle,#3c869b 0%,#0b2f48 41%,#061423 78%);
+  box-shadow:inset 0 0 0 1px #8bc5c8;
 }
-#np-oath-tree .ot-core::after {
-  content:"";position:absolute;width:14%;aspect-ratio:1;transform:rotate(45deg);
-  background:linear-gradient(120deg,#e1fffc 20%,#42d3d5 50%,#186581 53%);border:1px solid #fbe0a4;
-  box-shadow:0 0 17px #76f5ff;
+#np-oath-tree .ot-core .ot-compass {
+  position:absolute;max-width:none;width:114%;height:114%;filter:drop-shadow(0 2px 2px #000b);
 }
 #np-oath-tree .ot-node {
   --size:var(--diam);
@@ -141,21 +140,20 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
 #np-oath-tree .ot-gem:before {
   content:"";inset:3px;position:absolute;z-index:-1;border-radius:inherit;border:1px solid #040a12;
   background:
-    linear-gradient(147deg,#ffffff21,transparent 34%,#0002 70%,transparent 97%),
-    radial-gradient(ellipse at 50% 12%,color-mix(in srgb,var(--tone) 42%,#041324),#071424 68%,color-mix(in srgb,var(--tone) 24%,#030914));
+    linear-gradient(147deg,#ffffff14,transparent 34%,#0002 70%,transparent 97%),
+    radial-gradient(ellipse at 50% 12%,color-mix(in srgb,var(--tone) 29%,#041324),#061424 64%,color-mix(in srgb,var(--tone) 24%,#030914));
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone) 65%,transparent),inset 0 0 7px #000b;
 }
-#np-oath-tree .ot-gem svg {width:78%;height:78%;filter:drop-shadow(0 2px 2px #000b)}
+#np-oath-tree .ot-gem .ot-mark {width:76%;height:76%;filter:drop-shadow(0 1px 1px #000) drop-shadow(0 2px 3px #0007)}
+#np-oath-tree .ot-rim {
+  position:absolute;max-width:none;width:122%;height:122%;pointer-events:none;
+  filter:drop-shadow(0 1px 1px #020911);
+}
 #np-oath-tree .ot-bud .ot-gem {background:linear-gradient(135deg,#f9f8df 2%,#637888 30%,#bbd7e6 52%,#526171 78%,#fdfaff)}
 #np-oath-tree .ot-bud .ot-gem:before {inset:2px}
-#np-oath-tree .ot-bud .ot-gem svg {width:72%;height:72%}
-#np-oath-tree .ot-root .ot-gem:after {
-  content:"";position:absolute;inset:-5px;border:1px solid var(--tone);border-radius:inherit;
-  mask:conic-gradient(#000 12%,transparent 12% 18%,#000 18% 33%,transparent 33% 66%,#000 66% 82%,transparent 82% 88%,#000 88%);
-  opacity:.75;
-}
+#np-oath-tree .ot-bud .ot-mark {width:68%;height:68%}
 #np-oath-tree .ot-name {
-  position:absolute;top:calc(100% - 2px);left:50%;transform:translateX(-50%);
+  position:absolute;top:calc(100% + 1px);left:50%;transform:translateX(-50%);
   max-width:min(23cqw,187px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   font:600 var(--caption)/1.2 var(--serif);letter-spacing:.015em;text-shadow:0 1px 3px #000;
   background:linear-gradient(90deg,transparent,#06111ef5 15% 85%,transparent);padding:2px 13px 3px;
@@ -163,8 +161,9 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
 }
 #np-oath-tree .ot-node[aria-pressed=true],#np-oath-tree .ot-node.ot-pinned {z-index:2}
 #np-oath-tree .ot-node[aria-pressed=true] .ot-gem,#np-oath-tree .ot-node.ot-pinned .ot-gem {
-  background:var(--rim-metal);box-shadow:0 0 0 2px #402f18,0 0 0 4px var(--gold),0 0 28px #ffbc4988,0 0 53px #e58b353d;
+  background:var(--rim-metal);box-shadow:0 0 0 2px #402f18,0 0 0 3px var(--gold),0 0 28px #ffbc4988,0 0 53px #e58b353d;
 }
+#np-oath-tree .ot-node:is([aria-pressed=true],.ot-pinned) .ot-rim {color:#ffe09b}
 #np-oath-tree .ot-node[aria-pressed=true] .ot-name,#np-oath-tree .ot-node.ot-pinned .ot-name {color:#ffe1a0}
 #np-oath-tree .ot-node:focus-visible {outline-offset:7px!important}
 @media (hover:hover) {
@@ -211,9 +210,17 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
 }
 #np-oath-tree .ot-attributes div {text-align:center;display:flex;flex-direction:column-reverse}
 #np-oath-tree .ot-attributes div+div {border-left:1px solid var(--edge)}
-#np-oath-tree .ot-attributes dd {color:#ffebbe;font:600 22px/1.15 var(--serif);font-variant-numeric:lining-nums}
+#np-oath-tree .ot-attributes dd {
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  color:#fff1d2;font:600 22px/1.15 var(--serif);font-variant-numeric:lining-nums;
+}
+#np-oath-tree .ot-stat {width:17px;height:17px;flex:none;filter:drop-shadow(0 1px 2px #030812)}
 #np-oath-tree .ot-attributes dt {color:var(--muted);font-size:12px}
 #np-oath-tree h4 {font:600 22px/1.12 var(--serif);color:var(--pale)}
+#np-oath-tree .ot-abilities h4 {display:flex;align-items:center;gap:10px}
+#np-oath-tree .ot-abilities h4:after {
+  content:"";height:1px;flex:1;background:linear-gradient(to right,var(--tone),transparent);opacity:.45;
+}
 #np-oath-tree .ot-arms {margin:9px 0 10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 #np-oath-tree .ot-arms button {
   justify-content:flex-start;text-align:left;gap:7px;min-height:58px;padding:7px;
@@ -223,7 +230,7 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
 #np-oath-tree .ot-arms button[aria-pressed=true] {
   border-color:var(--tone)!important;color:var(--tone)!important;background:color-mix(in srgb,var(--tone) 10%,#091727)!important;
 }
-#np-oath-tree .ot-mini {height:29px;width:29px;flex:none;color:var(--tone)}
+#np-oath-tree .ot-mini {height:30px;width:30px;flex:none;color:var(--tone);filter:drop-shadow(0 2px 2px #010613)}
 #np-oath-tree .ot-levels {display:flex;gap:6px;min-height:46px;align-items:center;margin-bottom:8px}
 #np-oath-tree .ot-levels span {color:var(--muted);margin-right:auto;font-size:13px}
 #np-oath-tree .ot-levels button {flex:0 1 44px;min-height:44px;position:relative;font-size:14px;color:#cfe0ee;font-weight:650;isolation:isolate}
@@ -321,6 +328,7 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
   #np-oath-tree .ot-heading span {display:none}
   #np-oath-tree .ot-arms button {font-size:12px;gap:4px;padding-inline:5px}
   #np-oath-tree .ot-mini {width:24px;height:24px}
+  #np-oath-tree .ot-stat {width:14px;height:14px}
   #np-oath-tree .ot-actions {gap:5px;padding-inline:9px}
   #np-oath-tree .ot-actions button {font-size:12px;gap:5px;padding-inline:6px}
 }

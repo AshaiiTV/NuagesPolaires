@@ -1,259 +1,210 @@
-/* Gravures de l'arbre des Serments. Les couleurs de gemme suivent l'émail du nœud.
-   Seuls les motifs fixes de cette table sont utilisés dans le SVG. */
+/* Gravures de l'arbre. Les armes sont tracées sur 96 unités, les gestes sur
+   48. Les réserves entre les formes restent lisibles à l'échelle d'un bouton.
+   Tous les tracés sont fixes. Les noms du catalogue servent uniquement de clés. */
 window.NPOathEmblems = (function () {
   'use strict';
+  const ivory='var(--ot-ivory,#fff2ce)', tone='currentColor', ink='#061321';
+  const cut=(d,color=ivory)=>`<path fill="${color}" fill-rule="evenodd" d="${d}"/>`;
+  const accent=d=>cut(d,tone);
+  const facet=d=>cut(d,'#d3a265');
+  const etch=(d,w=2,color=tone)=>`<path fill="none" stroke="${color}" stroke-width="${w}" d="${d}"/>`;
+  const group=(t,mark)=>`<g transform="${t}">${mark}</g>`;
+  const mirror=(mark,w=96)=>mark+group(`translate(${w} 0) scale(-1 1)`,mark);
+  const turn=(angle,mark,c=48)=>group(`rotate(${angle} ${c} ${c})`,mark);
+  // Les formes en diagonale ont besoin de marge dans les montures rondes.
+  const inset=(mark,ratio,c=48)=>group(`translate(${c} ${c}) scale(${ratio}) translate(${-c} ${-c})`,mark);
+  const star=(x,y,r,color=tone)=>group(`translate(${x} ${y}) scale(${r/10})`,
+    cut('M0-10Q1-1 9 0Q1 1 0 10Q-1 1-9 0Q-1-1 0-10Z',color));
+  const lozenge=(x,y,w,h,color=tone)=>cut(`M${x} ${y-h}l${w} ${h} -${w} ${h} -${w} -${h}Z`,color);
+  const svg=(mark,size=96,cls='ot-mark')=>`<svg class="${cls}" viewBox="0 0 ${size} ${size}" width="100%" height="100%" aria-hidden="true" focusable="false">${mark}</svg>`;
+  const seals=new Map();
 
-  const ink = '#091526', steel = '#819cb2', light = '#d7ecf2', white = '#fff9df';
-  const bronze = '#9b6030', gold = '#eabb65', gilding = '#ffe4a3', glow = 'currentColor';
-  const face = (d, fill = white) => '<path d="' + d + '" fill="' + fill + '"/>';
-  const stroke = (d, color = glow, width = 2) =>
-    '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="' + width + '"/>';
-  const metal = (d, fill = gold) => stroke(d,ink,3.2) + face(d,fill);
-  const circle = (x,y,r,fill) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + fill + '"/>';
-  const place = (transform, drawing) => '<g transform="' + transform + '">' + drawing + '</g>';
-  const shine = (x,y,size,color = white) => place('translate(' + x + ' ' + y + ') scale(' + size + ')',
-    face('M0-1 .21-.2 1 0 .21.2 0 1-.21.2-1 0-.21-.2Z', color));
-  const stone = (x,y,size) => place('translate(' + x + ' ' + y + ') scale(' + size + ')',
-    face('M0-1 .83 0 0 1-.83 0Z', white) + face('M0-.78 .61 0 0 .79-.61 0Z', glow) +
-    '<path d="M.61 0 0 .79-.61 0H0V-.78Z" fill="#071126" opacity=".42"/>');
-  const wrap = marks => marks.map(y =>
-    stroke('M29 ' + y + 'l6 -2', gilding, 1.8)).join('');
-  const glyphs = new Map();
-
-  // Grande gravure sur 64 unités, deux techniques sur 32.
-  glyphs.set('Duelliste', [
-    stroke('M8 34Q8 14 33 8M14 30Q17 18 27 15',glow,1.8) +
-    face('M18 45Q45 57 56 26Q52 53 24 52Z',glow) +
-    place('rotate(43 32 32)',
-      metal('M32-6 38 7 37 40 27 40 26 7Z',light) +
-      face('M32-6 32 39 27 37 26 7Z') +
-      face('M32 0 36 9 35 39H32Z',steel) +
-      face('M32 10 34 31 32 38 30 31Z',glow) +
-      metal('M29 43H35V60L37 63 32 69 27 63 29 60Z',bronze) +
-      wrap([50,54,58]) + stone(32,63,4) +
-      metal('M12 38 23 37 30 40H34L41 37 52 38 46 45 45 41 35 46 32 50 29 46 19 41 18 45Z') +
-      face('M12 38 23 37 32 41 41 37 52 38 41 39 32 45 23 39Z',white) +
-      face('M32 32 39 42 32 51 25 42Z',ink) + stone(32,42,8)) +
-    shine(28,12,5) + shine(49,45,4,glow),
-
-    face('M1 22 17 20 24 24 10 25Z M2 14 11 12 16 15 8 16Z',glow) +
-    face('M2 28 20 10 31 2 24 14 5 31 10 23Z') +
-    face('M9 25 24 11 31 2 24 14Z',glow) + shine(9,8,5),
-    face('M2 23Q19 18 27 1Q27 17 2 23Z M6 30Q22 25 31 11Q29 28 6 30Z') +
-    face('M2 27Q16 21 24 14Q18 23 2 27Z',glow) + shine(7,11,6,glow)
+  // La pointe et les deux ailes partagent le même axe que la garde.
+  seals.set('Duelliste',[
+    mirror(
+      cut('M48 0L38 19L41 49L45 54L43 21L48 7Z')+
+      accent('M14 37L21 23L21 33L32 45L21 42Z')+
+      cut('M4 35Q22 52 38 52L43 59Q16 57 4 35ZM17 55Q26 61 39 61L44 67L27 64Z')+
+      accent('M31 70L42 70L39 76Z')+
+      star(30,26,8))+
+    cut('M48 10L51 22L48 52L45 22Z M44 70L48 74L52 70V84L48 88L44 84Z')+
+    accent('M48 53L56 61L48 70L40 61Z M48 57L45 61L48 65L51 61Z M48 86L53 91L48 96L43 91Z'),
+    // Élan tranchant · Taille double
+    inset(cut('M2 44L17 18L46 3L30 32ZM13 35L29 26L40 10Z')+
+      accent('M0 26L14 12L27 9L15 16ZM19 45L33 33L42 17L39 33Z')+star(8,9,6),.88,24),
+    cut('M1 30Q23 19 39 1Q31 25 1 30ZM7 44Q31 31 46 12Q39 39 7 44Z')+
+      star(13,11,8)+accent('M7 36Q21 27 31 24Q22 32 7 36Z')
   ]);
 
-  glyphs.set('Sauvageon', [
-    place('translate(-3 0) rotate(33 32 32)',
-      metal('M29 0 36 0 35 54 37 63 32 68 27 63 29 52Z',bronze) +
-      face('M29 0H32V61L29 64Z',gold) +
-      stroke('M29 31H35M29 35H35M28 52H36M28 62H36',ink,3) +
-      wrap([40,44,48,53,57,62]) +
-      metal('M30 7 23 7 9 17 21 16 30 22Z',steel) +
-      face('M30 7 23 7 9 17 24 12 30 13Z') +
-      metal('M34 7Q48 12 55 3 65 21 52 40 47 25 34 23Z',steel) +
-      face('M34 8Q48 13 55 3L52 9Q47 15 35 13Z') +
-      face('M35 14Q50 16 53 8Q56 19 51 31L46 23 35 20Z',ink) +
-      face('M36 15Q48 18 52 13L50 25 46 20 36 19Z',glow) +
-      face('M55 3Q66 22 52 40L50 34Q59 20 55 3Z') +
-      metal('M26 3 37 4 38 25 31 30 26 25Z') +
-      face('M26 5 29 3V24L31 30 26 25Z',white) + stone(32,15,7)) +
-    stroke('M28 46L31 50 24 57M18 57 20 51 17 47',glow,2.4) +
-    shine(10,31,5,glow),
-
-    face('M2 7 12 14 14 3 20 14 30 7 24 18 31 20 21 22 16 17 10 22 1 20 7 17Z',glow) +
-    face('M4 13 14 18 17 11 20 18 27 15 21 22 16 20 11 22Z') +
-    stroke('M2 27 10 25 8 29M15 24 16 29M23 25 29 28',white,2.4),
-    stroke('M4 19Q-1 4 17 4M19 29Q27 28 29 21',glow,2.5) +
-    place('rotate(35 16 16)', face('M14 3H18V30H14Z',gilding) +
-      face('M6 9 12 6V12Z M19 6Q25 6 27 2 33 11 25 18 23 13 19 13Z') +
-      face('M19 8 26 7 26 12Z',glow))
+  // Hache à double croissant. Le vide sous les deux fers dessine le manche.
+  const axeBlade=mirror(
+    cut('M11 8Q28 19 40 16L37 29Q27 29 24 40L28 63Q0 50 11 8ZM12 21Q10 40 21 51L18 36Z')+
+    accent('M18 7L42 11L39 14L27 12Z M27 44Q30 34 40 33L37 39L33 40L31 52Z')+
+    facet('M40 43L36 58L41 54Z M11 8Q28 19 40 16L37 22Q24 20 11 8Z'));
+  seals.set('Sauvageon',[
+    group('translate(1 10) scale(.89)',turn(28,axeBlade+cut('M48 1L55 10L54 33L48 39L42 33L41 10Z M48 11L45 22L48 29L51 22Z M43 39L48 44L53 39L52 77L48 90L44 77Z')+
+      accent('M40 65L56 58L54 65L42 71Z M40 76L56 69L54 75L42 81Z')+lozenge(48,88,5,7))),
+    // Spirale brisante · Lancer bestial
+    cut('M3 19C-1 6 29-3 40 11Q16 4 13 14Q13 19 31 16Q12 30 3 19ZM10 26Q28 30 43 14Q44 32 19 34L24 40Z')+
+      accent('M1 35L14 36L24 43L35 33L47 34L35 40L40 45L27 44L23 48L16 43L4 44L10 40Z'),
+    turn(40,group('translate(2 4) scale(.43)',axeBlade+cut('M42 3H54V91L48 98L42 91Z')),24)+
+      accent('M3 27L3 15L13 9L8 16ZM31 44L41 36L46 27L45 38Z')
   ]);
 
-  glyphs.set('Croisé', [
-    metal('M32 2Q46 10 57 10L55 31Q53 49 32 62Q11 49 9 31L7 10Q18 10 32 2Z',bronze) +
-    face('M32 2Q46 10 57 10L54 14 32 8 10 14 7 10Q18 10 32 2Z',white) +
-    face('M7 10 13 15Q13 46 32 62 11 49 9 31Z',gold) +
-    face('M57 10 51 15Q51 44 32 62 53 49 55 31Z',gilding) +
-    face('M32 6Q42 12 53 13L51 31Q49 46 32 57Q15 46 13 31L11 13Q22 12 32 6Z',ink) +
-    face('M32 9 49 15 47 31Q46 42 32 53Q18 42 17 31L15 15Z',glow) +
-    '<path d="M32 9 49 15 47 31Q46 42 32 53Z" fill="#071126" opacity=".52"/>' +
-    face('M12 17 23 21 32 32 41 21 52 17 48 32 32 50 16 32Z',ink) +
-    face('M32 8 37 17 35 23 47 21 51 23 44 28 35 28 35 42 32 54 29 42 29 28 20 28 13 23 17 21 29 23 27 17Z',gold) +
-    face('M32 8V54L29 42V28L14 23 29 23 27 17Z',white) +
-    face('M32 16 40 25 32 35 24 25Z',bronze) + stone(32,25,7) +
-    circle(17,16,1.6,white) + circle(47,16,1.6,white),
-
-    face('M2 10H9L8 13H1ZM1 17H8V20H3ZM24 8 29 4 27 12 32 15 27 18 29 25 23 21Z',glow) +
-    face('M9 7 19 3 22 13Q23 24 16 29L11 24Z') +
-    face('M12 10 18 7 19 17 16 23Z',glow),
-    stroke('M8 8Q2 15 8 22M4 4Q-4 15 4 26M24 8Q30 15 24 22M28 4Q36 15 28 26',glow,2) +
-    face('M9 9 16 5 23 9 22 20 16 27 10 20Z') +
-    face('M16 9 20 11 19 18 16 22Z',ink)
+  // Bouclier dont les contreformes composent une croix solaire.
+  const shield='M48 3Q64 14 87 15L84 42Q81 71 48 93Q15 71 12 42L9 15Q32 14 48 3Z';
+  seals.set('Croisé',[
+    cut(shield+'M48 11Q65 21 80 21L77 43Q74 66 48 85Q22 66 19 43L16 21Q31 21 48 11Z')+
+    mirror(accent('M22 26L36 22L32 29L25 32L23 36Z M25 47L39 49L41 70L31 57Z'))+
+    cut('M48 16L56 26L52 34L65 32L72 39L65 45L53 43L51 69L48 79L45 69L43 43L31 45L24 39L31 32L44 34L40 26Z M48 31L43 39L48 47L53 39Z')+
+    facet('M48 16L56 26L52 34L48 31Z M53 39H72L65 45L53 43L51 69L48 79V47Z')+lozenge(48,39,2,4),
+    // Bash cinglant · Appel du bouclier
+    cut('M5 11Q14 12 24 5L33 10Q30 26 15 37Q3 30 5 11ZM10 16L12 27L21 13Z')+
+      accent('M29 30L41 12L40 23L48 20L40 30L46 35L35 34L35 44L30 35L20 42Z'),
+    group('translate(9 5) scale(.31 .4)',cut(shield+'M48 19L37 39L48 70L59 39Z'))+
+      mirror(accent('M8 11Q-2 23 8 36Q-8 24 8 11ZM10 16L7 24L10 31Q3 24 10 16Z'),48)
   ]);
 
-  glyphs.set('Rôdeur', [
-    face('M36 8Q16 19 22 39 7 19 36 8ZM3 28Q7 17 19 14Q9 20 3 28Z',glow) +
-    place('rotate(33 32 32)',
-      metal('M17 0Q41 6 39 35L29 38Q35 18 17 0Z',light) +
-      face('M17 0Q35 5 38 23Q32 10 17 0Z') +
-      face('M17 0Q36 11 36 31L30 38Q35 18 17 0Z',steel) +
-      face('M25 10Q35 20 35 32L32 35Q34 24 25 10Z',glow) +
-      metal('M29 39 36 40Q28 54 42 60L34 64Q23 60 29 39Z',bronze) +
-      stroke('M28 46 34 45M27 50 33 49M28 55 34 53M30 59 36 56',gilding) +
-      stone(36,60,4) +
-      metal('M17 33Q17 44 29 44L35 39Q47 39 49 30L41 33 32 32 27 38Z') +
-      face('M17 33Q17 44 29 44L25 40Z M49 30Q47 39 36 39L43 35Z') +
-      stone(32,38,7)) + shine(43,22,5),
-
-    face('M1 19Q6 8 20 2L8 17 5 24Z M7 24Q13 12 27 5L15 21 11 29Z M15 28Q22 16 31 14L21 27 16 31Z') +
-    face('M1 19 4 28 6 22ZM7 24 10 32 12 26ZM15 28 18 32 21 27Z',glow),
-    stroke('M4 16C-3 32 26 34 28 17',glow,3) +
-    face('M22 18 28 10 32 20Z',glow) +
-    face('M2 11Q11 2 22 4L12 12 11 16 7 14 9 12Z M12 14 15 11 21 18 17 21Z')
+  // Lame recourbée et reflets parallèles, ajours sans trait de contour.
+  seals.set('Rôdeur',[
+    inset(cut('M8 72Q34 75 55 31L68 44Q52 81 8 72ZM23 70Q44 69 60 41Q42 63 23 70Z')+
+    accent('M7 64Q30 57 43 38Q36 60 7 64ZM24 80Q49 81 66 58Q52 86 24 80Z')+
+    cut('M39 17Q48 24 60 28L70 38L76 59L67 51L65 41L55 32L46 31Z M61 23L75 7L88 8L87 20L73 34L70 29L79 17L77 15L65 26Z')+
+    facet('M8 72Q34 75 55 31L58 34Q39 70 8 72Z M39 17Q48 24 60 28L70 38L55 32Z')+
+    lozenge(63,32,6,8,ink)+lozenge(63,32,4,5)+star(29,33,12)+lozenge(81,70,3,7),.87),
+    // Rafale de lames · Lancer lié
+    [0,1,2].map((i)=>group(`translate(${i*8} ${i*6})`,
+      cut('M2 32Q8 14 31 2L22 15L25 14Q9 21 2 32Z',i===1?tone:ivory))).join(''),
+    cut('M7 41L14 22L26 12L36 22L26 31ZM13 35L27 18L18 25Z M21 6L34 13L41 27L31 18Z M32 9L41 1L46 6L38 15Z')+
+      accent('M5 10Q-3 22 5 32L9 23L5 24ZM15 42Q30 49 40 31L31 35L34 37Z')
   ]);
 
-  glyphs.set('Traqueur', [
-    face('M38 26Q24 38 6 29L13 34 5 38Q21 39 38 26ZM31 33Q17 51 3 48L11 44 8 41Z',glow) +
-    place('rotate(45 32 32)',
-      metal('M29 22H35L34 65 32 70 30 65Z',bronze) +
-      face('M29 22H32V70L30 65Z',gilding) +
-      metal('M32-7 42 13 32 29 22 13Z',steel) +
-      face('M32-7V28L22 13Z') +
-      face('M32 1 38 13 32 23 26 13Z',ink) + stone(32,13,9) +
-      metal('M18 14 29 23 32 21 35 23 46 14 40 27 32 34 24 27Z') +
-      face('M18 14 32 29 46 14 37 28H27Z') +
-      stroke('M27 33H37M28 37H36M29 49H35M29 59H35',gold,3) +
-      wrap([42,46,54,63])) + shine(26,12,5,glow),
-
-    face('M3 19 12 11 9 19 17 20 4 31 8 23Z',glow) +
-    face('M11 18 20 7 19 4 31 1 27 14 24 12 17 18Z') +
-    stroke('M15 5 7 12M26 17 16 26M30 20 24 26',glow),
-    face('M2 14H20V9L30 16 20 23V18H2Z') +
-    stroke('M7 5V11M7 21V27M13 5V11M13 21V27',glow,3) +
-    face('M5 10 5 5 1 5Z M5 22V27H1Z',glow)
+  // Lance et fanion. Le fer est un losange fendu, le fanion suit sa courbe.
+  const spear=cut('M48 0L61 29L48 40L35 29Z M48 10L44 28L48 34L52 28Z M44 42L48 45L52 42L51 86L48 96L45 86Z')+
+    facet('M48 0L61 29L52 28L48 10Z M48 45L52 42L51 86L48 96Z')+
+    accent('M35 34L48 43L61 34L56 45L48 49L40 45Z');
+  seals.set('Traqueur',[
+    turn(32,spear+cut('M30 22L32 35L37 46L30 41L26 32Z M66 22L64 35L59 46L66 41L70 32Z')+
+      accent('M41 49C26 38 21 65 6 59L17 69L11 78C28 76 25 52 41 55Z M40 60Q34 58 26 72L40 67Z')+
+      star(68,59,9)),
+    // Lance drainante · Tenue de ligne
+    cut('M4 43L20 21L17 17L42 5L32 31L26 27Z M27 21L36 12L24 18Z')+
+      accent('M11 3C10 10 3 12 4 18C5 26 17 24 17 17Q17 12 11 3Z M21 41Q36 41 43 23Q44 41 21 41Z'),
+    cut('M10 1L17 15L12 20V46H8V20L3 15Z M24 7L30 20L26 25V46H22V25L18 20Z M38 1L45 15L40 20V46H36V20L31 15Z')+
+      accent('M2 32H46V37H2Z M3 25H17V28H3Z M31 25H45V28H31Z')
   ]);
 
-  glyphs.set('Flécheur', [
-    place('rotate(45 32 32)',
-      stroke('M1 29 32 56 63 29',ink,3.8) + stroke('M1 29 32 56 63 29',white,1.8) +
-      metal('M-3 23Q3 31 8 23 15 8 32 17Q49 8 56 23 61 31 67 23 63 36 53 29L45 22 32 25 19 22 11 29Q1 36-3 23Z',bronze) +
-      face('M-3 23Q3 31 8 23 15 8 32 17Q49 8 56 23 61 31 67 23 62 34 55 27L48 19Q43 16 32 22 21 16 16 19L9 27Q2 34-3 23Z',gilding) +
-      face('M7 27 16 13 21 15 15 19Z M57 27 48 13 43 15 49 19Z') +
-      stroke('M32 12V57',ink,5.5) + stroke('M32 12V57',light,3) +
-      metal('M32-7 40 13 32 9 24 13Z',steel) +
-      face('M32-7 32 9 24 13Z') +
-      face('M25 14H39L36 24 32 28 28 24Z',ink) + stone(32,20,7) +
-      metal('M25 60 25 50 32 44 39 50V60L32 55Z',glow) +
-      stroke('M32 44V58',white,2)) +
-    shine(17,23,4,glow),
-
-    face('M4 28 6 18 9 21 24 6 27 9 12 24 15 27Z M0 20 2 12 4 14 15 2 18 5 7 17 9 18Z M13 32 16 24 19 26 29 16 32 19 22 29 24 31Z') +
-    stroke('M7 4 2 9M25 29 30 24M27 5 29 3',glow,2),
-    stroke('M18 5A11 11 0 1 0 27 14M17 11A6 6 0 1 0 21 15',glow,2.4) +
-    face('M12 17 21 7 18 5 31 1 27 14 25 11 15 20Z')
+  // Arc bandé, corde en tension et flèche traversant la visée.
+  const bow=mirror(cut('M2 71L10 52Q10 25 40 25L45 30Q18 32 16 53L8 68Z M11 31L4 48L4 35L21 21Z')+
+    accent('M8 66L41 78L41 82L10 70Z M22 48Q24 35 40 35L34 41L26 42Z'));
+  seals.set('Flécheur',[
+    group('translate(7 5) scale(.9)',turn(38,bow+cut('M48 1L60 23L51 18V75L56 68L57 83L48 93L39 83L40 68L45 75V18L36 23Z')+
+      facet('M48 1L60 23L51 18V75L48 83Z')+lozenge(48,29,6,9,ink)+lozenge(48,29,4,6)+star(66,56,8))),
+    // Salve aveugle · Flèche de jugement
+    turn(-38,cut('M21 0H27V31L33 27L24 47L15 27L21 31Z')+
+      mirror(accent('M6 9L11 6V21L15 19L9 34L2 19L6 21Z'),48),24),
+    accent('M42 20A20 20 0 1 1 28 6L23 11A15 15 0 1 0 37 25Z M32 26A10 10 0 1 1 22 16L17 22A6 6 0 1 0 26 31Z')+
+      cut('M19 24L33 10L28 10L44 3L39 19L37 14L24 29L18 30Z')
   ]);
 
-  glyphs.set('Elementaliste', [
-    place('rotate(-19 32 32)',
-      metal('M8 22V16L14 10H23L28 5H36L43 10H51L57 18V32L49 50 35 58 16 53 7 40Z',bronze) +
-      face('M8 22V16L14 10H23L28 5H36L43 10H51L57 18V32L47 36 40 32 29 35 19 31 8 33Z',gilding) +
-      face('M10 19 17 13 22 20 29 10 35 10 42 20 48 14 55 20 55 31 47 35 40 31 30 34 20 30 10 32Z',ink) +
-      stone(16,23,7) + stone(31,20,11) + stone(48,24,7) +
-      face('M54 33 47 39 28 37 20 42 11 35 17 50 35 55 45 48Z',gold) +
-      metal('M4 35 12 29 27 35 32 46 18 42 12 48Z',bronze) +
-      face('M4 35 12 29 27 35 32 46 23 38 12 34Z',white) +
-      face('M35 42 47 41 37 52 24 49Z',ink) +
-      face('M35 44 42 43 37 49 30 48Z',glow)) +
-    shine(9,12,7,glow) + shine(22,5,4) + shine(56,44,5,glow),
-
-    face('M13 30C0 30-2 17 8 10L7 18Q16 10 11 1Q22 6 19 19L14 15Q4 24 13 30Z') +
-    face('M23 7 31 21 22 31 16 22Z',glow) +
-    face('M23 11 27 21 22 28Z'),
-    face('M13 1Q12 6 7 12C-6 28 13 36 22 28L15 27Q5 26 13 16L17 11Z',glow) +
-    face('M22 4H31L23 14H31L15 31 19 19H12Z')
+  // Poing serti de quatre gemmes, flamme et éclat de givre.
+  seals.set('Elementaliste',[
+    cut('M22 38L19 23L31 17L34 35Z M37 35L34 14L47 10L49 34Z M52 34L51 11L64 15L63 36Z M67 36L68 20L80 25L78 41Z')+
+    accent('M17 44L32 39L56 40L49 50L34 51L44 57L35 69L28 60Z M41 67L50 54L60 53L66 43L77 46L70 61L61 72Z')+
+    cut('M32 71L62 76L65 87L48 93L31 85Z M20 65L8 55L4 39L13 48L9 27L22 55Z M76 65L86 46L83 38L94 32L90 55Z')+
+    facet('M19 23L25 20L27 36L22 38Z M34 14L40 12L42 35H37Z M51 11L57 13V35L52 34Z M68 20L73 22L72 38L67 36Z M32 71L48 83L65 87L48 93L31 85Z')+
+    [27,42,57,73].map((x,i)=>lozenge(x,[28,23,24,30][i],3.7,6,ink)).join('')+
+    lozenge(48,83,4,6,ink),
+    // Feu & Glace · Foudre & Eau
+    cut('M21 2C26 16 4 20 10 33Q12 25 20 23Q12 37 23 45C-5 41 1 20 11 13L10 22Q20 11 21 2Z')+
+      accent('M38 5L46 20L29 45L25 23Z M37 14L30 25L30 34L40 20Z'),
+    cut('M22 1H35L24 18H33L13 47L17 26H9Z')+
+      accent('M35 24Q34 33 23 42C41 49 47 36 39 24Q40 35 30 38Z M15 6L4 24L3 17Z')
   ]);
 
-  glyphs.set('Evocateur', [
-    place('rotate(34 32 32)',
-      metal('M29 23 35 23 34 62 32 68 29 62Z',bronze) +
-      face('M29 23 32 27V68L29 62Z',gilding) +
-      wrap([34,38,47,51,59]) +
-      face('M19-1Q1 22 27 28L33 32 43 26Q58 13 44 0L45 14Q44 24 32 24 16 20 19-1Z',ink) +
-      stroke('M22 1Q6 21 32 26Q58 21 42 1',gold,4) +
-      stroke('M19 3Q10 19 32 24Q51 19 45 6',white,1.7) +
-      metal('M19 13 33 21 45 13 37 27 32 33 26 27Z') +
-      face('M19 13 33 21 45 13 32 26Z',gilding) +
-      stone(32,9,13) + shine(31,9,5) +
-      circle(17,22,4,gold) + circle(17,22,2,ink) +
-      circle(46,22,4,gold) + circle(46,22,2,ink) +
-      face('M29 30Q17 32 19 48L23 41 24 45 31 35Z',glow)) +
-    shine(17,8,5,glow) + shine(52,36,6,glow),
-
-    face('M2 17Q8-2 22 10L25 16Z',glow) +
-    face('M9 10 14 8 19 11 16 15 11 15Z') +
-    face('M1 19 23 18Q23 9 29 11Q34 16 27 19L23 23 24 28 19 27 16 23H11L7 28H3L5 22Z') +
-    circle(28,14,1.2,ink),
-    face('M6 4Q-4 5 4 17L10 19 7 12 13 9 9 4 8 8Z M26 4Q36 5 28 17L22 19 25 12 19 9 23 4 24 8Z') +
-    face('M8 18 13 13 19 13 24 18 22 24 16 27 10 24Z',glow) +
-    stroke('M4 28 7 23 10 21M28 28 25 23 22 21',white) +
-    circle(16,19,4,ink) + circle(16,19,2,white)
+  // Le sceptre s'ouvre en croissant autour d'une étoile suspendue.
+  seals.set('Evocateur',[
+    turn(18,
+      mirror(cut('M27 6C17 35 41 31 47 51L39 60L34 48Q8 26 27 6ZM31 38L43 50L37 48Z')+
+        accent('M13 21Q13 36 28 50L15 44L8 34Z M36 9L34 19L40 26L32 23Z'))+
+      mirror(facet('M27 6C17 35 41 31 47 51L42 48Q18 29 27 6Z'))+
+      star(48,20,19,ivory)+lozenge(48,20,4,9,ink)+lozenge(48,53,6,9)+
+      cut('M41 61L48 65L55 61L51 74L48 96L45 74Z')+star(67,58,7)),
+    // La Tortue bipède · Le Crabe canon
+    cut('M24 10C14 10 9 20 9 30L17 38H31L39 30C39 20 34 10 24 10Z M24 14L14 21L17 32H31L34 21Z')+
+      accent('M19 9Q14 0 24 0Q34 0 29 9Z M24 18L30 22L28 29H20L18 22Z M1 26Q-1 12 11 14L6 24Z M47 26Q49 12 37 14L42 24Z M12 36L18 41L9 44Z M36 36L30 41L39 44Z'),
+    mirror(cut('M11 3L6 14L14 10L18 4L19 15L13 22L11 27L5 21L1 13L4 6Z M13 30L6 27L1 36L9 32L16 38L10 39L6 46L20 40Z'),48)+
+      accent('M15 27L24 23L33 27L30 35L24 39L18 35Z')+star(24,16,6)
   ]);
 
-  const link = 'M32 6Q24 6 24 15V22Q24 31 32 31Q40 31 40 22V15Q40 6 32 6Z';
-  glyphs.set('Conjurateur', [
-    place('rotate(45 32 32)',
-      [0,27].map(y => place('translate(0 ' + y + ')',
-        stroke(link,ink,10) + stroke(link,steel,7) +
-        stroke('M24 24V14Q24 6 32 6Q40 6 40 15',white,3) +
-        stroke('M40 17V22Q40 31 32 31',light,2.4))).join('') +
-      stroke('M32 18V46',ink,10) + stroke('M32 18V46',gold,7) +
-      stroke('M30 19V45',gilding,2) +
-      metal('M32 24 41 32 32 40 23 32Z',bronze) + stone(32,32,8)) +
-    stroke('M31 10Q11 9 10 30M33 53Q54 54 54 33',glow,1.8) +
-    shine(15,15,7,glow) + shine(49,49,6) + shine(10,26,3),
-
-    stroke('M4 23Q0 28 5 30L12 24Q14 20 9 19ZM10 22 17 15',gilding,3) +
-    face('M17 1 22 9 30 5 26 13 32 18 23 18 20 28 18 19 24 12 15 13 7 11 15 8Z',glow) +
-    shine(18,14,7),
-    stroke('M9 10 5 15Q1 19 5 23M23 22 27 17Q31 13 27 9M12 6Q16 1 21 5M11 27Q16 31 20 26',glow,3) +
-    face('M13 8H19V13H24V19H19V24H13V19H8V13H13Z')
+  // Les réserves franchissent les maillons dans l'ordre dessus, dessous.
+  const link=cut('M35 44V24Q35 15 48 4Q61 15 61 24V44L48 56L42 50L48 44L53 39V24L48 17L43 24V35L39 40Z');
+  const paired=mark=>mark+turn(180,mark);
+  seals.set('Conjurateur',[
+    turn(40,paired(link+facet('M35 44V24Q35 15 48 4L43 24V35L39 40Z'))+mirror(accent('M30 21L26 38L31 52L22 44L18 33Z M28 48L34 55L31 70L19 59L24 60Z')))+
+      star(22,21,13)+star(73,76,10),
+    // Frappe déchaînée · Soin enchaîné
+    cut('M7 22L2 15L15 2L25 11L21 18L17 13L15 9L9 15L14 21L9 26Z M40 25L47 34L34 47L23 37L27 32L34 40L40 34L36 29Z')+
+      accent('M29 4L28 20L43 15L31 26L34 32L24 28L17 43L18 27L4 32L17 21L14 14L23 18Z'),
+    cut('M19 3H29V14H40V24H29V35H19V24H8V14H19Z')+
+      mirror(accent('M2 23L10 28L16 37L24 41V46Q6 42 2 23Z'),48)
   ]);
 
-  glyphs.set('Arcaniste', [
-    stroke('M6 48Q-3 40 28 22T58 14',gold,2.4) +
-    circle(32,31,23,ink) + circle(32,31,21,gilding) +
-    circle(32,31,19.5,glow) +
-    '<path d="M47 18A19.5 19.5 0 1 1 15 22Q27 48 47 18Z" fill="#141034" opacity=".58"/>' +
-    circle(32,31,14,ink) +
-    face('M32 12 36 25 44 24 39 30 48 35 36 35 32 47 28 35 17 36 25 30 20 24 28 25Z',glow) +
-    shine(32,30,11) +
-    face('M6 46C23 48 59 20 58 13Q69 24 31 43Q9 54 6 46Z',ink) +
-    face('M5 46C22 45 58 20 57 13Q68 22 30 42Q9 53 5 46Z',gold) +
-    stroke('M8 46Q39 40 56 18',white,1.6) +
-    shine(12,13,7) + shine(52,48,6,glow) + stone(32,56,6),
-
-    stroke('M10 19C-9 23 7 32 24 28 36 24 27 20 22 19',glow,2.3) +
-    shine(16,12,12) + shine(5,6,4,glow) + shine(26,11,5,glow) +
-    face('M14 21 16 24 18 21 16 17Z',gilding),
-    face('M1 31 14 12 24 10 20 17Z',glow) +
-    face('M1 31 18 12 21 14Z M22 0 24 8 32 10 24 12 22 20 20 12 12 10 20 8Z') +
-    stroke('M4 18 9 11M14 27 21 22',glow)
+  // L'orbite interrompue laisse passer les pointes de l'étoile.
+  seals.set('Arcaniste',[
+    inset(paired(cut('M13 48C12 18 41 4 63 14L57 18Q29 13 21 37L17 45Z')+
+      accent('M12 60Q1 65 8 71Q18 76 44 61L39 68Q12 84 4 75Q-3 67 12 60Z M32 26L27 36L22 39Z'))+
+    star(48,48,38,ivory)+paired(facet('M48 10Q51.8 44.2 82.2 48H48Z'))+lozenge(48,48,7,14,ink)+lozenge(48,48,3.8,8)+
+    star(72,13,9)+star(24,83,9)+star(32,32,5)+star(64,64,5),.94),
+    // Domaine · Rayon
+    accent('M3 32C0 23 12 13 25 16C44 21 31 31 21 29C15 27 21 22 26 25C24 18 8 23 10 32Q16 44 36 35Q14 53 3 32Z')+
+      cut('M8 16Q30-4 44 16Q51 31 32 38Q48 21 31 15Q23 11 8 16Z')+star(14,9,8,ivory)+star(39,36,8,ivory),
+    inset(star(14,14,14,ivory)+accent('M22 18L48 42L45 47L17 22Z M13 26L35 46L19 38Z M26 13L45 29L28 20Z'),.86,24)
   ]);
 
-  const fallback = [
-    stone(32,32,28) + shine(32,31,17),
-    shine(16,16,15,glow) + shine(16,16,9),
-    stone(16,16,15) + stone(16,16,8)
-  ];
-  function icon(name, branch) {
-    const index = branch === 0 || branch === 1 ? branch + 1 : 0;
-    const size = index ? 32 : 64;
-    const drawing = branch !== undefined && !index ? fallback[0] : (glyphs.get(name) || fallback)[index];
-    return '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 ' +
-      size + ' ' + size + '" aria-hidden="true" focusable="false" stroke-linecap="round" stroke-linejoin="round">' +
-      drawing + '</svg>';
+  const neutral=[star(48,48,47,ivory)+lozenge(48,48,9,16,ink)+lozenge(48,48,4,9),star(24,24,22),lozenge(24,24,16,22)];
+  function icon(name,arm){
+    const i=arm===0 || arm===1 ? arm+1 : 0;
+    return svg((seals.get(name)||neutral)[i],i?48:96,i?'ot-mark ot-small-mark':'ot-mark');
   }
 
-  return { icon };
+  // Les petites tailles conservent les huit pointes et le joyau central.
+  const orbit=(count,mark,offset=0)=>Array.from({length:count},(_,i)=>
+    turn(offset+i*360/count,mark)).join('');
+  const ring=(radius,color,width)=>`<circle cx="48" cy="48" r="${radius}" fill="none" stroke="${color}" stroke-width="${width}"/>`;
+  const compassPoint=cut('M48 1L58 34L48 42L38 34Z')+
+    facet('M48 1L58 34L48 42Z')+cut('M48 15L53 33L48 30L43 33Z',ink);
+  const compassNeedle=accent('M48 11L54 30L48 37L42 30Z')+cut('M48 11L48 37L42 30Z');
+  function compass(compact=false){
+    const dial=compact?ring(33,'#d7ad64',2.5):
+      ring(40,'#b68444',1)+ring(36.5,'#f1cb85',.7)+
+      orbit(32,etch('M48 8V12',.95,'#e1bd7f'))+
+      orbit(8,lozenge(48,17,1.8,4,ivory),22.5)+
+      orbit(4,mirror(etch('M31 19Q28 24 33 32L39 37',1,'#c7af78')));
+    return svg(dial+orbit(4,compassNeedle,45)+orbit(4,compassPoint)+
+      lozenge(48,48,18,18,ink)+lozenge(48,48,15,15,ivory)+lozenge(48,48,12,12,ink)+
+      cut('M48 38L58 48L48 58L38 48Z','#53ddea')+
+      cut('M48 38V48H38Z','#f1fff8')+cut('M58 48L48 58V48Z','#2880a0'),96,'ot-compass');
+  }
+
+  // Bague réservée aux Serments pour les distinguer de leurs techniques.
+  const rim=svg(
+    mirror(
+      etch('M40 7A42 42 0 0 0 8 36M8 60A42 42 0 0 0 21 80',1.25)+
+      cut('M12 25Q18 12 35 6L29 11L22 14Z M8 64L14 76L22 81L15 73Z','#efd399')+
+      cut('M2 48L10 34L8 48L10 62Z','#f8d58a')+
+      cut('M6 48L10 34L8 48L10 62Z','#a67b45')+
+      lozenge(6,48,3.8,7.5,ink)+lozenge(6,48,2.1,4.7))+
+    cut('M33 8L43 7L48 0L53 7L63 8L48 12Z','#fbd590')+
+    lozenge(48,7.5,5,6.8,ink)+lozenge(48,7.5,3.1,4.2),96,'ot-rim');
+
+  const stats={
+    pvN:cut('M12 22L2 12C-2 4 7 0 12 7C17 0 26 4 22 12Z M3 11H8L10 7L13 14L15 10L21 11L16 13L13 18L10 12L9 13H5Z','#ff938e'),
+    epN:cut('M11 1H20L14 9H22L5 24L10 13H3Z M9 3L3 10H1Z','#ffc779'),
+    emN:cut('M16 1C-5 4 1 27 17 22Q22 20 23 14C14 23 2 9 16 1Z','#83d9ff')+star(17,8,7,'#adebff'),
+    dmg:cut('M2 1L7 3L18 15L20 13L22 15L20 17L24 21L21 24L17 20L15 22L13 20L15 18L3 6Z M22 1L21 6L16 12L13 9L17 3Z M8 13L11 16L9 18L11 20L9 22L7 20L3 24L0 21L4 17L2 15L4 13L6 15Z','#ffe3aa')
+  };
+  const stat=key=>svg(stats[key]||'',24,'ot-stat');
+
+  return {icon,compass,rim,stat};
 })();
