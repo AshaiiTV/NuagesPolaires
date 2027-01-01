@@ -93,7 +93,7 @@ async function check(ctx, app, width) {
     await shortcut.press('Enter');
     await page.locator('.mj-world .mw-hero').waitFor();
     assert.deepEqual(actions.filter(a => a.action === 'world').at(-1),expected);
-    await button(page,'Fermer la mémoire du monde').click();
+    await button(page,'Retour').click();
     await page.locator('.mj-world').waitFor({state:'detached'});
   }
 

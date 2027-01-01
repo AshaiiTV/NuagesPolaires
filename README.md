@@ -58,6 +58,12 @@ Les commandes `npm run backup:store -- --output <nouveau-fichier>` et `npm run b
 
 [Associer un compte, configurer les fournisseurs et vérifier les connexions](docs/connexions.md).
 
+## Navigation du Compagnon
+
+Une fois connecté, ouvre **Univers**, **Recherche** ou **Notifications** dans le même onglet. **Équipe** n’apparaît que si ton rôle y donne accès. Utilise **Retour**, la touche Échap ou l’historique du navigateur pour revenir à la page précédente. Avec Ctrl + K ou ⌘ + K, tu peux aussi ouvrir la recherche au clavier.
+
+Dans **Suivi NP**, les dossiers, les souvenirs, la mémoire du monde et les PNJ ont chacun leur page. Un rechargement ramène à la rubrique d’origine. Les confirmations et les formulaires ponctuels restent en fenêtre de dialogue.
+
 ## Arbre des Serments
 
 Depuis l’accueil public, le guide ou le menu **Univers**, **Serments** ouvre une page dédiée dans le même onglet. Choisis une arme puis un sceau et règle le niveau pour voir l’effet de la technique. Pour comparer deux styles, sélectionne une arme, choisis **Comparer**, puis une seconde arme. **Retour** et la touche Échap ramènent à la vue précédente. Sur mobile, **Arbre** permet de revoir toutes les voies sans quitter la page.

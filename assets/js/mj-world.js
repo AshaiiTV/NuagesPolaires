@@ -1,4 +1,4 @@
-/* Le registre reste dans le dialogue privé du MJ. Les seules écritures
+/* Le registre reste dans la page privé du MJ. Les seules écritures
    possibles ici concernent le monde, jamais une narration ni son envoi. */
 (function () {
   'use strict';
@@ -17,7 +17,6 @@
     lock:'M6 10h12v10H6zm2 0V7a4 4 0 1 1 8 0v3m-4 4v2',
     time:'M4 5v5h5m-5 0a8.6 8.6 0 1 1 1 7m7-10v5l3 2',
     star:'m12 2 2.8 7.2L22 12l-7.2 2.8L12 22l-2.8-7.2L2 12l7.2-2.8Z',
-    close:'M6 6l12 12M6 18 18 6',
     back:'M20 12H4m7-7-7 7 7 7'
   };
   function node(tag, value, cls) {
@@ -77,13 +76,13 @@
   window.npOpenMjWorld = function ({request, placeKey, active, onChange}) {
     const root = document.querySelector('#p-mj-panel');
     const allowed = () => active() && !window.__logoutBusy && window.CU && ['mj','admin'].includes(roleKey(CU));
-    if (!root || !allowed() || root.querySelector('.mj-world[open]')) return;
+    if (!root || !allowed() || root.querySelector('.mj-world')) return;
     const {places, regions} = window.NPAtlasLieux;
     const place = key => places.find(p => p.key === key);
-    const dialog = node('dialog', null, 'mj-confirm mj-world');
-    const title = node('h2', 'Mémoire du monde');
+    const page = node('section', null, 'mj-page mj-world');
+    const title = node('h1', 'Mémoire du monde');
     title.id = 'mw-title';
-    dialog.setAttribute('aria-labelledby', title.id);
+    page.setAttribute('aria-labelledby', title.id);
     const nav = node('nav', null, 'mw-nav');
     nav.setAttribute('aria-label', 'Registre du monde');
     const body = box('mw-body');
@@ -91,21 +90,19 @@
     status.setAttribute('role','status');
     let data, editing, busy = false, view = 'places', privateView = false;
     let filter = {};
-    const valid = () => dialog.open && dialog.isConnected && allowed();
+    const valid = () => page.isConnected && allowed();
     const allowExit = () => (!busy || !editing) && (!editing?.dirty || window.confirm('Abandonner la saisie en cours ?'));
-    const close = button('Fermer', () => { if (allowExit()) dialog.close(); }, 'mw-plain mw-close', 'close');
-    close.setAttribute('aria-label','Fermer la mémoire du monde');
-    dialog.append(box('mw-header', icon('compass'), title, nav, close), status, body);
-    dialog.addEventListener('keydown', e => e.stopPropagation());
-    dialog.addEventListener('cancel', e => {
-      if (editing) {
-        e.preventDefault();
+    const returnButton = button('Retour', () => NPMjPages.back(), 'mj-return');
+    page.append(box('mw-header', icon('compass'), title, nav, returnButton), status, body);
+    NPMjPages.enter(page, 'monde', {
+      allow:allowExit,
+      dirty:() => !!editing?.dirty,
+      escape:() => {
+        if (!editing) return false;
         if (allowExit()) render();
+        return true;
       }
     });
-    dialog.addEventListener('close', () => dialog.remove(), {once:true});
-    root.append(dialog);
-    dialog.showModal();
     load(placeKey);
 
     function feedback(message = '', retry) {
@@ -114,14 +111,14 @@
     }
     function loading(value) {
       busy = value;
-      // Garder Échap dans le dialogue même si le contrôle actif devient inerte.
+      // Garder Échap dans la page même si le contrôle actif devient inerte.
       if (value) {
         title.tabIndex = -1;
         title.focus({preventScroll:true});
       }
       nav.inert = body.inert = value;
       body.setAttribute('aria-busy', String(value));
-      close.disabled = value && Boolean(editing);
+      returnButton.disabled = value && Boolean(editing);
     }
     async function load(key, then = () => render()) {
       if (busy || !valid()) return;
@@ -146,7 +143,7 @@
         nav.replaceChildren();
         body.replaceChildren();
         data = editing = null;
-        return feedback('Accès au registre refusé. Ferme cette fenêtre et vérifie tes droits MJ.');
+        return feedback('Accès au registre refusé. Vérifie tes droits MJ.');
       }
       feedback(error.message || 'Registre indisponible.', retry);
     }
@@ -393,7 +390,7 @@
       nav.hidden = true;
       const heading = node('h3', label);
       const page = box('mw-sheet mw-form',
-        box('mw-row mw-back', button('Retour', back, 'mw-plain', 'back'), node('span', place(data.placeKey).name)),
+        box('mw-row mw-back', button('Étape précédente', back, 'mw-plain', 'back'), node('span', place(data.placeKey).name)),
         heading);
       body.replaceChildren(page);
       feedback();
@@ -551,6 +548,6 @@
       }),
         button(defer ? 'Créer le rappel' : previous ? 'Confirmer et remplacer' : 'Confirmer et enregistrer', confirm, primary)));
     }
-    return dialog;
+    return page;
   };
 })();

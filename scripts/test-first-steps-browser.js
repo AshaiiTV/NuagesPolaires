@@ -29,7 +29,7 @@ async function exercise(browser, app, errors, width, height, id) {
   else if (id === 'bob') await page.locator('.au-primary[data-au-route="premiers-pas"]').click();
   else {
     await page.locator('#burger-btn').click();
-    await page.locator('#mobile-drawer [data-drawer-page="premiers-pas"]').click();
+    await page.locator('#univers.active [data-drawer-page="premiers-pas"]').click();
   }
   const status = guide.locator('[data-onboarding-state="' + kind + '"]');
   await status.waitFor();

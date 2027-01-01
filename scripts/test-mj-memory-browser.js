@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
 const { createLocalApp } = require('./helpers/local-app');
 
 const button = (scope, name) => scope.getByRole('button', {name, exact:true});
-const memory = page => page.getByRole('dialog', {name:'Mémoire des personnages'});
+const memory = page => page.getByRole('region', {name:'Mémoire des personnages'});
 const open = page => button(page, 'Mémoire des personnages').click();
 
 async function checkLayout(page, width) {
@@ -35,7 +35,7 @@ async function sample(page, app) {
   await dialog.getByText('Épinglé', {exact:true}).waitFor();
   await dialog.getByText('Niveau 4 · 72 / 120 XP').waitFor();
   assert.equal(await dialog.getByRole('article').count(), 1);
-  await button(dialog, 'Fermer').click();
+  await button(dialog, 'Retour').click();
   await editor.fill('Iris éteint sa lanterne. Nils découvre une carte.');
   await button(page, 'Aperçu de l’essai').click();
   await button(page, 'Simuler l’envoi').click();

@@ -1415,34 +1415,11 @@ function closeModal(id){
   try{ _reconcileScrollLocks(); }catch(_e){}
   if(id==='m-avatar-crop') _restoreAvatarModalFocus();
 }
-function _isElementActuallyOpen(el){
-  if(!el) return false;
-  try{
-    if(el.hidden) return false;
-    var cs=getComputedStyle(el);
-    return cs.display!=="none" && cs.visibility!=="hidden" && cs.opacity!=="0";
-  }catch(_e){ return true; }
-}
 function _reconcileScrollLocks(){
   if(!document.body) return;
   var modalOpen=!!document.querySelector('.moverlay.open');
-  var cmdk=ge('cmdk');
-  var cmdkOpen=!!(cmdk && cmdk.classList.contains('open') && _isElementActuallyOpen(cmdk));
-  var popupOpen=!!document.querySelector('.tab-content.tab-popup-active');
-  var drawer=ge('mobile-drawer');
-  var drawerOpen=!!(drawer && !drawer.inert);
-  document.body.classList.toggle('modal-open', modalOpen);
-  document.body.classList.toggle('cmdk-open', cmdkOpen);
-  document.body.classList.toggle('tab-popup-open', popupOpen);
-  if(!popupOpen){
-    var bg=ge('tab-popup-backdrop');
-    if(bg) bg.classList.remove('open');
-    _activePopupTab=null;
-  }
-  if(popupOpen && !modalOpen && !cmdkOpen && !drawerOpen){
-    document.body.style.overflow='';
-    document.documentElement.style.overflow='';
-  } else if(!modalOpen && !cmdkOpen && !popupOpen && !drawerOpen){
+  document.body.classList.toggle('modal-open',modalOpen);
+  if(!modalOpen){
     document.body.style.overflow='';
     document.documentElement.style.overflow='';
   }
@@ -1455,7 +1432,7 @@ function _installScrollLockWatchdog(){
   });
   window.addEventListener("wheel", function(){
     if(!document.body) return;
-    if(document.body.classList.contains("modal-open")||document.body.classList.contains("cmdk-open")||document.body.classList.contains("tab-popup-open")){
+    if(document.body.classList.contains("modal-open")){
       _reconcileScrollLocks();
     }
   }, {passive:true,capture:true});
@@ -1466,7 +1443,6 @@ function gc(name){if(name.indexOf("Blanche")>-1)return"gb";if(name.indexOf("Inca
 
 function _primeGlobalUiLayers(){
   try{ _ensureGlobalModalRoot(); }catch(_e){}
-  try{ _ensureTabPopupBackdrop(); }catch(_e){}
 }
 
 function initStorage(){
@@ -4004,8 +3980,8 @@ function _canUseTabNow(id){
   if(!id) return false;
   if(id==='archives'&&(!CU||['admin','mj','joueur'].indexOf(roleKey(CU))<0)) return false;
   var baseTabs=["accueil","synopsis","serments","bestiaire","combat","evenements","reglement","premiers-pas"];
-  var authTabs=["fiche","profil","archives","cartes"];
-  var staffTabs=["joueurs","panel-mj","bestiaire-admin","serments-admin","database"];
+  var authTabs=["fiche","profil","archives","cartes","univers","recherche","notifications"];
+  var staffTabs=["equipe","joueurs","panel-mj","bestiaire-admin","serments-admin","database"];
   var mjTabs=["joueurs","panel-mj"];
   var adminTabs=["serments-admin","database"];
   if(baseTabs.indexOf(id)>=0) return !!CU;
@@ -4015,6 +3991,7 @@ function _canUseTabNow(id){
   var role=roleKey(CU);
   var isStaffUser=!!(CU.type==="staff"||["admin","mj","designer"].indexOf(role)>=0);
   if(!isStaffUser) return false;
+  if(id==='equipe') return ['admin','mj'].includes(role) || (role==='designer' && can('manage_beasts'));
   if(mjTabs.indexOf(id)>=0 && ["admin","mj"].indexOf(role)<0) return false;
   if(id==="bestiaire-admin" && !can("manage_beasts")) return false;
   if(adminTabs.indexOf(id)>=0 && role!=="admin") return false;
@@ -4049,6 +4026,8 @@ function _databaseSection(name){
 
 // Les anciens favoris de préparation de combat aboutissent au suivi en lecture.
 function _currentAppRoute(id){
+  if(typeof id==='string' && id.startsWith('panel-mj/')) return 'panel-mj';
+  if(id==='joueurs/dossiers'||id==='joueurs/memoire') return 'joueurs';
   if(!['arena','combat-mj','apparitions'].includes(id)) return id;
   return _canUseTabNow('panel-mj')?'panel-mj':'accueil';
 }
@@ -4162,13 +4141,11 @@ initStorage(); }
   }
   updateHdrProfile();
 
-  // Réinitialiser le menu à chaque session, y compris si le rôle change.
-  var drawerRoot = ge("mobile-drawer-root");
-  var drawerTpl = ge("tpl-mobile-drawer");
-  if(drawerRoot && drawerTpl) {
-    drawerRoot.replaceChildren(document.importNode(drawerTpl.content, true));
-    closeMobileDrawer();
+  // Reconstruire les deux répertoires avant d'en filtrer les entrées par rôle.
+  for(const key of ['univers','equipe']){
+    ge(key).replaceChildren(document.importNode(ge('tpl-'+key).content,true));
   }
+  ge('recherche').append(ge('np-search'));
   var hdrProfile = ge("hdr-profile");
   if(hdrProfile) hdrProfile.style.display = "";
   if(isStaff) _buildStaffModals();
@@ -4936,6 +4913,7 @@ async function logout(checkDrafts,otherTab){
   document.body.removeAttribute('data-np-authenticated');
   if(typeof window.npResetMjPanel === 'function') window.npResetMjPanel();
   ge('np-arrival-link')?.close();
+  window.NPMjPages?.reset();
   NPOathLinks.dismiss();
   _dbSetToken(null);
   if(window._offlineRetryInterval){ clearInterval(window._offlineRetryInterval); window._offlineRetryInterval=null; }
@@ -4965,14 +4943,17 @@ async function logout(checkDrafts,otherTab){
     if(_pollInterval){ clearInterval(_pollInterval); _pollInterval=null; }
     CU=null;
     _navCurrent=null;
-    closeMobileDrawer();
+    _notifPanelOpen=false;
+    ge('s-search').append(ge('np-search'));
+    ge('cmdk-input').value='';
+    ge('cmdk-list').replaceChildren();
+    ge('cmdk-feedback').textContent='';
     var root=ge("app-root");
     if(root) root.className=root.className.replace(/\bis-(staff|admin|mj|designer|player)\b/g,"").trim();
     var sapp=ge("s-app");
     if(sapp) sapp.className=sapp.className.replace(/\bis-(staff|admin|mj|designer|player)\b|\bhas-character\b/g,"").trim();
     var badge=ge("pending-badge");
     if(badge) badge.style.display="none";
-    if(typeof closeMobileDrawer === "function") try{ closeMobileDrawer(); }catch(e){}
     showScreen("s-home");
     ge('login-recovery').hidden=true;
     ge('login-form').hidden=false;
@@ -4993,8 +4974,8 @@ async function logout(checkDrafts,otherTab){
     var navBadge=ge('nav-pending-badge');
     if(navBadge){ navBadge.textContent=''; navBadge.style.display='none'; }
     if(window.refreshStaffNavigation) window.refreshStaffNavigation();
-    var drawerRoot2 = document.getElementById("mobile-drawer-root");
-    if(drawerRoot2) drawerRoot2.innerHTML = "";
+    ge('univers').replaceChildren();
+    ge('equipe').replaceChildren();
     var hdrPro = document.getElementById("hdr-profile");
     if(hdrPro)  hdrPro.style.display  = "none";
     try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
@@ -5088,11 +5069,12 @@ var _navCurrent = null;
 
 function _updateBackBtn(){
   var btn = ge("hdr-back");
-  if(btn) btn.style.display = _navCurrent!=='accueil' && history.state?.npDepth>0 ? "inline-block" : "none";
+  if(btn) btn.style.display = _navCurrent!=='accueil' ? "inline-block" : "none";
 }
 
 function historyBack(){
   if(history.state?.npDepth>0) history.back();
+  else if(_navCurrent!=='accueil') switchTab('accueil',null,true);
 }
 
 // Une seule pile pour les boutons du navigateur et le retour dans le Compagnon.
@@ -5104,13 +5086,18 @@ function _recordAppTab(id,replacing){
       history.replaceState({...history.state,home:NPAurora.rememberHome()},'');
     }
     if(_navCurrent==='fiche') _rememberSheetPosition();
+    // Seuls le nom public du bouton et la position sont mémorisés.
+    var origin=({univers:'burger-btn',equipe:'team-btn',notifications:'notif-bell',recherche:'au-search-btn'})[id];
+    var destination=ge(_navCurrent)?.querySelector('[data-drawer-page="'+CSS.escape(id)+'"]');
+    var from=destination ? id : origin || null;
+    history.replaceState({...history.state,from:from,y:window.scrollY},'');
     var previous=history.state;
     var state={tab:id,npDepth:(previous?.npDepth||0)+1};
-    if(id!=='accueil'){
-      if(_navCurrent==='accueil') state.npHomeDistance=1;
-      else if(previous?.npHomeDistance) state.npHomeDistance=previous.npHomeDistance+1;
-    }
-    history.pushState(state,'','#'+id);
+    // Un résultat validé prend la place de la recherche dans l'historique.
+    if(_navCurrent==='recherche' && _runningSearch){
+      state.npDepth=previous?.npDepth||0;
+      history.replaceState(state,'','#'+id);
+    }else history.pushState(state,'','#'+id);
   }else if(replacing && id==='database' && location.hash==='#database/atlas'){
     history.replaceState({...history.state,tab:id,dbTab:'atlas'},'');
   }else if(replacing && id==='serments' && location.hash.startsWith('#serments?')){
@@ -5122,59 +5109,16 @@ function _recordAppTab(id,replacing){
   }
 }
 
-var TAB_POPUP_IDS=['synopsis','cartes','bestiaire','bestiaire-admin','serments-admin','combat','reglement','profil','fiche','joueurs','panel-mj','evenements','carte','database','premiers-pas','archives'];
-var _activePopupTab=null;
-function _isTabPopup(id){ return !!id && TAB_POPUP_IDS.indexOf(id)>=0; }
-function _ensureTabPopupBackdrop(){
-  var bg=ge('tab-popup-backdrop');
-  if(bg && !bg.dataset.passiveBackdrop){
-    var clone=bg.cloneNode(false);
-    clone.id='tab-popup-backdrop';
-    clone.className='tab-popup-backdrop';
-    clone.setAttribute('aria-hidden','true');
-    clone.dataset.passiveBackdrop='1';
-    clone.addEventListener('click', function(e){ if(e.target!==clone) return; e.preventDefault(); e.stopPropagation(); });
-    bg.parentNode.replaceChild(clone,bg);
-    bg=clone;
+// Les confirmations et les champs d’édition traitent Échap avant la navigation.
+document.addEventListener('keydown', function(e){
+  if(e.key!=='Escape' || e.defaultPrevented || e.isComposing || !CU || !ge('s-app')?.classList.contains('active')) return;
+  if(window.NPMjPages?.active || document.querySelector('dialog[open],.moverlay.open,#np-oath-tree')) return;
+  if(_navCurrent!=='recherche' && e.target.closest?.('input,textarea,select,[contenteditable=true]')) return;
+  if(_navCurrent && _navCurrent!=='accueil'){
+    e.preventDefault();
+    historyBack();
   }
-  if(bg) return bg;
-  bg=document.createElement('div');
-  bg.id='tab-popup-backdrop';
-  bg.className='tab-popup-backdrop';
-  bg.setAttribute('aria-hidden','true');
-  bg.dataset.passiveBackdrop='1';
-  bg.addEventListener('click', function(e){ if(e.target!==bg) return; e.preventDefault(); e.stopPropagation(); });
-  document.body.appendChild(bg);
-  return bg;
-}
-function _applyTabPopupState(id, prevId){
-  var usePopup=_isTabPopup(id);
-  var bg=_ensureTabPopupBackdrop();
-  _activePopupTab=usePopup?id:null;
-  document.body.classList.toggle('tab-popup-open', usePopup);
-  if(bg) bg.classList.toggle('open', usePopup);
-  document.querySelectorAll('.tab-content').forEach(function(t){ t.classList.remove('tab-popup-active'); });
-  var el=ge(id);
-  if(usePopup && el){
-    el.classList.add('tab-popup-active');
-    try{ el.scrollTop=0; }catch(_e){}
-    try{ window.scrollTo({top:0,left:0,behavior:'auto'}); }catch(_e){ try{ window.scrollTo(0,0); }catch(__e){} }
-  }
-  try{ _reconcileScrollLocks(); }catch(_e){}
-}
-if(!window.__npPopupEscBound){
-  window.__npPopupEscBound=true;
-  document.addEventListener('keydown', function(e){
-    if(e.key!=='Escape') return;
-    if(document.body.classList.contains('cmdk-open')||ge('mobile-drawer')?.inert===false) return;
-    if(_notifPanelOpen){e.preventDefault();closeNotifPanel(true);return;}
-    var openModalEl=document.querySelector('.moverlay.open');
-    if(openModalEl){ closeModal(openModalEl.id); return; }
-    if(_activePopupTab && !e.defaultPrevented && !e.target.closest?.('input,textarea,select,[contenteditable=true]')){
-      if(history.state?.npDepth>0) historyBack(); else switchTab('accueil',null,true);
-    }
-  });
-}
+});
 
 function switchTab(id, btn, _isBack, managedPid){
   id=_currentAppRoute(id);
@@ -5183,7 +5127,7 @@ function switchTab(id, btn, _isBack, managedPid){
     if(!window._dbTab) window._dbTab='dashboard';
   }
   // ── SECURITY GUARDS ─────────────────────────────────────
-  var STAFF_TABS=["joueurs","panel-mj","bestiaire-admin","serments-admin","database"];
+  var STAFF_TABS=["equipe","joueurs","panel-mj","bestiaire-admin","serments-admin","database"];
   var MJ_TABS=["joueurs","panel-mj"];
   var ADMIN_TABS=["serments-admin","database"];
   var isStaffUser = !!(CU && ((CU.type==="staff") || ["admin","mj","designer"].indexOf((CU.role||"").toLowerCase())>=0));
@@ -5199,6 +5143,7 @@ function switchTab(id, btn, _isBack, managedPid){
       id="accueil"; btn=null;
     }
   }
+  if(['equipe','univers','notifications','recherche'].includes(id) && !_canUseTabNow(id)) id='accueil';
   // Les onglets privés nécessitent une session.
   if((id==="fiche"||id==="profil"||id==="archives"||id==="cartes"||id==="premiers-pas")&&!CU){
     id="accueil"; btn=null;
@@ -5223,13 +5168,16 @@ function switchTab(id, btn, _isBack, managedPid){
 
   var prevActiveEl=document.querySelector('.tab-content.active');
   var prevActiveId=prevActiveEl?prevActiveEl.id:null;
-  if(ge('mobile-drawer') && !ge('mobile-drawer').inert) closeMobileDrawer();
   var selected=ge('main-tabs').querySelector('[data-app-tab="'+CSS.escape(id)+'"]');
   if(id==='profil') selected=ge('hdr-profile');
+  else if(id==='univers') selected=ge('burger-btn');
+  else if(id==='equipe') selected=ge('team-btn');
+  else if(id==='recherche') selected=ge('au-search-btn');
+  else if(id==='notifications') selected=ge('notif-bell');
   else if(!selected && ge('drawer-world-section')?.querySelector('[data-drawer-page="'+CSS.escape(id)+'"]')) selected=ge('burger-btn');
   else if(!selected && ge('drawer-staff-section')?.querySelector('[data-drawer-page="'+CSS.escape(id)+'"]')) selected=ge('team-btn');
   else if(id==='archives') selected=ge('main-tabs').querySelector('[data-app-tab="fiche"]');
-  document.querySelectorAll('#main-tabs .au-nav-btn,#team-btn,#hdr-profile').forEach(function(t){
+  document.querySelectorAll('#main-tabs .au-nav-btn,#team-btn,#hdr-profile,#au-search-btn,#notif-bell').forEach(function(t){
     t.classList.toggle('active',t===selected);
     if(t===selected) t.setAttribute('aria-current','page'); else t.removeAttribute('aria-current');
   });
@@ -5245,7 +5193,22 @@ function switchTab(id, btn, _isBack, managedPid){
     el.classList.add("active");
     el.style.display="";
   }
-  _applyTabPopupState(id, prevActiveId);
+  _reconcileScrollLocks();
+  window.scrollTo({top:0,left:0,behavior:'instant'});
+  if(prevActiveId==='recherche' && id!=='recherche'){
+    ge('cmdk-list').replaceChildren();
+    ge('cmdk-input').value='';
+    ge('cmdk-feedback').textContent='';
+  }
+  if(prevActiveId==='notifications' && id!=='notifications') ge('notif-panel').replaceChildren();
+  _notifPanelOpen=id==='notifications';
+  if(_notifPanelOpen) renderNotifPanel();
+  if(id==='recherche') clearSearch();
+  if(id==='notifications') ge('notif-panel').focus({preventScroll:true});
+  if(id==='univers' || id==='equipe'){
+    window.refreshStaffNavigation?.();
+    el.querySelector('button[data-drawer-page]')?.focus({preventScroll:true});
+  }
   if(btn) btn.classList.add("active");
   // Re-render au besoin si le contenu est vide
   if(id==="accueil"){ renderAccueil("p-accueil-c"); }
@@ -5323,24 +5286,27 @@ function switchTab(id, btn, _isBack, managedPid){
     title.textContent=_runtimeViewLabel(id);
     el.prepend(title);
   }
-  setTimeout(function(){
-    if(_navCurrent!==id || savedSheet || id==='serments') return;
-    if(_isBack && id==='accueil' && history.state?.home){
-      NPAurora.restoreHome(history.state.home);
-      return;
+  // Le navigateur peut cibler l’ancre #rubrique après popstate.
+  if(_isBack && !savedSheet && id!=='serments') requestAnimationFrame(function(){
+    if(_navCurrent!==id || !CU || window.NPMjPages?.active) return;
+    var state=history.state;
+    if(id==='accueil' && state?.home) NPAurora.restoreHome(state.home);
+    if(state?.from){
+      var trigger=el?.querySelector('[data-drawer-page="'+CSS.escape(state.from)+'"]') ||
+        ['burger-btn','team-btn','notif-bell','au-search-btn'].includes(state.from) && ge(state.from);
+      if(trigger){
+        trigger.focus({preventScroll:true});
+        window.scrollTo({top:state.y||0,behavior:'instant'});
+      }
     }
-    _focusOnScreen(el || ge(id), _isBack ? 'auto' : 'smooth');
-  }, 24);
+  });
 }
 
 // Le lien initial est déjà lu dans launchApp. La fin du chargement des
 // illustrations ne doit jamais rouvrir une page que le joueur vient de quitter.
 window.addEventListener("popstate", function(e){
   if(!CU || !ge('s-app')?.classList.contains('active')) return;
-  if(NPOathLinks.formNavigation(e) || window.NPModal?.navigation(e)) return;
-  if(_notifPanelOpen) closeNotifPanel();
-  if(ge('mobile-drawer') && !ge('mobile-drawer').inert) closeMobileDrawer();
-  if(ge('cmdk')?.classList.contains('open')) closeCommandPalette();
+  if(window.NPMjPages?.navigation(e) || NPOathLinks.formNavigation(e) || window.NPModal?.navigation(e)) return;
   var hash=location.hash;
   var oath=NPOathLinks.matches(hash);
   var requested=hash==='#database/atlas'?'database':oath?'serments':(e.state?.tab || hash.slice(1));
@@ -9296,46 +9262,15 @@ function updateNotifBadge(){
   }
 }
 
-function closeNotifPanel(restore){
-  _notifPanelOpen=false;
-  var panel=ge('notif-panel'), bell=ge('notif-bell');
-  if(panel) panel.style.display='none';
-  if(bell) bell.setAttribute('aria-expanded','false');
-  if(restore && bell) bell.focus({preventScroll:true});
-}
 function toggleNotifPanel(){
-  if(_notifPanelOpen) return closeNotifPanel(true);
-  var panel=ge('notif-panel');
-  if(!panel || !CU) return;
-  _notifPanelOpen=true;
-  renderNotifPanel();
-  panel.style.display='block';
-  panel.scrollTop=0;
-  ge('notif-bell').setAttribute('aria-expanded','true');
-  panel.focus({preventScroll:true});
+  if(!CU) return;
+  if(_notifPanelOpen) historyBack();
+  else switchDropTab('notifications');
 }
 
-// ==========================================
-// Navigation des liens directs et des entrées du menu.
-// Les anciens appels avec des arguments supplémentaires restent compatibles.
-// ==========================================
 function switchDropTab(id){
-  if(ge('mobile-drawer') && !ge('mobile-drawer').inert) closeMobileDrawer();
-  switchTab(id, null);
-  if(id==="bestiaire"){
-    setTimeout(function(){ try{ _focusOnScreen(ge("bestiaire"), 'auto'); }catch(_e){} }, 0);
-    setTimeout(function(){ try{ _focusOnScreen(ge("bestiaire"), 'smooth'); }catch(_e){} }, 80);
-    setTimeout(function(){ try{ _focusOnScreen(ge("bestiaire"), 'auto'); }catch(_e){} }, 220);
-  }
+  switchTab(id,null);
 }
-
-// La cloche se referme quand on quitte ses notifications.
-document.addEventListener("click",function(e){
-  if(_notifPanelOpen && !e.target.closest('#notif-bell,#notif-panel')) closeNotifPanel();
-});
-document.addEventListener('focusin',function(e){
-  if(_notifPanelOpen && !e.target.closest('#notif-bell,#notif-panel')) closeNotifPanel();
-});
 
 function renderNotifPanel(removed){
 
@@ -9351,41 +9286,30 @@ function renderNotifPanel(removed){
     pendingAccounts=getAccounts().filter(function(a){return (a.role==="joueur"||!a.role)&&!a.pid;});
   }
 
-  var h='<div style="padding:10px 14px;border-bottom:0.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;">';
-  h+='<span style="font-family:var(--fd);font-size:9px;letter-spacing:2px;color:var(--glacier);">NOTIFICATIONS</span>';
-  if(notifs.length>0 && isStaffRole(CU)){
-    h+='<button data-own-player-action="notifications" '+(_ownPlayerActionBusy('notifications')?'disabled aria-busy="true" ':'')+'onclick="clearAllNotifs(\''+jsesc(pid)+'\')" style="background:transparent;border:0.5px solid rgba(201,74,74,.35);color:rgba(201,74,74,.7);font-family:var(--fd);font-size:7px;letter-spacing:2px;padding:3px 8px;cursor:pointer;transition:all .15s;" onmouseover="this.style.borderColor=\'var(--red)\';this.style.color=\'var(--red)\'" onmouseout="this.style.borderColor=\'rgba(201,74,74,.35)\';this.style.color=\'rgba(201,74,74,.7)\'">TOUT EFFACER</button>';
+  var h='';
+  if(notifs.length){
+    h+='<div class="np-notices-header"><span>'+notifs.length+' '+(notifs.length===1?'notification':'notifications')+'</span>';
+    if(isStaffRole(CU)){
+      h+='<button type="button" data-own-player-action="notifications" '+(_ownPlayerActionBusy('notifications')?'disabled aria-busy="true" ':'')+'onclick="clearAllNotifs(\''+jsesc(pid)+'\')">TOUT EFFACER</button>';
+    }
+    h+='</div>';
   }
-  h+='</div>';
 
-  // Section comptes en attente (staff)
-  if(pendingAccounts.length>0){
-    h+='<div style="border-bottom:0.5px solid var(--border);">';
-    h+='<div style="padding:7px 14px 5px;font-family:var(--fd);font-size:7px;letter-spacing:3px;color:var(--gold);background:rgba(201,160,76,.05);">EN ATTENTE DE LIAISON</div>';
+  if(pendingAccounts.length){
+    h+='<section class="np-notices-pending"><h2>Comptes en attente de liaison</h2>';
     pendingAccounts.forEach(function(a){
-      h+='<div onclick="goToPending();toggleNotifPanel();" style="padding:9px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;transition:background .15s;border-bottom:0.5px solid var(--border);" onmouseover="this.style.background=\'rgba(201,160,76,.06)\'" onmouseout="this.style.background=\'\'">';
-      h+='<div style="width:26px;height:26px;border-radius:50%;background:rgba(201,160,76,.15);border:0.5px solid rgba(201,160,76,.4);display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;">⏳</div>';
-      h+='<div style="flex:1;min-width:0;">';
-      h+='<div style="font-size:12px;color:var(--text);">'+escHtml(a.pseudo)+'</div>';
-      h+='<div style="font-size:10px;color:var(--faint);margin-top:1px;">Sans personnage lié · Cliquer pour lier</div>';
-      h+='</div>';
-      h+='<span style="font-family:var(--fd);font-size:7px;letter-spacing:2px;padding:2px 6px;background:rgba(201,160,76,.15);border:0.5px solid rgba(201,160,76,.35);color:var(--gold);flex-shrink:0;">NEW</span>';
-      h+='</div>';
+      h+='<button type="button" onclick="goToPending()">'+(window.NPPolarIcons?.svg('joueurs')||'')+'<strong>'+escHtml(a.pseudo)+'</strong><span>Voir dans le registre</span></button>';
     });
-    h+='</div>';
+    h+='</section>';
   }
 
-  // Notifs joueur
   if(!notifs.length&&!pendingAccounts.length){
-    h+='<div style="padding:24px 14px;text-align:center;">';
-    h+='<div style="font-size:22px;margin-bottom:8px;opacity:.25;">🔔</div>';
-    h+='<div style="font-size:12px;color:var(--faint);font-style:italic;">Aucune notification.</div>';
-    h+='</div>';
+    h+='<div class="np-notices-empty">'+(window.NPPolarIcons?.svg('bell')||'')+'Aucune notification.</div>';
   } else if(notifs.length>0){
     if(pendingAccounts.length>0){
-      h+='<div style="padding:7px 14px 5px;font-family:var(--fd);font-size:7px;letter-spacing:3px;color:var(--glacier);background:rgba(126,184,212,.03);">ACTIVITÉ</div>';
+      h+='<h2 class="np-notices-title">Activité</h2>';
     }
-    h+='<div data-notices style="max-height:360px;overflow-y:auto;">';
+    h+='<div data-notices>';
     notifs.forEach(function(n){
       var nt=notifType(n);
       h+='<div style="padding:10px 14px;border-bottom:0.5px solid var(--border);display:flex;gap:10px;align-items:flex-start;transition:background .15s;" onmouseover="this.style.background=\'rgba(126,184,212,.03)\'" onmouseout="this.style.background=\'\'">';
@@ -9405,13 +9329,6 @@ function renderNotifPanel(removed){
   panel.querySelectorAll('button[onclick^="deleteNotif"]').forEach(function(button,i){
     button.dataset.notice=String(notifs[i].ts);
     button.setAttribute('aria-label','Effacer la notification du '+fdt(notifs[i].ts));
-  });
-  panel.querySelectorAll('[onclick^="goToPending"]').forEach(function(row){
-    row.setAttribute('role','button');
-    row.tabIndex=0;
-    row.onkeydown=function(event){
-      if(event.key==='Enter'||event.key===' '){event.preventDefault();row.click();}
-    };
   });
   if(removed!==undefined){
     requestAnimationFrame(function(){
@@ -15774,58 +15691,6 @@ function initLoginParticles(){
 }
 
 
-function toggleMobileDrawer(area){
-  var team=area==='team';
-  var drawer=ge("mobile-drawer"), burger=ge(team?'team-btn':'burger-btn');
-  if(!drawer || !CU) return;
-  if(!drawer.inert) return closeMobileDrawer();
-  if(_notifPanelOpen) closeNotifPanel();
-  window.refreshStaffNavigation?.();
-  if(team && (!ge('drawer-staff-section') || burger.hidden)) return;
-  window.NPMenu?.prepare(drawer,team);
-  ge("mobile-drawer-overlay").hidden=false;
-  drawer.inert=false;
-  drawer.removeAttribute('aria-hidden');
-  burger.setAttribute("aria-expanded","true");
-  drawer.scrollTop=0;
-  drawer.querySelector('button').focus({preventScroll:true});
-  // En paysage, rendre visible la destination même si la liste est plus haute que l'écran.
-  var current=drawer.querySelector('.np-menu-groups:not([hidden]) [aria-current="page"]');
-  if(current && current.getBoundingClientRect().bottom > drawer.getBoundingClientRect().bottom){
-    drawer.scrollTop=current.offsetTop - drawer.clientHeight / 2;
-  }
-}
-function closeMobileDrawer(){
-  var drawer=ge('mobile-drawer'), burger=ge(drawer?.dataset.area==='team'?'team-btn':'burger-btn');
-  if(drawer && burger && drawer.contains(document.activeElement)) burger.focus({preventScroll:true});
-  if(drawer){
-    drawer.inert=true;
-    drawer.setAttribute('aria-hidden','true');
-  }
-  if(burger) burger.setAttribute('aria-expanded','false');
-  if(ge('mobile-drawer-overlay')) ge('mobile-drawer-overlay').hidden=true;
-}
-
-// La navigation reste dans le menu tant qu'il masque le reste de l'écran.
-document.addEventListener("keydown",function(e){
-  var drawer=ge('mobile-drawer');
-  if(!drawer || drawer.inert || e.defaultPrevented) return;
-  if(e.key==='Escape'){
-    e.preventDefault();
-    closeMobileDrawer();
-    return;
-  }
-  if(e.key!=='Tab') return;
-  var buttons=Array.from(drawer.querySelectorAll('button:not(:disabled)')).filter(function(button){
-    return button.getClientRects().length && getComputedStyle(button).visibility!=='hidden';
-  });
-  var first=buttons[0],last=buttons.at(-1);
-  if(first && (!drawer.contains(e.target) || (e.shiftKey?e.target===first:e.target===last))){
-    e.preventDefault();
-    (e.shiftKey?last:first).focus();
-  }
-});
-
 function _editsBackdropWarning(){
   // Flash la modale pour indiquer qu'on ne peut pas fermer comme ça
   var modal=document.querySelector("#m-edits .modal");
@@ -16217,6 +16082,10 @@ function _runtimeErrorText(input){
 function _runtimeViewLabel(id){
   var map={
     "accueil":"Accueil",
+    "equipe":"Équipe",
+    "univers":"Univers",
+    "notifications":"Notifications",
+    "recherche":"Recherche",
     "synopsis":"Histoire du monde",
     "serments":"Serments",
     "serments-admin":"Atelier serments",
@@ -16502,7 +16371,7 @@ function getCommandItems(){
   }
   return items;
 }
-var _cmdkIndex=0, _cmdkReturn=null;
+var _cmdkIndex=0, _runningSearch=false;
 
 // À l’ouverture, quelques repères stables suffisent. La saisie interroge toutes les pages autorisées.
 function commandShortcuts(items){
@@ -16575,32 +16444,21 @@ function commandResults(query){
   return items.map(item=>({item,rank:score(item)})).filter(result=>result.rank)
     .sort((a,b)=>b.rank-a.rank).map(result=>result.item);
 }
-function openCommandPalette(trigger){
-  var root=ge("cmdk"), input=ge("cmdk-input");
-  if(!root||!input||document.querySelector('.moverlay.open')) return;
-  if(ge('mobile-drawer')?.inert===false){
-    trigger=ge(ge('mobile-drawer').dataset.area==='team'?'team-btn':'burger-btn');
-    closeMobileDrawer();
-  }
-  _cmdkReturn=trigger||document.activeElement;
-  document.body.classList.add("cmdk-open");
-  root.removeAttribute("hidden");
-  root.classList.add("open");
-  root.setAttribute("aria-hidden","false");
-  input.value="";
+function clearSearch(){
+  var input=ge('cmdk-input');
+  input.value='';
   _cmdkIndex=0;
-  renderCommandPalette("");
+  renderCommandPalette('');
   input.focus({preventScroll:true});
-  input.select();
+}
+function openCommandPalette(){
+  if(window.NPMjPages?.active || document.querySelector('.moverlay.open,dialog[open],#np-oath-tree')) return;
+  if(CU) switchDropTab('recherche');
+  else if(window.NPPortal?.owns(document.querySelector('.screen.active')?.id)) showScreen('s-search');
 }
 function closeCommandPalette(){
-  var root=ge("cmdk"); if(!root) return;
-  root.classList.remove("open");
-  root.setAttribute("aria-hidden","true");
-  root.setAttribute("hidden","");
-  document.body.classList.remove("cmdk-open");
-  if(_cmdkReturn) _cmdkReturn.focus({preventScroll:true});
-  _cmdkReturn=null;
+  if(CU) historyBack();
+  else NPPortal.back('s-home');
 }
 function renderCommandPalette(query){
   var list=ge("cmdk-list");
@@ -16621,15 +16479,16 @@ function renderCommandPalette(query){
       +'</button>';
   }).join("");
   var current=list.querySelector(".active");
-  if(current) current.scrollIntoView({block:"nearest"});
+  if(current && document.activeElement===ge('cmdk-input') && query) current.scrollIntoView({block:'nearest'});
 }
 function runCommandPaletteAction(idx){
   var q=(ge("cmdk-input")||{}).value||"";
   var items=commandResults(q);
   var it=items[idx];
   if(!it) return;
-  closeCommandPalette();
+  _runningSearch=true;
   try{ it.run(); }catch(err){ reportRuntimeIssue("La navigation rapide a rencontré une erreur.", err&&err.message?err.message:err); }
+  finally { _runningSearch=false; }
 }
 function selectCommandResult(button,keyboard){
   if(!button) return;
@@ -16649,7 +16508,8 @@ document.getElementById('cmdk-list').addEventListener('focusin',function(event){
 document.addEventListener("keydown", function(e){
   var tag=(document.activeElement||{}).tagName||"";
   var inInput=tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT"||(document.activeElement&&document.activeElement.isContentEditable);
-  var paletteOpen=ge("cmdk")&&ge("cmdk").classList.contains("open");
+  if(e.defaultPrevented || e.isComposing || window.NPMjPages?.active || document.querySelector('.moverlay.open,dialog[open],#np-oath-tree')) return;
+  var paletteOpen=CU ? _navCurrent==='recherche' : ge('s-search').classList.contains('active');
   if((e.ctrlKey||e.metaKey) && String(e.key).toLowerCase()==="k"){
     e.preventDefault();
     if(paletteOpen) closeCommandPalette(); else openCommandPalette();
@@ -16661,21 +16521,6 @@ document.addEventListener("keydown", function(e){
     return;
   }
   if(!paletteOpen) return;
-  if(e.key==='Tab'){
-    var dialog=ge('cmdk');
-    var buttons=dialog.querySelectorAll('button:not(:disabled)');
-    var first=ge('cmdk-input'), last=buttons[buttons.length-1]||first;
-    if(!dialog.contains(e.target)||(e.shiftKey?e.target===first:e.target===last)){
-      e.preventDefault();
-      (e.shiftKey?last:first).focus();
-    }
-    return;
-  }
-  if(e.key==="Escape"){
-    e.preventDefault();
-    closeCommandPalette();
-    return;
-  }
   // Les flèches fonctionnent aussi après avoir rejoint les résultats avec Tab.
   const inResults=e.target.closest?.('[data-cmdk-index]');
   if((e.target!==ge('cmdk-input')&&!inResults)||e.isComposing) return;

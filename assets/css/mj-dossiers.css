@@ -1,23 +1,5 @@
 /* Registre privé des personnages. Les couleurs suivent le thème du Compagnon. */
-#p-mj-panel .mj-dossiers {
-  width:min(1090px,calc(100vw - 24px));
-  height:min(850px,93dvh);
-  max-height:93dvh;
-  padding:0;
-  overflow:hidden;
-  color:var(--text);
-  background:var(--bg2);
-}
-#p-mj-panel .mj-dossiers[open] { display:flex; flex-direction:column; }
-#p-mj-panel .mj-dossiers > header {
-  flex:none;
-  flex-wrap:nowrap;
-  gap:15px;
-  padding:16px clamp(16px,3vw,32px);
-  border-bottom:1px solid var(--mj-rule);
-  background:linear-gradient(90deg, color-mix(in srgb,var(--mj-accent) 7%, transparent), transparent);
-}
-#p-mj-panel .mj-dossiers > header button { flex:none; }
+#p-mj-panel .mj-dossiers > header { flex-wrap:nowrap; }
 #p-mj-panel .mj-dossier-feedback:not(:empty) {
   margin:0;
   padding:8px clamp(16px,3vw,32px);
@@ -133,8 +115,6 @@
 #p-mj-panel .mj-dossier-editor > * + * { margin-top:16px; }
 @media (max-width:760px) {
   #p-mj-panel .mj-dossier-body { display:block; }
-  #p-mj-panel .mj-dossiers > header { padding-block:8px; }
-  #p-mj-panel .mj-dossiers > header h2 { font-size:26px; }
   #p-mj-panel .mj-dossier-side { padding:14px 16px; border:0; border-bottom:1px solid var(--mj-rule); }
   #p-mj-panel .mj-dossier-id { margin-bottom:10px; }
   #p-mj-panel .mj-dossier-sync { display:grid; grid-template-columns:1fr auto; column-gap:10px; align-items:center; margin-top:0; padding-top:10px; }

@@ -9,7 +9,7 @@ html[data-np-design] body #m-addp .ot-entry {
 html[data-np-design] body #m-addp .ot-entry:hover {border-color:#b3fff5!important;background:#204355!important}
 #m-addp .ot-entry {width:100%;margin:-2px 0 14px}
 /* Une seule page visible. Les formulaires masqués conservent leurs champs. */
-body:has(> #np-oath-tree) :is(.screen, .np-access-footer, .moverlay.open, #tab-popup-backdrop) {display:none!important}
+body:has(> #np-oath-tree) :is(.screen, .np-access-footer, .moverlay.open) {display:none!important}
 #np-oath-tree {
   --pale:#f1f6fc;--muted:#aec4d5;--gold:#ffdf9a;--rim:#a4966b;--panel:#0a1826;
   --edge:#91bec540;--ink:#07121d;--serif:'Cormorant Garamond',Georgia,serif;

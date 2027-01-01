@@ -113,8 +113,8 @@ async function checkRole(browser, app, role, mobile) {
         await checkCreation(page,app,mobile);
       }
       await row.locator('.player-dossier').click();
-      const dossier = page.locator('dialog.mj-dossiers[open]');
-      await dossier.getByRole('button',{name:'Fermer',exact:true}).click();
+      const dossier = page.locator('section.mj-page.mj-dossiers');
+      await dossier.getByRole('button',{name:'Retour',exact:true}).click();
       await row.locator('.player-view').click();
       await checkSheet(page,true);
       if (admin) {

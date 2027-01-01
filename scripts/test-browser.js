@@ -24,18 +24,21 @@ async function checkCompanionNavigation(page,output){
  assert.equal(new URL(page.url()).hash,'#accueil');
  await page.setViewportSize({width:390,height:844});
  await page.locator('#burger-btn').click();
- const drawer=page.getByRole('dialog',{name:'Univers',exact:true});
- await drawer.waitFor();
+ const directory=page.locator('#univers.active');
+ await directory.waitFor();
+ assert.equal(new URL(page.url()).hash,'#univers');
+ assert.equal(await page.getByRole('dialog').count(),0);
  await page.screenshot({path:path.join(output,'drawer-mobile.png'),animations:'disabled'});
- assert.equal(await drawer.locator('[data-drawer-page=evenements]').count(),0);
- await drawer.getByRole('button',{name:'Fermer le menu'}).click();
+ assert.equal(await directory.locator('[data-drawer-page=evenements]').count(),0);
+ await page.locator('#hdr-back').click();
+ await page.locator('#accueil.active').waitFor();
  await page.locator('#main-tabs [data-app-tab=evenements]').click();
  await page.locator('#evenements.active #p-events-c').waitFor();
  assert.equal(await page.locator('#evenements > .tab-popup-close').count(),0);
  await page.locator('#main-tabs [data-app-tab=accueil]').click();
  await page.locator('#accueil.active').waitFor();
  await page.locator('#burger-btn').click();
- await drawer.getByRole('button',{name:'Premiers pas'}).click();
+ await directory.getByRole('button',{name:'Premiers pas'}).click();
  await page.locator('#premiers-pas.active #p-first-steps-c h1').waitFor();
  assert.equal(await page.getByText(/\bRPG\b/i).count(),0);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
@@ -94,11 +97,16 @@ async function checkCompanionNavigation(page,output){
   await staffPage.locator('#accueil.active').waitFor();
   await staffPage.evaluate(()=>{loadPlayer('p_alice');window.__testNotices=[];const previous=window.notif;window.notif=function(message,type){window.__testNotices.push({message,type});return previous.apply(this,arguments);};});
   await staffPage.locator('.np-sheet-nav [aria-controls=np-sheet-stories]').click();
+  // La fiche se consulte en lecture seule, y compris depuis le registre.
+  assert.equal(await staffPage.locator('#p-journal-fiche-content .np-journal-reading').textContent(),'Journal alice');
+  assert.equal(await staffPage.locator('#journal-fiche-text').count(),0);
+  // Exercer aussi le composant historique de sauvegarde sur la base de test.
+  await staffPage.evaluate(()=>npJournal.render(gpid('p_alice'),document.getElementById('p-journal-fiche-content'),false));
   await staffPage.locator('#journal-privacy').filter({hasText:'journal de Alice'}).waitFor();
   await staffPage.evaluate(async()=>{document.getElementById('journal-fiche-text').value='Journal navigateur conservé';await saveJournalFiche('p_alice');});
   assert.equal((await app.read('players')).value.find(p=>p.id==='p_alice').journal,'Journal navigateur conservé');
   assert.ok(await staffPage.evaluate(()=>__testNotices.some(n=>n.type==='ok')));
-  observations.push('Player sees a read-only journal and the linked administrator can save it');
+  observations.push('Player and admin sheets show a read-only journal. The isolated admin editor saves its text.');
   const changed=(await app.read('players')).value;changed.find(p=>p.id==='p_bob').journal='Parallel edit';await app.seed('players',changed);
   await staffPage.evaluate(async()=>{__testNotices=[];document.getElementById('journal-fiche-text').value='Stale draft';await saveJournalFiche('p_alice');});
   assert.equal((await app.read('players')).value.find(p=>p.id==='p_alice').journal,'Journal navigateur conservé');

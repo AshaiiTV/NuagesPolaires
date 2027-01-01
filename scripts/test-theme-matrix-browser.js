@@ -174,13 +174,15 @@ function inspectFamily(selector) {
           await page.locator('#main-tabs [data-app-tab="' + target + '"]').click();
         } else {
           await page.locator('#burger-btn').click();
-          await page.locator('#mobile-drawer [data-drawer-page="' + target + '"]').click();
+          await page.locator('#univers.active [data-drawer-page="' + target + '"]').click();
         }
         await page.locator(target === 'serments' ? 'main#np-oath-tree' : '#' + target + '.active').waitFor();
       }
       async function exitTree(previous) {
         await page.locator('main#np-oath-tree [data-tree-exit]').click();
         await page.locator('main#np-oath-tree').waitFor({state:'hidden'});
+        await page.locator('#univers.active [data-drawer-page=serments]:focus').waitFor();
+        await page.locator('#hdr-back').click();
         await page.locator('#' + previous + '.active').waitFor();
       }
       async function audit(theme, family, selector, target = page) {
@@ -297,8 +299,8 @@ function inspectFamily(selector) {
         await staff.locator('#m-avatar-crop').getByRole('button', { name: 'Annuler', exact: true }).click();
         await navigate('accueil');
         await page.locator('#burger-btn').click();
-        await audit(theme, 'menu', '#mobile-drawer:not([inert])');
-        await page.locator('#mobile-drawer [data-drawer-page=serments]').click();
+        await audit(theme, 'menu', '#univers.active');
+        await page.locator('#univers.active [data-drawer-page=serments]').click();
         await page.locator('main#np-oath-tree [data-tree-oath="Duelliste"]').waitFor();
         const motion = await page.evaluate(() => {
           const styles = [];

@@ -2,29 +2,17 @@
    secondaires ne répètent pas les destinations de la barre principale. */
 (() => {
   'use strict';
-  const root = document.getElementById('mobile-drawer-root');
+  const root = document.getElementById('app-root');
   if (!root) return;
   const visible = el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
   const choices = (scope, selector = 'button:enabled') => Array.from(scope.querySelectorAll(selector)).filter(visible);
-  function prepare(drawer, team) {
-    const tools = drawer.querySelector('#drawer-staff-section');
-    drawer.dataset.area = team ? 'team' : 'world';
-    drawer.querySelector('#np-menu-title').textContent = team ? 'Équipe' : 'Univers';
-    drawer.querySelector('#drawer-world-section').hidden = team;
-    if (tools) tools.hidden = !team;
-    for (const item of drawer.querySelectorAll('[data-drawer-page]')) {
-      if (item.dataset.drawerPage === window._navCurrent) item.setAttribute('aria-current','page');
-      else item.removeAttribute('aria-current');
-    }
-  }
-  window.NPMenu = Object.freeze({prepare});
   root.addEventListener('click', event => {
-    const item = event.target.closest('button[data-drawer-page]');
+    const item = event.target.closest('.np-directory.active button[data-drawer-page]');
     if (!item || item.closest('[hidden],[inert]') || !window.CU) return;
     const route = item.dataset.drawerPage;
-    closeMobileDrawer();
+    if (!_canUseTabNow(route)) return;
     if (route === 'premiers-pas') return openFirstSteps();
-    if (_canUseTabNow(route)) switchDropTab(route);
+    switchDropTab(route);
   });
 
   // Le pavé d'entrées se parcourt selon les positions réellement affichées,
@@ -52,7 +40,7 @@
         !(event.target instanceof HTMLButtonElement)) return;
     const button = event.target;
     const nav = button.closest('#main-tabs,.np-public-nav');
-    const menu = button.closest('#mobile-drawer:not([inert])');
+    const menu = button.closest('.np-directory.active .np-menu-groups');
     if (!nav && !menu) return;
     const items = choices(nav || menu);
     const index = items.indexOf(button);
@@ -72,7 +60,7 @@
         if (button.id === 'burger-btn' && event.key === (vertical ? 'ArrowRight' : 'ArrowUp')) {
           event.preventDefault();
           button.click();
-          const first = choices(root,'.drawer-item:enabled')[0];
+          const first = choices(root,'#univers.active .drawer-item:enabled')[0];
           if (first) first.focus({preventScroll:true});
           return;
         }

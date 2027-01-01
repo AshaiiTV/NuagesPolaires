@@ -72,7 +72,7 @@
     journal:'M10.2 12.4Q12 7 19 5Z'
   };
   const aliases = {
-    inspire:'serments', serment:'serments', branche:'branch', creature:'bestiaire',
+    equipe:'outils', inspire:'serments', serment:'serments', branche:'branch', creature:'bestiaire',
     'home-public':'accueil', 'login-public':'profil', 'register-public':'aventure', 'premiers-pas-public':'premiers-pas'
   };
   // Only local, constant keys make it into SVG markup.
@@ -104,16 +104,16 @@
     for (const item of root.querySelectorAll('.au-nav-btn[data-app-tab], .drawer-item[data-drawer-page]')) {
       mark(item, item.dataset.appTab || item.dataset.drawerPage, true);
     }
-    for (const button of root.querySelectorAll('#hdr-back, #mobile-drawer button[aria-label="Fermer le menu"]')) {
-      if (!button.hasAttribute('aria-label')) continue;
-      button.replaceChildren();
-      mark(button, button.id === 'hdr-back' ? 'back' : 'close');
+    const back = root.getElementById('hdr-back');
+    if (back?.hasAttribute('aria-label')) {
+      back.replaceChildren();
+      mark(back,'back');
     }
   }
   // Populate the inert templates once so all login/logout cycles inherit
   // the same controls without observing the whole document.
   navigation(document);
-  navigation(document.getElementById('tpl-mobile-drawer')?.content);
+  for (const id of ['tpl-univers','tpl-equipe']) navigation(document.getElementById(id)?.content);
   for (const [selector,key] of [
     ['.np-nav-login','profil'], ['.np-public-nav [data-public-section="np-home-content"]','accueil'],
     ['.np-public-nav [data-public-section="np-univers"]','univers'],

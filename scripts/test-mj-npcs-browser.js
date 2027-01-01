@@ -8,7 +8,7 @@ const {createLocalApp} = require('./helpers/local-app');
 const button = (root,name)=>root.getByRole('button',{name,exact:typeof name==='string'});
 
 async function capture(page,label) {
-  const selector = '.mj-npcs[open],.npc-layout,.npc-side,.npc-hero,.npc-tabs,.npc-badges,.mw-header,.mw-nav,.mw-form form,.mw-sheet,.mw-entry,.mw-row,.mw-fields,.npc-filters';
+  const selector = '.mj-page.mj-npcs,.npc-layout,.npc-side,.npc-hero,.npc-tabs,.npc-badges,.mw-header,.mw-nav,.mw-form form,.mw-sheet,.mw-entry,.mw-row,.mw-fields,.npc-filters';
   const overflow = await page.locator(selector).evaluateAll(els=>els.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className));
   assert.deepEqual(overflow,[],label);
   if (process.env.MJ_SCREENSHOT_DIR) {
@@ -87,7 +87,7 @@ async function check(ctx,app,user,width) {
   await page.route('**/*',route=>route.request().url().startsWith(app.origin+'/')?route.continue():route.abort());
   await page.route('**/.netlify/functions/mj-panel',data.mock);
   await page.goto(app.origin+'/#panel-mj');
-  const dialog = page.locator('.mj-npcs[open]');
+  const dialog = page.locator('.mj-page.mj-npcs');
   const open = button(page,'Registre des PNJ');
   if (user==='alice') {
     await page.waitForFunction(()=>window.CU && window.npOpenMjNpcs);
@@ -95,7 +95,7 @@ async function check(ctx,app,user,width) {
     assert.equal(await page.evaluate(()=>{
       let requested = false;
       window.npOpenMjNpcs({active:()=>true,request:()=>{requested=true;}});
-      return requested || !!document.querySelector('.mj-npcs[open]');
+      return requested || !!document.querySelector('.mj-page.mj-npcs');
     }),false);
     assert.equal(data.calls.length,0);
     return;
@@ -213,7 +213,7 @@ async function check(ctx,app,user,width) {
   assert.equal(last().npc.placeKey,'arbre-geant');
 
   if (width===1440) {
-    await action('Fermer le registre des PNJ');
+    await action('Retour');
     await dialog.waitFor({state:'hidden'});
     data.empty();
     await open.click();
@@ -232,7 +232,7 @@ async function check(ctx,app,user,width) {
   await save();
   await visible('Accès au registre refusé. Vérifie tes droits MJ.');
   assert.equal(await dialog.locator('form,article,.npc-facts').count(),0);
-  await action('Fermer le registre des PNJ');
+  await action('Retour');
   await dialog.waitFor({state:'hidden'});
   assert.deepEqual([...new Set(data.calls.map(c=>c.action))].sort(),['list','npc_dismiss','npc_save','npcs']);
 }

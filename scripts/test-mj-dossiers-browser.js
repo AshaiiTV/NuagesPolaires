@@ -15,7 +15,7 @@ const message = '810000000000000004';
 const playerId = 'p_alice';
 const button = (scope, name) => scope.getByRole('button', {name, exact:true});
 const title = 'Dossiers des personnages';
-const dossier = page => page.getByRole('dialog', {name:title});
+const dossier = page => page.getByRole('region', {name:title});
 const thought = 'Elle se demande si la cloche sonnera de nouveau.';
 const original = 'Je me demande si la cloche sonnera de nouveau.';
 
@@ -92,7 +92,13 @@ async function registry(page, app, admin) {
   const view=dossier(page);
   await view.getByText(thought,{exact:true}).waitFor();
   assert.equal(await view.locator('#mj-dossier-player:focus').inputValue(),playerId);
-  assert.equal(new URL(page.url()).hash,'#joueurs');
+  assert.equal(new URL(page.url()).hash,'#joueurs/dossiers');
+  assert.equal(await page.locator('#joueurs').isVisible(),false);
+  assert.deepEqual(await page.evaluate(()=>Object.keys(history.state).sort()),['npDepth','npMjPage','tab']);
+  await page.goBack();
+  await person.locator('.player-dossier:focus').waitFor();
+  await page.goForward();
+  await view.getByText(thought,{exact:true}).waitFor();
   // Le registre peut être actualisé indépendamment du dossier.
   await page.evaluate(()=>window.renderSPList());
   await page.keyboard.press('Escape');
@@ -112,7 +118,7 @@ async function registry(page, app, admin) {
   await page.locator('#drawer-staff-section [data-drawer-page="panel-mj"]').click();
   await button(page,title).click();
   assert.equal(await view.locator('#mj-dossier-player').inputValue(),playerId);
-  await button(view,'Fermer').click();
+  await button(view,'Retour').click();
 }
 
 async function inspect(page, app, mobile) {
@@ -124,6 +130,10 @@ async function inspect(page, app, mobile) {
   const picker = view.locator('#mj-dossier-player');
   await picker.selectOption(playerId);
   await view.getByText(thought, {exact:true}).waitFor();
+  assert.equal(new URL(page.url()).hash,'#panel-mj/dossiers');
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  assert.equal(await page.getByRole('heading',{level:1}).count(),1);
+  assert.equal(await page.getByRole('main').count(),1);
   await view.getByText('Niveau 4 · 72 / 120 XP').waitFor();
   await view.getByText(/15 dégâts.*Taille Double .*Effet au niveau 4.*11\b/).waitFor();
   const image = view.getByRole('img', {name:'Portrait du personnage'});
@@ -136,10 +146,14 @@ async function inspect(page, app, mobile) {
   assert.equal(await article.getByRole('link').getAttribute('href'),
     'https://discord.com/channels/' + [guild, channel, message].join('/'));
   await button(view, 'Souvenirs validés').click();
-  const memory = page.getByRole('dialog', {name:'Mémoire des personnages'});
+  const memory = page.getByRole('region', {name:'Mémoire des personnages'});
   await memory.getByText('Aucun souvenir pour ce personnage.').waitFor();
   assert.equal(await memory.locator('#mj-memory-player').inputValue(), playerId);
-  await button(memory, 'Fermer').click();
+  assert.equal(await view.isVisible(),false);
+  assert.equal(new URL(page.url()).hash,'#panel-mj/memoire');
+  await button(memory, 'Retour').click();
+  await view.waitFor();
+  assert.equal(new URL(page.url()).hash,'#panel-mj/dossiers');
   await button(view, 'Suivi Discord').click();
   await view.getByRole('link', {name:'#le-phare'}).waitFor();
   const location = view.locator('.mj-dossier-location');
@@ -218,6 +232,10 @@ async function notes(page, app, view) {
   const privateNote = 'Émotion fictive <img onerror=alert()>';
   await editor.fill(privateNote);
   page.once('dialog', prompt => prompt.dismiss());
+  await page.goBack();
+  await page.waitForURL(/#panel-mj\/dossiers$/);
+  assert.equal(await editor.inputValue(), privateNote);
+  page.once('dialog', prompt => prompt.dismiss());
   await page.keyboard.press('Escape');
   assert.equal(await editor.inputValue(), privateNote);
   await save.click();
@@ -242,7 +260,7 @@ async function notes(page, app, view) {
   await save.click();
   await view.getByText('Elle connaît le signal de la traversée.', {exact:true}).waitFor();
   await page.locator('.mj-context').getByText(/signal de la traversée/).waitFor({state:'attached'});
-  await button(view, 'Fermer').click();
+  await button(view, 'Retour').click();
   await button(page, 'Voir le dossier du personnage Alice').click();
   await view.getByText(thought, {exact:true}).waitFor();
   assert.equal(await view.locator('#mj-dossier-player').inputValue(), playerId);
@@ -316,7 +334,7 @@ async function settings(page, view) {
   page.once('dialog',prompt=>prompt.accept());
   await button(trial,'Arrêter le suivi').click();
   await trial.waitFor({state:'detached'});
-  await button(view, 'Fermer').click();
+  await button(view, 'Retour').click();
 }
 
 (async () => {

@@ -32,11 +32,10 @@ html[data-np-design] body #nav-dropdown-root .nav-dropdown-menu .nav-item-icon:h
   color: var(--tm-link, currentColor);
 }
 #cmdk .cmdk-item > .cmdk-item-main {flex: 1 1 auto; min-width: 0;}
-#hdr-back .np-picto, #mobile-drawer button[aria-label="Fermer le menu"] .np-picto {
+#hdr-back .np-picto {
   width: 21px;
   height: 21px;
 }
-#s-app #mobile-drawer [data-drawer-page="logout"] svg.np-picto {color: currentColor}
 #fiche :is(.np-sheet-label, .card-title) .np-picto, #p-mj-panel .mj-header .np-picto,
 #s-app #fiche #p-equip .esll svg.np-picto, #shero-admin-btns span > .np-picto {
   width: 1.25em;

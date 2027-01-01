@@ -17,6 +17,7 @@ window.NPPortal=(function(){
   const byId=id=>document.getElementById(id);
   const screens={
     's-home':'Accueil public',
+    's-search':'Recherche',
     's-first-steps':'Premiers pas',
     's-hrp':'Règlement',
     's-register':'Inscription',
@@ -170,6 +171,8 @@ window.NPPortal=(function(){
       if(restore && Number.isFinite(restore.panel)) panel.scrollTop=restore.panel;
     }else if(id==='s-login'){
       try { byId('login-remember').checked=localStorage.getItem('np_session_flag')==='1'; }catch{}
+    }else if(id==='s-search'){
+      window.clearSearch?.();
     }else if(id==='s-first-steps' && restore && !byId('public-first-steps-c').firstElementChild){
       window.renderFirstSteps('public-first-steps-c');
     }else if(id==='s-home' && window.initHomePage){
@@ -178,7 +181,7 @@ window.NPPortal=(function(){
     // Focus synchronisé avec le geste pour ouvrir le clavier mobile si nécessaire.
     const back=restore && focusHistory.get(active);
     const target=back?.isConnected && screen.contains(back) ? back :
-      id==='s-login' ? byId('login-id') : id==='s-register' ? byId('reg-pseudo') :
+      id==='s-search' ? byId('cmdk-input') : id==='s-login' ? byId('login-id') : id==='s-register' ? byId('reg-pseudo') :
       screen.querySelector('h1') || screen;
     if(target.tabIndex<0) target.tabIndex=-1;
     target.focus({preventScroll:true});
@@ -251,7 +254,7 @@ window.NPPortal=(function(){
   });
   document.addEventListener('keydown',event=>{
     if(['Tab','PageUp','PageDown','ArrowUp','ArrowDown','Home','End',' '].includes(event.key)) browsing();
-    if(event.key!=='Escape' || event.defaultPrevented || event.isComposing || event.target.tagName==='SELECT' || window.CU || document.querySelector('dialog[open],.moverlay.open,#cmdk.open')) return;
+    if(event.key!=='Escape' || event.defaultPrevented || event.isComposing || event.target.tagName==='SELECT' || window.CU || document.querySelector('dialog[open],.moverlay.open,#np-oath-tree')) return;
     if(!owns(current()?.id) || current().id==='s-home' || !byId('login-recovery').hidden || !byId('reg-loading').hidden) return;
     event.preventDefault();
     back(current().id==='s-register'?'s-hrp':'s-home');

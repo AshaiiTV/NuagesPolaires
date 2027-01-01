@@ -33,7 +33,7 @@ const {createLocalApp} = require('./helpers/local-app');
       mj:team, designer:['bestiaire-admin'], alice:[], bob:[]
     };
     const primary = p => p.locator('#main-tabs button:visible');
-    const drawer = (p,staff=false) => p.getByRole('dialog',{name:staff?'Équipe':'Univers',exact:true});
+    const directory = (p,staff=false) => p.locator(staff?'#equipe.active':'#univers.active');
     const menuButton = '#burger-btn';
     const item = id => '[data-drawer-page="'+id+'"]';
     const selected = async (p,selector) => {
@@ -41,27 +41,35 @@ const {createLocalApp} = require('./helpers/local-app');
       await current.waitFor();
       assert.equal(await current.count(),1);
       assert.equal(await p.locator(selector).getAttribute('aria-current'),'page');
-      assert.equal(await p.locator('.tab-popup-close:visible').count(),0);
+      assert.equal(await p.locator('.tab-popup-active,.tab-popup-close:visible,#tab-popup-backdrop.open,body.tab-popup-open').count(),0);
+      assert.equal(await p.locator('#app-root > .tab-content.active:visible').count(),1);
+      assert.equal(await p.getByRole('main').count(),1);
+      assert.equal(await p.getByRole('dialog').count(),0);
+      assert.equal(await p.locator('#app-root > .tab-content.active').evaluate(el=>getComputedStyle(el).position==='fixed'),false);
     };
     async function checkLayout(p,role,staff=false) {
       const linked=role==='admin'||role==='alice';
       const labels=await primary(p).evaluateAll(btns=>btns.map(b=>b.querySelector('span').textContent.trim()));
       assert.deepEqual(labels,linked?['Accueil','Ma fiche','Carte','Événements','Univers']:['Accueil','Carte','Événements','Univers'],role);
-      const menu=drawer(p,staff);
+      const menu=directory(p,staff);
       await menu.waitFor();
-      assert.equal(await p.locator(staff?'#team-btn':menuButton).getAttribute('aria-expanded'),'true');
+      await selected(p,staff?'#team-btn':menuButton);
+      assert.equal(new URL(p.url()).hash,staff?'#equipe':'#univers');
+      assert.equal(await menu.locator('h1').innerText(),staff?'Équipe':'Univers');
+      assert.equal(await p.locator('#mobile-drawer,#mobile-drawer-overlay').count(),0);
+      assert.equal(await p.locator('#hdr-back').isVisible(),true);
       const routes=await menu.locator('[data-drawer-page]:visible').evaluateAll(bs=>bs.map(b=>b.dataset.drawerPage));
       const tools=roles[role].slice();
       if (tools.includes('panel-mj')) tools.splice(2,0,'archives');
       assert.deepEqual(routes,staff?tools:['synopsis','serments','bestiaire','premiers-pas','combat','reglement'],role);
-      assert.equal(await menu.locator('#drawer-staff-section [data-drawer-page]').count(),tools.length);
+      assert.equal(await p.locator('#drawer-staff-section [data-drawer-page]').count(),tools.length);
       assert.equal(await menu.locator('button[data-drawer-page]:visible .np-link-copy small').count(),routes.length);
       assert.equal(await p.locator('#team-btn').isVisible(),Boolean(tools.length));
       assert.deepEqual(await menu.evaluate(root=>{
         const bounds=root.getBoundingClientRect();
         const problems=[];
-        if(bounds.left < 0 || bounds.right > innerWidth + 1 || bounds.top < 0 ||
-          bounds.bottom > innerHeight + 1 || root.scrollWidth > root.clientWidth + 1) problems.push('dialog');
+        if(bounds.left < -1 || bounds.right > innerWidth + 1 || bounds.width <= 0 ||
+          root.scrollWidth > root.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth + 1) problems.push('page');
         for (const b of root.querySelectorAll('button')) {
           if (!b.getClientRects().length) continue;
           const r=b.getBoundingClientRect();
@@ -79,23 +87,26 @@ const {createLocalApp} = require('./helpers/local-app');
     await selected(desktop,'#team-btn');
     await desktop.locator('#team-btn').click();
     await checkLayout(desktop,'admin',true);
-    assert.equal(await desktop.locator(item('panel-mj')).getAttribute('aria-current'),'page');
-    await key('Tab');
     await desktop.locator(item('panel-mj')+':focus').waitFor();
     await key('ArrowDown');
     await desktop.locator(item('joueurs')+':focus').waitFor();
     await key('Home');
-    await key('Shift+Tab');
+    await desktop.locator(item('panel-mj')+':focus').waitFor();
+    await key('End');
     await desktop.locator(item('database')+':focus').waitFor();
+    await key('s');
+    await desktop.locator(item('panel-mj')+':focus').waitFor();
+    await key('Shift+Tab');
+    assert.equal(await directory(desktop,true).locator(':focus').count(),0,'Le clavier peut quitter les liens de la page');
     await key('Tab');
-    await desktop.locator('.np-menu-head button:focus').waitFor();
+    await desktop.locator(item('panel-mj')+':focus').waitFor();
     await desktop.setViewportSize({width:390,height:844});
     await checkLayout(desktop,'admin',true);
     await key('Escape');
     await desktop.locator('#team-btn:focus').waitFor();
-    await drawer(desktop,true).waitFor({state:'hidden'});
+    await directory(desktop,true).waitFor({state:'hidden'});
     await desktop.locator('#panel-mj.active').waitFor();
-    assert.equal(await desktop.locator('#team-btn').getAttribute('aria-expanded'),'false');
+    await selected(desktop,'#team-btn');
     assert.equal(await desktop.locator('.mj-header').evaluate(header=>{
       const a=header.querySelector('.mj-horibot').getBoundingClientRect();
       return Array.from(header.querySelectorAll('button')).every(b=>{
@@ -132,11 +143,16 @@ const {createLocalApp} = require('./helpers/local-app');
       await p.setViewportSize({width:390,height:844});
       await checkLayout(p,role);
       await p.keyboard.press('Escape');
+      await p.locator('#accueil.active').waitFor();
+      await p.locator('#burger-btn:focus').waitFor();
       if(roles[role].length){
         await p.locator('#team-btn').click();
         await checkLayout(p,role,true);
         await p.mouse.click(2,2);
-        await drawer(p,true).waitFor({state:'hidden'});
+        assert.equal(await directory(p,true).isVisible(),true, 'Un clic dans la marge ne quitte pas la page');
+        await p.goBack();
+        await p.locator('#accueil.active').waitFor();
+        await p.locator('#team-btn:focus').waitFor();
       }
       if (role==='alice') {
         await p.locator('[data-au-route=inventory]').click();
@@ -151,6 +167,8 @@ const {createLocalApp} = require('./helpers/local-app');
         await p.locator('#synopsis.active').waitFor();
         await selected(p,menuButton);
         await p.locator('#hdr-back').click();
+        await p.locator('#univers.active [data-drawer-page=synopsis]:focus').waitFor();
+        await p.locator('#hdr-back').click();
         await p.locator('#fiche.active #np-sheet-stories:visible').waitFor();
         await p.locator('[data-app-tab=cartes]').click();
         await p.locator('#cartes.active').waitFor();
@@ -159,6 +177,36 @@ const {createLocalApp} = require('./helpers/local-app');
         await p.locator('#profil.active').waitFor();
         await selected(p,'#hdr-profile');
         await p.locator('#profil.active button[onclick="logout(true)"]').waitFor();
+      }
+      await p.close();
+    }
+    for (const [role,id] of [['admin','equipe'],['alice','univers']]) {
+      const p=await visit(role,390,844,id);
+      await checkLayout(p,role,id==='equipe');
+      const menu=directory(p,id==='equipe');
+      const routes=await menu.locator('[data-drawer-page]:visible').evaluateAll(bs=>bs.map(b=>b.dataset.drawerPage));
+      for (const route of routes) {
+        const source=menu.locator(item(route));
+        await source.click();
+        const tree=route==='serments';
+        const destination=p.locator(tree?'main#np-oath-tree':'#app-root > #'+route+'.active');
+        await destination.waitFor();
+        assert.equal(new URL(p.url()).hash,'#'+route);
+        assert.equal(await menu.isVisible(),false);
+        if (!tree) await selected(p,id==='equipe'?'#team-btn':menuButton);
+        assert.equal(await p.getByRole('dialog').count(),0);
+        await p.locator(tree?'[data-tree-exit]':'#hdr-back').click();
+        await menu.locator(item(route)+':focus').waitFor();
+        assert.equal(new URL(p.url()).hash,'#'+id);
+      }
+      await p.locator('#hdr-back').click();
+      await p.locator('#accueil.active').waitFor();
+      assert.equal(new URL(p.url()).hash,'#accueil');
+      if (role==='alice') {
+        await p.goto(app.origin+'/?direct=1#equipe');
+        await p.locator('#db-loader').waitFor({state:'detached'});
+        await p.locator('#accueil.active').waitFor();
+        assert.equal(await p.locator('#equipe.active,#drawer-staff-section [data-drawer-page],#team-btn:visible').count(),0);
       }
       await p.close();
     }

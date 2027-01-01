@@ -9,7 +9,7 @@ const {places} = require('../assets/js/atlas-lieux');
 const button = (root,name) => root.getByRole('button',{name,exact:true});
 
 async function capture(page, label) {
-  const overflows = await page.locator('.mj-world[open],.mw-header,.mw-nav,.mw-layout,.mw-sheet,.mw-filters,.mw-entry,.mw-row,.mw-side,.mw-fields,.mw-form form')
+  const overflows = await page.locator('.mj-page.mj-world,.mw-header,.mw-nav,.mw-layout,.mw-sheet,.mw-filters,.mw-entry,.mw-row,.mw-side,.mw-fields,.mw-form form')
     .evaluateAll(rows => rows.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className));
   assert.deepEqual(overflows,[],label);
   if (process.env.MJ_SCREENSHOT_DIR) {
@@ -92,7 +92,7 @@ async function check(ctx, app, user, width) {
   await page.route('**/*',route => route.request().url().startsWith(app.origin+'/') ? route.continue() : route.abort());
   await page.route('**/.netlify/functions/mj-panel',data.mock);
   await page.goto(app.origin+'/#panel-mj');
-  const dialog = page.locator('.mj-world[open]');
+  const dialog = page.locator('.mj-page.mj-world');
   const open = button(page,'Mémoire du monde');
   if (user === 'alice') {
     await page.waitForFunction(()=>window.CU && window.npOpenMjWorld);
@@ -100,7 +100,7 @@ async function check(ctx, app, user, width) {
     assert.equal(await page.evaluate(() => {
       let requested = false;
       window.npOpenMjWorld({active:()=>true,request:()=>{requested = true;}});
-      return requested || !!document.querySelector('.mj-world[open]');
+      return requested || !!document.querySelector('.mj-page.mj-world');
     }),false);
     assert.equal(data.calls.length,0);
     return;
@@ -238,9 +238,9 @@ async function check(ctx, app, user, width) {
 
   data.deny();
   await action('Examiner');
-  await visible('Accès au registre refusé. Ferme cette fenêtre et vérifie tes droits MJ.');
+  await visible('Accès au registre refusé. Vérifie tes droits MJ.');
   assert.equal(await dialog.locator('article').count(),0);
-  await action('Fermer la mémoire du monde');
+  await action('Retour');
   await dialog.waitFor({state:'hidden'});
   assert.deepEqual([...new Set(data.calls.map(c=>c.action))].sort(),['list','world','world_defer','world_dismiss','world_retire','world_save']);
 }

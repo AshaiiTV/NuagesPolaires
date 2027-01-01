@@ -192,10 +192,10 @@ async function check(ctx, app, width, admin) {
   await button(page,'Historique').click();
   await main.getByText(sent.text).waitFor();
   await button(page,'Suivi Discord').click();
-  const settings=page.getByRole('dialog',{name:'Dossiers des personnages'});
+  const settings=page.getByRole('region',{name:'Dossiers des personnages'});
   await settings.getByRole('heading',{name:'Suivi Discord'}).waitFor();
   assert.equal(await button(settings,'Souvenirs validés').count(),0);
-  await button(settings,'Fermer').click();
+  await button(settings,'Retour').click();
   await settings.waitFor({state:'hidden'});
   await capture(page,'autonomie');
   if (admin) {

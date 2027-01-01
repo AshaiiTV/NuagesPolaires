@@ -78,20 +78,7 @@ html[data-np-design] body[data-theme-engine] #s-app #main-tabs.hdr-nav .au-nav-b
   box-shadow:inset 0 0 0 6px var(--tm-bg)!important;
 }
 
-/* Les fenêtres de navigation, y compris celles créées après connexion. */
-html[data-np-design] body[data-theme-engine] #s-app #mobile-drawer-overlay,
-html[data-np-design] body[data-theme-engine] #cmdk.open {background:var(--tm-overlay)!important}
-html[data-np-design] body[data-theme-engine] #s-app #mobile-drawer:not([inert]),
-html[data-np-design] body[data-theme-engine] #s-app .app-header #notif-panel,
-html[data-np-design] body[data-theme-engine] #cmdk.open .cmdk-modal {
-  color:var(--tm-text)!important;
-  background:var(--tm-bg2)!important;
-  border-color:var(--tm-border-strong)!important;
-  box-shadow:var(--tm-shadow)!important;
-}
-html[data-np-design] body[data-theme-engine] #s-app #mobile-drawer .np-menu-head button,
-html[data-np-design] body[data-theme-engine] #s-app #mobile-drawer .np-menu-head h2 {color:var(--tm-text)!important}
-html[data-np-design] body[data-theme-engine] #s-app #mobile-drawer .drawer-item .au-icon {color:var(--tm-link)!important}
+/* Les notifications reprennent les couleurs du thème actif. */
 html[data-np-design] body[data-theme-engine] #s-app #notif-panel {
   --glacier:var(--tm-link);
   --text:var(--tm-text);
@@ -105,10 +92,10 @@ html[data-np-design] body[data-theme-engine] #s-app #notif-panel > div:first-chi
   color:var(--status-danger)!important;
   border-color:var(--status-danger-border)!important;
 }
-html[data-np-design] body[data-theme-engine] #cmdk.open :is(.cmdk-top,.cmdk-footer,.cmdk-item) {
+html[data-np-design] body[data-theme-engine] #np-search :is(.cmdk-top,.cmdk-footer,.cmdk-item) {
   border-color:var(--tm-border)!important;
 }
-html[data-np-design] body[data-theme-engine] #cmdk.open .cmdk-item:is(:hover,.active) {
+html[data-np-design] body[data-theme-engine] #np-search .cmdk-item:is(:hover,.active) {
   border-color:var(--tm-focus)!important;
   background:var(--tm-control-bg-hover)!important;
 }

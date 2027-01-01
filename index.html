@@ -275,19 +275,9 @@ textarea{resize:vertical;min-height:72px;font-size:15px;}
 .app-body{flex:1;padding:22px 26px;max-width:1400px;margin:0 auto;width:100%;}
 .tab-content{display:none;}
 .tab-content.active{display:block;animation:tabFadeIn .12s ease both;}
-.tab-popup-backdrop{display:none;position:fixed;inset:52px 0 0 0;padding:0;background:linear-gradient(180deg,rgba(3,5,10,.44),rgba(3,5,10,.70));z-index:10010;overflow:hidden;pointer-events:none;}
-.tab-popup-backdrop.open{display:block;}
-body.tab-popup-open{overflow:hidden;}
-.tab-content.tab-popup-active{display:block!important;position:fixed!important;top:74px!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)!important;margin:0!important;width:min(1280px,calc(100vw - 36px));max-height:calc(100vh - 94px);overflow:auto;background:linear-gradient(180deg,rgba(6,8,15,.992),rgba(4,6,12,.985));border:1px solid rgba(126,184,212,.18);border-radius:28px;padding:22px 22px 28px!important;box-shadow:0 28px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.02) inset;z-index:10020;overscroll-behavior:contain;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;isolation:isolate;pointer-events:auto;}
-.tab-content.tab-popup-active::before{content:'';position:absolute;top:0;left:8%;right:8%;height:1px;background:linear-gradient(90deg,transparent,rgba(126,184,212,.22),transparent);pointer-events:none;}
-.tab-content.tab-popup-active::-webkit-scrollbar{width:8px;height:8px;}
-.tab-content.tab-popup-active::-webkit-scrollbar-thumb{background:rgba(126,184,212,.28);border-radius:999px;}
-.tab-content.tab-popup-active > *:first-child{margin-top:0!important;}
 .app-header{z-index:20050!important;}
 .app-header *{position:relative;}
 #main-tabs,.hdr,.header-actions,.user-chip,.nav-group,.nav-tab,.nav-dd,.nav-dd-btn,.nav-group-btn{z-index:20060!important;}
-@media(max-width:900px){.tab-popup-backdrop{inset:52px 0 0 0;}.tab-content.tab-popup-active{top:62px!important;left:50%!important;transform:translateX(-50%)!important;width:calc(100vw - 16px);max-height:calc(100vh - 72px);padding:16px 14px 22px!important;border-radius:20px;}}
-body.tab-popup-open .tab-content:not(.tab-popup-active){filter:none!important;}
 body.modal-open{overflow:hidden;}
 .moverlay{z-index:12040 !important;pointer-events:none;}
 .moverlay.open{pointer-events:auto !important;}
@@ -4820,25 +4810,6 @@ body.light #database .db-theme-admin-field{background:rgba(255,255,255,.70);bord
 #modal-root .moverlay{position:fixed!important;inset:0!important;z-index:12040!important;pointer-events:none;}
 #modal-root .moverlay.open{pointer-events:auto!important;}
 #modal-root .moverlay .modal{position:relative;z-index:12041!important;}
-.tab-popup-backdrop{display:none;position:fixed;inset:52px 0 0 0;padding:0;background:linear-gradient(180deg,rgba(var(--theme-accent-rgb),.05),rgba(4,6,12,.20) 20%,rgba(2,4,10,.30));z-index:10010;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .18s ease;}
-.tab-popup-backdrop.open{display:block;opacity:1;pointer-events:auto;}
-body.tab-popup-open{overflow:hidden;}
-.tab-content.tab-popup-active{display:block!important;position:fixed!important;top:74px!important;left:18px!important;right:18px!important;bottom:18px!important;transform:none!important;margin:0 auto!important;width:auto!important;max-width:1280px;max-height:none!important;overflow:auto;background:radial-gradient(circle at 50% 0%,rgba(var(--theme-accent-rgb),.11),transparent 34%),linear-gradient(180deg,rgba(var(--theme-accent-rgb),.035),transparent 24%),linear-gradient(180deg,var(--bg3),var(--bg2));border:1px solid rgba(var(--theme-accent-rgb),.18);border-radius:28px;padding:22px 22px 28px!important;box-shadow:0 28px 80px rgba(0,0,0,.32),0 0 0 1px rgba(var(--theme-accent-rgb),.06) inset,0 0 28px rgba(var(--theme-accent-rgb),.10);z-index:10020;overscroll-behavior:contain;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;isolation:isolate;pointer-events:auto;animation:tabPopupIn .18s ease both;color:var(--text);}
-.tab-content.tab-popup-active::before{content:'';position:absolute;top:0;left:8%;right:8%;height:1px;background:linear-gradient(90deg,transparent,rgba(var(--theme-accent-rgb),.26),transparent);pointer-events:none;}
-.tab-content.tab-popup-active::-webkit-scrollbar{width:8px;height:8px;}
-.tab-content.tab-popup-active::-webkit-scrollbar-thumb{background:rgba(var(--theme-accent-rgb),.28);border-radius:999px;}
-.tab-content.tab-popup-active > *:first-child{margin-top:0!important;}
-body.tab-popup-open .tab-content:not(.tab-popup-active){filter:none!important;}
-body.light .tab-popup-backdrop{background:linear-gradient(180deg,rgba(var(--theme-accent-rgb),.05),rgba(236,240,249,.36) 22%,rgba(220,226,241,.46));}
-body.light .tab-content.tab-popup-active{background:radial-gradient(circle at 50% 0%,rgba(var(--theme-accent-rgb),.13),transparent 36%),linear-gradient(180deg,rgba(var(--theme-accent-rgb),.04),transparent 24%),linear-gradient(180deg,rgba(255,255,255,.97),rgba(241,245,252,.95));box-shadow:0 22px 60px rgba(18,30,60,.12),0 0 0 1px rgba(var(--theme-accent-rgb),.08) inset,0 0 18px rgba(var(--theme-accent-rgb),.06);}
-.tab-popup-close{position:sticky;top:0;float:right;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;margin:0 0 8px 10px;border-radius:12px;border:1px solid rgba(var(--theme-accent-rgb),.22);background:rgba(8,12,22,.74);color:var(--text);cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,.18);transition:transform .14s ease,background .14s ease,border-color .14s ease;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
-.tab-popup-close:hover{transform:translateY(-1px);background:rgba(var(--theme-accent-rgb),.14);border-color:rgba(var(--theme-accent-rgb),.34);}
-body.light .tab-popup-close{background:rgba(255,255,255,.88);}
-@keyframes tabPopupIn{from{opacity:0;transform:translateY(10px) scale(.985);}to{opacity:1;transform:translateY(0) scale(1);}}
-@media(max-width:900px){.tab-popup-backdrop{inset:52px 0 0 0;}.tab-content.tab-popup-active{top:62px!important;left:8px!important;right:8px!important;bottom:8px!important;width:auto!important;max-width:none!important;padding:16px 14px 22px!important;border-radius:20px;}.tab-popup-close{width:34px;height:34px;border-radius:10px;}}
-
-
-
 /* v94 global art-direction unification */
 :root{
   --ui-panel-radius:22px;
@@ -4972,32 +4943,6 @@ body.light :where(input:not([type=checkbox]):not([type=radio]):not([type=range])
   body :where(.btn,.btn-out,.mini-btn,.gem-btn,.gem-qty-btn,.home-btn,.tab-btn,.ltab-btn,.serm-create-btn,.settings-tab,.collection-chip,.quick-link){min-height:40px;}
 }
 
-</style>
-
-<style id="v99-popup-stability-reset">
-/* v99 popup stability reset: centered in-flow panels instead of fixed lightbox */
-#tab-popup-backdrop,.tab-popup-backdrop{display:none !important;opacity:0 !important;pointer-events:none !important;}
-body.tab-popup-open{overflow:auto !important;padding-right:0 !important;}
-.tab-content.tab-popup-active{
-  position:relative !important;
-  top:auto !important; left:auto !important; right:auto !important; bottom:auto !important;
-  transform:none !important;
-  width:min(1280px, calc(100vw - 36px)) !important;
-  max-width:calc(100vw - 36px) !important;
-  max-height:none !important;
-  overflow:visible !important;
-  margin:18px auto 30px !important;
-  z-index:2 !important;
-  pointer-events:auto !important;
-}
-.tab-content.tab-popup-active .tab-popup-close{display:none !important;}
-@media(max-width:900px){
-  .tab-content.tab-popup-active{
-    width:calc(100vw - 14px) !important;
-    max-width:calc(100vw - 14px) !important;
-    margin:10px auto 18px !important;
-  }
-}
 </style>
 
 <style id="np-theme-global-propagation">
@@ -6383,7 +6328,7 @@ body.theme-aquaris .home-title{
       <button type="button" class="au-nav-btn au-has-sheet" data-app-tab="fiche" onclick="forceOpenOwnProfile()"><span>Ma fiche</span></button>
       <button type="button" class="au-nav-btn" data-app-tab="cartes" onclick="switchDropTab('cartes')"><span>Carte</span></button>
       <button type="button" class="au-nav-btn" data-app-tab="evenements" onclick="switchDropTab('evenements')"><span>Événements</span></button>
-      <button type="button" class="au-nav-btn" id="burger-btn" onclick="toggleMobileDrawer()" aria-haspopup="dialog" aria-expanded="false" aria-controls="mobile-drawer"><span>Univers</span></button>
+      <button type="button" class="au-nav-btn" id="burger-btn" onclick="switchDropTab('univers')" aria-controls="univers"><span>Univers</span></button>
     </nav>
   <header class="app-header">
     <!-- GAUCHE : logo + bouton retour -->
@@ -6400,12 +6345,12 @@ body.theme-aquaris .home-title{
 
     <!-- DROITE : avatar perso lié + nom + badge + déconnexion -->
     <div class="hdr-r">
-      <button type="button" id="team-btn" hidden onclick="toggleMobileDrawer('team')" aria-controls="mobile-drawer" aria-expanded="false" aria-haspopup="dialog"><span>Équipe</span><span id="nav-pending-badge" aria-hidden="true" style="display:none"></span></button>
+      <button type="button" id="team-btn" hidden onclick="switchDropTab('equipe')" aria-controls="equipe"><span>Équipe</span><span id="nav-pending-badge" aria-hidden="true" style="display:none"></span></button>
       <button type="button" class="au-search" id="au-search-btn" aria-label="Rechercher dans le Compagnon" aria-keyshortcuts="Control+k Meta+k" onclick="openCommandPalette(this)"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 7 7"/></svg><span>Rechercher…</span></button>
       <!-- Cloche notifications joueurs -->
       <div style="position:relative;">
-        <button class="hdr-settings player-only-tab" id="notif-bell" aria-controls="notif-panel" aria-expanded="false" onclick="toggleNotifPanel()" title="Notifications" style="position:relative;" aria-label="Notifications"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 20c1 2.3 3 2.3 4 0M5.5 10a6.5 6.5 0 0 1 13 0c0 3.5.5 5 2 7h-17c1.5-2 2-3.5 2-7ZM12 2v1.5"/></svg><span id="notif-count" style="display:none;position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;font-size:9px;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--fd);"></span></button>
-        <div id="notif-panel" role="region" aria-label="Notifications" tabindex="-1" style="display:none;position:absolute;top:42px;right:0;width:300px;background:rgba(7,8,18,0.99);border:0.5px solid rgba(126,184,212,0.2);border-radius:4px;box-shadow:0 16px 48px rgba(0,0,0,.7);z-index:500;"></div>
+        <button class="hdr-settings player-only-tab" id="notif-bell" aria-controls="notifications" onclick="toggleNotifPanel()" title="Notifications" style="position:relative;" aria-label="Notifications"><svg class="au-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 20c1 2.3 3 2.3 4 0M5.5 10a6.5 6.5 0 0 1 13 0c0 3.5.5 5 2 7h-17c1.5-2 2-3.5 2-7ZM12 2v1.5"/></svg><span id="notif-count" style="display:none;position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;font-size:9px;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--fd);"></span></button>
+
       </div>
       <button type="button" title="Mon compte et ma collection" class="hdr-profile" id="hdr-profile" onclick="handleProfileClick()" style="display:none;">
         <div class="hdr-av" id="hdr-av"><span id="hdr-av-txt">?</span></div>
@@ -6418,16 +6363,9 @@ body.theme-aquaris .home-title{
     </div>
   </header>
 
-  <!-- Le même menu est utilisé sur chaque écran, après authentification. -->
-  <div id="mobile-drawer-root"></div>
-  <template id="tpl-mobile-drawer">
-    <div id="mobile-drawer-overlay" hidden onclick="closeMobileDrawer()"></div>
-    <div id="mobile-drawer" role="dialog" aria-modal="true" aria-labelledby="np-menu-title" aria-hidden="true" inert>
-      <header class="np-menu-head">
-        <h2 id="np-menu-title">Univers</h2>
-        <button type="button" aria-label="Fermer le menu" onclick="closeMobileDrawer()">×</button>
-      </header>
-      <div class="np-menu-body">
+  <!-- Les rubriques sont reconstruites et filtrées à chaque connexion. -->
+  <template id="tpl-univers">
+    <h1><svg class="np-directory-rose" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#np-rose-compacte"/></svg>Univers</h1>
         <div class="np-menu-groups" id="drawer-world-section">
           <section aria-label="Découvrir">
             <h3>Découvrir</h3>
@@ -6446,7 +6384,10 @@ body.theme-aquaris .home-title{
             </div>
           </section>
         </div>
-        <div class="np-menu-groups" id="drawer-staff-section" hidden>
+  </template>
+  <template id="tpl-equipe">
+    <h1><svg class="np-directory-rose" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#np-rose-compacte"/></svg>Équipe</h1>
+        <div class="np-menu-groups" id="drawer-staff-section">
           <section aria-label="Campagne">
             <h3>Campagne</h3>
             <div class="np-menu-items">
@@ -6464,8 +6405,6 @@ body.theme-aquaris .home-title{
             </div>
           </section>
         </div>
-      </div>
-    </div>
   </template>
   <div id="offline-banner" style="display:none;background:rgba(201,160,76,.07);border-bottom:0.5px solid rgba(201,160,76,.25);padding:8px 20px;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:52px;z-index:190;">
     <div style="display:flex;align-items:center;gap:10px;">
@@ -6477,6 +6416,13 @@ body.theme-aquaris .home-title{
   </div>
 
   <div class="app-body" id="app-root" role="main">
+    <div id="univers" class="tab-content np-directory"></div>
+    <div id="equipe" class="tab-content np-directory"></div>
+    <div id="recherche" class="tab-content"></div>
+    <div id="notifications" class="tab-content" data-private="true">
+      <h1><svg class="np-directory-rose" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#np-rose-compacte"/></svg>Notifications</h1>
+      <div id="notif-panel" tabindex="-1"></div>
+    </div>
 
     <!-- FICHE -->
 <!-- ACCUEIL / DASHBOARD -->
@@ -6834,18 +6780,20 @@ body.theme-aquaris .home-title{
   </div>
 </div>
 
-<div id="cmdk" class="cmdk-overlay" onclick="if(event.target===this) closeCommandPalette()" aria-hidden="true" hidden>
-  <div class="cmdk-modal" role="dialog" aria-modal="true" aria-label="Navigation rapide">
+<div id="s-search" class="screen" role="main">
+  <button type="button" class="btn-out" onclick="NPPortal.back('s-home')">← Retour</button>
+  <section id="np-search" aria-labelledby="np-search-title">
+    <h1 id="np-search-title"><svg class="np-directory-rose" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#np-rose-compacte"/></svg>Recherche</h1>
     <div class="cmdk-top">
-      <input id="cmdk-input" class="cmdk-input" type="text" placeholder="Page, serment, créature, outil…" aria-label="Rechercher" autocomplete="off" oninput="_cmdkIndex=0;renderCommandPalette(this.value)">
-      <button class="btn btn-sm" type="button" onclick="closeCommandPalette()"><span>Fermer</span></button>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input id="cmdk-input" class="cmdk-input" type="text" placeholder="Page, serment, créature…" aria-label="Rechercher" autocomplete="off" oninput="_cmdkIndex=0;renderCommandPalette(this.value)">
+      <button type="button" onclick="clearSearch()">Effacer</button>
     </div>
-    <div class="cmdk-hint">↑ ↓ &nbsp; Parcourir &nbsp; · &nbsp; Entrée &nbsp; Ouvrir &nbsp; · &nbsp; Échap &nbsp; Fermer</div>
+    <div class="cmdk-hint">↑ ↓ &nbsp; Parcourir &nbsp; · &nbsp; Entrée &nbsp; Ouvrir &nbsp; · &nbsp; Échap &nbsp; Retour</div>
     <div id="cmdk-list" class="cmdk-list" tabindex="-1"></div>
     <span id="cmdk-feedback" role="status" aria-atomic="true"></span>
-  </div>
+  </section>
 </div>
-
 
 <script src="./assets/js/rules.js"></script>
 <script src="./assets/js/first-steps.js"></script>
@@ -6945,103 +6893,6 @@ body.theme-aquaris .home-title{
 .runtime-fallback .rf-more summary{cursor:pointer;color:var(--text);font-weight:700;}
 .runtime-fallback .rf-cause{margin-top:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:var(--dim);white-space:pre-wrap;word-break:break-word;}
 .runtime-fallback .rf-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;}
-#cmdk{
-  position:fixed;
-  inset:0;
-  display:none;
-  align-items:flex-start;
-  justify-content:center;
-  padding:78px 16px 16px;
-  background:rgba(3,6,12,.42);
-  z-index:1500;
-}
-#cmdk.open{display:flex;}
-#cmdk .cmdk-modal{
-  width:min(760px,100%);
-  max-height:min(78vh,820px);
-  overflow:hidden;
-  display:flex;
-  flex-direction:column;
-  border:1px solid var(--border2);
-  border-radius:24px;
-  background:linear-gradient(180deg, rgba(11,13,20,.98), rgba(7,9,16,.97));
-  box-shadow:0 24px 70px rgba(0,0,0,.42),0 0 0 1px rgba(255,255,255,.03) inset;
-}
-#cmdk .cmdk-top{
-  display:flex;
-  gap:10px;
-  align-items:center;
-  padding:16px;
-  border-bottom:1px solid rgba(255,255,255,.06);
-}
-#cmdk .cmdk-input{
-  flex:1;
-  min-width:0;
-  height:48px;
-  border-radius:16px;
-  border:1px solid var(--border);
-  background:rgba(255,255,255,.03);
-  color:var(--text);
-  padding:0 16px;
-  outline:none;
-}
-#cmdk .cmdk-input:focus{
-  border-color:var(--glacier);
-  box-shadow:0 0 0 3px rgba(var(--theme-accent-rgb,160,200,255),.12);
-}
-#cmdk .cmdk-hint{
-  padding:0 16px 12px;
-  color:var(--faint);
-  font-size:12px;
-}
-#cmdk .cmdk-list{
-  overflow:auto;
-  padding:0 10px 12px;
-}
-#cmdk .cmdk-item{
-  width:100%;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:12px;
-  text-align:left;
-  border:1px solid transparent;
-  border-radius:16px;
-  background:transparent;
-  color:var(--text);
-  padding:12px 14px;
-  margin:0 0 8px;
-  cursor:pointer;
-}
-#cmdk .cmdk-item:hover,
-#cmdk .cmdk-item.active{
-  background:rgba(255,255,255,.04);
-  border-color:rgba(255,255,255,.08);
-}
-#cmdk .cmdk-item-main{display:flex;flex-direction:column;gap:4px;min-width:0;}
-#cmdk .cmdk-item-title{font-weight:700;color:var(--text);}
-#cmdk .cmdk-item-sub{font-size:12px;color:var(--faint);}
-#cmdk .cmdk-item-key{
-  flex:0 0 auto;
-  border:1px solid rgba(255,255,255,.08);
-  border-radius:999px;
-  padding:4px 9px;
-  font-size:11px;
-  color:var(--glacier-bright);
-}
-#cmdk .cmdk-empty{
-  padding:18px 16px 22px;
-  color:var(--faint);
-  display:flex;
-  flex-direction:column;
-  gap:6px;
-}
-body.cmdk-open{overflow:hidden;}
-@media (max-width:700px){
-  #runtime-guard{left:12px;right:12px;top:12px;width:auto;}
-  #cmdk{padding:66px 10px 10px;}
-  #cmdk .cmdk-top{flex-direction:column;align-items:stretch;}
-}
 </style>
 
 <style id="mac-home-premium-pass">

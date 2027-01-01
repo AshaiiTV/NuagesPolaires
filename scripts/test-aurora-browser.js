@@ -33,14 +33,15 @@ const { createLocalApp } = require('./helpers/local-app');
       await find('#main-tabs [data-app-tab="accueil"]').click();
       await find('#accueil.active .au-hero').waitFor();
     }
-    async function openDrawer() {
+    async function openUniverse() {
       await burger.waitFor();
       const box = await burger.boundingBox();
       assert.ok(box.y > 700 && box.y + box.height <= 845, 'Menu en bas de l’écran');
       await burger.click();
-      await find('#mobile-drawer:not([inert])').waitFor();
-      await page.getByRole('dialog',{ name: 'Univers', exact: true }).waitFor();
-      assert.equal(await burger.getAttribute('aria-expanded'), 'true');
+      await find('#univers.active #drawer-world-section').waitFor();
+      assert.equal(await find('#univers.active h1').innerText(), 'Univers');
+      assert.equal(await page.getByRole('dialog').count(), 0);
+      assert.equal(await burger.getAttribute('aria-current'), 'page');
       await checkLayout();
     }
 
@@ -191,7 +192,7 @@ const { createLocalApp } = require('./helpers/local-app');
     await find('#bestiaire.active .bnm').filter({ hasText: 'Loup' }).waitFor();
     await home();
     await burger.press('Enter');
-    await find('#mobile-drawer:not([inert]) button:focus').waitFor();
+    await find('#univers.active [data-drawer-page=synopsis]:focus').waitFor();
     await page.keyboard.press('Escape');
     await find('#burger-btn:focus').waitFor();
     await search.click();
@@ -202,13 +203,14 @@ const { createLocalApp } = require('./helpers/local-app');
     await home();
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await openDrawer();
+    await openUniverse();
     assert.equal(await find('#main-tabs [aria-current="page"] .au-icon:visible').count(), 1);
-    assert.equal(await find('#mobile-drawer [data-drawer-page="evenements"]').count(), 0);
-    await find('#mobile-drawer').getByRole('button',{name:'Fermer le menu'}).click();
+    assert.equal(await find('#univers.active [data-drawer-page="evenements"]').count(), 0);
+    await find('#hdr-back').click();
+    await find('#accueil.active').waitFor();
     await find('#main-tabs [data-app-tab="evenements"]').click();
     await find('.np-agenda-card').filter({ hasText: 'Expédition polaire' }).waitFor();
-    assert.equal(await burger.getAttribute('aria-expanded'), 'false');
+    assert.equal(await burger.getAttribute('aria-current'), null);
     await home();
     await checkLayout();
 
@@ -220,8 +222,8 @@ const { createLocalApp } = require('./helpers/local-app');
     assert.equal(await find('.au-tile[data-au-route="profil"] .au-monogram').innerText(), 'B');
     await compareIcon('serments');
     assert.equal(await find('.au-has-sheet:visible, [data-au-route="journal"]:visible, [data-au-route="inventory"]:visible').count(), 0);
-    await openDrawer();
-    await find('#mobile-drawer').getByRole('button', { name: /^Premiers pas/ }).click();
+    await openUniverse();
+    await find('#univers.active').getByRole('button', { name: /^Premiers pas/ }).click();
     await find('#premiers-pas.active #p-first-steps-c').waitFor();
     assert.deepEqual(errors, []);
     assert.deepEqual(app.errors, []);

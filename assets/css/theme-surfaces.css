@@ -70,13 +70,8 @@ html[data-np-design="polar"] body[data-np-authenticated="true"][data-theme-engin
   border-color: var(--tm-border-strong) !important;
   box-shadow: var(--tm-shadow-soft) !important;
 }
-html[data-np-design="polar"] body[data-np-authenticated="true"][data-theme-engine] :is(.moverlay,.tab-popup-backdrop,.cmdk-backdrop,#mobile-drawer-overlay) {
+html[data-np-design="polar"] body[data-np-authenticated="true"][data-theme-engine] :is(.moverlay) {
   background: var(--tm-overlay) !important;
-}
-html[data-np-design="polar"] body[data-np-authenticated="true"][data-theme-engine] #s-app .tab-content.tab-popup-active {
-  background: var(--tm-bg) !important;
-  border-color: var(--tm-border-strong) !important;
-  color: var(--tm-text) !important;
 }
 html[data-np-design="polar"] body[data-np-authenticated="true"][data-theme-engine] .modal::before {
   background: linear-gradient(90deg,transparent,var(--tm-border-strong),transparent) !important;

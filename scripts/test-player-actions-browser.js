@@ -167,9 +167,10 @@ function bounded(promise, label) {
     }
 
     async function checkClosedMenu() {
-      await page.locator('#mobile-drawer[inert][aria-hidden=true]').waitFor({ state: 'attached' });
-      assert.equal(await page.locator('#mobile-drawer').isVisible(), false);
-      assert.equal(await page.locator('#burger-btn').getAttribute('aria-expanded'), 'false');
+      await page.locator('#univers.active').waitFor({state:'hidden'});
+      assert.equal(await page.locator('#univers').isVisible(), false);
+      assert.equal(await page.locator('#burger-btn').getAttribute('aria-current'), null);
+      assert.equal(await page.locator('#mobile-drawer, #mobile-drawer-overlay').count(), 0);
     }
 
     await page.goto(app.origin, { waitUntil: 'load' });
@@ -189,15 +190,19 @@ function bounded(promise, label) {
     await page.screenshot({ path: path.join(output, 'home-mobile-reload.png'), fullPage: true, animations: 'disabled' });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await page.locator('#burger-btn').click();
-    const menu = page.getByRole('dialog', { name: 'Univers', exact: true });
+    const menu = page.locator('#univers.active');
     await menu.waitFor();
+    assert.equal(new URL(page.url()).hash, '#univers');
+    assert.equal(await page.getByRole('dialog').count(), 0);
     assert.ok(await menu.evaluate(el => {
       const box = el.getBoundingClientRect();
-      return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
-    }), 'Menu entièrement visible sur mobile');
+      return box.left >= -1 && box.top >= -1 && box.top < innerHeight &&
+        box.right <= innerWidth+1 && el.scrollWidth <= el.clientWidth+1;
+    }), 'Page Univers accessible sans débordement horizontal sur mobile');
     await page.screenshot({ path: path.join(output, 'home-mobile-menu.png'), fullPage: true, animations: 'disabled' });
     assert.equal(await menu.locator('[data-drawer-page]:visible').count(),6);
-    await menu.getByRole('button',{name:'Fermer le menu',exact:true}).click();
+    await page.locator('#hdr-back').click();
+    await page.locator('#accueil.active').waitFor();
     await checkClosedMenu();
     await page.locator('#accueil.active [data-au-route=journal]').click();
     await page.locator('#fiche.active #np-sheet-stories:focus').waitFor();
@@ -258,6 +263,7 @@ function bounded(promise, label) {
       assert.doesNotMatch(await page.locator('#notif-panel').innerText(),/effacer/i);
       await capture('notifications','#notif-panel');
       await page.keyboard.press('Escape');
+      await page.locator('#evenements.active').waitFor();
       await page.evaluate(() => switchTab('archives'));
       await page.locator('.np-archives-toolbar input').fill('glace');
       await page.locator('.np-archive-item').click();
@@ -384,18 +390,18 @@ function bounded(promise, label) {
     assert.equal((await adminState()).history.length, 3, 'Masquer une notification conserve l’historique.');
     assert.deepEqual((await app.read('players')).value.find(player => player.id === 'p_bob'), originalBob);
     await reload();
-    await page.locator('#notif-bell').click();
+    await page.locator('#notifications.active #notif-panel').waitFor();
     assert.equal(await page.locator(knownSelector).count(), 0);
     const beforeDismissFailure = await cachedAdmin();
     await simulateFailure('dismiss_notifications', () => clickAction(page.getByRole('button', { name: 'TOUT EFFACER', exact: true }), 'dismiss_notifications'));
     assert.deepEqual((await cachedAdmin()).notifDeleted, beforeDismissFailure.notifDeleted);
     assert.deepEqual((await adminState()).notifDeleted, beforeDismissFailure.notifDeleted);
     await reload();
-    await page.locator('#notif-bell').click();
+    await page.locator('#notifications.active #notif-panel').waitFor();
     assert.equal((await clickAction(page.getByRole('button', { name: 'TOUT EFFACER', exact: true }), 'dismiss_notifications')).status(), 200);
     await page.waitForFunction(() => getPlayerNotifs('p_admin').length === 0);
     await reload();
-    await page.locator('#notif-bell').click();
+    await page.locator('#notifications.active #notif-panel').waitFor();
     assert.match(await page.locator('#notif-panel').textContent(), /Aucune notification/);
     assert.equal((await adminState()).history.length, 3);
     await page.locator('#notif-bell').click();

@@ -87,19 +87,20 @@ async function fixedNavigation(app,browser,errors) {
   }
   const team=page.locator('#team-btn');
   await team.press('Enter');
-  const tools=page.getByRole('dialog',{name:'Équipe',exact:true});
-  const close=tools.getByRole('button',{name:'Fermer le menu',exact:true});
-  await close.waitFor();
-  await page.locator('#mobile-drawer:not([inert]) #drawer-staff-section [data-drawer-page=database]').waitFor();
-  assert.equal(await tools.locator('#drawer-world-section:visible').count(),0);
-  assert.equal(await team.getAttribute('aria-expanded'),'true');
-  assert.ok(await close.evaluate(el=>el===document.activeElement));
-  await page.keyboard.press('Shift+Tab');
+  const tools=page.locator('#equipe.active');
+  await tools.locator('[data-drawer-page=panel-mj]:focus').waitFor();
+  assert.equal(new URL(page.url()).hash,'#equipe');
+  assert.equal(await tools.locator('h1').innerText(),'Équipe');
+  assert.equal(await page.getByRole('dialog').count(),0);
+  assert.equal(await page.locator('#drawer-world-section:visible').count(),0);
+  assert.equal(await team.getAttribute('aria-current'),'page');
+  await page.keyboard.press('End');
   await tools.locator('[data-drawer-page=database]:focus').waitFor();
   await page.keyboard.press('Tab');
-  assert.ok(await close.evaluate(el=>el===document.activeElement));
+  assert.equal(await tools.locator(':focus').count(),0,'Tab quitte la page de liens sans être piégée');
   await page.keyboard.press('Escape');
-  await page.locator('#team-btn:focus[aria-expanded=false]').waitFor();
+  await page.locator('#bestiaire-admin.active').waitFor();
+  await page.locator('#team-btn:focus').waitFor();
   await page.close();
   console.log('Navigation fixe et boutons accessibles · portail, administration, portrait et paysage');
 }
@@ -121,17 +122,22 @@ async function mobile(app, browser, motion, errors) {
     assert.equal(await atPosition(page,'#main-tabs',f),762);
     if (!f && motion==='no-preference') await shot(page,'17-navigation');
     await page.locator('#burger-btn').tap();
-    await page.waitForSelector('#mobile-drawer:not([inert])');
+    const directory=page.locator('#univers.active');
+    await directory.locator('[data-drawer-page=synopsis]:focus').waitFor();
+    assert.equal(new URL(page.url()).hash,'#univers');
+    assert.equal(await page.getByRole('dialog').count(),0);
+    assert.equal(await page.locator('#accueil').isVisible(),false);
     await page.waitForTimeout(450);
-    const r=await page.locator('#mobile-drawer').boundingBox();
-    assert.ok(r.y >= -1 && r.x>=-1 && r.y+r.height <= 845);
+    const r=await directory.boundingBox();
+    assert.ok(r.y >= -1 && r.y < 844 && r.x>=-1 && r.x+r.width <= 391);
     if (f===1) break;
-    await page.getByRole('dialog',{name:'Univers',exact:true}).getByRole('button',{name:'Fermer le menu',exact:true}).tap();
-    await page.waitForSelector('#mobile-drawer[inert]',{state:'attached'});
+    await page.locator('#hdr-back').tap();
+    await page.locator('#accueil.active .au-intro').waitFor();
+    await page.locator('#burger-btn:focus').waitFor();
     await page.waitForTimeout(400);
   }
   if(motion==='no-preference') await shot(page,'17-menu');
-  await page.getByRole('dialog',{name:'Univers',exact:true}).getByRole('button',{name:/^Serments/}).tap();
+  await page.locator('#univers.active').getByRole('button',{name:/^Serments/}).tap();
   const tree=page.locator('main#np-oath-tree');
   await tree.locator('[data-tree-oath="Duelliste"]').waitFor();
   assert.equal(new URL(page.url()).hash,'#serments');
@@ -141,13 +147,17 @@ async function mobile(app, browser, motion, errors) {
   const box=await tree.boundingBox(), viewport=page.viewportSize();
   assert.ok(Math.abs(box.x)<=1 && Math.abs(box.y)<=1 && Math.abs(box.width-viewport.width)<=1 && Math.abs(box.height-viewport.height)<=1,
     'L’arbre couvre tout l’écran mobile');
-  await page.locator('#mobile-drawer[inert]').waitFor({state:'attached'});
+  assert.equal(await page.locator('#univers').isVisible(),false);
   await tree.locator('[data-tree-exit]').tap();
   await tree.waitFor({state:'hidden'});
+  await page.locator('#univers.active [data-drawer-page=serments]:focus').waitFor();
+  assert.equal(new URL(page.url()).hash,'#univers');
+  await page.goBack();
   await page.locator('#accueil.active .au-intro').waitFor();
-  assert.equal(await page.locator('#burger-btn').getAttribute('aria-expanded'),'false');
+  await page.locator('#burger-btn:focus').waitFor();
+  assert.equal(await page.locator('#burger-btn').getAttribute('aria-current'),null);
   await page.close();
-  console.log('17 · Navigation publique et joueur, accès direct à l’arbre et retour à l’accueil · '+motion);
+  console.log('17 · Navigation publique et joueur, arbre puis retour à Univers et à l’accueil · '+motion);
 }
 async function firstTap(app, browser, errors) {
   const page=await browser.newPage({viewport:{width:390,height:844},...touchOptions()});
@@ -190,17 +200,19 @@ async function keyboard(app,browser,errors) {
     const key=k=>page.keyboard.press(k);
     async function open(){
       await key('Control+k');
-      await page.locator('#cmdk-input:focus').waitFor();
+      await page.locator('#recherche.active #cmdk-input:focus').waitFor();
+      assert.equal(new URL(page.url()).hash,'#recherche');
+      assert.equal(await page.getByRole('dialog').count(),0);
     }
     if(width===640){
       await page.locator('#burger-btn').click();
       await open();
       await key('Escape');
-      await page.locator('#burger-btn:focus').waitFor();
-      await page.locator('#burger-btn').click();
+      await page.locator('#univers.active').waitFor();
+      await page.locator('#au-search-btn:focus').waitFor();
     }
     await open();
-    if(width===640) assert.equal(await page.isVisible('#mobile-drawer-overlay'),false);
+    if(width===640) assert.equal(await page.isVisible('#univers'),false);
     await page.fill('#cmdk-input','loup');
     await key('Enter');
     await page.locator('#bestiaire.active .bnm').getByText('Loup',{exact:true}).first().waitFor();
@@ -217,18 +229,21 @@ async function keyboard(app,browser,errors) {
     if(width===640) await shot(page,'16-loup');
     await open();
     await key('Shift+Tab');
-    assert.ok(await page.locator('#cmdk-list button:last-child:focus').count());
+    assert.equal(await page.locator('#np-search :focus').count(),0,'Le clavier peut revenir à la barre de navigation');
     await key('Tab');
     await key('Tab');
     assert.ok(await page.locator('.cmdk-top button:focus').count());
     await key('Enter');
+    await page.locator('#cmdk-input:focus').waitFor();
+    await key('Escape');
+    await page.locator('#bestiaire.active').waitFor();
     assert.ok(page.url().endsWith('#bestiaire'));
-    assert.equal(await page.locator('#cmdk.open').count(),0);
+    assert.equal(await page.locator('#recherche.active').count(),0);
     await open();
     await key('Tab');
     await key('Tab');
     assert.equal(await page.locator('#cmdk-list button:first-child:focus').count(),1,
-      'Le focus passe de Fermer à la première action sans arrêt sur le conteneur défilant');
+      'Le focus passe de Effacer à la première action sans arrêt sur le conteneur défilant');
     for(let i=0;i<3;i++) await key('Tab');
     assert.match(await page.locator('#cmdk-list :focus').innerText(),/Histoire du monde/);
       assert.equal(await page.locator('#cmdk-list .cmdk-item-key:visible').count(),1);
@@ -240,7 +255,7 @@ async function keyboard(app,browser,errors) {
     if(width===640) await shot(page,'19-synopsis');
     await page.getByRole('button',{name:'Rechercher dans le Compagnon',exact:true}).click();
     await key('Escape');
-    assert.ok(await page.locator('#au-search-btn:focus').count());
+    await page.locator('#au-search-btn:focus').waitFor();
     await open();
     for(let i=0;i<3;i++) await key('ArrowDown');
     assert.match(await page.locator('#cmdk-list .active').innerText(),/Histoire du monde/);

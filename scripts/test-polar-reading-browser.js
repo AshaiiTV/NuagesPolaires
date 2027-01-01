@@ -143,7 +143,7 @@ async function dossier(page, origin, width) {
   assert(result.atEnd, 'Dernière note accessible à ' + width + ' px');
   if (width > 760) assert(result.staysVisible, 'Identité maintenue à ' + width + ' px');
   await page.keyboard.press('Escape');
-  await page.locator('.mj-dossiers[open]').waitFor({state:'hidden'});
+  await page.locator('.mj-page.mj-dossiers').waitFor({state:'hidden'});
 }
 
 (async () => {

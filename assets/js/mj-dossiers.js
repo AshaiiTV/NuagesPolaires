@@ -14,17 +14,17 @@
     initialResonance = false, initialSettings = false, autonomous = false, openRecognition
   }) {
     if (!active()) return;
-    const dialog = create('dialog', null, 'mj-confirm mj-dossiers');
+    const page = create('section', null, 'mj-page mj-dossiers');
     const heading = create('header', null, 'mj-scene-title');
-    const title = create('h2', 'Dossiers des personnages');
+    const title = create('h1', 'Dossiers des personnages');
     title.id = 'mj-dossiers-title';
-    dialog.setAttribute('aria-labelledby', title.id);
-    const close = button('Fermer', () => { if (canLeave()) dialog.close(); }, 'mj-link');
-    heading.append(title, close);
+    page.setAttribute('aria-labelledby', title.id);
+    const returnButton = button('Retour', () => NPMjPages.back(), 'mj-return');
+    heading.append(title, returnButton);
     const status = create('div', null, 'mj-dossier-feedback');
     status.setAttribute('role', 'status');
     const body = create('div', null, 'mj-dossier-body');
-    dialog.append(heading, status, body);
+    page.append(heading, status, body);
     let data, editing, search = '', category = '', busy = false, settings = initialSettings, resonance = initialResonance, poll;
     const supervised = () => autonomous || data?.autonomous===true;
 
@@ -300,7 +300,7 @@
       body.inert = true;
       body.hidden = true;
       status.textContent = '';
-      dialog.append(form);
+      page.append(form);
       text.focus();
     }
 
@@ -445,8 +445,7 @@
       if (!supervised() && r.draftId && openRecognition) {
         note.append(button('Relire l’annonce', () => {
           if (!active() || busy) return;
-          dialog.close();
-          openRecognition(r.draftId);
+          NPMjPages.back(() => openRecognition(r.draftId));
         }, primary));
       }
       box.append(note);
@@ -575,7 +574,7 @@
       const content = create('div', null, 'mj-res-content');
       main.append(head, feedback, content);
       const owner = playerId;
-      const current = () => active() && dialog.open && owner === playerId && main.isConnected;
+      const current = () => active() && page.isConnected && owner === playerId && main.isConnected;
       let previous;
       async function load(edit, selected, quiet = false) {
         if (!current() || refresh.disabled) return;
@@ -675,7 +674,7 @@
     }
 
     async function update(action = 'dossier', changes = {}) {
-      if (busy || !active() || !dialog.open) return;
+      if (busy || !active() || !page.isConnected) return;
       const params = {playerId, category, search, ...changes};
       const first = !data;
       const more = Boolean(params.before);
@@ -684,21 +683,21 @@
       const focused = document.activeElement;
       const wasFilter = focused.closest('.mj-dossier-controls') && !settings;
       const select = focused.tagName === 'SELECT';
-      close.focus({preventScroll:true});
+      returnButton.focus({preventScroll:true});
       busy = body.inert = true;
       if (editing) editing.form.inert = true;
       status.classList.remove('mj-warning');
       status.textContent = action === 'dossier' ? 'Lecture du dossier…' : 'Enregistrement…';
       try {
         const response = await request(action, params);
-        if (!active() || !dialog.open) return;
+        if (!active() || !page.isConnected) return;
         // Wait for the open draft before enabling the next edit. A second
         // submission would otherwise be ignored while this request is busy.
         let feedback = action === 'dossier' ? '' : action === 'dossier_delete' ? 'Entrée supprimée.' : 'Modification enregistrée.';
         if (['dossier_delete', 'dossier_edit', 'dossier_link', 'dossier_watch'].includes(action)) {
           try { await onChange(); }
           catch { feedback += ' Actualise le suivi pour voir les changements.'; }
-          if (!active() || !dialog.open) return;
+          if (!active() || !page.isConnected) return;
         }
         if (more) response.entries = [...data.entries, ...response.entries];
         data = response;
@@ -722,7 +721,7 @@
         }
         target.focus({preventScroll:more});
       } catch (error) {
-        if (!active() || !dialog.open) return;
+        if (!active() || !page.isConnected) return;
         status.classList.add('mj-warning');
         status.textContent = error.message + ' ';
         status.append(button('Recharger le dossier', () => { if (canLeave()) update(); }, 'mj-link'));
@@ -735,15 +734,17 @@
       }
     }
 
-    dialog.addEventListener('cancel', event => {
-      if (editing) { event.preventDefault(); cancelEditor(); }
-      else if (busy) event.preventDefault();
+    NPMjPages.enter(page, 'dossiers', {
+      allow:canLeave,
+      dirty:() => !!editing?.dirty(),
+      escape:() => {
+        if (!editing) return false;
+        cancelEditor();
+        return true;
+      },
+      dispose:() => clearInterval(poll)
     });
-    dialog.addEventListener('close', () => { clearInterval(poll); dialog.remove(); }, {once:true});
-    dialog.addEventListener('keydown', event => event.stopPropagation());
-    layout.before(dialog);
-    dialog.showModal();
     update();
-    return dialog;
+    return page;
   };
 })();

@@ -74,7 +74,7 @@ async function inspect(page, app, width) {
   await page.route('**/*', route => route.request().url().startsWith(app.origin + '/') ? route.continue() : route.abort());
   await page.goto(app.origin + '/#panel-mj');
   await button(page, 'Dossiers des personnages').click();
-  const view = page.getByRole('dialog', {name:'Dossiers des personnages'});
+  const view = page.getByRole('region', {name:'Dossiers des personnages'});
   const picker = view.locator('#mj-dossier-player');
   await picker.selectOption(playerId);
   const resonance = button(view,'Résonance');
@@ -139,7 +139,7 @@ async function review(page, app, width, posts, sheet) {
   assert.doesNotMatch(original,/dernière barque|Loyauté|score|%/);
   await editor.fill(original + ' ✦');
   await button(page,'Voir le dossier · Alice').click();
-  const view = page.getByRole('dialog',{name:'Dossiers des personnages'});
+  const view = page.getByRole('region',{name:'Dossiers des personnages'});
   await button(view,'Relire l’annonce').click();
   await view.waitFor({state:'hidden'});
   assert.equal(await editor.inputValue(),original + ' ✦');
@@ -163,7 +163,7 @@ async function review(page, app, width, posts, sheet) {
   await button(page,'Voir le dossier · Alice').click();
   await view.getByText('Évolution acquise',{exact:true}).waitFor();
   assert.equal(await button(view,'Relire l’annonce').count(),0);
-  await button(view,'Fermer').click();
+  await button(view,'Retour').click();
   await sheet.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
   const oath = sheet.locator('#np-sheet-oath');
   await oath.getByText('Duel Juré',{exact:true}).waitFor({timeout:18000});

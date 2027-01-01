@@ -1,4 +1,4 @@
-/* Registre des PNJ. Les actions de ce dialogue n'envoient jamais de narration. */
+/* Registre des PNJ. Les actions de cette page n'envoient jamais de narration. */
 (function () {
   'use strict';
 
@@ -15,7 +15,6 @@
     lock:'M6 10h12v10H6zm2 0V7a4 4 0 1 1 8 0v3m-4 4v2',
     time:'M4 5v5h5m-5 0a8.6 8.6 0 1 1 1 7m7-10v5l3 2',
     star:'m12 2 2.8 7.2L22 12l-7.2 2.8L12 22l-2.8-7.2L2 12l7.2-2.8Z',
-    close:'M6 6l12 12M6 18 18 6',
     back:'M20 12H4m7-7-7 7 7 7',
     add:'M12 5v14M5 12h14',
     place:'M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13ZM9 9a3 3 0 1 1 6 0 3 3 0 0 1-6 0Z',
@@ -104,15 +103,15 @@
   window.npOpenMjNpcs = function({request, npcId, placeKey, active, onChange}) {
     const root = document.querySelector('#p-mj-panel');
     const allowed = () => active() && !window.__logoutBusy && window.CU && ['mj','admin'].includes(roleKey(CU));
-    if (!root || !allowed() || root.querySelector('.mj-npcs[open]')) return;
+    if (!root || !allowed() || root.querySelector('.mj-npcs')) return;
     const {places} = window.NPAtlasLieux;
     const place = key => places.find(p=>p.key===key);
     const locations = Object.fromEntries(places.map(p=>[p.key,p.name]));
-    const dialog = node('dialog',null,'mj-confirm mj-world mj-npcs');
-    const title = node('h2','Registre des PNJ');
+    const page = node('section',null,'mj-page mj-world mj-npcs');
+    const title = node('h1','Registre des PNJ');
     title.id = 'npc-reg-title';
     title.tabIndex = -1;
-    dialog.setAttribute('aria-labelledby',title.id);
+    page.setAttribute('aria-labelledby',title.id);
     const nav = node('nav',null,'mw-nav');
     nav.setAttribute('aria-label','Gestion des PNJ');
     const body = box('mw-body');
@@ -120,24 +119,22 @@
     status.setAttribute('role','status');
     let data, editing, busy = false, view = 'profiles', tab = 'profile', currentId = npcId;
     let location = !npcId && place(placeKey) ? placeKey : '', search = '', scope = '';
-    const valid = () => dialog.open && dialog.isConnected && allowed();
+    const valid = () => page.isConnected && allowed();
     const npc = id => data.npcs.find(n=>n.id===id);
     const player = id => data.players.find(p=>p.id===id);
     const target = id => player(id)?.name || npc(id)?.name || 'Personnage indisponible';
     const allowExit = () => (!busy || !editing) && (!editing?.dirty || window.confirm('Abandonner la saisie en cours ?'));
-    const close = button('Fermer',()=>{ if (allowExit()) dialog.close(); },'mw-plain mw-close','close');
-    close.setAttribute('aria-label','Fermer le registre des PNJ');
-    dialog.append(box('mw-header',icon('people'),title,nav,close),status,body);
-    dialog.addEventListener('keydown',e=>e.stopPropagation());
-    dialog.addEventListener('cancel',e=>{
-      if (editing) {
-        e.preventDefault();
+    const returnButton = button('Retour', () => NPMjPages.back(), 'mj-return');
+    page.append(box('mw-header',icon('people'),title,nav,returnButton),status,body);
+    NPMjPages.enter(page, 'pnj', {
+      allow:allowExit,
+      dirty:() => !!editing?.dirty,
+      escape:() => {
+        if (!editing) return false;
         if (allowExit()) render();
+        return true;
       }
     });
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-    root.append(dialog);
-    dialog.showModal();
     load('npcs',{},()=>{
       if (npcId && !npc(npcId)) return render('Ce PNJ est introuvable. Vérifie le registre.');
       render();
@@ -156,7 +153,7 @@
       busy = true;
       title.focus({preventScroll:true});
       nav.inert = body.inert = true;
-      close.disabled = !!editing;
+      returnButton.disabled = !!editing;
       body.setAttribute('aria-busy','true');
       feedback(action==='npcs' ? 'Lecture du registre…' : 'Enregistrement…');
       try {
@@ -183,7 +180,7 @@
         } else feedback(e.message || 'Enregistrement impossible. Vérifie la fiche.');
       } finally {
         busy = false;
-        nav.inert = body.inert = close.disabled = false;
+        nav.inert = body.inert = returnButton.disabled = false;
         body.setAttribute('aria-busy','false');
       }
     }
@@ -462,7 +459,7 @@
       feedback();
       const heading = node('h3',action);
       const page = box('mw-sheet mw-form npc-form',
-        box('mw-row mw-back',button('Retour',()=>{ if (allowExit()) render(); },'mw-plain','back'),
+        box('mw-row mw-back',button('Retour au registre',()=>{ if (allowExit()) render(); },'mw-plain','back'),
           node('span',options.base?.name || 'Registre privé')),heading);
       body.replaceChildren(page);
       focus(heading);
@@ -694,6 +691,6 @@
       }
       edit({type,base:latest,record:current,values:merged,proposal,dirty:true,conflict:true});
     }
-    return dialog;
+    return page;
   };
 })();

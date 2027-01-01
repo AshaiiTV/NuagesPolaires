@@ -69,7 +69,7 @@ async function checkProfile(block, serment, experience) {
     await page.goto(app.origin + '/#panel-mj');
     await page.reload();
     await page.getByRole('button', { name: 'Mémoire des personnages', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Mémoire des personnages' });
+    const dialog = page.getByRole('region', { name: 'Mémoire des personnages' });
     const picker = dialog.locator('#mj-memory-player');
     const profile = dialog.locator('.mj-character-profile');
     await picker.selectOption({ label: 'Nora' });

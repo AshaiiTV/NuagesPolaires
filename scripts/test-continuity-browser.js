@@ -54,7 +54,7 @@ async function slowLandscape(browser,app,errors){
   const p=await pageFor(browser,app,errors,{account:'alice'});
   let release,requested=false;
   const gate=new Promise(resolve=>{release=resolve;});
-  await p.route(/\/aurore(?:-mobile)?\.(?:jpg|webp)$/,async route=>{
+  await p.route(/\/(?:aurore(?:-mobile)?\.(?:jpg|webp)|passage-nord\.svg)(?:\?.*)?$/,async route=>{
     requested=true;
     await gate;
     await route.continue();
@@ -64,16 +64,16 @@ async function slowLandscape(browser,app,errors){
     await p.locator('#evenements.active').waitFor();
     assert.ok(requested);
     await p.locator('#burger-btn').tap();
-    const menu=p.getByRole('dialog',{name:'Univers',exact:true});
-    const close=menu.getByRole('button',{name:'Fermer le menu'});
-    await close.waitFor();
-    assert.ok(await close.evaluate(el=>document.activeElement===el));
+    const menu=p.locator('#univers.active');
+    await menu.locator('[data-drawer-page=synopsis]:focus').waitFor();
+    assert.equal(new URL(p.url()).hash,'#univers');
+    assert.equal(await p.getByRole('dialog').count(),0);
     assert.deepEqual(await menu.locator('[data-drawer-page]:visible').evaluateAll(nodes=>nodes.map(el=>el.dataset.drawerPage)),
       ['synopsis','serments','bestiaire','premiers-pas','combat','reglement']);
-    await p.keyboard.press('Shift+Tab');
+    await p.keyboard.press('End');
     await menu.locator('[data-drawer-page=reglement]:focus').waitFor();
-    await p.keyboard.press('Tab');
-    assert.equal(await close.evaluate(el=>document.activeElement===el),true);
+    await p.keyboard.press('Home');
+    await menu.locator('[data-drawer-page=synopsis]:focus').waitFor();
     await p.keyboard.press('Escape');
     await p.locator('#burger-btn:focus').waitFor();
     await p.locator('#evenements.active').waitFor();
@@ -87,7 +87,11 @@ async function slowLandscape(browser,app,errors){
   assert.equal(new URL(p.url()).hash,'#bestiaire');
   assert.equal(await p.isVisible('#bestiaire.active'),true);
   await p.goBack();
+  await p.locator('#univers.active [data-drawer-page=bestiaire]:focus').waitFor();
+  await p.goBack();
   await p.locator('#evenements.active').waitFor();
+  await p.goForward();
+  await p.locator('#univers.active').waitFor();
   await p.goForward();
   await p.locator('#bestiaire.active').waitFor();
   await p.close();
@@ -141,11 +145,16 @@ async function notifications(browser,app,errors){
   const panel=p.locator('#notif-panel');
   await bell.tap();
   await panel.waitFor();
-  const rect=await panel.boundingBox();
-  assert.ok(rect.y+rect.height<(await p.locator('#main-tabs').boundingBox()).y,'La barre ne masque aucune notification');
+  assert.equal(new URL(p.url()).hash,'#notifications');
+  assert.equal(await p.getByRole('dialog').count(),0);
+  assert.equal(await p.locator('#notifications.active h1').innerText(),'Notifications');
+  const last=panel.locator('[data-notices]>div').last();
+  await last.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  const rect=await last.boundingBox();
+  assert.ok(rect.y>=0 && rect.y+rect.height<=(await p.locator('#main-tabs').boundingBox()).y,'La dernière notification reste accessible au-dessus de la barre');
   await shot(p,'notifications-paysage');
   await p.keyboard.press('Escape');
-  await p.locator('#notif-bell:focus[aria-expanded=false]').waitFor();
+  await p.locator('#notif-bell:focus:not([aria-current])').waitFor();
   assert.equal(await panel.isVisible(),false);
   assert.equal(new URL(p.url()).hash,'#evenements');
   await p.setViewportSize({width:320,height:568});

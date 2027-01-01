@@ -4,13 +4,9 @@
   --book-ice:linear-gradient(135deg,color-mix(in srgb,var(--tm-bg3) 87%,transparent),var(--au-panel) 75%);
   --book-space:clamp(16px,2.4vw,36px);
 }
-html[data-np-design] #s-app #app-root :is(#serments,#bestiaire,#combat,#reglement,#synopsis,#premiers-pas) > .tab-popup-close {
-  position:absolute!important;float:none!important;top:clamp(12px,1.3vw,24px)!important;right:clamp(12px,1.3vw,24px)!important;
-}
 html[data-np-design] #s-app #app-root :is(#p-synopsis-c,#p-regles-c,#p-combat-c,#p-first-steps-c){
   padding:0!important;max-width:none;min-width:0;
 }
-html[data-np-design] #s-app #app-root #bestiaire.tab-popup-active{max-width:none!important}
 /* Les grands panoramas sont réservés au guide et au récit. */
 html[data-np-design] #s-app #app-root :is(.np-steps-heading,.synopsis-hero){
   position:relative;isolation:isolate;overflow:hidden;

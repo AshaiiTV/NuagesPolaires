@@ -68,7 +68,7 @@
   const viewed=new Set(),pending=new Map(),guestViews=new Set();
   const validSession=()=>account===currentUser()&&epoch===generation()&&!window.__logoutBusy;
   const canPlay=()=>validSession()&&screen()===menu&&menu&&!busy()&&!document.hidden&&
-    !document.querySelector('dialog[open],.moverlay.open,#cmdk.open,#mobile-drawer:not([inert]),.tab-popup-active');
+    !document.querySelector('dialog[open],.moverlay.open,#np-oath-tree');
   function seen(entry){
     if(entry.seen||viewed.has(entry.revision))return true;
     if(signedIn)return false;

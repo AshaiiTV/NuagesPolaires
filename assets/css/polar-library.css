@@ -72,15 +72,15 @@
 }
 /* Feuillet de lecture. Le défilement appartient à la fenêtre afin de conserver
    les retours du navigateur, les liens d'ancrage et le zoom natif. */
-html[data-np-design] body.tab-popup-open:has(#s-app.active .tab-content.active .np-book):not(.cmdk-open):not(:has(.moverlay.open)) {
+html[data-np-design] body:has(#s-app.active .tab-content.active .np-book):not(:has(.moverlay.open)) {
   overflow-x:clip!important; overflow-y:visible!important;
 }
-html[data-np-design] body.tab-popup-open #s-app.active:has(.tab-content.active .np-book),
-html[data-np-design] body.tab-popup-open #s-app.active #app-root:has(.tab-content.active .np-book),
-html[data-np-design] body.tab-popup-open #s-app.active #app-root > :is(#combat,#reglement,#synopsis).tab-content.active.tab-popup-active {
+html[data-np-design] body #s-app.active:has(.tab-content.active .np-book),
+html[data-np-design] body #s-app.active #app-root:has(.tab-content.active .np-book),
+html[data-np-design] body #s-app.active #app-root > :is(#combat,#reglement,#synopsis).tab-content.active {
   overflow:visible!important;
 }
-html[data-np-design] body #s-app #app-root > :is(#combat,#reglement,#synopsis).tab-content.tab-popup-active {
+html[data-np-design] body #s-app #app-root > :is(#combat,#reglement,#synopsis).tab-content.active {
   padding:clamp(10px,1.2vw,20px)!important;
   --book-space:clamp(16px,3vw,42px);
   min-width:0!important;grid-template-columns:minmax(0,1fr);
@@ -167,16 +167,16 @@ html[data-np-design] #s-app #app-root #bestiaire #p-bgrd .bimg-ph > div {
 #p-bgrd .bimg-ph > div::after {inset:-9px auto auto; width:9px;height:14px;opacity:1;background:currentColor;clip-path:polygon(50% 0,67% 38%,100% 50%,67% 62%,50% 100%,33% 62%,0 50%,33% 38%)}
 #cmdk-feedback {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #cmdk-list {overscroll-behavior:contain;scroll-padding-block:8px}
-html[data-np-design] body #cmdk #cmdk-list .cmdk-item {
+html[data-np-design] body #np-search #cmdk-list .cmdk-item {
   min-height:56px!important;min-width:0;gap:14px!important;padding:10px 15px!important;
   text-align:left;align-items:center;transition:background-color .12s,border-color .12s!important;
 }
-html[data-np-design] body #cmdk #cmdk-list .cmdk-item.active {
+html[data-np-design] body #np-search #cmdk-list .cmdk-item.active {
   background:color-mix(in srgb,var(--tm-link) 12%,var(--tm-bg2))!important;
   box-shadow:inset 3px 0 0 var(--tm-link)!important;
 }
-#cmdk .cmdk-item-main {flex:1;min-width:0;overflow-wrap:anywhere}
-#cmdk .cmdk-item .np-picto {color:var(--tm-link);flex:none;width:22px;height:22px}
+#np-search .cmdk-item-main {flex:1;min-width:0;overflow-wrap:anywhere}
+#np-search .cmdk-item .np-picto {color:var(--tm-link);flex:none;width:22px;height:22px}
 @media(min-width:1150px) and (pointer:fine) {
   html[data-np-design] body #s-app .app-header #au-search-btn::after {
     content:"/"; display:grid;place-content:center;position:static!important;margin-left:auto;
@@ -185,7 +185,7 @@ html[data-np-design] body #cmdk #cmdk-list .cmdk-item.active {
   }
 }
 @media(prefers-reduced-motion:reduce) {
-  html[data-np-design] body #cmdk #cmdk-list .cmdk-item {transition:none!important}
+  html[data-np-design] body #np-search #cmdk-list .cmdk-item {transition:none!important}
 }
 
 /* Un seul chapitre affiché à la fois, avec lecture intégrale au choix. */
@@ -258,7 +258,7 @@ html[data-np-design] #s-app #app-root #p-combat-c.np-book .rsec .rule-behavior s
 
 /* Sur grand écran, le sommaire et le texte partagent un même feuillet. */
 @media(min-width:1250px) {
-  html[data-np-design] body #s-app #app-root > :is(#combat,#reglement,#synopsis).tab-content.tab-popup-active {
+  html[data-np-design] body #s-app #app-root > :is(#combat,#reglement,#synopsis).tab-content.active {
     padding:clamp(20px,1.8vw,32px) clamp(20px,1.8vw,32px)!important;
     background:color-mix(in srgb,var(--tm-bg) 86%,transparent)!important;
     border:0!important;box-shadow:none!important;

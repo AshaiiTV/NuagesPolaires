@@ -42,6 +42,113 @@
     return p === panel && !window.__logoutBusy && window.CU && ['admin', 'mj'].includes(roleKey(CU));
   }
 
+  // Les sous-pages conservent le suivi ou le registre en mémoire. Seul le
+  // nom de la rubrique entre dans l’URL, jamais une fiche, un lieu ou un texte.
+  const pages = window.NPMjPages = (() => {
+    const stack = [];
+    const current = () => stack.at(-1);
+    let leaving = false, replay = false, afterReturn;
+    function enter(page, section, {allow, dirty, escape, dispose}) {
+      const parent = document.querySelector('#app-root > :is(#panel-mj,#joueurs).active');
+      if (!parent || !panel || !active(panel)) return;
+      const previous = current();
+      const depth = (history.state?.npDepth || 0) + (replay ? 0 : 1);
+      const entry = {parent:parent.id, page, section, allow, dirty, escape, dispose, depth,
+        trigger:document.activeElement, title:document.title, y:window.scrollY};
+      if (!replay) {
+        history.pushState({tab:parent.id, npDepth:depth, npMjPage:section}, '', '#'+parent.id+'/'+section);
+      }
+      if (previous) previous.page.hidden = true;
+      stack.push(entry);
+      panel.root.append(page);
+      const heading = page.querySelector('h1');
+      document.title = heading.textContent + ' — Nuages Polaires';
+      window.scrollTo({top:0,behavior:'instant'});
+      heading.tabIndex = -1;
+      heading.focus({preventScroll:true});
+    }
+    function back(callback) {
+      if (!current() || leaving) return;
+      leaving = true;
+      afterReturn = callback;
+      history.back();
+    }
+    function remove(restore) {
+      const entry = stack.pop();
+      entry.dispose?.();
+      entry.page.remove();
+      if (current()) current().page.hidden = false;
+      if (restore) {
+        document.title = entry.title;
+        // Le fragment de l’onglet peut encore déplacer le focus après popstate.
+        const owner = panel, parentView = current();
+        requestAnimationFrame(() => {
+          if (!active(owner) || current() !== parentView ||
+              !document.getElementById(entry.parent)?.classList.contains('active')) return;
+          entry.trigger?.focus({preventScroll:true});
+          window.scrollTo({top:entry.y,behavior:'instant'});
+          entry.page.dispatchEvent(new Event('mj-return'));
+        });
+      }
+    }
+    function reset(toParent = false) {
+      const count = stack.length;
+      while (current()) remove(toParent);
+      if (count && toParent) history.go(-count);
+      leaving = false;
+      afterReturn = null;
+    }
+    function navigation(event) {
+      const next = event.state || {};
+      const destination = next.npMjPage;
+      const depth = next.npDepth || 0;
+      const view = current();
+      const callback = afterReturn;
+      leaving = false;
+      afterReturn = null;
+      if (view && (!panel || !active(panel))) { reset(); return false; }
+      if (view && depth === view.depth && destination === view.section) return true;
+      if (view && depth < view.depth) {
+        // Le navigateur a déjà changé d’entrée. Annuler ce mouvement si le MJ
+        // garde son texte ou si un enregistrement est encore en cours.
+        if (stack.some(item => item.depth > depth && !item.allow())) {
+          history.go(view.depth - depth);
+          return true;
+        }
+        while (current() && current().depth > depth) remove(true);
+        if (callback) callback();
+        if (current() || location.hash === '#'+view.parent || callback) return true;
+      }
+      // Suivant ne rouvre une rubrique que pour une session encore autorisée.
+      if (!destination || !panel || !active(panel) ||
+          !['joueurs','panel-mj'].includes(next.tab) || !document.getElementById(next.tab)?.classList.contains('active')) return false;
+      replay = true;
+      try {
+        if (destination === 'dossiers') {
+          if (next.tab === 'joueurs') window.npOpenPlayerDossier(panel.lastDossierId);
+          else panel.dossiers.click();
+        } else if (destination === 'memoire') openMemories(panel, document.getElementById('mj-dossier-player')?.value);
+        else if (next.tab === 'panel-mj' && destination === 'monde') openWorld(panel);
+        else if (next.tab === 'panel-mj' && destination === 'pnj') openNpcs(panel);
+      } finally { replay = false; }
+      return current()?.section === destination;
+    }
+    document.addEventListener('keydown', event => {
+      const view = current();
+      if (!view || event.defaultPrevented || event.isComposing || event.key !== 'Escape' ||
+          document.querySelector('dialog[open],.moverlay.open')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!view.escape?.()) back();
+    });
+    window.addEventListener('beforeunload', event => {
+      if (!stack.some(item => item.dirty())) return;
+      event.preventDefault();
+      event.returnValue = true;
+    });
+    return {enter, back, navigation, reset, get active(){ return !!current(); }};
+  })();
+
   function channel(draft) {
     return draft.channelName ? '#' + draft.channelName : 'Salon ' + draft.channelId;
   }
@@ -341,7 +448,7 @@
         const author = create('strong');
         if (kind === 'memory' && source.playerId) {
           const dossier = String(source.id).startsWith('dossier-');
-          const open = button(source.label, () => dossier ? openDossier(p, source.playerId) : memoryDialog(p, source.playerId), 'mj-link');
+          const open = button(source.label, () => dossier ? openDossier(p, source.playerId) : openMemories(p, source.playerId), 'mj-link');
           open.setAttribute('aria-label', (dossier ? 'Voir le dossier du personnage ' : 'Voir la mémoire du personnage ') + source.label);
           author.append(open);
           if (dossier) author.append(' · Dossier');
@@ -408,7 +515,7 @@
         }
         select(p, id, true);
       },
-      layout:p.layout, active:() => active(p), memories:p.monitor ? undefined : id => memoryDialog(p, id),
+      layout:p.layout, active:() => active(p), memories:p.monitor ? undefined : id => openMemories(p, id),
       // Une source RP oubliée peut aussi avoir plusieurs observations. Relire
       // les références du serveur sans remplacer le texte en cours de rédaction.
       async onChange() {
@@ -471,15 +578,15 @@
     return {characters:sampleCharacters, playerId, memories, profile:character ? NPMJProfile.build(character) : null};
   }
 
-  function memoryDialog(p, initialPlayerId) {
+  function openMemories(p, initialPlayerId) {
     if (!active(p) || p.monitor) return;
-    const dialog = create('dialog', null, 'mj-confirm mj-memories');
+    const page = create('section', null, 'mj-page mj-memories');
     const heading = create('div', null, 'mj-scene-title');
-    const title = create('h2', 'Mémoire des personnages');
+    const title = create('h1', 'Mémoire des personnages');
     title.id = 'mj-memory-title';
-    dialog.setAttribute('aria-labelledby', title.id);
-    const close = button('Fermer', () => { if (allowDiscard()) dialog.close(); }, 'mj-link');
-    heading.append(title, close);
+    page.setAttribute('aria-labelledby', title.id);
+    const returnButton = button('Retour', () => pages.back(), 'mj-return');
+    heading.append(title, returnButton);
     const description = p.demo
       ? 'Scène d’essai · Ces souvenirs disparaîtront en quittant l’essai.'
       : 'Après l’envoi sur Discord, les nouveaux souvenirs servent à préparer les prochaines scènes.';
@@ -493,7 +600,7 @@
     const status = create('div');
     status.setAttribute('role', 'status');
     const list = create('div', null, 'mj-memory-list');
-    dialog.append(heading, create('p', description, 'mj-note'), toolbar, status, list);
+    page.append(heading, create('p', description, 'mj-note'), toolbar, status, list);
     let editing;
     let busy = false;
     const pageSize = 50;
@@ -598,13 +705,13 @@
     }
 
     async function update(action, entry, changes) {
-      if (busy || !active(p) || !dialog.open) return;
+      if (busy || !active(p) || !page.isConnected) return;
       const playerId = entry?.playerId || picker.value || initialPlayerId;
       const params = {playerId, limit, ...changes};
       if (entry) Object.assign(params, {memoryId:entry.id, revision:entry.revision});
       const more = params.limit > limit;
-      // Garder le focus dans la boîte pendant le remplacement des contrôles.
-      close.focus({preventScroll:true});
+      // Garder le focus dans la page pendant le remplacement des contrôles.
+      returnButton.focus({preventScroll:true});
       busy = picker.disabled = list.inert = true;
       status.className = 'mj-note';
       status.textContent = action === 'memories' ? 'Chargement des souvenirs…' : 'Enregistrement…';
@@ -613,14 +720,14 @@
         const data = p.demo ? sampleMemoryRequest(p, action, params) : await request(action, params);
         if (!active(p)) return;
         syncMemorySources(p, data, action === 'forget_memory' ? entry.id : null);
-        if (!dialog.open) return;
+        if (!page.isConnected) return;
         status.replaceChildren();
         status.className = '';
         list.inert = false;
         render(data, more ? data.memories[limit]?.id : entry?.id, more);
         limit = params.limit;
       } catch (error) {
-        if (!active(p) || !dialog.open) return;
+        if (!active(p) || !page.isConnected) return;
         status.className = 'mj-warning';
         status.textContent = error.message + ' ';
         status.append(button('Recharger les souvenirs', () => {
@@ -629,16 +736,15 @@
       } finally {
         busy = list.inert = false;
         picker.disabled = Boolean(editing);
-        if (document.activeElement === close && !toolbar.hidden) picker.focus({preventScroll:true});
+        if (document.activeElement === returnButton && !toolbar.hidden) picker.focus({preventScroll:true});
       }
     }
 
     picker.addEventListener('change', () => { limit = pageSize; update('memories'); });
-    dialog.addEventListener('cancel', event => { if (!allowDiscard()) event.preventDefault(); });
-    dialog.addEventListener('close', () => dialog.remove(), {once:true});
-    dialog.addEventListener('keydown', event => event.stopPropagation());
-    p.layout.before(dialog);
-    dialog.showModal();
+    pages.enter(page,'memoire',{
+      allow:() => !busy && allowDiscard(),
+      dirty:() => !!editing && editing.value.trim() !== editing.defaultValue
+    });
     update('memories');
   }
 
@@ -745,6 +851,7 @@
     // Close any confirmation or manual screen before changing views. Keep
     // unsaved text in memory only, without saving, sending or archiving it.
     p.root.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+    if (pages.active) pages.reset(true);
     if (enabled && dirty(p) && !p.demo) p.pausedEdit = {draft:p.draft, text:p.editor.value};
     p.draft = p.editor = p.controls = p.updateVariant = null;
     p.selected = first ? p.selected : null;
@@ -2304,6 +2411,7 @@
   }
 
   window.npResetMjPanel = function () {
+    pages.reset();
     clearTimeout(timer);
     panel = null;
     document.getElementById('p-mj-panel')?.replaceChildren();
@@ -2327,7 +2435,7 @@
     p.dossiers = button('Dossiers', () => dossier(false), 'mj-button mj-open-dossiers');
     p.dossiers.setAttribute('aria-label','Dossiers des personnages');
     p.dossiers.title = 'Consulter les faits de jeu et la Résonance du Serment de chaque personnage';
-    const memories = p.memories = button('Mémoire', () => memoryDialog(p), 'mj-button mj-open-memory');
+    const memories = p.memories = button('Mémoire', () => openMemories(p), 'mj-button mj-open-memory');
     memories.setAttribute('aria-label','Mémoire des personnages');
     memories.title = 'Choisir les souvenirs utilisés dans les réponses du MJ';
     p.dossiers.append(create('small','Faits et résonance'));
@@ -2406,8 +2514,8 @@
     const p = getPanel();
     if (!p || !gpid(playerId)) return;
     if (p.demo) return notif('Quitte la scène d’essai dans Suivi NP pour consulter les dossiers.', 'inf');
-    const dialog = openDossier(p, playerId);
-    dialog?.addEventListener('close', () => {
+    const page = openDossier(p, playerId);
+    page?.addEventListener('mj-return', () => {
       if (!active(p) || !document.querySelector('#joueurs.active')) return;
       // Une actualisation du registre peut avoir remplacé le bouton d’origine.
       const target = document.getElementById('pr-' + playerId)?.querySelector('.player-dossier');

@@ -1,11 +1,11 @@
 /* Le défilement appartient à la fenêtre afin de garder les chapitres accessibles. */
-html[data-np-design] body.tab-popup-open:has(#s-app.active #fiche.active):not(.cmdk-open):not(.modal-open):not(:has(.moverlay.open)) {
+html[data-np-design] body:has(#s-app.active #fiche.active):not(.modal-open):not(:has(.moverlay.open)) {
   overflow-x:clip!important;
   overflow-y:visible!important;
 }
-html[data-np-design] body.tab-popup-open #s-app.active:has(#fiche.active),
-html[data-np-design] body.tab-popup-open #s-app.active #app-root:has(#fiche.active),
-html[data-np-design] body.tab-popup-open #s-app.active #app-root > #fiche.tab-content.active.tab-popup-active {
+html[data-np-design] body #s-app.active:has(#fiche.active),
+html[data-np-design] body #s-app.active #app-root:has(#fiche.active),
+html[data-np-design] body #s-app.active #app-root > #fiche.tab-content.active {
   overflow:visible!important;
 }
 html[data-np-design] #s-app #app-root #fiche.active {
@@ -429,11 +429,6 @@ html[data-np-design] #s-app #app-root #fiche #p-serm-c .sstl {
   #s-app #app-root #fiche :is(.np-sheet-summary, .np-sheet-bars) .bf { transition: width 240ms ease-out; }
 }
 
-/* Depuis le registre, seuls les dialogues du panel sont visibles. La liste
-   conserve sa position, son filtre et ses commandes ouvertes. */
-#s-app #panel-mj:not(.active):has(.mj-dossiers[open]),
-#s-app #panel-mj:not(.active) > #p-mj-panel { display:contents; }
-#s-app #panel-mj:not(.active) > #p-mj-panel > :not(dialog) { display:none!important; }
 #s-app #app-root #joueurs #joueurs-toolbar {
   display:grid; grid-template-columns:minmax(0,1fr) max-content; align-items:center;
   gap:10px; padding:0!important; margin:0 0 15px; border:0!important;

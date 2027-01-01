@@ -186,11 +186,8 @@ html[data-np-design] #s-app #fiche:has(#p-av > .savph) #p-nom { font-size: clamp
 }
 
 /* The outer tab supplies spacing. Let the landscape reach the titles. */
-html[data-np-design] body #s-app #app-root > :is(#evenements,#profil,#archives).tab-popup-active {
+html[data-np-design] body #s-app #app-root > :is(#evenements,#profil,#archives).active {
   padding: clamp(12px,1.5vw,24px) 0 !important; border: 0 !important; background: none !important; box-shadow: none !important;
-}
-html[data-np-design] #s-app #app-root :is(#evenements,#profil,#archives) > .tab-popup-close {
-  position: absolute !important; inset: 12px 0 auto auto; float: none !important;
 }
 html[data-np-design] body[data-theme-tone="dark"] #s-app :is(.np-sheet-hero,.np-account-heading,.np-account-collection-heading,.np-archives-heading,.np-archives-toolbar label,.np-events-intro-copy,.np-events-section-heading) {
   text-shadow: 0 2px 6px var(--tm-bg), 0 3px 24px var(--tm-bg);

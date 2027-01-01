@@ -1,5 +1,5 @@
 /* Cinq repères fixes. Aucune entrée secondaire ne se déplace dans la barre. */
-html[data-np-design] body :is(#s-app #main-tabs.hdr-nav,#s-home .np-public-nav,#mobile-drawer) button {
+html[data-np-design] body :is(#s-app #main-tabs.hdr-nav,#s-home .np-public-nav,#s-app .np-directory) button {
   touch-action:manipulation;
   -webkit-tap-highlight-color:transparent;
   transition:background-color .15s ease,color .15s ease,box-shadow .16s ease;
@@ -27,9 +27,6 @@ html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn.active {
 html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn.active svg {
   color:#aaffef!important;
   filter:drop-shadow(0 1px 5px #61e6d840);
-}
-html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn[aria-expanded=true] {
-  background-color:#c1efff2a!important;
 }
 @media(min-width:761px) {
   html[data-np-design] body #s-app #main-tabs.hdr-nav {
@@ -80,115 +77,118 @@ html[data-np-design] body #s-app #dd-joueurs-pending-badge {
 /* L’accueil reste visible dès que le chargement libère l’écran. */
 html[data-np-design] body #s-app #accueil.active { animation:none!important }
 
-/* Panneau partagé. Les groupes restent au même endroit sur chaque page. */
-html[data-np-design] body #s-app #mobile-drawer-overlay {
-  position:fixed;inset:0;z-index:10135;background:rgba(1,9,21,.58)!important;
-  backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+/* Sommaires en pleine page. Le paysage et la rose reprennent la palette active. */
+html[data-np-design] body #s-app #app-root > .np-directory {
+  --directory-space:clamp(16px,1.7vw,28px);
+  --directory-accent:var(--tm-link);
+  margin-inline:auto!important;
+  max-width:1240px!important;
+  padding:clamp(10px,2.1svh,30px) 0!important;
+  background:none!important;border:0!important;box-shadow:none!important;
 }
-html[data-np-design] body #s-app #mobile-drawer-root [hidden],
-html[data-np-design] body #s-app #mobile-drawer-root #mobile-drawer [hidden] {display:none!important}
-html[data-np-design] body #s-app #mobile-drawer {
-  position:fixed!important;z-index:10136;inset:50% auto auto 50%!important;
-  transform:translate(-50%,-50%)!important;
-  width:min(484px,94vw)!important;max-width:none!important;
-  height:auto!important;max-height:calc(100dvh - 38px)!important;
-  overflow:auto;scrollbar-width:thin;
-  scroll-padding:80px 0 20px;overscroll-behavior:contain;
-  border:1px solid var(--tm-border-strong)!important;border-radius:25px!important;
-  padding:0!important;margin:0;
-  color:var(--tm-text);background:var(--tm-bg2)!important;
-  scrollbar-color:var(--tm-border-strong) transparent;
-  font:550 14px/1.35 var(--au-sans);
+html[data-np-design] body #s-app #app-root .np-directory :is(.drawer-item,.np-menu-groups,section)[hidden] {display:none!important}
+#s-app #app-root h1:has(> .np-directory-rose) {
+  display:flex;align-items:center;gap:clamp(12px,1.5vw,24px);
+  color:var(--tm-text);font:600 clamp(48px,4.8vw,78px)/1.12 var(--au-serif);
+  margin:0 0 clamp(22px,4svh,56px);letter-spacing:-.03em;text-transform:none;
+  text-shadow:0 2px 6px var(--tm-bg),0 0 24px var(--tm-bg);
 }
-html[data-np-design] body #s-app #mobile-drawer[inert] {
-  display:none!important;
+#s-app #app-root .np-directory-rose {
+  width:1em;height:1em;flex:none;filter:drop-shadow(0 2px 5px var(--tm-bg));
 }
-html[data-np-design] body #s-app #mobile-drawer:not([inert]){
-  display:block!important;
-  animation:np-menu-appear .16s ease-out both!important;
+#s-app #app-root .np-directory .np-menu-groups {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:clamp(24px,3vw,54px);align-items:start;border:0!important;
 }
-@keyframes np-menu-appear {
-  from{opacity:.15;translate:0 6px}
-  to{opacity:1;translate:0 0}
+#s-app #app-root .np-menu-groups:has(> section:only-child) {grid-template-columns:minmax(0,760px)}
+#s-app #app-root .np-menu-groups section {min-width:0}
+#s-app #app-root .np-menu-groups section+section {
+  --directory-accent:color-mix(in srgb,var(--tm-link) 32%,var(--tm-text));
 }
-html[data-np-design] body #s-app #mobile-drawer :is(.np-menu-head,.np-menu-feet) {
-  display:flex;align-items:center;justify-content:space-between;
-  padding:13px 22px;gap:8px;
+#s-app #app-root .np-menu-groups h3 {
+  display:flex;align-items:center;gap:14px;
+  margin:0 0 12px;color:var(--directory-accent);
+  font:600 clamp(28px,2.3vw,36px)/1.15 var(--au-serif);
+  letter-spacing:0;text-transform:none;text-shadow:0 1px 5px var(--tm-bg),0 0 20px var(--tm-bg);
 }
-html[data-np-design] body #s-app #mobile-drawer .np-menu-head {
-  position:sticky;top:0;z-index:1;background:var(--tm-bg2)!important;border-bottom:1px solid var(--tm-border);
+#s-app #app-root .np-menu-groups h3::after {
+  content:"";height:1px;flex:1;background:linear-gradient(to right,var(--directory-accent),transparent);opacity:.55;
 }
-html[data-np-design] body #s-app #mobile-drawer h2 {
-  margin:0;font:600 33px/1 var(--np-editorial,'Cormorant Garamond',Georgia,serif);
-  letter-spacing:-.02em;color:var(--tm-text);text-transform:none;
+#s-app #app-root .np-directory .np-menu-items {
+  background:var(--tm-bg2);
+  border:1px solid var(--tm-border-strong);border-radius:20px;
+  box-shadow:inset 0 1px var(--np-sheen),var(--au-shadow);
 }
-html[data-np-design] body #s-app #mobile-drawer .np-menu-head button {
-  display:grid;place-items:center;
-  width:44px;height:44px;padding:0;margin:-3px -6px -3px 0;
-  border:1px solid var(--tm-border);border-radius:50%!important;
-  background:none;color:var(--tm-text);cursor:pointer;
-}
-/* Sommaires de l’univers et de l’équipe. Leur contenu ne se mélange jamais. */
-html[data-np-design] body #s-app #mobile-drawer .np-menu-body {padding:8px 20px 20px}
-#mobile-drawer .np-menu-groups {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
-#mobile-drawer .np-menu-groups:has(> section:only-child) {grid-template-columns:1fr}
-html[data-np-design] body #s-app #mobile-drawer:not([inert]){
-  width:min(770px,95vw)!important;
-  box-shadow:0 12px 50px #01081780!important;
-}
-html[data-np-design] body #s-app #mobile-drawer #drawer-staff-section {
-  margin:0!important;padding:0!important;border:none!important
-}
-html[data-np-design] body #s-app #mobile-drawer h3 {
-  color:var(--tm-link)!important;font:700 15px/1.4 var(--au-sans)!important;
-  margin:10px 6px 6px;letter-spacing:0!important;text-transform:none!important;
-}
-html[data-np-design] body #s-app #mobile-drawer .drawer-item {
-  position:relative;display:flex!important;align-items:center;justify-content:flex-start;
-  box-sizing:border-box;min-height:68px!important;min-width:0;width:100%;margin:0;
-  gap:15px!important;padding:12px 10px!important;
+html[data-np-design] body #s-app #app-root .np-directory .drawer-item {
+  display:flex!important;align-items:center;gap:var(--directory-space)!important;
+  box-sizing:border-box;min-width:0;width:100%;margin:0;min-height:clamp(94px,12.5svh,130px)!important;
+  padding:16px var(--directory-space)!important;cursor:pointer;
+  background:transparent!important;box-shadow:none!important;border:0!important;border-radius:0!important;
   text-align:left;text-transform:none!important;color:var(--tm-text)!important;
-  background:none!important;border:0!important;border-bottom:1px solid var(--tm-border)!important;
-  border-radius:0!important;white-space:normal!important;letter-spacing:0!important;
-  box-shadow:none!important;cursor:pointer;
+  white-space:normal!important;letter-spacing:0!important;
+  scroll-margin-block:14px;
 }
-html[data-np-design] body #s-app #mobile-drawer .drawer-item:last-child {border-bottom-color:transparent!important}
-#mobile-drawer .np-link-copy {min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
-html[data-np-design] body #s-app #mobile-drawer .np-link-copy strong {
-  font:700 1rem/1.35 var(--au-sans)!important;letter-spacing:0!important;color:var(--tm-text)!important
+html[data-np-design] body #s-app #app-root .np-directory .drawer-item+.drawer-item {
+  border-top:1px solid var(--tm-border)!important;
 }
-html[data-np-design] body #s-app #mobile-drawer .np-link-copy small {
-  font:500 .9rem/1.45 var(--au-sans)!important;color:var(--tm-text-soft)!important;letter-spacing:0!important
+html[data-np-design] body #s-app #app-root .np-directory .drawer-item:first-child {
+  border-start-start-radius:19px!important;border-start-end-radius:19px!important;
 }
-html[data-np-design] body #s-app #mobile-drawer .drawer-item .au-icon {
-  width:25px;height:25px;flex-shrink:0;
-  color:var(--tm-link);stroke-width:1.55;
+html[data-np-design] body #s-app #app-root .np-directory .drawer-item:last-child {
+  border-end-start-radius:19px!important;border-end-end-radius:19px!important;
 }
-html[data-np-design] body #s-app #mobile-drawer :is(.drawer-item[aria-current=page],button:hover) {
-  background:var(--tm-control-bg-hover)!important;border-radius:12px!important
+#s-app #app-root .np-directory .drawer-item .au-icon {
+  flex:none;box-sizing:border-box;
+  width:clamp(48px,4.2vw,66px);height:auto;padding:clamp(10px,.9vw,15px);
+  stroke-width:1.55;border-radius:50%;color:var(--directory-accent);
+  border:1px solid color-mix(in srgb,currentColor 40%,transparent);
+  background:linear-gradient(145deg,color-mix(in srgb,currentColor 16%,transparent),transparent 84%);
+  box-shadow:inset 0 0 0 3px var(--tm-bg2),inset 0 0 0 4px var(--np-sheen);
 }
-html[data-np-design] body #s-app #mobile-drawer .drawer-item[aria-current=page] {
-  box-shadow:inset 3px 0 var(--tm-link)!important;
+#s-app #app-root .np-directory .np-link-copy {
+  flex:1;min-width:0;display:grid;gap:4px;overflow-wrap:anywhere;
 }
-html[data-np-design] body #s-app #mobile-drawer button:focus-visible {
-  outline:2px solid var(--tm-link)!important;outline-offset:-3px!important;
+#s-app #app-root .np-directory .np-link-copy strong {
+  font:700 clamp(17px,1.25vw,21px)/1.3 var(--au-sans)!important;
+  color:var(--tm-text)!important;letter-spacing:0!important;
 }
-@media(max-width:680px){
-  html[data-np-design] body #s-app #mobile-drawer:not([inert]) {
-    width:min(460px,calc(100vw - 20px))!important;
-    max-height:calc(100dvh - 22px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;
-    scroll-padding-top:62px;
+#s-app #app-root .np-directory .np-link-copy small {
+  font:500 clamp(14px,1vw,16px)/1.5 var(--au-sans)!important;
+  color:var(--tm-text-soft)!important;letter-spacing:0!important;
+}
+#s-app #app-root .np-directory .drawer-item::after {
+  content:"";width:8px;height:8px;flex:none;margin-right:4px;
+  color:var(--directory-accent);border:solid currentColor;border-width:2px 2px 0 0;
+  transform:rotate(45deg);
+}
+html[data-np-design] body #s-app #app-root .np-directory .drawer-item:is(:hover,:focus-visible) {
+  background:var(--tm-control-bg-hover)!important;
+}
+html[data-np-design] body #s-app #app-root .np-directory .drawer-item:focus-visible {
+  outline:2px solid var(--tm-focus,var(--tm-link))!important;outline-offset:-3px!important;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #s-app #app-root .np-directory .drawer-item::after,
+  #s-app #app-root .np-directory .drawer-item .au-icon {transition:translate .18s ease,filter .18s ease}
+  #s-app #app-root .np-directory .drawer-item:is(:hover,:focus-visible)::after {translate:3px 0}
+  #s-app #app-root .np-directory .drawer-item:is(:hover,:focus-visible) .au-icon {
+    filter:drop-shadow(0 0 6px color-mix(in srgb,currentColor 32%,transparent));
   }
-  html[data-np-design] body #s-app #mobile-drawer .np-menu-head {padding:10px 18px}
-  html[data-np-design] body #s-app #mobile-drawer .np-menu-body {padding:0 14px 14px}
-  #mobile-drawer .np-menu-groups {grid-template-columns:1fr;gap:2px}
-  html[data-np-design] body #s-app #mobile-drawer .drawer-item {
-    padding:9px 5px!important;min-height:62px!important;gap:12px!important;
-  }
 }
-@media(min-width:681px) and (max-height:510px){
-  html[data-np-design] body #s-app #mobile-drawer .np-menu-head {padding-block:6px}
-  html[data-np-design] body #s-app #mobile-drawer .drawer-item {padding-block:6px!important}
+@media(max-width:860px) {
+  #s-app #app-root .np-directory .np-menu-groups {grid-template-columns:minmax(0,1fr);gap:18px}
+  #s-app #app-root h1:has(> .np-directory-rose) {font-size:clamp(38px,9vw,48px);margin-bottom:16px}
+  #s-app #app-root .np-menu-groups h3 {font-size:25px;margin-bottom:8px}
+  html[data-np-design] body #s-app #app-root .np-directory .drawer-item {
+    --directory-space:12px;min-height:74px!important;padding-block:12px!important;
+  }
+  #s-app #app-root .np-directory .np-link-copy {gap:2px}
+  #s-app #app-root .np-directory .np-link-copy strong {font-size:16px!important}
+  #s-app #app-root .np-directory .drawer-item .au-icon {width:42px;padding:8px}
+}
+@media(max-width:370px) {
+  html[data-np-design] body #s-app #app-root .np-directory .drawer-item {--directory-space:9px}
+  #s-app #app-root .np-directory .drawer-item .au-icon {width:36px;padding:7px}
 }
 
 /* Un seul retour sur les pages, les fermetures restent réservées aux dialogues. */
@@ -201,7 +201,7 @@ html[data-np-design] body #s-app .app-header #team-btn:not([hidden]){
   border:1px solid var(--au-edge)!important;border-radius:30px!important;
 }
 #team-btn .au-icon {width:20px;height:20px}
-html[data-np-design] body #s-app .app-header :is(#team-btn:not([hidden]),#hdr-profile):is(:hover,[aria-expanded=true],[aria-current=page],:focus-visible) {
+html[data-np-design] body #s-app .app-header :is(#team-btn:not([hidden]),#hdr-profile):is(:hover,[aria-current=page],:focus-visible) {
   outline:2px solid var(--tm-link,#adf8fa)!important;outline-offset:2px
 }
 #team-btn #nav-pending-badge{position:absolute;top:-3px;right:0;width:10px;height:10px;border-radius:50%;background:#ff9999;color:transparent;font-size:0}
@@ -242,8 +242,7 @@ html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn {font-weight:650
   html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn{padding-inline:1px!important}
 }
 @media (prefers-reduced-motion:reduce) {
-  html[data-np-design] body #s-app #mobile-drawer:not([inert]),
-  html[data-np-design] body :is(#s-app #main-tabs.hdr-nav,#s-home .np-public-nav,#mobile-drawer) button {
+  html[data-np-design] body :is(#s-app #main-tabs.hdr-nav,#s-home .np-public-nav,#s-app .np-directory) button {
     transition:none!important;animation:none!important;
   }
 }
@@ -315,17 +314,15 @@ html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn {font-weight:650
   }
   html[data-np-design] body #s-app .app-header #notif-bell {width:52px!important}
   html[data-np-design] body #s-app .app-header #au-search-btn {width:clamp(245px,23vw,375px)}
-  html[data-np-design] body #s-app #notif-panel {right:-60px!important;width:365px!important}
-  html[data-np-design] body #s-app #app-root > :is(#joueurs,#panel-mj,#bestiaire,#profil,#database,#archives,#evenements).tab-popup-active {
+  html[data-np-design] body #s-app #app-root > :is(#joueurs,#panel-mj,#bestiaire,#profil,#database,#archives,#evenements).active {
     max-width:1260px!important;margin-inline:auto!important
   }
-  html[data-np-design] body #s-app #app-root > #database.tab-popup-active{
+  html[data-np-design] body #s-app #app-root > #database.active{
     max-width:1140px!important;
   }
-  html[data-np-design] body #s-app #app-root > :is(#combat,#reglement,#synopsis,#database).tab-popup-active {
+  html[data-np-design] body #s-app #app-root > :is(#combat,#reglement,#synopsis,#database).active {
     padding:0!important;background:transparent!important;box-shadow:none!important;border:0!important
   }
-  html[data-np-design] body #s-app #app-root > #serments.tab-popup-active {max-width:1460px!important;margin-inline:auto!important}
   #s-app #app-root .np-events :is(.np-events-empty p,.np-events-section-heading p) {font-size:16px!important;line-height:1.55!important}
 }
 @media(min-width:1180px) and (max-height:430px) {
@@ -335,6 +332,5 @@ html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn {font-weight:650
   html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn{font-size:13px!important}
 }
 @media(min-width:1850px) {
-  html[data-np-design] body #s-app #app-root .np-menu-groups {font-size:18px}
   html[data-np-design] body #s-app #main-tabs.hdr-nav {left:max(24px,calc((100vw - 2020px)/2 + 24px))!important}
 }

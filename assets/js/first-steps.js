@@ -151,12 +151,7 @@
     return true;
   };
 
-  function closeMenus() {
-    if (typeof window.closeMobileDrawer === 'function') window.closeMobileDrawer();
-  }
-
   window.openFirstSteps = function () {
-    closeMenus();
     if (!window.CU) {
       var ready = window.renderFirstSteps('public-first-steps-c');
       window.showScreen('s-first-steps');
@@ -168,7 +163,6 @@
   };
 
   window.npFirstStepsGo = function (action) {
-    closeMenus();
     if (action === 'guide') return window.openFirstSteps();
     if (action === 'reload') { window.location.reload(); return; }
     if (action === 'login') { window.showScreen('s-login'); return; }
