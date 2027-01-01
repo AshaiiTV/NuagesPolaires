@@ -16,6 +16,10 @@ const items = [
   {id:'carte', name:'Parchemin des fjords', category:'Divers', qty:1},
   {id:'gemme', name:'Gemme Écarlate', category:'Gemme', qty:2},
   {id:'blanche', name:'Gemme Blanche', category:'Gemme', qty:7},
+  {id:'arc', name:'Arc de cristal', category:'Arme', qty:1, color:'or'},
+  {id:'fragment', name:'Fragment d’arc', category:'Matériau', qty:1},
+  {id:'capuche', name:'Capuche de soie rouge', category:'Équipement', qty:1},
+  {id:'mana', name:'Potion de mana', category:'Consommable', qty:1},
   {id:'vide', name:'Flacon épuisé', category:'Consommable', qty:0}
 ];
 
@@ -108,6 +112,7 @@ async function inspect(app, browser, width, height, user = 'alice') {
   try {
     page.on('pageerror', err => app.errors.push(err.message));
     await page.route('**/*', route => route.request().url().startsWith(app.origin + '/') ? route.continue() : route.abort());
+    if (user === 'bob') await page.route('**/inventaire/sac/bag.webp', route=>route.abort());
     await page.context().addCookies([{
       name:'np_session', value:(await app.cookie(user)).slice('np_session='.length),
       url:app.origin, httpOnly:true, sameSite:'Strict'
@@ -135,6 +140,7 @@ async function inspect(app, browser, width, height, user = 'alice') {
       assert.equal(await filters.count(), 0);
       assert.doesNotMatch(await find('#np-sheet-inventory').innerText(), /Solveig|Baume boréal|Heaume de givre/);
       assert.match(await find('#p-inv-c').innerText(), /vide|aucun|rien/i);
+      await find('#p-inv-c .np-inv-empty svg.np-inv-art path').first().waitFor({state:'attached'});
       await read(find('#p-equip button[data-inv-slot="helmet"]'), 'Aucun équipement');
       assert.match(await find('#np-inv-armor').innerText(),/aucune protection/i);
       await mark('vide');
@@ -144,6 +150,19 @@ async function inspect(app, browser, width, height, user = 'alice') {
       assert.doesNotMatch(await find('#p-inv-c').textContent(), /Flacon épuisé/);
       assert.match(await find('#np-inv-armor').innerText(),/−20 %/);
       await mark('inventaire');
+      const art = row => row.locator('svg.np-inv-art > image');
+      for (const [index,file] of ['sac/potion','sac/herb','sac/food','sac/key','sac/scroll','sac/gem-crimson',
+        'sac/gem-white','armes/bow','sac/crystal','helmet-cloth','sac/mana'].entries()) {
+        assert.equal(await art(rows.nth(index)).getAttribute('href'),'./assets/images/inventaire/'+file+'.webp',items[index].name);
+      }
+      assert.match(await rows.nth(7).locator('.np-inv-art').evaluate(el=>getComputedStyle(el).filter), /sepia/);
+      assert.equal(await art(find('[data-inv-slot="helmet"]')).getAttribute('href'),'./assets/images/inventaire/helmet-plate.webp');
+      assert.equal(await find('[data-worn="helmet"]').getAttribute('data-kind'),'plate','La capuche dans le sac reste rangée');
+      await activate(rows.nth(7));
+      await detail.waitFor();
+      assert.equal(await art(detail).getAttribute('href'),await art(rows.nth(7)).getAttribute('href'));
+      await activate(find('[data-inv-close]'));
+      await detail.waitFor({state:'hidden'});
       for (const [slot,label] of Object.entries(slots)) {
         const point = find('#np-sheet-equipment button[data-inv-point="'+slot+'"]');
         const button = find('#p-equip button[data-inv-slot="'+slot+'"]');

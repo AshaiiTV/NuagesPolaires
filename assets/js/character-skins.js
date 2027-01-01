@@ -73,6 +73,20 @@
     return {name,kind,tone};
   }
 
+  // Le sac et les emplacements utilisent la même interprétation des matières.
+  // La présence d'un objet dans le sac ne le rend jamais actif sur la silhouette.
+  function gearSlot(name) {
+    const label = normalize(name);
+    if (/\b(?:helmet|casque|heaume|coiffe|capuche|turban|bonnet|bandeau)\b/.test(label)) return 'helmet';
+    if (/\b(?:chest|plastron|armure|cuirasse|tunique|robe|cape|manteau|veste|tabard|pourpoint)\b/.test(label)) return 'chest';
+    if (/\b(?:legs|jambieres?|bottines?|bottes?|greves?|chaussures?|souliers?|pantalon|sandales?)\b/.test(label)) return 'legs';
+    if (weaponKind(label) || /\b(?:weapon|armes?)\b/.test(label)) return 'weapon';
+  }
+
+  function illustration(item, name, slot) {
+    return {slot,...describe(item,name,slot==='weapon')};
+  }
+
   function equippedWeapon(player, fallback) {
     // Un emplacement explicitement vide ou cassé bloque le retour de l'arme du Serment.
     const eq = player?.equipment;
@@ -99,5 +113,5 @@
     return result;
   }
 
-  return Object.freeze({variant, pick, outfit});
+  return Object.freeze({variant, pick, outfit, gearSlot, illustration});
 });

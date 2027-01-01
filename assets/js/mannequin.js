@@ -182,6 +182,8 @@ window.NPMannequin = (() => {
     focus:[-2,-1,154,0,1]
   };
   function icon(slot,item,detail=false) {
+    const art=window.NPInventoryArt?.gear?.(slot,item,detail);
+    if (art) return art;
     const id=(detail?'np-detail-':'np-slot-')+slot+'-';
     const palette=colors[item.tone];
     const metal='url(#'+id+'metal)',satin='url(#'+id+'satin)';
@@ -208,6 +210,75 @@ window.NPMannequin = (() => {
   const order=['legs','chest','helmet','weapon'];
   const variables=['hi','base','dark','edge','gem'];
   const paints = palette => variables.map((name,i)=>'--np-'+name+':'+palette[i]).join(';');
+
+  // Les neuf originaux conservent leurs couleurs naturelles sauf si la fiche
+  // impose une autre teinte. Le sac et le mannequin partagent ces patines.
+  const natural = { plate:'steel', leather:'leather', cloth:'shadow' };
+  // Sépia, rotation de teinte, saturation et luminosité.
+  const patinas = {
+    steel:   [0,    0,  .38, 1.12],
+    frost:   [.78,153, 1.82, 1.12],
+    gold:    [.95,  0, 1.82, 1.12],
+    bronze:  [.9, -16, 2.15, 1],
+    leather: [.86,-18, 1.65, .92],
+    crimson: [.94,-46, 2.8,  .9],
+    pine:    [.9, 103, 1.7,  .88],
+    arcane:  [.9, 206, 2.6,  1.1],
+    shadow:  [.65,172, 1.4,  .72],
+    ivory:   [.35,  0, .62,  1.46]
+  };
+  function tint(kind,tone) {
+    if (natural[kind]===tone || !Object.hasOwn(patinas,tone)) return '';
+    const [sepia,angle,saturation,light]=patinas[tone];
+    return `sepia(${sepia}) hue-rotate(${angle}deg) saturate(${saturation}) brightness(${light})`;
+  }
+
+  // WebKit ignore les filtres CSS sur les images internes du SVG. Reprendre
+  // les quatre opérations en sRGB pour obtenir la même patine que sur l’icône.
+  function svgPatina(id,tone) {
+    const [s,angle,saturation,light]=patinas[tone];
+    const sepia=[
+      1-.607*s,.769*s,.189*s,0,0,
+      .349*s,1-.314*s,.168*s,0,0,
+      .272*s,.534*s,1-.869*s,0,0,
+      0,0,0,1,0
+    ];
+    return `<filter id="${id}" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="${sepia.join(' ')}"/>
+      <feColorMatrix type="hueRotate" values="${angle}"/>
+      <feColorMatrix type="saturate" values="${saturation}"/>
+      <feComponentTransfer>
+        <feFuncR type="linear" slope="${light}"/>
+        <feFuncG type="linear" slope="${light}"/>
+        <feFuncB type="linear" slope="${light}"/>
+      </feComponentTransfer>
+    </filter>`;
+  }
+
+  function paintedArmor(slot,item,fit) {
+    if (!Object.hasOwn(natural,item.kind)) return '';
+    const [center,collar,waist,shoulders,knees] = fit;
+    let width,top,bottom;
+    if (slot==='helmet') {
+      const hood = item.kind==='cloth';
+      width = hood ? 153 : 126;
+      top = collar - (fit===fits['base-m'] ? 151 : 158);
+      bottom = collar + (hood ? 21 : -8);
+    } else if (slot==='chest') {
+      width = shoulders + (item.kind==='cloth' ? 45 : 28);
+      top = collar - 33;
+      bottom = waist + 67;
+    } else {
+      width = (knees[4]-knees[3])*1.9 + (item.kind==='plate' ? 8 : 0);
+      top = knees[2] - 15;
+      bottom = 884;
+    }
+    return '<image href="./assets/images/inventaire/'+slot+'-'+item.kind+'.webp" '+
+      'x="'+(center-width/2)+'" y="'+top+'" width="'+width+'" height="'+(bottom-top)+'" '+
+      'preserveAspectRatio="none" style="filter:'+(tint(item.kind,item.tone)||'none')+'"/>';
+  }
+
+  let drawing = 0;
   function draw(canvas,outfit) {
     const {key}=outfit.skin;
     const [center,collar,waist,width,knees,hand]=fits[key];
@@ -215,28 +286,41 @@ window.NPMannequin = (() => {
     const signature=[key,...order.map(slot=>outfit[slot]?outfit[slot].kind+'-'+outfit[slot].tone:'')].join('/');
     if(canvas.dataset.outfit===signature) return;
     canvas.dataset.outfit=signature;
+    // Chaque mannequin possède ses dégradés et ses filtres dans le document.
+    const prefix='np-worn-'+(++drawing)+'-';
     let defs='',layers='';
+    const fallback = new Map();
     for(const slot of order) {
       const item=outfit[slot];
       if(!item) continue;
       const palette=colors[item.tone];
-      const id='np-worn-'+slot+'-';
+      const id=prefix+slot+'-';
       const metal='url(#'+id+'metal)',satin='url(#'+id+'satin)';
       const style=paints(palette);
       if(slot!=='weapon') defs+=gradients(id,palette);
-      let body;
-      if(slot==='chest') {
-        body=move('translate('+center+' '+collar+') scale('+(width/230)+' '+((waist-collar)/145)+')',chest(item.kind,metal,satin));
-      } else if(slot==='helmet') {
-        body=move('translate('+center+' '+(collar-155)+') scale(.82 .77)',helmet(item.kind,metal,satin));
-      } else if(slot==='legs') {
-        body=legs(item.kind,metal,satin,knees);
-      } else {
-        body=move('translate('+hand.join(' ')+')',NPMannequinWeapons.svg(item.kind));
+      const weapon = tone => move('translate('+hand.join(' ')+')',NPMannequinWeapons.svg(item.kind,tone));
+      function vector() {
+        if (slot==='chest') return move('translate('+center+' '+collar+') scale('+(width/230)+' '+((waist-collar)/145)+')',chest(item.kind,metal,satin));
+        if (slot==='helmet') return move('translate('+center+' '+(collar-155)+') scale(.82 .77)',helmet(item.kind,metal,satin));
+        if (slot==='legs') return legs(item.kind,metal,satin,knees);
+        return weapon();
       }
+      const art=slot==='weapon' ? weapon(item.tone) : paintedArmor(slot,item,fits[key]);
+      if (art.includes('<image ')) fallback.set(slot,vector);
+      const body=art || vector();
       layers+='<g data-worn="'+slot+'" data-kind="'+item.kind+'" data-tone="'+item.tone+'" style="'+style+'">'+body+'</g>';
     }
     canvas.innerHTML=layers?'<defs>'+defs+'</defs>'+layers:'';
+    for (const [slot,vector] of fallback) {
+      const layer=canvas.querySelector('g[data-worn="'+slot+'"]');
+      const image=layer.querySelector('image');
+      if (image.style.filter && image.style.filter!=='none') {
+        const id=prefix+slot+'-patina';
+        canvas.querySelector('defs').insertAdjacentHTML('beforeend',svgPatina(id,layer.dataset.tone));
+        image.style.filter='url(#'+id+')';
+      }
+      image.addEventListener('error',()=>{ layer.innerHTML=vector(); },{once:true});
+    }
   }
-  return Object.freeze({draw,icon});
+  return Object.freeze({draw,icon,tint});
 })();

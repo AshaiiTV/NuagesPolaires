@@ -9,6 +9,36 @@ const {native} = require('../assets/js/serments');
 
 const armor = {helmet:'Heaume de givre', chest:'Plastron', legs:'Bottes'};
 
+test('Chaque illustration de sac ou de tenue renvoie à un WebP local du catalogue', () => {
+  const browser={window:{},document:{addEventListener(){}}};
+  for (const name of ['mannequin-weapons','mannequin','inventory-art']) {
+    vm.runInNewContext(fs.readFileSync(require.resolve('../assets/js/'+name),'utf8'),browser);
+  }
+  const art=browser.window.NPInventoryArt;
+  const check=(html,file)=>{
+    assert.ok(html.includes('href="./assets/images/inventaire/'+file+'.webp"'),file);
+    const bytes=fs.readFileSync(require.resolve('../assets/images/inventaire/'+file+'.webp'));
+    assert.equal(bytes.toString('ascii',8,12),'WEBP');
+  };
+  for (const name of 'bag potion mana herb food scroll key crystal gem gem-white gem-crimson gem-violet bandage coins lantern journal'.split(' ')) {
+    check(art.svg(name),'sac/'+name);
+  }
+  for (const kind of 'sword rapier lightblade claymore axe shield dagger spear bow gauntlet staff chain orb hammer crossbow focus'.split(' ')) {
+    const weapon=skins.illustration({kind},'Objet','weapon');
+    check(art.gear('weapon',weapon),'armes/'+kind);
+  }
+  for (const slot of ['helmet','chest','legs']) for (const kind of ['cloth','plate','leather']) {
+    const piece=skins.illustration({material:kind},'Objet',slot);
+    check(art.gear(slot,piece),slot+'-'+kind);
+  }
+  for (const bad of ['../../autre','__proto__','constructor','" onload="x']) {
+    assert.equal(art.gear('weapon',{kind:bad}),'');
+    assert.equal(art.gear(bad,{kind:'plate'}),'');
+    assert.equal(art.svg(bad),art.svg('bag'));
+    assert.equal(art.gear('weapon',{kind:'sword',tone:bad}),art.gear('weapon',{kind:'sword'}));
+  }
+});
+
 test('Tous les Serments partagent les mêmes trois mannequins sans équipement intégré', () => {
   for (const [sexe,variant] of [['féminin','f'],['masculin','m'],['neutre','n']]) {
     const expected={variant,key:'base-'+variant};

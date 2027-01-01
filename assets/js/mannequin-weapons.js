@@ -1,5 +1,5 @@
-// Fragments dessinés dans le repère local de la main du mannequin (490 × 900).
-// Les facettes reprennent le métal et les gemmes de la pièce équipée.
+// Armes dans le repère local de la main du mannequin (490 × 900).
+// Les tracés restent disponibles si une illustration ne charge pas.
 (() => {
   'use strict';
   const hi = 'var(--np-hi)', base = 'var(--np-base)', dark = 'var(--np-dark)';
@@ -167,8 +167,44 @@
   const art = new Map(Object.entries({
     sword,rapier,lightblade,claymore,axe,shield,dagger,spear,bow,gauntlet,staff,chain,orb,hammer,crossbow,focus
   }));
-  function svg(kind) {
+  // Point de prise dans la peinture 320 × 320, inclinaison en main,
+  // échelles transversale et longitudinale, redressement, main visible.
+  const poses = {
+    sword:      [ 82,238, 18, .74,1.10,135,true ],
+    rapier:     [ 80,242, 19, .78,1.10,135,true ],
+    lightblade: [ 68,252, 13, .64,1.00,135,true ],
+    claymore:   [ 83,243, 16, .76,1.16,135,true ],
+    axe:        [124,197, -2, .93,1.46,-35,true ],
+    shield:     [182,172, -4, .86, .86,  0,false],
+    dagger:     [100,220, 32, .68, .78,135,true ],
+    spear:      [143,177,  4, .63,1.69,-42,true ],
+    bow:        [130,146,  0, .91,1.35,-41,true ],
+    gauntlet:   [162,146, -9, .38, .38,145,false],
+    staff:      [147,176,  1, .75,1.68,-40,true ],
+    chain:      [ 78,202, 12,-.82, .96, 90,true ],
+    orb:        [169,197,  0, .50, .50,  0,false],
+    hammer:     [116,212, -3, .82,1.35,-39,true ],
+    crossbow:   [104,193, 10, .78, .85,142,true ],
+    focus:      [162,161,  5, .43, .43,  0,false]
+  };
+  // Les couleurs d’origine correspondent aux valeurs par défaut de character-skins.
+  const natural = {
+    bow:'leather', crossbow:'leather', staff:'arcane', orb:'arcane',
+    focus:'arcane', gauntlet:'gold', lightblade:'ivory'
+  };
+  function tint(kind,tone) {
+    if (!tone || tone===(natural[kind] || 'steel')) return '';
+    return window.NPMannequin?.tint(kind,tone) || '';
+  }
+  function svg(kind,tone) {
+    if (tone && art.has(kind)) {
+      const [x,y,angle,width,length,align,held] = poses[kind];
+      const image = '<image href="./assets/images/inventaire/armes/'+kind+'.webp" '+
+        'x="'+(-x)+'" y="'+(-y)+'" width="320" height="320" style="filter:'+(tint(kind,tone)||'none')+'"/>';
+      const position = 'rotate('+angle+') scale('+width+' '+length+') rotate('+align+')';
+      return group(position,image)+(held ? group('scale(.84)',grip) : '');
+    }
     return '<g stroke-linejoin="round" stroke-linecap="round">'+(art.get(kind) || focus)+'</g>';
   }
-  window.NPMannequinWeapons = Object.freeze({svg});
+  window.NPMannequinWeapons = Object.freeze({svg,tint});
 })();

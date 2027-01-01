@@ -16,26 +16,48 @@ window.NPInventory = (() => {
   const states = new WeakMap();
   const current = () => states.get(byId('np-sheet-inventory'));
 
-  function pictureKind(name,category) {
-    const s = norm(name+' '+category);
-    if (/gemme/.test(s)) {
-      if (/blanc/.test(s)) return 'gem-white';
-      if (/ecarlate|rouge/.test(s)) return 'gem-crimson';
-      if (/incarnate|violet/.test(s)) return 'gem-violet';
+  const objects = [
+    [/\bclef?s?\b/,'key'],
+    [/\b(?:lanternes?|lampes?|torches?)\b/,'lantern'],
+    [/\b(?:bandages?|bandelettes?|pansements?|compresses?|trousse de soins)\b/,'bandage'],
+    [/\b(?:pieces?|monnaie|ecus|deniers?|sous|bourse)\b/,'coins'],
+    [/\b(?:journal|carnet|livres?|registre|codex|tome|manuscrit)\b/,'journal'],
+    [/\b(?:parchemins?|cartes?|lettres?|recettes?|plans?|rouleaux?|billet|notes?)\b/,'scroll'],
+    [/\b(?:herbes?|menthe|feuilles?|baies?|racines?|fleurs?|plantes?|petales?)\b/,'herb'],
+    [/\b(?:pains?|viande|poissons?|rations?|repas|nourriture|aliments?|fruits?|vivres|fromage)\b/,'food'],
+    [/\b(?:cristal|cristaux|fragments?|pierres?|quartz|minerai|eclats?)\b/,'crystal'],
+    [/\b(?:sacs?|besace|sacoche|paquet)\b/,'bag'],
+    [/\bconsommables?\b/,'potion']
+  ];
+
+  function pictureKind(s) {
+    if (/\b(?:gemmes?|rubis|emeraudes?|amethystes?|diamants?)\b/.test(s)) {
+      if (/blanc|diamant/.test(s)) return 'gem-white';
+      if (/ecarlate|rouge|rubis|cramoisi/.test(s)) return 'gem-crimson';
+      if (/incarnate|violet|amethyste/.test(s)) return 'gem-violet';
       return 'gem';
     }
-    const rules = [
-      [/casque|heaume|coiffe|capuche/,'helmet'], [/plastron|armure|tunique|cuirasse/,'chest'],
-      [/jambiere|botte|greve|chaussure/,'legs'], [/\bclef?s?\b/,'key'],
-      [/parchemin|carte|lettre|livre|manuscrit|journal|recette|plan\b/,'scroll'],
-      [/potion|baume|elixir|fiole|remede|philtre|flacon/,'potion'],
-      [/herbe|menthe|feuille|baie|racine|fleur|plante/,'herb'],
-      [/pain|viande|poisson|ration|repas|nourriture|aliment|fruit/,'food'],
-      [/epee|arme|arc\b|dague|lame|lance|hache|baton/,'weapon'],
-      [/cristal|cristaux|fragment|pierre|quartz|minerai|eclat/,'crystal'],
-      [/consommable/,'potion']
-    ];
-    return rules.find(([pattern]) => pattern.test(s))?.[1] || 'bag';
+    if (/\b(?:potions?|baumes?|elixirs?|fioles?|remedes?|philtres?|flacons?)\b/.test(s)) {
+      return /\b(?:mana|magie|magique|bleue?|azur|ether)\b/.test(s) ? 'mana' : 'potion';
+    }
+    return objects.find(([pattern]) => pattern.test(s))?.[1];
+  }
+
+  function bagArt(item,name,category) {
+    const label=norm(name);
+    const type=norm(category);
+    if (/^gemmes?$/.test(type)) return {kind:pictureKind(type+' '+label)};
+    // Distinguer « Arc de cristal » de « Fragment d’arc » et garder la teinte du nom entier.
+    const head=label.split(/\s+(?:(?:de|des|du|au|aux|en|a)\s+|d['’])/u,1)[0];
+    const slot=NPCharacterSkins.gearSlot(head);
+    const kind=pictureKind(label);
+    if (!slot && kind) return {kind};
+    const gear=slot || NPCharacterSkins.gearSlot([text(item.slot),text(item.kind),text(item.type),category].join(' '));
+    return gear ? {kind:gear,gear:NPCharacterSkins.illustration(item,name,gear)} : {kind:pictureKind(type)||'bag'};
+  }
+
+  function artwork(item,detail=false) {
+    return item.gear ? NPMannequin.icon(item.kind,item.gear,detail) : pictures(item.kind);
   }
 
   function description(item) {
@@ -55,7 +77,8 @@ window.NPInventory = (() => {
     const matches = name ? player.inventory?.filter(i => i?.name === name && i.qty > 0) : [];
     const source = matches?.length === 1 ? matches[0] : null;
     return {
-      ...slot, name, status, worn, kind:slot.key, category:slot.label,
+      ...slot, name, status, kind:slot.key, category:slot.label,
+      gear:worn || (name ? NPCharacterSkins.illustration(entry,name,slot.key) : null),
       unarmed:isWeapon && !name && (Object.hasOwn(eq,'weapon') || !!label),
       desc:description(entry) || description(source), effect:text(entry?.effect) || text(source?.effect)
     };
@@ -95,7 +118,7 @@ window.NPInventory = (() => {
         '<span style="left:'+x+'%;top:'+offset+'%"></span></button>');
       top=bottom;
       labels.push('<button '+reading+' data-inv-slot="'+key+'"'+aria+' class="np-inv-slot'+empty+'">'+
-        '<span class="np-inv-icon">'+(slot.worn?NPMannequin.icon(key,slot.worn):pictures(key))+'</span><span class="np-inv-label">'+label+'</span>'+
+        '<span class="np-inv-icon">'+artwork(slot)+'</span><span class="np-inv-label">'+label+'</span>'+
         '<span class="np-inv-value">'+esc(caption)+'</span>'+chevron+'</button>');
     }
     byId('np-inv-points').innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+paths.join('')+'</svg>'+nodes.join('');
@@ -120,7 +143,7 @@ window.NPInventory = (() => {
       '<button type="button" data-inv-read data-inv-filter="'+i+'" aria-controls="p-inv-c">'+esc(c)+'</button>').join('') : '';
     byId('p-inv-c').innerHTML = items.length ? items.map((item,i) =>
       '<button '+reading+' class="iitm" data-inv-item="'+i+'">'+
-      '<span class="np-inv-icon">'+pictures(item.kind)+'</span>'+
+      '<span class="np-inv-icon">'+artwork(item)+'</span>'+
       '<span class="iiname">'+esc(item.name)+'</span><span class="iitype">'+esc(item.category)+'</span>'+
       '<span class="iiqty">×'+item.qty+'</span>'+chevron+'</button>').join('') :
       '<div class="np-inv-empty">'+pictures('bag')+'<p>Le sac est vide.</p></div>';
@@ -162,8 +185,8 @@ window.NPInventory = (() => {
     const scroll = keepScroll ? detail.scrollTop : 0;
     const label = item.key ? item.category : item.category+' · ×'+item.qty;
     const missing = item.unarmed ? 'Sans arme' : item.key==='weapon' ? 'Arme non renseignée' : 'Aucun équipement';
-    const art=item.worn ? NPMannequin.icon(item.key,item.worn,true) : pictures(item.kind);
-    detail.innerHTML = '<div class="np-inv-portrait">'+art+'</div>'+
+    const art=artwork(item,true);
+    detail.innerHTML = '<div class="np-inv-portrait'+(item.key && !item.name ? ' is-empty' : '')+'">'+art+'</div>'+
       '<p class="np-inv-type">'+esc(label)+'</p><h2 id="np-inv-name">'+esc(item.name || missing)+'</h2>'+
       (item.status ? '<p class="np-inv-effect">'+esc(item.status)+' · objet sans effet sur la tenue.</p>' : '')+
       (item.armorPct ? '<p class="np-inv-effect"><strong>Protection</strong> −'+item.armorPct+' % de dégâts reçus en combat.</p>' : '')+
@@ -303,7 +326,7 @@ window.NPInventory = (() => {
     const items=(player.inventory||[]).filter(i=>i && Number.isFinite(+i.qty) && +i.qty>0).map(i=>{
       const name=text(i.name)||'Objet sans nom', category=text(i.category)||'Divers';
       counts.set(name,1+(counts.get(name)||0));
-      return {id:i.id,name,category,qty:+i.qty,kind:pictureKind(name,category),desc:description(i),effect:text(i.effect)};
+      return {id:i.id,name,category,qty:+i.qty,...bagArt(i,name,category),desc:description(i),effect:text(i.effect)};
     });
     for (const item of items) item.ambiguous=counts.get(item.name)>1;
     const armor=NPCombatEffects.armor(player.equipment);

@@ -1,5 +1,4 @@
-// Illustrations de l’inventaire. Les aplats restent lisibles à 36 px et les
-// instances d'un même dessin ne partagent ni identifiants ni références SVG.
+// Les dessins embarqués restent disponibles hors connexion ou si un WebP manque.
 (() => {
   'use strict';
 
@@ -179,9 +178,45 @@
       ${glint(32, 34, 6)}`
   };
 
-  function svg(kind) {
-    const art = typeof kind === 'string' && Object.hasOwn(illustrations, kind) ? illustrations[kind] : illustrations.bag;
-    return `<svg xmlns="http://www.w3.org/2000/svg" class="np-inv-art" aria-hidden="true" focusable="false" width="48" height="48" viewBox="0 0 64 64" stroke-linejoin="round">${art}</svg>`;
+  const weapons = new Set('sword rapier lightblade claymore axe shield dagger spear bow gauntlet staff chain orb hammer crossbow focus'.split(' '));
+  const slots = new Set(['helmet','chest','legs']);
+  const materials = new Set(['plate','leather','cloth']);
+  const supplies = new Set('potion mana herb food scroll key bag crystal gem gem-white gem-crimson gem-violet bandage coins lantern journal'.split(' '));
+  const substitutes = {mana:'potion',bandage:'herb',journal:'scroll'};
+
+  function frame(content, patina='') {
+    const style = patina ? ` style="--inv-patina:${patina}"` : '';
+    return `<svg class="np-inv-art" aria-hidden="true" focusable="false" width="48" height="48" viewBox="0 0 64 64" stroke-linejoin="round"${style}>${content}</svg>`;
   }
-  window.NPInventoryArt = Object.freeze({svg});
+
+  function painted(file, fallback, patina) {
+    return frame(`<image href="./assets/images/inventaire/${file}.webp" width="64" height="64" preserveAspectRatio="xMidYMid meet" data-inv-fallback="${fallback}"/>`,patina);
+  }
+
+  function gear(slot,item) {
+    const kind = item?.kind;
+    if (slot==='weapon' && weapons.has(kind)) {
+      return painted('armes/'+kind,slot,window.NPMannequinWeapons.tint(kind,item.tone));
+    }
+    if (slots.has(slot) && materials.has(kind)) {
+      return painted(slot+'-'+kind,slot,window.NPMannequin.tint(kind,item.tone));
+    }
+    return '';
+  }
+
+  function svg(kind) {
+    if (slots.has(kind)) return painted(kind+'-plate',kind);
+    if (kind==='weapon') return painted('armes/sword',kind);
+    const key = supplies.has(kind) ? kind : 'bag';
+    return painted('sac/'+key,substitutes[key] || key);
+  }
+
+  document.addEventListener('error', event => {
+    const image = event.target;
+    if (!image?.matches?.('svg.np-inv-art > image[data-inv-fallback]')) return;
+    const key = image.dataset.invFallback;
+    image.parentNode.innerHTML = Object.hasOwn(illustrations,key) ? illustrations[key] : illustrations.bag;
+  },true);
+
+  window.NPInventoryArt = Object.freeze({svg,gear});
 })();
