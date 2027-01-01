@@ -25,7 +25,8 @@
     "backup:store": "node scripts/backup-store.js",
     "backup:verify": "node scripts/verify-backup.js",
     "discord:register": "node scripts/register-mj-command.js",
-    "test:personas": "node scripts/test-arrival-browser.js && node scripts/test-journal-browser.js && node scripts/test-agenda-workshop-browser.js && node scripts/test-navigation-ux-browser.js && node scripts/test-oath-links-browser.js"
+    "test:personas": "node scripts/test-arrival-browser.js && node scripts/test-journal-browser.js && node scripts/test-agenda-workshop-browser.js && node scripts/test-navigation-ux-browser.js && node scripts/test-oath-links-browser.js && node scripts/test-oath-tree-browser.js",
+    "test:oath-tree": "node scripts/test-oath-tree-browser.js"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.8",

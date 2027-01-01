@@ -3265,6 +3265,7 @@ function _buildStaffModals(){
   +'<div class="frow"><label class="flbl" for="np-n">Nom du personnage</label><input type="text" id="np-n" placeholder="Nom IRP" oninput="previewMJProfile()"></div>'
   +characterSexField('np-sexe')
   +'<div class="frow"><label class="flbl" for="np-c">Serment</label><select id="np-c" onchange="previewMJProfile()"></select></div>'
+  +'<button type="button" class="ot-entry" data-open-oath-tree="np-c" aria-haspopup="dialog">Choisir dans l’arbre des Serments</button>'
   +'<section id="np-mj-profile" class="mj-character-profile" hidden></section>'
   +'<div class="frow"><label class="flbl">Avatar (URL ou import)</label><input type="text" id="np-av" placeholder="https://i.imgur.com/..." oninput="renderNewPlayerAvatarDraft()"></div>'
   +'<div style="display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:start;margin-top:-4px;margin-bottom:10px;">'
@@ -3321,7 +3322,8 @@ function _buildStaffModals(){
   +'<div class="mtit">Changer de Serment</div>'
   +'<div style="margin-bottom:16px;font-size:13px;color:var(--dim);">Personnage : <strong id="mcs-pname" style="color:var(--text);"></strong></div>'
   +'<div style="margin-bottom:16px;font-size:12px;color:var(--faint);font-style:italic;">Serment actuel : <span id="mcs-cur"></span></div>'
-  +'<div class="frow"><label class="flbl">Nouveau Serment</label><select id="mcs-sel"></select></div>'
+  +'<div class="frow"><label class="flbl" for="mcs-sel">Nouveau Serment</label><select id="mcs-sel"></select></div>'
+  +'<button type="button" class="ot-entry" data-open-oath-tree="mcs-sel" aria-haspopup="dialog">Choisir dans l’arbre des Serments</button>'
   +'<div class="factions">'
     +'<button class="btn btn-sm" onclick="closeModal(\'m-changeserm\')"><span>Annuler</span></button>'
     +'<button class="btn btn-sm btn-red" onclick="saveChangeSerm()"><span>Changer</span></button>'
@@ -6044,7 +6046,7 @@ function renderAllSerments(tid){
   var el=ge(tid); if(!el) return;
   var all=getAllSD();
   var html='<div class="serm-shell">';
-  html+='<header class="au-library-cover"><h1>Les Serments</h1></header>';
+  html+='<header class="au-library-cover"><h1>Les Serments</h1><button type="button" class="ot-entry" data-open-oath-tree="library" aria-label="Explorer l’arbre des Serments" aria-haspopup="dialog"><svg viewBox="0 0 256 256" aria-hidden="true"><use href="#np-rose-compacte"/></svg><span>Arbre<span class="ot-wide"> des Serments</span></span></button></header>';
   html+='<details class="serm-ranks"><summary>Comprendre les rangs</summary>';
   html+='<p>Ton Serment grandit avec toi. Tes capacités progressent avec ton niveau et ton expérience commune.</p>';
   html+='<p>Tu commences avec un Serment <strong>Basique</strong>. Le premier rang d’évolution, <strong>Aguerri</strong>, est en cours de révision et reste hors du catalogue. Certaines voies atteignent ensuite le rang <strong>Émérite</strong>.</p>';
@@ -8156,9 +8158,7 @@ function renderCombat(tid){
   h+='<div class="hlbox"><strong>Formule des dégâts :</strong> Dégâts = Damage de base (Serment) + Niveau du personnage. <em>Exemple : Duelliste niveau 3 — Frappe = 11 + 3 = 14 PV infligés.</em></div>';
   h+='<div class="hlbox"><strong>Pugilat :</strong> Tout personnage peut frapper à mains nues — <strong>3 + Niveau du porteur</strong>, 6 EP, 1 action. Applicable à tous, quelle que soit la classe ou le Serment.</div>';
   h+='<div class="hlbox"><strong>Note importante :</strong> Se déplacer (10 EP) place le personnage hors de portée de frappe au corps à corps. Pour les porteurs d\'un Serment à arme non-mêlée (Flécheur, Arcaniste), la frappe de base représente un coup de poing.</div>';
-  h+='</div>';
-
-  h+='<div class="rsec"><h4>Armure et soutien en combat</h4>';
+  h+='<h4>Armure et soutien en combat</h4>';
   h+='<p>Le casque et les jambières réduisent chacun les dégâts reçus de 5 %. Le plastron en retire 10 %. Les pièces portées protègent jusqu’à 20 %. Une pièce rangée dans le sac ne protège pas.</p>';
   h+='<p><strong>Inspiré</strong> augmente les dégâts infligés de 10 %. <strong>Renforcé</strong> réduit les dégâts reçus de 10 %. Ces effets suivent leur porteur et profitent à ses alliés dans la même zone. Ils cessent à son départ ou à sa mise KO. Chaque effet identique compte une seule fois.</p>';
   h+='<p><strong>Fragilisé</strong> augmente de 10 % les dégâts subis par le personnage concerné. Après la parade ou le blocage, les pourcentages s’additionnent et le résultat est arrondi au plus proche. Un coup qui touche encore inflige au moins 1 dégât. Une esquive complète reste à zéro. Le poison et le saignement ignorent cette protection.</p></div>';
