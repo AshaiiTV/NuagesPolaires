@@ -107,13 +107,38 @@ function createMemoryStore({ sql, guild, readPlayers, problem, dossiers }) {
 
   // The publish receipt and every character's new entries commit together.
   // Concurrent or repeated confirmations see zero rows in the first CTE.
-  async function confirm(row, messageId, entries, effects = []) {
+  async function confirm(row, messageId, entries, effects = [], world = null) {
+    // The location reservation spans only the Discord request. Advancing
+    // state, the journal, character memories and statuses is one SQL commit.
+    const worldLines = world ? row.sources.filter(s=>s.kind==='message').map(s=>s.id) : [];
     const [sent] = await withStatusEffects(sql, 'mj', effects)`
-      WITH published AS (
+      WITH location AS (
+        UPDATE np_mj_world_places p SET reserved_by=NULL, reserved_until=NULL,
+          current_state=current_state || ${JSON.stringify(world?.map || {})}::jsonb,
+          version=version + ${world?.events.length ? 1 : 0}::int
+        WHERE p.guild_id=${guild()} AND p.place_key=${world?.key ?? null} AND p.reserved_by=${row.id}
+          AND p.version=${world?.version ?? null}
+          AND EXISTS (SELECT 1 FROM np_mj_drafts d WHERE d.id=${row.id} AND d.guild_id=p.guild_id
+            AND d.status='sending' AND d.revision=${row.revision} FOR UPDATE)
+        RETURNING p.place_key,p.version
+      ), published AS (
         UPDATE np_mj_drafts SET status = 'sent', message_id = ${messageId},
+          world_preview=NULL, error=CASE WHEN ${Boolean(world)} AND NOT EXISTS (SELECT 1 FROM location)
+            THEN 'Passage publié. Le lieu a changé pendant l’envoi. Vérifie ses conséquences dans Monde.' END,
           memory_plan = NULL, revision = revision + 1, updated_at = now()
         WHERE id = ${row.id} AND guild_id = ${guild()} AND status = 'sending'
           AND revision = ${row.revision} RETURNING *
+      ), events AS (
+        INSERT INTO np_mj_world_events(id,guild_id,place_key,revision,subject,previous_id,visibility,details)
+        SELECT v.id,p.guild_id,l.place_key,l.version,v.subject,v.previous,'visible',
+          v.details || jsonb_build_object('messageId',p.message_id)
+        FROM published p CROSS JOIN location l CROSS JOIN jsonb_to_recordset(${JSON.stringify(world?.events || [])}::jsonb)
+          AS v(id text, subject text, previous text, details jsonb) RETURNING guild_id,place_key,details
+      ), settled AS (
+        UPDATE np_mj_world_proposals q SET resolved=true FROM events e
+        WHERE NOT q.resolved AND q.kind='rp' AND q.guild_id=e.guild_id AND q.place_key=e.place_key
+          AND ${JSON.stringify(worldLines)}::jsonb ? (q.details->>'messageId')
+          AND e.details->>'topic'=q.details->>'topic' AND e.details->>'text'=q.details->>'text'
       ), recorded AS (
         INSERT INTO np_mj_memories (guild_id, player_id, draft_id, position, fact, quote, message_id)
         SELECT p.guild_id, s.player_id, p.id, s.position, s.fact, s.quote,

@@ -16,6 +16,31 @@ La détection utilise les groupes déjà établis et respecte une demande manuel
 
 **En cas d’erreur**, vérifie l’accès du bot et la configuration IA. **Relancer la préparation** permet de reprendre une génération échouée. Après un envoi incertain, vérifie Discord avant toute nouvelle demande manuelle. Le Veilleur ne rejoue jamais automatiquement cet envoi.
 
+## Mémoire du monde
+
+Dans **Équipe → Panel MJ → Monde**, les MJ et administrateurs partagent un registre par serveur Discord. Les quinze lieux reprennent les identifiants de l’Atlas. Le Veilleur utilise en priorité le lieu associé au salon ou au fil dans **Dossiers → Suivi Discord**. En détection automatique, il reconnaît un nom entier comme « la-taverne ». « Près de la taverne » reste sans correspondance. On peut associer plusieurs fils au même lieu. Le registre laisse les positions, les découvertes de l’Atlas et les droits des joueurs inchangés.
+
+### Faire vivre un lieu
+
+1. Dans **Lieux**, sélectionne la Taverne puis **Ajouter un fait**. Renseigne la rubrique « Accès au sous-sol » et le fait « Une chaîne ferme la trappe derrière le comptoir. » Choisis **Visible en scène** si les personnages présents peuvent le constater. Après confirmation, les prochains brouillons de ce lieu en tiennent compte. Aucun message ne part sur Discord.
+2. À la prochaine scène, déplie le lieu pour voir les faits retenus par le Veilleur. Il peut signaler une incohérence, par exemple si quelqu’un descend directement au sous-sol. **Ouvrir la fiche du lieu** donne accès au registre complet.
+3. Relis et corrige le passage puis choisis **Vérifier l’envoi**. Le Veilleur examine ce texte final. Une proposition comporte un extrait et, en cas de remplacement, l’état actuel de la rubrique. Les détails mineurs sont présélectionnés. Les changements importants, remplacements, corrections et ajouts manuels demandent une décision explicite pour chacun. Le jour RP est facultatif.
+4. Si la chaîne cède, confirme le remplacement du fait. **Écarter** laisse le texte du message intact. Pour retrancher aussi la phrase du passage, choisis **Retour**, corrige le texte puis vérifie à nouveau. Si une alerte apparaît ou si l’analyse est indisponible, complète les faits à la main et confirme ta relecture.
+5. Seul **Valider et envoyer sur Discord** autorise la publication. Le registre reçoit les changements retenus après confirmation de l’envoi par Discord, en même temps que les souvenirs et les statuts applicables. Un refus ou un envoi incertain laisse le lieu inchangé. En cas de doute, vérifie le salon avant de corriger le registre à la main.
+
+Si un autre groupe a modifié ce lieu entre-temps, la publication du brouillon devenu obsolète est bloquée. Copie les passages à conserver, puis choisis **Réexaminer la scène** pour préparer un nouveau texte. Deux MJ ne peuvent pas valider simultanément deux états concurrents du même lieu.
+
+### Secrets, décisions et chronologie
+
+- **Secrets** conserve les faits **À découvrir**, **Personnages choisis** et **Secret MJ**. La liste des personnages informés est un repère pour les MJ. Ces faits, leurs indices et leurs conditions restent hors des données du monde envoyées au modèle. **Préparer un indice** permet de créer un fait visible distinct après relecture. Le secret reste privé.
+- **À arbitrer** rassemble les suites prévues et les changements déjà accomplis par des personnages liés dans les salons suivis, même quand le Veilleur laisse jouer. Vérifie la citation et le lieu avant de confirmer, corriger ou écarter. La validation dans le registre est indépendante de Discord. Une proposition RP en attente cesse d’être utilisable si son message est retiré du dossier, si la liaison change ou si le suivi s’arrête.
+- **Prévoir une suite** conserve un rappel, son éventuel déclencheur et son jour RP. L’écoulement du temps réel ne déclenche aucune conséquence. Le MJ décide du moment où le fait entre en vigueur.
+- **Chronologie** présente les 200 dernières entrées du serveur, avec filtres par lieu et type et recherche par texte, personnage ou jour RP. Les secrets sont masqués par défaut. Les corrections conservent les anciennes versions. **Retirer** archive un fait et le sort du contexte actif. Un fait déjà validé reste dans le registre si sa source est ensuite retirée du dossier. Corrige-le ou retire-le aussi dans **Monde**.
+
+La détection reste une aide à la relecture. Elle peut ignorer une phrase ambiguë ou une reformulation éloignée de sa citation. Le contexte retient au plus 12 faits visibles dans une enveloppe de 3 000 caractères, en privilégiant les mots de la scène et les faits récents. L’analyse d’une scène peut proposer jusqu’à trois observations RP. L’aperçu final accepte jusqu’à cinq faits. On peut compléter le registre directement.
+
+Le serveur crée les tables privées au premier accès. Inclure `np_mj_world_places`, `np_mj_world_events`, `np_mj_world_secrets` et `np_mj_world_proposals` dans les sauvegardes avec les dossiers et `np_mj_drafts`. Une sauvegarde de `np_store` seul ne couvre pas le registre. Aucun nouveau jeton ni accès Discord supplémentaire n’est requis.
+
 ## Essayer le panel
 
 Quand le panel est vide, **Essayer une scène** ouvre une conversation fictive au pied d’un phare. Modifie le texte puis choisis **Aperçu de l’essai** et **Simuler l’envoi**. Ouvre **Mémoire des personnages** et passe d’Iris à Nils pour voir ce que chacun retient. **Quitter l’essai** efface les souvenirs fictifs et le brouillon local.
@@ -191,6 +216,8 @@ Les deux modèles utilisent la même clé API, conservée dans les fonctions Net
 | Calculer les affinités, relire les preuves, préparer ou valider une annonce de Serment | Aucun appel IA supplémentaire |
 | Examiner une scène automatique, demander un brouillon ou le relancer | Une analyse avec Luna, puis une rédaction avec Terra seulement si une intervention est indiquée |
 | Repérer les statuts, vérifier les effets, actualiser la fiche | Aucun |
+| Vérifier les conséquences sur le monde pour un lieu reconnu | Un appel au modèle d’analyse à chaque ouverture de l’aperçu du texte final |
+| Consulter le registre, corriger un fait, prévoir une suite ou arbitrer une proposition RP | Aucun |
 | Demander une variante | Une réécriture avec Terra à partir du texte en cours et des sources enregistrées |
 | Valider un texte avec au moins un participant reconnu | Une extraction avec Luna avant la tentative d’envoi, même si Discord refuse ensuite le message |
 | Essayer la scène fictive, ouvrir, corriger, enregistrer ou archiver un brouillon | Aucun |

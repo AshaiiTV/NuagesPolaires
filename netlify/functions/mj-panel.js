@@ -57,7 +57,7 @@ async function suggestRewrite(body) {
   // Only saved references are trusted. A proposal never changes the reviewed text.
   try {
     return await rewriteDraft({
-      text: body.text, direction: body.direction, sources: draft.sources, instruction: draft.instruction
+      text: body.text, direction: body.direction, sources: draft.sources, instruction: draft.instruction, world: draft.world
     });
   } catch (error) {
     throw store.problem(502, error.panelMessage || 'Réécriture indisponible. Ton texte a été conservé.');
@@ -88,9 +88,13 @@ exports.handler = async event => {
     if (body.action === 'list') {
       const configuration = configurationFor(caller.role);
       const drafts = await store.list();
+      configuration.worldPending = await store.worldPending();
       const tracking = await store.tracking();
       tracking.enabled = Boolean(tracking.watched && tracking.linked && configuration.ai && process.env.DISCORD_BOT_TOKEN?.trim());
       return reply(200, { ok: true, configuration: { ...configuration, tracking }, drafts });
+    }
+    if (['world','world_save','world_retire','world_defer','world_dismiss'].includes(body.action)) {
+      return reply(200,{ok:true,...await store.world(body)});
     }
     if (body.action === 'resonance' || body.action === 'resonance_exclude') {
       if (typeof body.playerId !== 'string' || !body.playerId.trim() || body.playerId.length > 200 ||

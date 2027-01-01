@@ -17,7 +17,8 @@ async function main() {
     if (url.hostname === 'api.openai.com') {
       const task = JSON.parse(options.body).text.format.name;
       const data = {
-        analyse_mj: {decision:'intervenir', appuis:[{ref:'S1', fait:'Alice pose le pied sur la dalle.'}]},
+        analyse_mj: {decision:'intervenir', appuis:[{ref:'S1', fait:'Alice pose le pied sur la dalle.'}], observations:[], conflits:[]},
+        consequences_mj: {consequences:[{sujet:'Sol',fait:'La dalle cède.',citation:'La dalle cède.',important:true}]},
         brouillon_mj: {texte:'La dalle cède.'}, souvenirs_mj: {souvenirs:[]}
       }[task];
       return Response.json({status:'completed',output:[{
@@ -45,7 +46,7 @@ async function main() {
     app.players.find(p => p.id==='p_alice').inventory = [{id:'baume', name:'Baume', category:'Consommable', qty:2}];
     await app.seed('players', app.players);
     await store.dossiers.manage({action:'dossier_link', playerId:'p_alice', discordId}, 'admin');
-    await store.enqueue({id,guildId,channelId,channelName:'le-passage',requestedBy:'admin',group:'Alice'});
+    await store.enqueue({id,guildId,channelId,channelName:'caserne',requestedBy:'admin',group:'Alice'});
     await store.generate(id);
     const draft = await store.get(id);
     assert.equal(draft.status,'ready',draft.error);
@@ -74,15 +75,31 @@ async function main() {
     const dialog = panel.getByRole('dialog');
     await dialog.getByRole('button',{name:'Valider et envoyer sur Discord'}).waitFor();
     await dialog.locator('.mj-effect-choices').getByText(/Blessé/).waitFor();
+    const world = () => store.world({action:'world',placeKey:'caserne'});
+    const send = dialog.getByRole('button',{name:'Valider et envoyer sur Discord'});
+    assert.ok(await send.isDisabled());
+    await dialog.locator('.mj-fact').getByLabel('Confirmer',{exact:true}).check();
+    assert.ok(await send.isEnabled());
+    assert.equal((await world()).facts.length,0);
     assert.equal(deliveries.length,0);
     assert.deepEqual((await app.read('players')).value.find(p => p.id==='p_alice').statuts,[]);
     const started = Date.now();
     const posted = panel.waitForResponse(r => r.url().endsWith('/mj-panel') && r.request().postDataJSON().action === 'publish');
-    await dialog.getByRole('button',{name:'Valider et envoyer sur Discord'}).click();
+    await send.click();
     const result = await posted;
     const data = await result.json();
     assert.equal(data.draft?.status,'sent', data.error);
     assert.deepEqual(deliveries,[wound]);
+    const confirmed = await world();
+    assert.equal(confirmed.facts.length,1);
+    assert.equal(confirmed.facts[0].text,'La dalle cède.');
+    assert.equal(confirmed.facts[0].messageId,data.draft.messageId);
+    await panel.getByRole('button',{name:'Mémoire du monde',exact:true}).click();
+    const register = panel.locator('.mj-world[open]');
+    await register.getByRole('button',{name:/^Caserne/}).click();
+    await register.getByRole('heading',{name:'Sol',exact:true}).waitFor();
+    await register.getByRole('button',{name:'Fermer la mémoire du monde'}).click();
+    assert.equal(await player.locator('.mj-world,.mj-open-world').count(),0);
     await inventory.getByText('Blessé',{exact:true}).waitFor();
     assert.equal(await controls.count(), 0);
     if (process.env.MJ_SCREENSHOT_DIR) {

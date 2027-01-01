@@ -11,6 +11,8 @@ const { createMemoryStore, prepareMemory, approvedMemories } = require('./mj-mem
 const { createDossierStore } = require('./mj-dossiers');
 const { createRecognitions } = require('./mj-recognitions');
 const { createScenes, expired } = require('./mj-scenes');
+const { createWorldStore, createWorldSchema, digest, stale: stalePlace } = require('./mj-world');
+const { createWorldReview } = require('./mj-world-review');
 const outdatedMessage = 'Une autre réponse a déjà été publiée ou reste à vérifier pour cette scène. Vérifie Discord avant de relancer /mj.';
 const changedLink = 'La liaison d’un personnage a changé. Vérifie les participants et relance /mj.';
 
@@ -56,6 +58,10 @@ function present(row) {
     updatedAt: row.updated_at, messageId: row.message_id, error: row.error, outdated: Boolean(row.outdated)
   };
   if (Object.keys(row.scene || {}).length) result.group = groups.groupLabels(row.scene);
+  if (row.world) {
+    result.world = row.world;
+    if (row.world.stale) result.outdated = true;
+  }
   if (row.automatic) {
     const { ids, lastAt, participants, reason } = row.automatic;
     result.automatic = { messageCount: ids.length, lastAt, participants, ...(reason ? { reason } : {}) };
@@ -81,7 +87,7 @@ function createStore({
   sql = companion.sql, readPlayers = () => companion.readStore('players', []),
   readScene = discord.readScene, sendApproved = discord.sendApproved,
   readBatch = require('./mj-collector').readBatch,
-  generateDraft = ai.generateDraft, extractMemories = ai.extractMemories, dispatch = startWorker,
+  generateDraft = ai.generateDraft, extractMemories = ai.extractMemories, previewWorld = ai.previewWorld, dispatch = startWorker,
   guild = () => process.env.DISCORD_GUILD_ID || ''
 } = {}) {
   let schemaReady;
@@ -89,6 +95,8 @@ function createStore({
   const memory = createMemoryStore({ sql, guild, readPlayers, problem, dossiers });
   const recognitions = createRecognitions({ sql, guild, readPlayers, dossiers, ensureSchema, problem });
   const scenes = createScenes({ sql, guild, dossiers, ensureSchema, generate, problem, readBatch });
+  const world = createWorldStore({ sql, guild, readPlayers, problem, ensureSchema });
+  const consequences = createWorldReview({ sql, guild, world, problem, previewWorld });
 
   async function memories(body) {
     if (guild()) await ensureSchema();
@@ -117,6 +125,7 @@ function createStore({
   }
 
   async function detail(row) {
+    if (row.world_context && !row.world) await world.attach([row],true);
     const draft = present(row);
     draft.sources = await memory.resolve(draft.sources, row.channel_id);
     return draft;
@@ -127,8 +136,9 @@ function createStore({
     // On cold starts avoid taking DDL locks during another MJ's publication.
     const [existing] = await sql`SELECT 1 FROM pg_attribute
       WHERE attrelid = to_regclass('np_mj_drafts') AND attname = 'memory_plan' AND NOT attisdropped
-        AND 3 = (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('np_mj_drafts')
-          AND attname IN ('scene','recognition','automatic') AND NOT attisdropped)
+        AND 5 = (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('np_mj_drafts')
+          AND attname IN ('scene','recognition','automatic','world_context','world_preview') AND NOT attisdropped)
+        AND to_regclass('np_mj_world_history') IS NOT NULL
         AND to_regclass('np_mj_one_sender') IS NOT NULL AND to_regclass('np_mj_sent_history') IS NOT NULL
         AND to_regclass('np_mj_recognition_scan') IS NOT NULL
         AND to_regclass('np_mj_memory_recency') IS NOT NULL AND to_regclass('np_mj_memory_search') IS NOT NULL`;
@@ -156,6 +166,7 @@ function createStore({
     await sql`CREATE INDEX IF NOT EXISTS np_mj_sent_history
       ON np_mj_drafts (guild_id, channel_id, (message_id::numeric) DESC) WHERE status = 'sent'`;
     await memory.ensureSchema();
+    await createWorldSchema(sql);
   }
 
   function ensureSchema() {
@@ -205,6 +216,7 @@ function createStore({
 
   async function readDrafts(id = null, detail = false) {
     const rows = await sql`SELECT d.id, d.guild_id, d.channel_id, d.channel_name, d.status, d.revision, d.scene, d.recognition, d.automatic,
+        d.world_context,
         d.created_at, d.updated_at, d.message_id, d.error, d.dispatch_after <= now() OR d.dispatch_after IS NULL AS due,
         CASE WHEN ${detail} THEN d.draft_text END AS draft_text,
         CASE WHEN ${detail} THEN d.sources END AS sources,
@@ -222,6 +234,7 @@ function createStore({
       FROM np_mj_drafts d WHERE d.guild_id = ${guild()} AND (${id}::text IS NULL OR d.id = ${id})
       ORDER BY d.status IN ('sent', 'archived'), d.status = 'waiting', d.created_at DESC, d.id DESC LIMIT 100`;
     await scenes.markOutdated(rows);
+    await world.attach(rows,detail);
     return rows;
   }
 
@@ -283,6 +296,7 @@ function createStore({
     const [job] = await sql`UPDATE np_mj_drafts SET status = 'generating', error = NULL, revision = revision + 1,
       updated_at = now() WHERE id = ${id} AND guild_id = ${guild()} AND status = 'queued' RETURNING *`;
     if (!job) return;
+    let place, messages, bindings, observations;
     try {
       if (job.automatic) await scenes.verify(job);
       else await resumeScene(job);
@@ -294,14 +308,16 @@ function createStore({
         ...(scoped ? { allowAuthor: allowed } : {})
       });
       const players = await readPlayers();
-      const bindings = await dossiers.bindings(players);
+      bindings = await dossiers.bindings(players);
       const recent = job.automatic ? await scenes.messages(job, bindings) : live;
-      const messages = scoped ? recent.filter(m => allowed(m.authorId)) : recent;
+      messages = scoped ? recent.filter(m => allowed(m.authorId)) : recent;
       if (!messages.length) throw problem(422, 'Aucun nouveau message de RP lisible dans ce salon. Vérifie le salon et les permissions du bot.');
       if (scoped && !groups.linksUnchanged(job.scene, job.guild_id, bindings)) throw problem(409, changedLink);
       const linked = new Map(bindings.map(link => [link.playerId, link.bindingId]));
       const watchId = linked.size ? await dossiers.watchId(job.channel_id) : null;
+      place = await world.context(job,messages);
       const result = await generateDraft({
+        ...(place ? {world:place.view} : {}),
         messages, bindings, players, scoped: scoped || Boolean(job.automatic), automatic: Boolean(job.automatic), instruction: job.instruction,
         previous: previous && groups.sameGroup(job.scene, previous.scene) ? previous.draft_text : '',
         readMemories: (ids, sources) => memory.recall(ids, sources, watchId ? linked : undefined),
@@ -337,7 +353,12 @@ function createStore({
         const reason = sources.find(s => s.kind === 'message' && s.reason)?.reason;
         if (reason) job.automatic.reason = ai.prose(reason, 250);
       }
+      if (place) {
+        place.ref.warnings = result.worldWarnings || [];
+        observations = result.worldObservations;
+      }
       await sql`UPDATE np_mj_drafts SET status = 'ready', draft_text = ${result.text},
+        world_context = ${place ? JSON.stringify(place.ref) : null}::jsonb,
         automatic = ${job.automatic ? JSON.stringify(job.automatic) : null}::jsonb,
         sources = ${JSON.stringify(sources)}::jsonb, memory_plan = ${JSON.stringify(prepareMemory(result))}::jsonb,
         revision = revision + 1, updated_at = now()
@@ -350,10 +371,19 @@ function createStore({
       const message = (err.panelStatus ? err.message : err.panelMessage) ||
         'Génération impossible. Vérifie la configuration Discord et OpenAI, puis relance le brouillon.';
       const context = job.automatic && err.waiting && Array.isArray(err.messages) ? err.messages : [];
+      if (place && err.waiting) {
+        place.ref.warnings = err.worldWarnings || [];
+        observations = err.worldObservations;
+      }
       await sql`UPDATE np_mj_drafts SET status = ${err.obsolete ? 'archived' : err.waiting ? 'waiting' : 'failed'}, error = ${message},
+        world_context = ${place && err.waiting ? JSON.stringify(place.ref) : null}::jsonb,
         sources = ${JSON.stringify(context)}::jsonb,
         revision = revision + 1, updated_at = now() WHERE id = ${id}
         AND status = 'generating' AND revision = ${job.revision}`;
+    }
+    if (place && observations?.length) {
+      try { await world.observe(job,place,observations,messages,bindings); }
+      catch { console.warn('Mémoire du monde : propositions RP non enregistrées.'); }
     }
   }
 
@@ -422,17 +452,19 @@ function createStore({
     if (typeof text !== 'string' || !text.trim() || text.length > 2000) throw problem(400, 'Vérifie le texte de la réponse.');
     await ensureSchema();
     const [row] = await readDrafts(id, true);
-    if (!row || row.status !== 'ready' || row.revision !== revision || row.outdated) {
+    if (!row || row.status !== 'ready' || row.revision !== revision || row.outdated || row.world?.stale) {
       throw problem(409, 'Cette scène a évolué. Recharge le brouillon pour voir la dernière version.');
     }
     const {players, effects} = await statusPlan(row, text);
+    const preview = await consequences.preview(row,text);
     return {
+      ...(preview ? {world:preview} : {}),
       players, statuses: Object.entries(statusLabels).map(([id,label]) => ({id, label})),
       effects: effects.map(({playerId, id, active}) => ({playerId, id, active}))
     };
   }
 
-  async function review({ action, id, revision, text, effects: edited }, reviewer) {
+  async function review({ action, id, revision, text, effects: edited, world: approved }, reviewer) {
     await ensureSchema();
     if (!Number.isSafeInteger(revision) || revision < 1) throw problem(400, 'Version du brouillon requise.');
     const conflict = () => problem(409, 'Ce brouillon a changé. Actualise-le avant de continuer.');
@@ -442,32 +474,43 @@ function createStore({
       throw problem(400, 'La réponse doit contenir entre 1 et 2 000 caractères.');
     }
     if (action === 'archive') {
-      const [row] = await sql`UPDATE np_mj_drafts SET status = 'archived', memory_plan = NULL, reviewed_by = ${reviewer},
+      const [row] = await sql`UPDATE np_mj_drafts SET status = 'archived', memory_plan = NULL, world_preview = NULL, reviewed_by = ${reviewer},
         draft_text = CASE WHEN status = 'ready' THEN COALESCE(${text ?? null}, draft_text) ELSE draft_text END,
         revision = revision + 1, updated_at = now(), error = NULL WHERE id = ${id} AND guild_id = ${guild()}
         AND revision = ${revision} AND status IN ('ready', 'failed', 'waiting') RETURNING *`;
       if (!row) throw conflict();
       return detail(row);
     }
+    let staleRetry = false;
     if (action === 'retry' || action === 'publish') {
       await recover(null);
       const [current] = await readDrafts(id);
       if (current?.outdated) throw problem(409, current.automatic ? expired : outdatedMessage);
+      if (current?.world?.stale) {
+        if (action !== 'retry') throw problem(409,stalePlace);
+        staleRetry = true;
+      }
     }
     if (action === 'retry') {
       const [row] = await sql`UPDATE np_mj_drafts SET status = 'queued', revision = revision + 1,
-        updated_at = now(), error = NULL, dispatch_after = NULL WHERE id = ${id} AND guild_id = ${guild()}
-        AND status = 'failed' AND revision = ${revision} RETURNING *`;
+        updated_at = now(), error = NULL, dispatch_after = NULL, world_context=NULL, world_preview=NULL
+        WHERE id = ${id} AND guild_id = ${guild()}
+        AND (status = 'failed' OR (${staleRetry} AND status='ready')) AND revision = ${revision} RETURNING *`;
       if (!row) throw conflict();
       await kick(id);
       return present(row);
     }
     const publishing = action === 'publish';
+    const ticket = typeof approved?.ticket === 'string' ? approved.ticket : null;
     let row;
     try {
       [row] = await sql`UPDATE np_mj_drafts SET draft_text = ${text}, reviewed_by = ${reviewer},
+        world_preview = CASE WHEN ${publishing} THEN world_preview END,
         status = ${publishing ? 'sending' : 'ready'}, updated_at = now(), error = NULL, revision = revision + 1
-        WHERE id = ${id} AND guild_id = ${guild()} AND status = 'ready' AND revision = ${revision} RETURNING *`;
+        WHERE id = ${id} AND guild_id = ${guild()} AND status = 'ready' AND revision = ${revision}
+          AND (NOT ${publishing} OR world_context IS NULL OR (world_preview->>'ticket'=${ticket}
+            AND world_preview->>'hash'=${digest(text)} AND (world_preview->>'revision')::int=revision))
+        RETURNING *`;
     } catch (err) {
       if (publishing && err.code === '23505') {
         throw problem(409, 'Un autre MJ envoie déjà une réponse dans ce salon. Actualise la scène avant de poursuivre.');
@@ -479,15 +522,17 @@ function createStore({
 
     // A previous sender can have finished between the first read and our
     // exclusive claim. Recheck against a fresh snapshot before any Discord POST.
-    let entries, award, effects = [];
+    let entries, award, worldPlan, effects = [];
     try {
       if (row.recognition) {
         award = await recognitions.check(row);
       } else {
         await lastPublished(row);
+        worldPlan = await consequences.prepare(row,approved);
         ({effects} = await statusPlan(row, row.draft_text, edited));
         entries = await memoriesForPublication(row);
         await scenes.beforeSend(row);
+        await consequences.reserve(row,worldPlan);
       }
     }
     catch (err) {
@@ -506,16 +551,18 @@ function createStore({
       const [failed] = await sql`UPDATE np_mj_drafts SET status = ${status}, error = ${error},
         revision = revision + 1, updated_at = now() WHERE id = ${id} AND status = 'sending'
         AND revision = ${row.revision} RETURNING *`;
+      await consequences.release(row);
       if (!failed) throw conflict();
       return detail(failed);
     }
     const final = award ? await recognitions.confirm(row, sent.id, award)
-      : await memory.confirm(row, sent.id, entries, effects);
+      : await memory.confirm(row, sent.id, entries, effects, worldPlan);
     if (!final) throw conflict();
     return detail(final);
   }
 
   return { enqueue, generate, list, get, review, previewEffects, memories, dossiers, resonance,
+    world:world.manage, worldPending:world.pendingCount,
     tracking: scenes.tracking, syncScenes: scenes.sync, syncRecognitions: recognitions.sync };
 }
 

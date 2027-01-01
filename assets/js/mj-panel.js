@@ -70,6 +70,7 @@
 
   function statusLabel(draft) {
     if (draft.id === 'essai' && draft.status === 'sent') return 'Envoi simulé';
+    if (draft.world?.stale && draft.outdated) return 'Lieu modifié';
     if (draft.outdated) return 'Scène dépassée';
     return statuses[draft.status] || draft.status;
   }
@@ -625,6 +626,7 @@
     p.stale = false;
     p.refresh.hidden = true;
     p.dossiers.hidden = true;
+    p.world.hidden = true;
     p.studio?.setAttribute('hidden','');
     p.config.hidden = true;
     p.trial.hidden = false;
@@ -640,6 +642,7 @@
     p.sampleMemories = null;
     p.refresh.hidden = false;
     p.dossiers.hidden = false;
+    p.world.hidden = false;
     p.studio?.removeAttribute('hidden');
     p.config.hidden = false;
     p.trial.hidden = true;
@@ -829,6 +832,204 @@
     return selected;
   }
 
+  function topicKey(value) {
+    return value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  }
+
+  // Ces arbitrages restent dans le dialogue et sont liés à l'aperçu du texte.
+  // Fermer la fenêtre ou corriger la narration impose un nouvel aperçu.
+  function worldControls(section, scene, preview, confirm) {
+    const {ticket, items, unavailable} = preview || {};
+    const {facts = [], warnings = []} = scene;
+    const valid = (s, limit) => typeof s === 'string' && s.length <= limit && topicKey(s);
+    if (typeof ticket !== 'string' || !ticket.trim() || typeof unavailable !== 'boolean' ||
+        !Array.isArray(items) || items.length > 5 || items.some(item =>
+          !valid(item?.topic, 64) || !valid(item.text, 320) || typeof item.important !== 'boolean' ||
+          (item.previousId && !facts.some(fact => fact.id === item.previousId)))) {
+      throw new Error('Aperçu du monde incomplet. Reviens au brouillon et actualise la scène avant de réessayer.');
+    }
+
+    const title = create('div', null, 'mj-scene-title');
+    title.append(create('h3', 'Conséquences sur le monde'), create('span', scene.name));
+    const list = create('div', null, 'mj-fact-list');
+    const rows = [];
+    const fields = create('div', null, 'mj-fact-tools');
+    const add = button('Ajouter un fait', () => {
+      if (add.disabled) return;
+      const row = addRow();
+      update();
+      row.topic.focus();
+    });
+    const day = create('input');
+    day.inputMode = 'numeric';
+    day.placeholder = 'Facultatif';
+    day.autocomplete = 'off';
+    day.addEventListener('input', update);
+    const date = create('label','Jour RP');
+    date.append(day);
+    fields.append(add, date);
+    const reviewed = create('input');
+    reviewed.type = 'checkbox';
+    reviewed.addEventListener('change', update);
+    const review = create('label', null, 'mj-fact-check');
+    review.append(reviewed, unavailable ? 'J’ai vérifié moi-même les conséquences et la cohérence du passage.' :
+      'J’ai vérifié la cohérence de la narration avec les faits du lieu.');
+    review.hidden = !warnings.length && !unavailable;
+    const count = create('p', null, 'mj-fact-count');
+    count.setAttribute('role','status');
+    const reminder = create('p', 'La phrase reste dans le message Discord. Pour la retirer, choisis « Retour » et corrige la narration.', 'mj-note');
+    reminder.setAttribute('role','status');
+
+    section.replaceChildren(title, create('p',
+      'Après confirmation de l’envoi par Discord, le Veilleur pourra réutiliser ces faits dans les prochaines scènes.', 'mj-note'));
+    if (warnings.length) section.append(worldWarnings(warnings));
+    if (unavailable) section.append(create('p', 'Analyse indisponible. Relis le passage et ajoute les faits à retenir.', 'mj-warning'));
+    else if (!items.length) section.append(create('p', 'Le Veilleur ne propose aucun changement.', 'mj-note'));
+    section.append(list, fields, review, count);
+
+    function addRow(item) {
+      const card = create('div', null, 'mj-fact');
+      card.setAttribute('role','group');
+      const head = create('div', null, 'mj-fact-head');
+      const flag = create('span');
+      const details = create('div', null, 'mj-fact-details');
+      const name = create('strong');
+      const description = create('p');
+      const before = create('p', null, 'mj-fact-before');
+      const issue = create('p', null, 'mj-warning');
+      const inputs = create('div', null, 'mj-fact-fields');
+      const choices = create('div', null, 'mj-fact-choices');
+      const row = {card, flag, before, issue, item, name, description, edited:false};
+      function field(label, value, max, control) {
+        const wrapper = create('label',label);
+        control.maxLength = max;
+        control.value = value || '';
+        control.addEventListener('input', () => {
+          row.edited = true;
+          row.accept.checked = false;
+          if (row.dismiss) row.dismiss.checked = false;
+          update();
+        });
+        wrapper.append(control);
+        inputs.append(wrapper);
+        return control;
+      }
+      row.topic = field('Sujet', item?.topic, 64, create('input'));
+      row.text = field('Fait à retenir', item?.text, 320, create('textarea'));
+      row.text.rows = 3;
+      function choice(label) {
+        const control = create('input');
+        control.type = item ? 'radio' : 'checkbox';
+        control.name = 'mj-fact-' + rows.length;
+        control.addEventListener('change', update);
+        const wrapper = create('label');
+        const caption = create('span',label);
+        wrapper.append(control, caption);
+        choices.append(wrapper);
+        return control;
+      }
+      row.accept = choice('');
+      if (item) {
+        row.dismiss = choice('Écarter');
+        const toggle = button('Corriger', () => {
+          inputs.hidden = !inputs.hidden;
+          details.hidden = !inputs.hidden;
+          toggle.textContent = inputs.hidden ? 'Corriger' : 'Voir le résultat';
+          toggle.setAttribute('aria-label', toggle.textContent + ' · ' + item.topic);
+          toggle.setAttribute('aria-expanded', String(!inputs.hidden));
+          if (!inputs.hidden) row.topic.focus();
+        }, 'mj-link');
+        toggle.setAttribute('aria-expanded','false');
+        toggle.setAttribute('aria-label','Corriger · ' + item.topic);
+        head.append(flag, toggle);
+        inputs.hidden = true;
+        details.append(name, description);
+      } else {
+        const remove = button('Retirer', () => {
+          rows.splice(rows.indexOf(row), 1);
+          card.remove();
+          update();
+          add.focus();
+        }, 'mj-link');
+        head.append(flag, remove);
+        details.hidden = true;
+      }
+      card.append(head, before, details, inputs);
+      if (item?.quote) {
+        const quote = create('details');
+        quote.append(create('summary','Extrait de la narration'), create('p','« ' + item.quote + ' »'));
+        card.append(quote);
+      }
+      card.append(choices, issue);
+      list.append(card);
+      rows.push(row);
+      return row;
+    }
+
+    function update() {
+      const decisions = [];
+      const additions = [];
+      const topics = new Set();
+      let firstDismissed;
+      let pending = 0;
+      for (const row of rows) {
+        const {item, card, flag, before, issue, accept, dismiss} = row;
+        const topic = row.topic.value.trim();
+        const text = row.text.value.trim();
+        const key = topicKey(topic);
+        const previous = !row.edited && item?.previousId ? facts.find(f => f.id === item.previousId) :
+          facts.find(f => topicKey(f.topic) === key);
+        const important = !item || item.important || row.edited || Boolean(previous);
+        if (!important && !dismiss.checked) accept.checked = true;
+        const ignore = dismiss?.checked;
+        const invalid = !key || !topicKey(text) || topic.length > 64 || text.length > 320;
+        const duplicate = accept.checked && topics.has(key);
+        accept.disabled = invalid;
+        accept.nextSibling.textContent = previous ? 'Remplacer' : important ? 'Confirmer' : 'Retenir';
+        before.hidden = !previous;
+        if (previous) before.replaceChildren(create('strong','Fait actuel · ' + previous.topic), previous.text);
+        row.name.textContent = topic;
+        row.description.textContent = text;
+        card.setAttribute('aria-label', topic || 'Nouveau fait');
+        const unresolved = !ignore && (!accept.checked || invalid || duplicate);
+        card.dataset.state = ignore ? 'dismiss' : unresolved ? 'pending' : 'accept';
+        flag.textContent = ignore ? 'Écarté' : !unresolved ? 'Retenu' : previous ? 'Remplacement à valider' :
+          !item ? 'Ajout manuel' : row.edited ? 'Correction à valider' : 'Décision importante';
+        issue.hidden = ignore || !(invalid || duplicate);
+        issue.textContent = duplicate ? 'Un autre fait retenu porte ce sujet. Corrige ou écarte l’un des deux.' :
+          'Renseigne le sujet et le fait pour le confirmer.';
+        if (unresolved) pending++;
+        if (ignore) {
+          decisions.push({choice:'dismiss'});
+          firstDismissed ||= card;
+        } else {
+          const fact = {topic, text, important, ...(previous && {previousId:previous.id})};
+          if (item) decisions.push({choice:'accept', ...fact});
+          else additions.push(fact);
+          if (accept.checked) topics.add(key);
+        }
+      }
+      if (!firstDismissed) reminder.remove();
+      else if (reminder.parentElement !== firstDismissed) firstDismissed.append(reminder);
+      const total = additions.length + decisions.filter(d => d.choice === 'accept').length;
+      add.disabled = total >= 5;
+      add.textContent = add.disabled ? 'Limite de 5 faits' : 'Ajouter un fait';
+      const badDay = day.value !== '' && (!/^\d{1,5}$/.test(day.value) || Number(day.value) < 1);
+      day.setAttribute('aria-invalid', String(badDay));
+      const needReview = !review.hidden && !reviewed.checked;
+      confirm.disabled = Boolean(total > 5 || badDay || pending || needReview);
+      count.textContent = total > 5 ? 'Tu peux retenir jusqu’à 5 faits. Écarte une proposition ou retire un ajout.' :
+        badDay ? 'Choisis un jour RP entier de 1 à 99 999 ou laisse le champ vide.' :
+        pending ? amount(pending, 'décision à prendre', 'décisions à prendre') + ' avant l’envoi.' :
+        needReview ? 'Confirme ta relecture avant l’envoi.' :
+        topics.size ? amount(topics.size, 'fait retenu', 'faits retenus') + ' pour ce lieu.' : 'Aucun fait ne sera ajouté.';
+      return {ticket, decisions, additions, day:day.value ? Number(day.value) : null, ...(reviewed.checked && {reviewed:true})};
+    }
+    items.forEach(addRow);
+    update();
+    return update;
+  }
+
   function awardSummary(draft, preview = false) {
     const { displayName, kind, from, title, style } = draft.recognition;
     const evolution = kind === 'evolution';
@@ -854,7 +1055,14 @@
     const draft = p.draft;
     const text = p.editor ? p.editor.value : draft.text;
     const withEffects = publish && !p.demo && draft.hasLinkedActors === true;
-    let selectedEffects;
+    const withWorld = publish && !p.demo && draft.world;
+    let selectedEffects, selectedWorld;
+    if (withWorld) {
+      if (draft.world.stale) return;
+      dialog.classList.add('mj-world-confirm');
+      heading.tabIndex = -1;
+      heading.autofocus = true;
+    }
     const note = publish ? (p.demo ? 'Cette simulation reste sur ton écran.' : 'Seul ce texte sera publié par le bot.') :
       p.draft.status === 'waiting' ? 'La scène restera dans l’historique du panel.' :
       'Le texte et ses sources resteront dans l’historique du panel.';
@@ -872,34 +1080,45 @@
     }
     const actions = create('div', null, 'mj-actions');
     const cancel = button('Retour', () => dialog.close());
-    cancel.autofocus = true;
+    cancel.autofocus = !withWorld;
     const label = publish ? (p.demo ? 'Simuler l’envoi' : 'Valider et envoyer sur Discord') : 'Confirmer l’archivage';
     const confirm = button(label, () => {
-      if (withEffects && !selectedEffects) return;
+      if ((withEffects && !selectedEffects) || (withWorld && !selectedWorld)) return;
+      const world = selectedWorld?.();
+      if (confirm.disabled) return;
       dialog.close();
       if (!active(p) || p.draft !== draft || !p.detail.contains(dialog)) return;
       if (publish && p.editor && p.editor.value !== text) {
         feedback(p, 'Le texte a changé. Vérifie à nouveau le message avant l’envoi.', true);
         return;
       }
-      change(p, action, selectedEffects?.());
+      change(p, action, selectedEffects?.(), world);
     }, 'mj-button mj-primary');
-    if (withEffects) {
+    if (withEffects || withWorld) {
       confirm.disabled = true;
-      const section = create('section', null, 'mj-effects');
-      const pending = create('p', 'Vérification des effets sur les fiches…', 'mj-note');
+      const pending = create('p', withWorld ? 'Le Veilleur vérifie les conséquences du passage…' : 'Vérification des effets sur les fiches…', 'mj-note');
       pending.setAttribute('role','status');
-      section.append(pending);
-      dialog.append(section);
+      dialog.append(pending);
       request('preview_effects', {id:draft.id,revision:draft.revision,text}).then(result => {
         if (!dialog.open || !active(p) || p.draft !== draft) return;
-        selectedEffects = effectControls(section, result);
-        confirm.disabled = false;
+        const sections = [];
+        if (withEffects) {
+          const section = create('section', null, 'mj-effects');
+          selectedEffects = effectControls(section, result);
+          sections.push(section);
+        }
+        if (withWorld) {
+          const section = create('section', null, 'mj-world-review');
+          selectedWorld = worldControls(section, draft.world, result.world, confirm);
+          sections.push(section);
+        } else confirm.disabled = false;
+        pending.replaceWith(...sections);
       }).catch(error => {
         if (!dialog.open || !active(p) || p.draft !== draft) return;
         const warning = create('p', error.message, 'mj-warning');
         warning.setAttribute('role', 'alert');
-        section.replaceChildren(warning);
+        confirm.disabled = true;
+        pending.replaceWith(warning);
       });
     }
     actions.append(cancel, confirm);
@@ -1020,6 +1239,44 @@
     updateControls();
   }
 
+  function openWorld(p, placeKey) {
+    if (!active(p) || p.demo || p.writing) return;
+    if (!window.npOpenMjWorld) return feedback(p, 'La Mémoire du monde est indisponible. Recharge la page.', true);
+    window.npOpenMjWorld({request, ...(placeKey ? {placeKey} : {}), active:() => active(p), onChange:() => refresh(p, true)});
+  }
+
+  function worldWarnings(warnings) {
+    const alert = create('div', null, 'mj-place-alert');
+    alert.append(create('strong', 'Cohérence à vérifier · privé'));
+    for (const warning of warnings) alert.append(create('p', warning));
+    return alert;
+  }
+
+  function sceneWorld(p, main, world) {
+    const {facts = [], name, placeKey, warnings = [], note, stale} = world;
+    const details = create('details', null, 'mj-scene-world');
+    details.open = Boolean(stale);
+    const summary = create('summary');
+    summary.append(create('span','Monde'), create('strong', name),
+      create('small', facts.length ? amount(facts.length, 'fait en contexte', 'faits en contexte') : 'Aucun fait en contexte'));
+    details.append(summary);
+    if (note) details.append(create('p', note, 'mj-prose'));
+    if (facts.length) {
+      const list = create('ul');
+      list.tabIndex = 0;
+      list.setAttribute('aria-label','Faits du lieu liés à cette scène · ' + name);
+      for (const fact of facts) {
+        const row = create('li');
+        row.append(create('strong', fact.topic), create('p', fact.text));
+        list.append(row);
+      }
+      details.append(list);
+    }
+    details.append(button('Ouvrir la fiche du lieu', () => openWorld(p, placeKey), 'mj-link'));
+    main.append(details);
+    if (warnings.length) main.append(worldWarnings(warnings));
+  }
+
   function detailView(p) {
     const {detail, draft} = p;
     detail.replaceChildren();
@@ -1041,6 +1298,7 @@
     const jump = discordLink(draft, draft.messageId, draft.messageId ? 'Voir la réponse sur Discord' : 'Ouvrir le salon Discord');
     if (jump) meta.append(jump);
     main.append(meta);
+    if (!p.demo && draft.world) sceneWorld(p, main, draft.world);
     if (draft.automatic) {
       main.dataset.stage = stage(draft);
       if (draft.status === 'ready' && !draft.outdated) {
@@ -1069,7 +1327,20 @@
       main.append(advice);
     } else if (draft.error) main.append(create('p', draft.error, 'mj-warning'));
     if (!draft.error && hints[draft.status]) main.append(create('p', hints[draft.status], 'mj-prose'));
-    if (draft.outdated) main.append(create('p', draft.automatic
+    if (draft.outdated && draft.world?.stale && ['ready','failed'].includes(draft.status)) {
+      const retry = button('Réexaminer la scène', () => {
+        if (p.draft !== draft || p.stale) return;
+        if (draft.text && !window.confirm('Le Veilleur va remplacer ce brouillon en tenant compte des derniers faits du lieu. As-tu conservé le texte que tu souhaites garder ?')) return;
+        change(p, 'retry');
+      });
+      retry.disabled = !p.configuration.ai || !(p.configuration.discord || (draft.automatic && p.configuration.tracking?.enabled));
+      const info = create('div', null, 'mj-place-alert');
+      info.append(create('strong', 'Le lieu a changé depuis la préparation'),
+        create('p', 'L’envoi est bloqué. Copie les passages à conserver avant de demander au Veilleur un nouveau brouillon.'), retry);
+      main.append(info);
+    } else if (draft.outdated && draft.world?.stale) {
+      main.append(create('p', 'Les faits du lieu ont changé depuis la mise en suspens de cette scène.', 'mj-warning'));
+    } else if (draft.outdated) main.append(create('p', draft.automatic
       ? 'Cette scène a changé ou son suivi a été interrompu. Consulte les derniers messages et la file des scènes avant de poursuivre.'
       : 'Une autre réponse a été envoyée ou reste à vérifier dans ce salon. Consulte Discord avant de relancer /mj.', 'mj-warning'));
     if (draft.status === 'ready' && !draft.outdated) {
@@ -1093,7 +1364,7 @@
     p.controls?.();
     const reload = button('Recharger le brouillon', () => select(p, p.draft.id));
     const editor = p.editor;
-    if (!editor || !p.draft.automatic) {
+    if (!editor || !(p.draft.automatic || p.draft.world)) {
       p.detail.querySelector('.mj-main').append(reload);
       return;
     }
@@ -1157,6 +1428,11 @@
     timer = setTimeout(() => refresh(p, true), pending ? 5000 : 30000);
   }
 
+  function sameDraft(a, b) {
+    return a.id === b.id && a.revision === b.revision && Boolean(a.outdated) === Boolean(b.outdated) &&
+      a.world?.placeKey === b.world?.placeKey && a.world?.version === b.world?.version && a.world?.stale === b.world?.stale;
+  }
+
   async function refresh(p, quiet = false) {
     if (!active(p) || p.demo || p.writing || p.loading) return;
     if (quiet && (document.hidden || !p.layout.closest('.tab-content').classList.contains('active'))) return;
@@ -1167,9 +1443,7 @@
       const {drafts, configuration} = await request('list');
       if (!active(p) || p.sequence !== sequence) return;
       if (drafts.some(row => row.automatic)) drafts.sort((a,b) => priority(a) - priority(b));
-      const unchanged = drafts.length === p.rows.length && drafts.every((row, i) =>
-        p.rows[i].id === row.id && p.rows[i].revision === row.revision && p.rows[i].outdated === row.outdated
-      );
+      const unchanged = drafts.length === p.rows.length && drafts.every((row, i) => sameDraft(p.rows[i], row));
       if (!p.rows.length && !p.selected && drafts.length) p.past = drafts.every(inHistory);
       const current = drafts.find(row => row.id === p.selected);
       if (p.stage && current && p.draft && stage(p.draft) === p.stage && stage(current) !== p.stage) p.stage = null;
@@ -1187,11 +1461,12 @@
         feedback(p, '');
         return;
       }
-      if (p.draft && current && (current.revision !== p.draft.revision || Boolean(current.outdated) !== Boolean(p.draft.outdated))) {
+      if (p.draft && current && !sameDraft(current, p.draft)) {
         if (p.stale || dirty(p) || p.detail.querySelector('details.mj-rewrite[open],dialog[open]')) {
           p.detail.querySelector('dialog[open]')?.close();
           if (!p.stale) conflict(p);
-          feedback(p, p.draft.automatic && (current.outdated || current.status === 'archived')
+          feedback(p, current.world?.stale ? 'La mémoire du lieu a changé. Copie ton texte puis recharge le brouillon pour le réexaminer.'
+            : p.draft.automatic && (current.outdated || current.status === 'archived')
             ? 'La scène a évolué. L’envoi est bloqué. Copie ton texte avant de changer de scène.'
             : 'Ce brouillon a changé. Copie tes modifications avant de recharger.', true);
           return;
@@ -1225,10 +1500,14 @@
     }
   }
 
-  async function change(p, action, effects) {
+  async function change(p, action, effects, world) {
     if (!active(p) || p.writing || p.stale || !p.draft) return;
     const draft = p.draft;
     const params = {id:draft.id, revision:draft.revision};
+    if (action === 'publish' && !p.demo && draft.world) {
+      if (draft.world.stale || !world?.ticket) return;
+      params.world = world;
+    }
     if (action === 'publish' && !p.demo && draft.hasLinkedActors === true) {
       if (!Array.isArray(effects)) return;
       params.effects = effects;
@@ -1282,7 +1561,12 @@
   }
 
   function configurationView(p) {
-    const {ai, discord, missing = [], models, tracking} = p.configuration;
+    const {ai, discord, missing = [], models, tracking, worldPending} = p.configuration;
+    const hasPending = Number.isInteger(worldPending) && worldPending > 0;
+    p.worldCount.hidden = !hasPending;
+    p.worldCount.textContent = hasPending ? worldPending : '';
+    p.worldCount.title = hasPending ? amount(worldPending, 'proposition en attente', 'propositions en attente') : '';
+    p.world.setAttribute('aria-description', p.worldCount.title || p.world.title);
     const incomplete = !ai || (!discord && !tracking?.enabled);
     const admin = roleKey(CU) === 'admin';
     const key = JSON.stringify([admin, ai, discord, missing, models, tracking?.enabled]);
@@ -1358,7 +1642,18 @@
     memories.title = 'Choisir les souvenirs utilisés dans les réponses du MJ';
     p.dossiers.append(create('small','Faits et résonance'));
     memories.append(create('small','Souvenirs'));
-    tools.append(p.dossiers, memories);
+    p.world = button('Monde', () => openWorld(p), 'mj-button mj-open-world');
+    p.world.setAttribute('aria-label','Mémoire du monde');
+    p.world.title = 'Consulter les lieux, les faits connus et leurs conséquences';
+    const globe = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    globe.setAttribute('viewBox','0 0 24 24');
+    globe.setAttribute('aria-hidden','true');
+    globe.innerHTML = '<g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M2.5 12h19"/></g>';
+    p.world.prepend(globe);
+    p.worldCount = create('span', null, 'mj-world-count');
+    p.worldCount.hidden = true;
+    p.world.append(create('small','Lieux et faits'), p.worldCount);
+    tools.append(p.dossiers, memories, p.world);
     heading.append(create('h1', 'Panel MJ'), p.refresh, tools);
     if (roleKey(CU) === 'admin') {
       const studio = link('Annonces', './assets/annonces/index.html');

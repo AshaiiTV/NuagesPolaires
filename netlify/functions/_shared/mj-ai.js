@@ -1,6 +1,7 @@
 'use strict';
 
 const { panelInstructions, roleplayOnly, containsAnnotations } = require('./mj-narrator');
+const { createWorldAI } = require('./mj-world-ai');
 const profileRules = require('../../../assets/js/mj-profile');
 
 const API_BASE = 'https://api.openai.com/v1';
@@ -10,6 +11,7 @@ const MAX_SHEETS = 8;
 const MAX_MEMORY_CHARS = 3600;
 const MAX_FACT = 320;
 const MAX_RECALLED = 7;
+const worldAI = createWorldAI({ requestJSON, generationError, prose, words });
 const INVALID_RESPONSE = 'La réponse de l’IA est incomplète. Relance la préparation.';
 
 function directKey(env) {
@@ -343,7 +345,8 @@ async function requestJSON({ name, input, instructions, schema, budget, timeout 
 async function requestPassage(input, task, options) {
   const result = await requestJSON({
     name: 'brouillon_mj', input, budget: 1200,
-    instructions: [panelInstructions, task, input.sources.some(s => s.type === 'memory') ? recallInstructions : ''].join('\n'),
+    instructions: [panelInstructions, task, input.sources.some(s => s.type === 'memory') ? recallInstructions : '',
+      input.monde ? worldAI.continuity : ''].filter(Boolean).join('\n'),
     schema: { type: 'object', additionalProperties: false, required: ['texte'], properties: { texte: { type: 'string' } } },
   }, options);
   const text = typeof result.texte === 'string' ? result.texte.trim() : '';
@@ -416,14 +419,19 @@ async function generateDraft(input, options) {
   const refs = new Map();
   const references = sources.map((source, i) => reference(source, i, actors, refs));
   const scene = { consigne: prose(input.instruction, 500), sources: references };
-  const { decision, appuis } = await requestJSON({
-    name: 'analyse_mj', input: scene, budget: 800,
+  const monde = worldAI.context(input.world);
+  if (monde) scene.monde = monde;
+  const worldFields = monde ? worldAI.analysisFields(references) : {};
+  const answer = await requestJSON({
+    name: 'analyse_mj', input: scene, budget: monde ? 1900 : 800,
     instructions: analysisInstructions + (input.automatic ?
       '\nCette lecture est automatique. Le délai écoulé ne justifie aucune intervention. Si le monde doit répondre, donne comme premier appui le geste ou la parole en attente de résolution, avec sa référence de message.' : '') +
-      (sources.some(s => s.kind === 'memory') ? '\n' + recallInstructions : ''),
+      (sources.some(s => s.kind === 'memory') ? '\n' + recallInstructions : '') +
+      (monde ? '\n' + worldAI.analysis : ''),
     schema: {
-      type: 'object', additionalProperties: false, required: ['decision', 'appuis'],
+      type: 'object', additionalProperties: false, required: ['decision', 'appuis', ...Object.keys(worldFields)],
       properties: { decision: { type: 'string', enum: ['intervenir', ...Object.keys(pauses)] },
+        ...worldFields,
         appuis: { type: 'array', minItems: 0, maxItems: 4, items: {
         type: 'object', additionalProperties: false, required: ['ref', 'fait'],
         properties: { ref: { type: 'string', enum: references.map(s => s.ref) }, fait: { type: 'string' } },
@@ -431,6 +439,8 @@ async function generateDraft(input, options) {
     },
   }, options);
 
+  const { decision, appuis } = answer;
+  const worldChanges = worldAI.observations(answer, sources, monde);
   if (typeof decision === 'string' && Object.hasOwn(pauses, decision)) {
     const automatic = {
       laisser_jouer: 'Un joueur peut encore répondre. Le Veilleur reprendra la scène au prochain échange RP.',
@@ -438,7 +448,7 @@ async function generateDraft(input, options) {
       hors_jeu: 'Échange hors jeu. Le Veilleur attend la reprise du RP.'
     };
     throw Object.assign(generationError((input.automatic ? automatic : pauses)[decision]), {
-      waiting: true, messages: input.automatic ? sources.filter(s => s.kind === 'message') : []
+      waiting: true, messages: input.automatic ? sources.filter(s => s.kind === 'message') : [], ...worldChanges
     });
   }
   if (decision !== 'intervenir') throw generationError(INVALID_RESPONSE);
@@ -466,7 +476,7 @@ async function generateDraft(input, options) {
   }
   const text = await requestPassage(sceneForWriter,
     'Écris le prochain passage à partir des sources, dans le prolongement de la dernière seconde jouée.', options);
-  return { text, sources };
+  return { text, sources, ...worldChanges };
 }
 
 // Only the approved text can supply new events, including edits and variants.
@@ -505,7 +515,7 @@ async function extractMemories({ text, sources, players }, options) {
   return proposedMemories({ text, souvenirs }, sources, characterIndex(players), participants);
 }
 
-async function rewriteDraft({ text, instruction, sources = [], direction }, options) {
+async function rewriteDraft({ text, instruction, sources = [], direction, world }, options) {
   if (typeof text !== 'string' || !text.trim() || text.length > 2000) throw generationError('Le texte à retravailler doit contenir entre 1 et 2 000 caractères.');
   if (typeof direction !== 'string' || !direction.trim() || direction.length > 500) throw generationError('Indique une direction de réécriture en 500 caractères maximum.');
   // Older drafts can contain raw display names. Reuse only the saved excerpts,
@@ -538,10 +548,12 @@ async function rewriteDraft({ text, instruction, sources = [], direction }, opti
   for (const memory of memories) context.push({
     type: 'memory', nom: memory.label, acteur: actors.get(memory.playerId), contenu: memory.excerpt
   });
+  const monde = worldAI.context(world);
   const passage = await requestPassage({
+    ...(monde ? { monde } : {}),
     consigne: prose(instruction, 500), passage: prose(roleplayOnly(text), 2000), direction: prose(direction, 500), sources: context,
   }, 'Réécris le passage fourni en suivant la direction du MJ. Préserve ses corrections, les faits établis et le point précis où la scène s’arrête. Ne joue pas le tour suivant.', options);
   return { text: passage };
 }
 
-module.exports = { aiConfigured, modelLabels, generateDraft, rewriteDraft, extractMemories, prose, words, requestJSON };
+module.exports = { aiConfigured, modelLabels, generateDraft, rewriteDraft, extractMemories, previewWorld: worldAI.previewWorld, prose, words, requestJSON };
