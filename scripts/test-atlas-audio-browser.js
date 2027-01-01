@@ -3,6 +3,9 @@ const assert = require('node:assert/strict');
 const {engine, touchOptions} = require('./helpers/ux-browser');
 const {createLocalApp} = require('./helpers/local-app');
 
+const baseTracks = ['aurore','canopee','cascade','feuilles','nuit','oiseaux','pluie','roseaux','tonnerre','vent'];
+const themes = new Set(['sylve','vestiges','brumes','tempete','boreale']);
+
 // Suivre chaque MP3 jusqu'à sa sortie Web Audio, sans remplacer le décodage
 // ni présumer de l'ordre des réponses HTTP.
 function observeSound() {
@@ -70,7 +73,7 @@ async function exercise(browser, app, mobile) {
     await context.route('**/*', route => {
       const url = new URL(route.request().url());
       if (url.origin !== app.origin) return route.abort();
-      if (url.pathname.startsWith('/assets/audio/atlas/')) requests.push(url.pathname);
+      if (url.pathname.startsWith('/assets/audio/atlas/')) requests.push(url.pathname.split('/').pop().replace(/\.mp3$/, ''));
       return route.continue();
     });
     await context.addCookies([{name:'np_session', value:(await app.cookie('alice')).slice('np_session='.length),
@@ -85,11 +88,14 @@ async function exercise(browser, app, mobile) {
     const press = locator => mobile ? locator.tap() : locator.click();
     const weather = key => press(root.locator('[data-weather-choice="' + key + '"]'));
     const state = value => page.locator(selector + '[data-audio="' + value + '"]').waitFor({state:'attached'});
+    const themeOn = name => page.waitForFunction(key => window.atlasSound.gains[key]?.value > .05, name, {timeout:15000});
+    const themeOff = name => page.waitForFunction(key => window.atlasSound.gains[key]?.value < .025, name, {timeout:15000});
     const sound = button('sound');
     await page.locator(selector + '[data-engine="three"]').waitFor({timeout:45000});
     await sound.waitFor();
     assert.equal(await sound.getAttribute('aria-pressed'), 'false');
     await press(button('clock'));
+    await press(button('day'));
     await weather('clear');
     await press(button('clock'));
     assert.deepEqual(requests, [], 'Aucun téléchargement audio avant activation');
@@ -98,8 +104,7 @@ async function exercise(browser, app, mobile) {
     await page.locator(selector + '[data-wide="true"]').waitFor();
     await state('playing');
     assert.equal(await sound.getAttribute('aria-pressed'), 'true');
-    const expected = ['aurore','canopee','cascade','feuilles','nuit','oiseaux','pluie','roseaux','tonnerre','vent'];
-    assert.deepEqual(requests.slice().sort(), expected.map(key => '/assets/audio/atlas/' + key + '.mp3'));
+    assert.deepEqual(requests.filter(key => !themes.has(key)).sort(), baseTracks);
     await press(button('expand'));
     await state('muted');
     await press(sound);
@@ -111,13 +116,31 @@ async function exercise(browser, app, mobile) {
       return pluie?.value > .01 && canopee?.value > .01;
     });
     assert.deepEqual(await page.evaluate(() => window.atlasSound.thunder), [], 'La pluie seule ne gronde pas');
-    if (!mobile) await checkThunder(page, weather);
+    if (!mobile) {
+      await checkThunder(page, weather);
+      await themeOn('tempete');
+    }
     await weather('clear');
     await page.waitForFunction(() => {
       const {pluie, canopee} = window.atlasSound.gains;
       return pluie.value < .005 && canopee.value < .005;
     });
+    if (!mobile) await themeOff('tempete');
+    await press(button('night'));
+    await themeOn('boreale');
+    await press(button('day'));
+    await themeOff('boreale');
     await press(button('clock'));
+    if (!mobile) {
+      // Quitter la vue générale, qui peut déjà inclure une partie de la forêt.
+      await press(root.locator('.np-at-pin[data-region="cite"]'));
+      await themeOn('vestiges');
+      await page.waitForFunction(() => (window.atlasSound.gains.sylve?.value ?? 0) < .05);
+      await press(button('reset'));
+      await press(root.locator('.np-at-pin[data-region="foret"]'));
+      await themeOn('sylve');
+      await press(button('reset'));
+    }
     await press(button('view'));
     const volume = name => root.locator('input[type="range"][data-volume="' + name + '"]');
     for (const [name, level] of [['music','0'],['nature','65']]) {
@@ -146,9 +169,10 @@ async function exercise(browser, app, mobile) {
     await press(page.locator('[data-app-tab="accueil"]'));
     await page.locator('#accueil.active').waitFor();
     await state('suspended');
-    assert.equal(requests.length, expected.length, 'Les pistes décodées sont réutilisées');
+    assert.equal(requests.length, new Set(requests).size, 'Les pistes décodées sont réutilisées');
+    assert.deepEqual(requests.filter(key => !themes.has(key)).sort(), baseTracks);
     assert.deepEqual(errors, []);
-    console.log('Atlas · son en immersion, météo, volumes indépendants, silence explicite et suspension · ' +
+    console.log('Atlas · son en immersion, météo, musique adaptative, volumes indépendants, silence explicite et suspension · ' +
       (mobile ? 'mobile' : 'bureau'));
   } finally { await context.close(); }
 }

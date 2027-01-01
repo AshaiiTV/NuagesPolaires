@@ -1071,7 +1071,8 @@
     const falls=[westPool,southPool,{x:X(river(632)),z:Z(632)}];
     function soundFrame(){
       return {x:center.x,z:center.z,span:min(w,h)/unit,azimuth,night:night.value,dusk:dusk.value,
-        zones:visibleZones,falls,seconds:time.value,still,weatherFade:1-smooth(.035,.46,heightOfView.value)};
+        zones:visibleZones,falls,seconds:time.value,still,aurora:weather.auroraPresence(visibleZones),
+        weatherFade:1-smooth(.035,.46,heightOfView.value)};
     }
     return {soundFrame,setClimate,scout:weather.scout,draw,animate,setLight,project,pan,pick,navigate,fit,fitSites,trail:showTrail,dispose,paths,extend,attach,reveal,worldPoint,opening,revision:T.REVISION};
   }

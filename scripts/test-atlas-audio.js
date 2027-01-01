@@ -93,3 +93,42 @@ test('Atlas · le tonnerre suit la position et la phase du véritable éclair lo
     assert.equal(strike({...frame,...patch},meteo),null);
   }
 });
+
+test('Atlas · les thèmes locaux suivent le cadrage et laissent la harpe à distance',()=>{
+  const [woods,city,canyon,marsh]=zones.map(({x,z})=>hear({x,z}));
+  assert.ok(woods.sylve>.7 && !woods.vestiges && !woods.brumes);
+  assert.ok(marsh.brumes>.7 && !marsh.sylve);
+  assert.ok(canyon.vestiges>city.vestiges && city.vestiges>.3);
+  assert.ok(city.aurore>canyon.aurore);
+  const distant=hear({span:480});
+  assert.equal(distant.sylve,0);
+  assert.ok(distant.aurore>woods.aurore);
+  const hidden={...zones[3],x:13,z:0,amount:0,state:sky('storm')[0].state};
+  assert.deepEqual(hear({zones:[...zones,hidden]}),woods);
+});
+
+test('Atlas · la lumière des voiles module le célesta et l’orage prend la priorité',()=>{
+  const view={night:1,zones:sky('clear')};
+  const dark=hear(view),glow=hear({...view,aurora:.16}),skyline=hear({...view,aurora:1});
+  assert.equal(dark.boreale,0);
+  assert.ok(glow.boreale>.1 && glow.boreale<skyline.boreale);
+  assert.ok(skyline.cutoff>dark.cutoff && skyline.sylve<dark.sylve);
+  const storm=hear({...view,zones:sky('storm'),aurora:1});
+  assert.ok(storm.tempete>1 && storm.boreale<.01 && storm.aurore<.12);
+  assert.equal(hear({...view,zones:sky('rain')}).tempete,0);
+  assert.ok(hear({zones:sky('mist')}).brumes>dark.brumes);
+  assert.ok(hear({zones:sky('snow')}).sylve<dark.sylve);
+});
+
+test('Atlas · les six thèmes restent continus et ne laissent aucun blanc à la frontière',()=>{
+  const keys=['aurore','sylve','vestiges','brumes','tempete','boreale'];
+  let previous;
+  for(let i=0;i<=300;i++){
+    const t=i/300;
+    const sound=hear({zones:sky('clear'),x:13-58*t,z:-12*t,night:t,aurora:t*t});
+    assert.ok(keys.every(key=>sound[key]>=0 && Number.isFinite(sound[key])));
+    assert.ok(keys.some(key=>sound[key]>.25));
+    if(previous)for(const key of keys)assert.ok(Math.abs(previous[key]-sound[key])<.055,key);
+    previous=sound;
+  }
+});
