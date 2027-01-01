@@ -830,6 +830,8 @@
     }
     function unavailable(message) {
       endDiscovery();
+      clearTimeout(idleTimer);
+      setImmersion(false);
       if(playing) pauseFlight();
       cancelAnimationFrame(frame);
       frame=last=0;
@@ -860,6 +862,7 @@
         for(const [key,region] of discovered){model.attach(key,region);unveil(model,key,1);}
         trace(0);
         root.dataset.engine='three';
+        if(root.dataset.wide==='true')activity();
         applyClimate();
         root.dataset.threeRevision=model.revision;
         if(inspection)visit('world');
@@ -1115,6 +1118,7 @@
       const focus=document.activeElement===skip;
       reel.hidden=true;
       if(focus)view.focus({preventScroll:true});
+      if(root.dataset.wide==='true')activity();
       refresh();
       if(watched)viewed(key);
     }
@@ -1255,7 +1259,7 @@
     function fitRoute() {
       if(!model || !track.length) return;
       flightState('idle');
-      if(root.dataset.labels==='true') model.trail(track);
+      if(root.dataset.labels==='true'&&!immersive) model.trail(track);
       const top=w<620?(locator.hidden?98:128):158;
       const c=model.fit(track,{top,bottom:w<620?128:91});
       move(0,0);
@@ -1273,7 +1277,7 @@
       const part=limit((d-distances[i-1])/(distances[i]-distances[i-1]||1),0,1);
       const [x,y]=track[i-1], [u,v]=track[i];
       aim((x+(u-x)*part)/1000,(y+(v-y)*part)/1000,w<620?2.45:3.34);
-      if(root.dataset.labels==='true') model.trail(track,fraction);
+      if(root.dataset.labels==='true'&&!immersive) model.trail(track,fraction);
       progress.value=Math.round(fraction*1000);
       const current=steps.findLastIndex(s=>s.at<=d+.0001);
       const title=places[path[current]].name+(current<path.length-1?' → '+places[path[current+1]].name:'');
@@ -1463,6 +1467,45 @@
       const [u,v]=model.project(p.x,p.y);
       return Math.hypot(x-u,y-v)<48;
     }
+    // L’immersion est temporaire, indépendante des repères choisis et de la brume RP.
+    let immersive=false, idleTimer=0, wakeTap=false;
+    function syncTrail(){
+      const show=!immersive&&root.dataset.labels==='true';
+      model?.trail(show?track:[],root.dataset.flight==='idle'?null:fraction);
+    }
+    function setImmersion(hide){
+      if(immersive===hide)return;
+      if(hide&&root.contains(document.activeElement)&&document.activeElement!==view)
+        view.focus({preventScroll:true});
+      immersive=hide;
+      if(hide)root.dataset.immersive='true';
+      else delete root.dataset.immersive;
+      syncTrail();
+      refresh();
+    }
+    function idle(){
+      idleTimer=0;
+      if(!root.isConnected||root.dataset.wide!=='true'||!model||document.hidden)return;
+      // Laisser le temps de lire les menus et de confirmer une action RP.
+      if(fingers.size||film||!options.hidden||!directory.hidden||!search.hidden||!modes.hidden||
+         get('dialog[open],details[open]:not([hidden]),select:focus,input:focus-visible,button:focus-visible,summary:focus-visible'))return;
+      setImmersion(true);
+    }
+    function activity(){
+      clearTimeout(idleTimer);
+      setImmersion(false);
+      if(root.dataset.wide==='true'&&root.isConnected&&!document.hidden)
+        idleTimer=setTimeout(idle,3000);
+    }
+    function inputActivity(e){
+      if(root.dataset.wide!=='true')return;
+      if(e.type==='focusin'&&e.target===view)return;
+      // Le premier appui réveille l’interface et permet de glisser, sans visiter le sol situé dessous.
+      if(e.type==='pointerdown')wakeTap=immersive;
+      activity();
+    }
+    for(const type of ['pointermove','pointerdown','pointerup','pointercancel','wheel','keydown','focusin','close','toggle'])
+      root.addEventListener(type,inputActivity,{capture:true,passive:true});
     function expand() {
       if (document.fullscreenElement===root) { document.exitFullscreen(); return; }
       if (root.classList.contains('np-at-wide')) { root.classList.remove('np-at-wide'); syncExpand(); return; }
@@ -1471,11 +1514,17 @@
       else wide();
     }
     function syncExpand() {
-      const open=document.fullscreenElement===root||root.classList.contains('np-at-wide');
+      const fallback=root.classList.contains('np-at-wide');
+      const open=document.fullscreenElement===root||fallback;
+      if(inspection&&window.frameElement?.matches('[data-defog-frame]'))
+        window.frameElement.classList.toggle('np-at-wide',fallback);
       const el=action('expand');
       el.innerHTML=icon(open?'shrink':'expand');
       el.title=open?'Quitter le plein écran':'Plein écran'; el.setAttribute('aria-label',el.title);
       root.dataset.wide=String(open);
+      wakeTap=false;
+      if(open)view.focus({preventScroll:true});
+      activity();
       size();
     }
     root.addEventListener('fullscreenchange',syncExpand);
@@ -1484,7 +1533,7 @@
       root.dataset.labels=String(show);
       action('labels').setAttribute('aria-pressed',String(show));
       if(!show) info.hidden=true;
-      model?.trail(show?track:[],root.dataset.flight==='idle'?null:fraction);
+      syncTrail();
       refresh();
     }
     const commands={
@@ -1516,6 +1565,7 @@
       'dismiss':()=>{ chosen=null; info.hidden=true; refresh(); }
     };
     root.addEventListener('click',event=>{
+      if(wakeTap&&event.detail){wakeTap=false;return;}
       if(film){if(event.target.closest('[data-action="skip"]'))endDiscovery(true);return;}
       if(!modes.hidden&&!event.target.closest('.np-at-clock')) openClock(false);
       const b=event.target.closest('button');
@@ -1665,7 +1715,10 @@
     visibility.observe(root);
     root.addEventListener('np:show',()=>{requestedVisit=null;endDiscovery();overview(); size();});
     // The Compagnon keeps tabs in the DOM while switching between them.
-    const resume=()=>{ if (root.isConnected) refresh(); else document.removeEventListener('visibilitychange',resume); };
+    const resume=()=>{
+      if(root.isConnected){activity();refresh();}
+      else {clearTimeout(idleTimer);document.removeEventListener('visibilitychange',resume);}
+    };
     document.addEventListener('visibilitychange',resume);
     openSearch(false);
     updateLight(0); setMotion(motion); overview(); size(); initModel();

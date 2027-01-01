@@ -247,3 +247,39 @@
 @media (prefers-reduced-motion:reduce){
   [data-atlas][data-ui=polar] button {transition:none!important}
 }
+
+/* Sans plein écran natif, libérer la carte du cadre animé des onglets. */
+#s-app #app-root:has(.tab-content.active .np-at-wide) {z-index:20100!important}
+#s-app #app-root .tab-content.active:has(.np-at-wide) {
+  animation:none!important;transform:none!important;filter:none!important;backdrop-filter:none!important;
+}
+iframe[data-defog-frame].np-at-wide {
+  position:fixed!important;inset:0!important;z-index:20000;width:100vw!important;height:100dvh!important;
+}
+[data-atlas][data-ui=polar][data-wide=true] {overscroll-behavior:contain}
+/* La scène reste à la taille de l’écran sous les commandes de trajet et de MJ.
+   Seule leur opacité change, sans déplacer la caméra au réveil. */
+[data-atlas][data-ui=polar][data-wide=true] .np-at-scene {overflow:visible}
+[data-atlas][data-ui=polar][data-wide=true] .np-at-view {height:100dvh;bottom:auto}
+[data-atlas][data-ui=polar][data-wide=true] > :is(.np-at-journey,.np-at-admin-bar,.np-at-expeditions) {position:relative}
+[data-atlas][data-ui=polar][data-wide=true][data-immersive=true] {cursor:none}
+[data-atlas][data-ui=polar][data-wide=true][data-immersive=true] .np-at-view {cursor:none;outline:none!important}
+[data-atlas][data-ui=polar][data-wide=true][data-immersive=true] :is(
+  .np-at-mast,.np-at-dock,.np-at-pins,.np-at-lines,[data-player-marker],
+  .np-at-info,.np-at-flight,.np-at-journey,.np-at-admin-bar,.np-at-expeditions
+) {opacity:0!important;visibility:hidden;pointer-events:none}
+[data-atlas][data-ui=polar][data-wide=true][data-immersive=true] :is(
+  .np-at-mast,.np-at-dock,.np-at-pins,.np-at-info,.np-at-flight,.np-at-journey,.np-at-admin-bar,.np-at-expeditions
+) * {pointer-events:none!important}
+[data-atlas][data-ui=polar][data-wide=true][data-immersive=true] .np-at-view::after,
+[data-atlas][data-ui=polar][data-wide=true][data-immersive=true] .np-at-scene::before {opacity:0}
+@media (prefers-reduced-motion:no-preference) {
+  [data-atlas][data-ui=polar][data-wide=true] :is(
+    .np-at-mast,.np-at-dock,.np-at-pins,.np-at-lines,[data-player-marker],
+    .np-at-info,.np-at-flight,.np-at-journey,.np-at-admin-bar,.np-at-expeditions
+  ),
+  [data-atlas][data-ui=polar][data-wide=true] .np-at-view::after,
+  [data-atlas][data-ui=polar][data-wide=true] .np-at-scene::before {
+    transition:opacity .32s ease,visibility .32s;
+  }
+}

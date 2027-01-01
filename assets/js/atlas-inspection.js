@@ -104,7 +104,7 @@
         if(!view?.NPAtlasAdminReady||!view.NPCartes)return refuse();
         try{
           if(closeDialog)view.document.addEventListener('keydown',e=>{
-            if(e.key!=='Escape'||view.document.querySelector('.np-at-mast [aria-expanded=true],.np-at-dock [aria-expanded=true],[data-cinematic]'))return;
+            if(e.key!=='Escape'||view.document.querySelector('[data-wide=true],.np-at-mast [aria-expanded=true],.np-at-dock [aria-expanded=true],[data-cinematic]'))return;
             e.preventDefault();e.stopPropagation();closeDialog();
           },true);
           view.NPCartes.render(view.document.querySelector('main'));
