@@ -1,5 +1,7 @@
 # Atlas 3D
 
+**Avant d’ajouter une région ou un lieu**, suivre [Créer une zone de l’Atlas](atlas-zones.md). La fiche de conception et les contrôles de livraison s’appliquent aussi aux maquettes, à la musique et aux cinématiques.
+
 La vue d’ensemble et les futurs terrains rapprochés partagent les altitudes de `assets/js/cartes-lointains.js`. Les voiles du ciel de `cartes-aurores.js` sont aussi utilisés pour la lumière diffuse et les reflets. L’export autonome produit par `node scripts/export-atlas.js` se limite aux terres initiales.
 
 ## Découvertes
@@ -12,7 +14,7 @@ Une confirmation MJ ou administrateur ouvre une scène pour la campagne. La fonc
 
 ### Petits lieux
 
-Chaque région donne accès à cinq pistes indépendantes. Les quatre régions centrales en proposent vingt dès le départ. Les six régions à découvrir n’ajoutent leurs pistes qu’après confirmation. Une région ouverte ne révèle jamais ses alentours par elle-même. La découverte d’un lieu laisse les quatre autres pistes dans la brume.
+Chaque région donne accès à cinq pistes indépendantes. Les quatre régions centrales en proposent vingt dès le départ. Les régions à découvrir n’ajoutent leurs pistes qu’après confirmation. Une région ouverte ne révèle jamais ses alentours par elle-même. La découverte d’un lieu laisse les quatre autres pistes dans la brume.
 
 Dans **Exploration RP**, choisir le groupe de la région puis une piste de **1** à **5**. Les deux premières gardent leurs identifiants historiques `s01` à `s20`. Les trois suivantes occupent la série `s21` à `s50`. Une campagne existante conserve ses découvertes, ses étapes et ses demandes en attente. Les pistes centrales acceptent les signalements depuis une position RP reconnue. Le MJ pilote les pistes extérieures, dont les régions ne disposent pas encore de positions RP liées. Les lieux révélés se retrouvent dans **Régions**, dans la recherche et dans les cinématiques de l’accueil. Un filtre dans **Régions** regroupe les lieux par région d’origine et indique le nombre déjà découvert. Leur consultation ne déplace aucun personnage.
 
@@ -20,7 +22,9 @@ Les cartes ouvertes vérifient les changements toutes les 20 secondes. Une déco
 
 ## Vue administrateur
 
-Dans **Carte**, le bouton **Sans brume** ouvre une vue en lecture seule. **Régions** permet de parcourir les dix régions et de filtrer leurs cinq lieux. Les repères de campagne et les commandes de confirmation RP restent dans la carte ordinaire. Le bord nuageux marque la fin du terrain modélisé.
+Dans **Carte**, le bouton **Sans brume** ouvre une vue en lecture seule. **Régions** permet de parcourir les régions et de filtrer leurs cinq lieux. Le bord nuageux marque la fin du terrain modélisé.
+
+Dans **Administration → Atlas complet**, sélectionner une région ou un petit lieu, puis confirmer la levée ou la remise de la brume pour cette cible. Les prérequis restent obligatoires. Seul un administrateur peut remettre la brume. La correction retire aussi de la vue publique les lieux qui dépendent de la cible. Elle préserve leurs validations et la progression des pistes. Une carte déjà ouverte se met à jour à la synchronisation.
 
 **Retour à la carte**, Échap ou le passage à un autre onglet ferment la vue privée et détruisent son contenu. La consultation laisse les découvertes, les pistes, les demandes et les lectures de cinématiques inchangées.
 
@@ -32,7 +36,13 @@ Après confirmation, l’accueil public et l’accueil connecté projettent la d
 
 **Passer** et Échap ferment la projection. **Découvertes de l’atlas** la rouvre depuis le menu et les flèches permettent de parcourir les découvertes précédentes. Avec une session ouverte, **Explorer la région** cadre le lieu dans la carte sans rejouer le survol. La préférence de mouvement réduit affiche directement le plan final. **Revoir** permet de choisir la lecture animée.
 
-La lecture `atlas_premieres` liste uniquement les ouvertures confirmées. La fin ou le passage volontaire de la séquence enregistre sa révision dans le navigateur pour un visiteur, ou via `atlas_seen` pour le compte courant. Aucun reçu de lecture ne change la découverte collective. Seule la scène projetée est demandée, avec le premier terrain nord si le second en dépend.
+La lecture `atlas_premieres` liste uniquement les ouvertures confirmées. La fin ou le passage volontaire de la séquence enregistre sa révision dans le navigateur pour un visiteur, ou via `atlas_seen` pour le compte courant. Aucun reçu de lecture ne change la découverte collective. Seuls la scène projetée et ses terrains nécessaires sont demandés.
+
+## Musique
+
+Chaque région possède son thème. Ses cinq petits lieux le reprennent. À l’accueil et dans l’Atlas, la même fraction de terrain dévoilé commande le volume et l’ouverture du filtre. Pendant le survol, le mix suit la distance, le jour, la nuit, les aurores et la météo. Les volumes de la nature et de la musique sont indépendants. Une commande permet d’activer le son si le navigateur bloque le démarrage automatique.
+
+La fonction `atlas-musique` vérifie la découverte effective de la région comme `atlas-nord` le fait pour son terrain. La remise de la brume sur la région coupe son thème protégé dès la synchronisation. Masquer un seul lieu laisse disponible le thème de sa région encore visible.
 
 ## Météo et saisons
 
@@ -42,12 +52,24 @@ Une saison ou une météo choisie à la main ne modifie que la vue locale. **Rev
 
 ## Fabrication
 
-Les six régions et les cinquante petits lieux restent dans l’atelier privé, à l’extérieur du dépôt public. Seuls les paquets chiffrés `netlify/functions/_shared/atlas-scenes.json` et `netlify/functions/_shared/atlas-sites.json` sont versionnés. Une livraison sans modification des scènes réutilise les paquets existants.
+Les sources des régions à découvrir, de leurs thèmes et des petits lieux restent dans l’atelier privé, à l’extérieur du dépôt public. Dans `netlify/functions/_shared/`, seuls les paquets chiffrés `atlas-scenes.json`, `atlas-sites.json` et `atlas-musiques.json` sont versionnés pour ces contenus. Réutiliser les paquets inchangés.
 
-Le paquet des petits lieux utilise une clé distincte. Avant sa première mise en ligne, configurer le secret de fonctions `NP_ATLAS_SITES_V1` avec la clé qui a servi à son assemblage. Pour le reconstruire, utiliser `node scripts/pack-atlas.js <dossier-prive> --sites` sur les fichiers `atlas-s01.js` à `atlas-s50.js`. Cette opération laisse les six grandes régions intactes.
+Les paquets des lieux et des musiques utilisent le secret de fonctions `NP_ATLAS_SITES_V1`, distinct de celui des grandes scènes. Pour reconstruire un paquet, fournir le dossier complet de ses sources privées. La commande `node scripts/pack-atlas.js <dossier-prive> --sites` lit les fichiers `atlas-<id-lieu>.js`. La commande `node scripts/pack-atlas.js <dossier-prive> --music` lit les fichiers `<id-region>.mp3`. Chaque commande remplace uniquement le paquet concerné.
 
-Pour remplacer un paquet, utiliser `node scripts/pack-atlas.js <dossier-prive>` avec une clé aléatoire de 32 octets encodée en base64, fournie via la variable d’environnement du script. La même variable doit être configurée comme secret des fonctions Netlify en production. Pour changer la clé, choisir un nouveau nom de variable dans le script et la fonction et conserver l’ancienne variable pour les retours arrière. Ne jamais écrire de clé dans le dépôt, les arguments du processus ou les journaux.
+Pour remplacer le paquet des grandes scènes, utiliser `node scripts/pack-atlas.js <dossier-prive>` avec une clé aléatoire de 32 octets encodée en base64, fournie via la variable d’environnement du script. La même variable doit être configurée comme secret des fonctions Netlify en production. Pour changer la clé, choisir un nouveau nom de variable dans le script et la fonction et conserver l’ancienne variable pour les retours arrière. Ne jamais écrire de clé dans le dépôt, les arguments du processus ou les journaux.
 
 ## Vérification
 
-Les tests publics emploient des scènes fictives et des clés éphémères. Les paramètres locaux `NP_ATLAS_FIXTURE_DIR` et `NP_ATLAS_SITE_FIXTURE_DIR` permettent de tester respectivement les grandes régions et les petits lieux sur les sources privées. Exécuter `npm run build`, puis `node scripts/test-atlas-admin-browser.js`, `node scripts/test-atlas-premiere-browser.js`, `node scripts/test-atlas-discovery-browser.js`, `node scripts/test-atlas-sites-browser.js`, `node scripts/test-atlas-expeditions-browser.js` et `node scripts/test-atlas-horizon-browser.js` avec Chromium. Les tests utilisent une base en mémoire.
+Les tests publics emploient une campagne fictive, des sons de substitution et des clés éphémères. Les paramètres locaux `NP_ATLAS_FIXTURE_DIR`, `NP_ATLAS_SITE_FIXTURE_DIR` et `NP_ATLAS_MUSIC_FIXTURE_DIR` permettent de tester respectivement les grandes régions, les petits lieux et les thèmes sur les sources privées.
+
+Avec Node 24 et Chromium installé pour Playwright, exécuter depuis la racine du Compagnon les commandes suivantes. Le motif inclut les contrôles de l’administration, du son et de l’immersion à mesure que la suite évolue.
+
+```sh
+npm run build
+node --test --test-concurrency=1 "scripts/test-atlas-*-browser.js"
+node scripts/test-map-position-browser.js
+node scripts/test-map-live-browser.js
+node scripts/export-atlas.js
+```
+
+Pour une contre-vérification du son avec Firefox, définir `NP_BROWSER=firefox` puis lancer `node scripts/test-atlas-audio-browser.js` et `node scripts/test-atlas-premiere-browser.js`.
