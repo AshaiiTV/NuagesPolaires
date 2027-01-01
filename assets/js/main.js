@@ -4091,7 +4091,8 @@ function _rememberAppTab(id){
   var section=id==='profil' ? {settingsTab:_settingsTab==="collection"?"collection":"compte"} :
     id==='database' ? {dbTab:_databaseSection(window._dbTab)} : null;
   if(section && history.state?.tab===id){
-    history.replaceState({...history.state,...section},'');
+    var address=id==='database' ? (section.dbTab==='atlas' ? '#database/atlas' : '#database') : location.href;
+    history.replaceState({...history.state,...section},'',address);
   }
   try{
     localStorage.setItem(_lastAppTabKey, JSON.stringify({
@@ -4107,12 +4108,13 @@ function _rememberAppSubState(){
 }
 
 function _databaseSection(name){
-  return ['dashboard','comptes','demandes','themes','historiques'].includes(name) ? name : 'dashboard';
+  return ['dashboard','atlas','comptes','demandes','themes','historiques'].includes(name) ? name : 'dashboard';
 }
 
 function _readLastAppTab(){
   var hash="";
   try{ hash=String(window.location.hash||"").replace(/^#/,"").trim(); }catch(e){}
+  if(hash==='database/atlas'&&_canUseTabNow('database')) return {id:'database',dbTab:'atlas'};
   if(hash.startsWith('serments?')&&_canUseTabNow('serments')) return {id:'serments',oathHash:'#'+hash};
   if(hash && _canUseTabNow(hash)){
     // Deux onglets peuvent consulter simultanément des sous-rubriques différentes.
@@ -4148,6 +4150,7 @@ function launchApp(){
   _playerStatusSync.stop();
   _atlasPosition.stop();
   _atlasDiscovery.stop();
+  _disposeAdminAtlas();
   if(window.npJournal) npJournal.startSession();
   document.body.setAttribute('data-np-authenticated', 'true');
   _themeSelection = null;
@@ -4487,8 +4490,26 @@ function adminRevokeThemeFromAccount(accountId, themeId){
   }).catch(function(){ notif("Erreur réseau.","err"); });
 }
 
+var _adminAtlasView=null;
+function _disposeAdminAtlas(){
+  _adminAtlasView?.dispose();
+  _adminAtlasView=null;
+}
+function _openAdminAtlas(host){
+  var generation=_dbSessionGeneration;
+  function current(){
+    return host.isConnected && _navCurrent==='database' && window._dbTab==='atlas'
+      && generation===_dbSessionGeneration && !window.__logoutBusy && !!_dbToken && isAdminRole(CU);
+  }
+  if(current() && window.NPAtlasInspection?.embed){
+    _adminAtlasView={current,dispose:window.NPAtlasInspection.embed(host,current)};
+  }
+}
 function renderDatabase(){
   var el=ge("t-database-c"); if(!el) return;
+  // Les actualisations du tableau de bord ne doivent pas réinitialiser la caméra.
+  if(_adminAtlasView?.current()) return;
+  _disposeAdminAtlas();
   if(!isAdminRole(CU)){ el.innerHTML=""; return; }
   var accounts=getAccounts();
   var players=gp();
@@ -4498,8 +4519,10 @@ function renderDatabase(){
   if(_tab === "audit") _tab = window._dbTab = "historiques";
   var focus=el.contains(document.activeElement)?document.activeElement:null;
   var selection=focus&&focus.id==="db-search"?[focus.selectionStart,focus.selectionEnd]:null;
-  var tabs=[{k:"dashboard",l:"Vue d’ensemble"},{k:"comptes",l:"Comptes"},{k:"demandes",l:"Demandes"},{k:"themes",l:"Thèmes"},{k:"historiques",l:"Journal"}];
-  var html='<header class="db-heading"><h1>Administration</h1><p>Données confidentielles réservées aux administrateurs.</p></header>';
+  var tabs=[{k:"dashboard",l:"Vue d’ensemble"},{k:"atlas",l:"Atlas complet"},{k:"comptes",l:"Comptes"},{k:"demandes",l:"Demandes"},{k:"themes",l:"Thèmes"},{k:"historiques",l:"Journal"}];
+  var heading=_tab==="atlas" ? 'Carte sans brume · '+Object.keys(NPAtlasLieux.siteGroups).length+' régions · '+Object.keys(NPAtlasLieux.siteParents).length+' lieux · Lecture seule'
+    : 'Données confidentielles réservées aux administrateurs.';
+  var html='<header class="db-heading"><h1>Administration</h1><p>'+heading+'</p></header>';
   html+='<div class="np-db-admin-tabbar" role="group" aria-label="Rubriques de l’administration">';
   tabs.forEach(function(t){
     var active=_tab===t.k;
@@ -4509,6 +4532,9 @@ function renderDatabase(){
 
   if(_tab==="dashboard"){
     html+='<div id="p-admin-dashboard-c"></div>';
+  }
+  else if(_tab==="atlas"){
+    html+='<div id="np-admin-atlas" role="region" aria-label="Atlas complet">Vue privée indisponible. Vérifie ta session administrateur.</div>';
   }
   else if(_tab==="demandes"){
     html+='<section id="np-help-inbox"><div class="db-line"><h2>Invitations et accès</h2>'
@@ -4641,6 +4667,7 @@ function renderDatabase(){
       if(selection) next.setSelectionRange(selection[0],selection[1]);
     }
   }
+  if(_tab==="atlas") _openAdminAtlas(ge('np-admin-atlas'));
   if(_tab==="demandes"){
     var inbox=ge('np-help-inbox');
     if(window.renderAccessRequests) window.renderAccessRequests(inbox);
@@ -4964,6 +4991,7 @@ async function logout(checkDrafts,otherTab){
   _playerStatusSync.stop();
   _atlasPosition.stop();
   _atlasDiscovery.stop();
+  _disposeAdminAtlas();
   _themeSelection = null;
   document.body.removeAttribute('data-np-authenticated');
   applyTheme('dark', false);
@@ -5144,6 +5172,8 @@ function _recordAppTab(id,replacing){
       else if(previous?.npHomeDistance) state.npHomeDistance=previous.npHomeDistance+1;
     }
     history.pushState(state,'','#'+id);
+  }else if(replacing && id==='database' && location.hash==='#database/atlas'){
+    history.replaceState({...history.state,tab:id,dbTab:'atlas'},'');
   }else if(replacing && id==='serments' && location.hash.startsWith('#serments?')){
     // NPOathLinks va appliquer la branche et la position de cette entrée.
     return;
@@ -5282,6 +5312,7 @@ function switchTab(id, btn, _isBack, managedPid){
   if(id==="profil") renderProfil();
   if(id==="premiers-pas"&&typeof renderFirstSteps==='function') renderFirstSteps('p-first-steps-c');
   if(id==="archives"&&typeof renderAdventureArchives==='function') renderAdventureArchives('p-archives-c');
+  if(id!=="database") _disposeAdminAtlas();
   if(id==="cartes") {
     window.NPCartes.render(document.getElementById('p-cartes-c'));
     _atlasPosition.open();
@@ -5380,7 +5411,7 @@ window.addEventListener("popstate", function(e){
   if(ge('cmdk')?.classList.contains('open')) closeCommandPalette();
   var hash=location.hash;
   var oath=hash.startsWith('#serments?');
-  var requested=oath?'serments':(e.state?.tab || hash.slice(1));
+  var requested=hash==='#database/atlas'?'database':oath?'serments':(e.state?.tab || hash.slice(1));
   var id=_canUseTabNow(requested) ? requested : "accueil";
   switchTab(id,null,true);
   if(id==='serments' && (oath || e.state?.oath)) NPOathLinks.restore(e.state?.oath||{hash:hash});
