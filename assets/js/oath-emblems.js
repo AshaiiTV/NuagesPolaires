@@ -220,5 +220,77 @@ window.NPOathEmblems = (function () {
     '</g><g class="ot-polar-star">'+star(68,52,19)+star(68,52,12,ivory)+lozenge(68,52,2.7,3.8,ink)+lozenge(68,52,1.4,2.4,ivory)+'</g>',
     120,'ot-constellation');
 
-  return {icon,compass,rim,stat,constellation};
+  // Ciel du portrait. Chaque sommet définit une position et une magnitude
+  // graphique. Les segments de chaque figure passent derrière le visage.
+  const charts = new Map([
+    // Pointe, garde ailée et pommeau de la rapière.
+    ['Duelliste', ['#72ecff',
+      [[355,23,17],[264,115,6],[389,127,7],[300,383,10],[54,185,12],[106,307,6],
+       [183,372,10],[493,385,6],[563,336,12],[601,246,6],[287,505,13],[320,460,5],[269,454,5]],
+      [[3,1,0,2,3],[4,5,6,3,7,8,9],[4,6],[7,9],[3,11,10,12,3]]]],
+    // Les deux croissants de la hache et le long manche en biais.
+    ['Sauvageon', ['#ff9558',
+      [[395,130,10],[269,90,6],[172,30,13],[72,157,6],[83,295,11],[156,202,5],
+       [492,141,7],[598,155,13],[586,323,7],[501,408,11],[485,270,5],[222,429,6],[177,522,14]],
+      [[0,1,2,3,4,5,0],[0,6,7,8,9,10,0],[0,11,12]]]],
+    // Écu incliné, surmonté d’une croix.
+    ['Croisé', ['#ffdb7c',
+      [[286,32,17],[152,105,6],[62,123,10],[115,329,7],[215,448,6],[362,520,14],
+       [492,398,7],[546,280,8],[553,76,12],[416,82,6],[297,102,7],[228,110,5],[376,91,5]],
+      [[0,1,2,3,4,5,6,7,8,9,0],[0,10,5],[11,10,12]]]],
+    // La lame revient vers la poignée sous la garde oblique.
+    ['Rôdeur', ['#8eed96',
+      [[34,404,17],[141,361,6],[437,133,9],[516,38,12],[574,47,7],[562,103,7],
+       [487,187,12],[491,311,5],[427,436,8],[236,486,6],[345,70,8],[568,249,7],[132,292,5],[194,240,7]],
+      [[0,1,2,3,4,5,6,7,8,9,0],[10,2,6,11],[0,12,13]]]],
+    // Fer de lance fendu, fanion flottant sur la gauche.
+    ['Traqueur', ['#85bcff',
+      [[542,39,17],[381,91,7],[364,219,8],[481,204,10],[439,143,6],
+       [176,425,5],[110,512,13],[225,98,11],[128,164,6],[40,149,10],[82,227,6],[56,288,5],[171,247,8]],
+      [[0,1,2,3,0],[0,4,2,5,6],[2,7,8,9,10,11,12,2]]]],
+    // Arc, corde et flèche décochée vers le nord-est.
+    ['Flécheur', ['#f9b36b',
+      [[51,221,11],[120,132,6],[249,86,9],[411,160,6],[530,263,7],[561,388,11],
+       [516,483,7],[165,421,10],[548,34,17],[445,57,6],[515,133,7],[100,488,6]],
+      [[0,1,2,3,4,5,6,7,0],[11,7,3,8],[9,8,10]]]],
+    // Les quatre pierres du gantelet, le feu et le givre.
+    ['Elementaliste', ['#ff796f',
+      [[127,130,11],[225,50,13],[361,40,17],[486,103,11],[545,221,6],[600,166,9],
+       [540,313,8],[446,409,6],[304,513,12],[169,412,6],[72,331,9],[39,217,5],[143,274,6],[364,112,5]],
+      [[0,1,2,3,4,5,6,7,8,9,10,11,12,0],[1,13,2],[13,3],[4,6],[10,12]]]],
+    // L’étoile suspendue au creux du sceptre.
+    ['Evocateur', ['#63f3c8',
+      [[142,51,13],[62,175,6],[113,315,9],[291,411,6],[488,372,6],[572,212,11],
+       [526,61,13],[462,158,5],[312,221,6],[187,145,5],[333,81,22],[268,520,12]],
+      [[0,1,2,3,4,5,6,7,8,9,0],[8,3,11]]]],
+    // Deux maillons en diagonale, avec deux sommets communs.
+    ['Conjurateur', ['#eda0ff',
+      [[192,204,7],[302,91,8],[451,32,13],[571,105,9],[585,220,6],[485,324,13],
+       [342,454,5],[183,511,14],[59,417,8],[49,296,6],[135,139,14],[522,436,11]],
+      [[0,1,2,3,4,5,0],[0,9,8,7,6,5]]]],
+    // L’étoile à quatre pointes traversée par une orbite ouverte.
+    ['Arcaniste', ['#b2a1ff',
+      [[350,29,18],[424,193,7],[594,281,13],[403,362,7],[284,517,12],[205,355,5],
+       [41,229,13],[230,176,6],[157,306,5],[63,394,7],[107,454,10],[237,425,6],
+       [512,123,10],[552,65,6],[452,70,6],[139,111,8]],
+      [[0,1,2,3,4,5,6,7,0],[8,9,10,11,12,13,14]]]]
+  ]);
+  const skyKey = name => name.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const skyNames = new Map(Array.from(charts.keys(),name => [skyKey(name),name]));
+  function sky(name) {
+    const key = typeof name === 'string' && skyNames.get(skyKey(name));
+    if (!key) return '';
+    const [color,points,chains] = charts.get(key);
+    const lines = chains.map(chain => 'M'+chain.map(i => points[i][0]+' '+points[i][1]).join('L')).join('');
+    const lights = points.map(([x,y,r]) => group('translate('+x+' '+y+')',
+      (r >= 11 ? group('rotate(45)', star(0,0,r*.5)) : '') +
+      star(0,0,r) + lozenge(0,0,2.1,2.4,tone)
+    )).join('');
+    return '<svg class="au-oath-sky" aria-hidden="true" focusable="false" viewBox="0 0 640 560" '+
+      'data-oath="'+key+'" style="--oath-color:'+color+'">'+
+      '<path d="'+lines+'" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.25" '+
+      'vector-effect="non-scaling-stroke" opacity=".66"/>'+lights+'</svg>';
+  }
+
+  return {icon,compass,rim,stat,constellation,sky};
 })();

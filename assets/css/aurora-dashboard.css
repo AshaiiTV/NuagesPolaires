@@ -21,7 +21,7 @@ html[data-np-design] #s-app #app-root #p-accueil-c {
 }
 #p-accueil-c .au-hero {
   min-height:calc(var(--au-height) - var(--au-head) - 3.5svh);
-  box-sizing:border-box;display:flex;align-items:center;
+  position:relative;box-sizing:border-box;display:flex;align-items:center;
   padding:clamp(22px,4svh,68px) 0 clamp(38px,7svh,90px);
 }
 #p-accueil-c .au-intro {width:min(100%,620px);min-width:0}
@@ -104,6 +104,38 @@ html[data-np-design] #s-app #app-root #p-accueil-c {
 #p-accueil-c .au-tile strong {font-weight:650;letter-spacing:-.015em}
 #p-accueil-c .au-tile small {display:block;margin-top:3px;color:var(--tm-link);font:550 14px/1.35 var(--au-sans)}
 #p-accueil-c .au-tiles .au-tile > svg {width:1.7em;height:1.7em;stroke-width:1.4}
+
+/* Le ciel reste derrière le portrait, sans capter les gestes du joueur. */
+#p-accueil-c .au-portrait {
+  position:absolute;right:0;top:50%;transform:translateY(-52%);isolation:isolate;
+  width:min(57%,calc(100% - 340px),76svh,880px);aspect-ratio:8/7;
+  display:grid;place-items:center;pointer-events:none;user-select:none;
+}
+#p-accueil-c .au-portrait::before {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:radial-gradient(ellipse closest-side,var(--tm-bg) 21%,transparent 99%);opacity:.63;
+}
+#p-accueil-c .au-oath-sky {
+  position:absolute;inset:0;width:100%;height:100%;
+  color:color-mix(in srgb,var(--oath-color) 45%,var(--tm-text));
+  filter:drop-shadow(0 0 5px color-mix(in srgb,var(--oath-color) 80%,transparent));
+}
+#p-accueil-c .au-portrait-image {
+  position:absolute;width:64%;height:auto;aspect-ratio:1;object-fit:cover;object-position:50% 40%;
+  mask-image:radial-gradient(closest-side,#000 66%,#000e 75%,#0005 91%,transparent 100%);
+}
+#p-accueil-c .au-portrait-image:is(.au-full-length,:not([data-fallback])) {
+  width:67%;height:94%;aspect-ratio:auto;object-fit:contain;object-position:center;
+  mask-image:linear-gradient(transparent,#000 6%,#000 85%,transparent);
+}
+@media (min-width:761px) {
+  #p-accueil-c .au-hero .au-intro:has(.au-portrait) {width:clamp(340px,44%,560px)}
+}
+@media (min-width:761px) and (max-width:1120px) {
+  #s-app #p-accueil-c .au-intro:has(.au-portrait) h1 {font-size:clamp(38px,4.4vw,48px)}
+  #p-accueil-c .au-intro:has(.au-portrait) .au-vital svg {display:none}
+  #p-accueil-c .au-intro:has(.au-portrait) .au-gauge-label {grid-column:1/-1;align-self:end}
+}
 
 /* Identité et compteurs de la fiche en lecture seule. */
 #p-accueil-c .au-hero .au-personal {width:min(100%,540px)}
@@ -227,6 +259,21 @@ html[data-np-design] #s-app #app-root #p-accueil-c {
   #p-accueil-c .au-vital svg {display:none}
   #p-accueil-c .au-vitals {grid-template-columns:.75fr 1.15fr 1.1fr}
   #p-accueil-c .au-gauge-label {grid-column:1/-1;max-width:10ch;align-self:end}
+  #p-accueil-c .au-hero .au-intro:has(.au-portrait) {
+    display:grid;grid-template-columns:minmax(0,1fr) 48%;align-items:center;
+  }
+  #p-accueil-c .au-portrait {
+    position:relative;inset:auto;transform:none;width:min(110%,244px);justify-self:center;grid-column:2;grid-row:1;
+  }
+  #p-accueil-c .au-identity {min-width:0}
+  #s-app #p-accueil-c .au-hero .au-intro:has(.au-portrait) h1 {
+    min-height:0;font-size:clamp(30px,9vw,54px);line-height:1.04!important;
+  }
+  #p-accueil-c .au-intro:has(.au-portrait) .au-overview {margin:8px 0 0}
+  #p-accueil-c .au-intro:has(.au-portrait) .au-vitals {grid-column:1/-1;margin-top:22px}
+  #p-accueil-c .au-intro:has(.au-portrait) .au-actions {grid-column:1/-1;margin-top:24px}
+  #p-accueil-c .au-hero:has(.au-portrait) {padding-top:12px}
+  #p-accueil-c .au-oath-sky > path {stroke-width:.8px}
 }
 @media (max-width:760px) and (max-height:730px) {
   #p-accueil-c .au-intro:not(.au-personal) .au-actions {margin-top:clamp(22px,4.2svh,32px)}
@@ -248,6 +295,9 @@ html[data-np-design] #s-app #app-root #p-accueil-c {
   #p-accueil-c .au-hello {margin:0;font-size:13px}
   #p-accueil-c .au-overview {margin:3px 0}
   #p-accueil-c .au-vitals {display:none}
+  #p-accueil-c .au-hero .au-intro:has(.au-portrait) {display:block}
+  #p-accueil-c .au-portrait {display:none}
+  #p-accueil-c .au-intro:has(.au-portrait) .au-actions {margin-top:8px}
   #p-accueil-c .au-intro .au-actions {margin-top:8px}
   #s-app #accueil #p-accueil-c .au-home-links button.au-primary {min-height:46px!important;padding-block:4px!important}
 }

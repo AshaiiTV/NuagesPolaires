@@ -111,7 +111,19 @@
   }
   document.addEventListener('visibilitychange', refreshGreeting);
 
-  function dashboard({character, event, staff, lead, name, pendingCount}) {
+  function portrait(player) {
+    if (!player || !CU.pid || player.id !== CU.pid) return '';
+    const avatar = _normalizeImageDataUrl(player.avatar);
+    const variant = window.NPCharacterSkins?.variant(player) || 'n';
+    const silhouette = './assets/images/silhouettes/base-'+variant+'.webp';
+    const oath = player.classe && getSermFamilyRoot(player.classe);
+    const sky = oath && window.NPOathEmblems?.sky?.(oath);
+    return '<div class="au-portrait" aria-hidden="true">'+(sky || '')+
+      '<img class="au-portrait-image" alt="" draggable="false" decoding="async" referrerpolicy="no-referrer" '+
+      (avatar ? 'src="'+_imageAttr(avatar)+'" data-fallback="'+silhouette+'"' : 'src="'+silhouette+'"')+'></div>';
+  }
+
+  function dashboard({character, ownCharacter, event, staff, lead, name, pendingCount}) {
     const linked = Boolean(character || CU.pid);
     const profile = linked ? 'fiche' : 'premiers-pas';
     const pending = pendingCount ? pendingCount + (pendingCount > 1 ? ' comptes à lier' : ' compte à lier') : '';
@@ -143,11 +155,12 @@
     const identity = character ?
       '<div class="au-hello">'+greeting+'</div><h1>'+esc(heroName)+'</h1>'+
       '<div class="au-overview"><span>'+esc(character.classe || 'Serment à définir')+' · Niveau '+esc(String(character.level || 1))+'</span>'+
-      '<button type="button" class="au-condition" aria-live="polite" hidden></button></div>'+vitals(character) :
+      '<button type="button" class="au-condition" aria-live="polite" hidden></button></div>' :
       '<h1>'+greeting+'</h1>' +
       (!staff && linked ? '<p>Fiche momentanément indisponible.</p>' : '');
     const emblem = character ? monogram(character) : icon(profile);
-    return '<section class="au-hero"><div class="au-intro'+(character?' au-personal':'')+'">'+identity+
+    return '<section class="au-hero"><div class="au-intro'+(character?' au-personal':'')+'">'+
+      '<div class="au-identity">'+identity+'</div>'+portrait(ownCharacter)+(character?vitals(character):'')+
       '<div class="au-actions"><div class="au-home-links" role="group" aria-label="Accès rapides">'+
         '<button type="button" class="au-primary" data-au-route="'+profile+'">'+emblem+(linked?'Voir son perso':'Lier ma fiche')+'</button>'+
         '<button type="button" class="au-shortcut" data-au-route="cartes">'+icon('cartes')+'Carte</button>'+
@@ -155,6 +168,21 @@
   }
 
   const home = document.getElementById('p-accueil-c');
+  // Les avatars recadrés sont carrés. Une illustration en pied doit garder sa hauteur.
+  home.addEventListener('load', event => {
+    const image = event.target;
+    if (image.matches?.('.au-portrait-image') && image.naturalHeight > image.naturalWidth * 1.24) {
+      image.classList.add('au-full-length');
+    }
+  }, true);
+  home.addEventListener('error', event => {
+    const image = event.target;
+    if (!image.matches?.('.au-portrait-image')) return;
+    const fallback = image.dataset.fallback;
+    if (!fallback) return image.remove();
+    delete image.dataset.fallback;
+    image.src = fallback;
+  }, true);
   let origin = null;
   function rememberHome() {
     const buttons = Array.from(home.querySelectorAll('[data-au-route]'));

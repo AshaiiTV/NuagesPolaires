@@ -7796,7 +7796,9 @@ function renderAccueil(tid){
   if(!el || !CU) return;
   var staff=CU.type==='staff', lead=can('manage_players');
   var accounts=lead?getAccounts():[];
-  var character=!staff && CU.pid ? gpid(CU.pid) : null;
+  // La consultation du dossier d’un tiers ne doit jamais changer le portrait de l’accueil.
+  var ownCharacter=CU.pid ? gpid(CU.pid) : null;
+  var character=staff ? null : ownCharacter;
   var now=Date.now();
   var next=(getEvents()||[]).reduce(function(first,event){
     if(!event || event.hidden || !(event.date>now)) return first;
@@ -7806,7 +7808,7 @@ function renderAccueil(tid){
     return a && (a.role==='joueur'||!a.role) && !a.pid;
   }).length : 0;
   el.innerHTML=NPAurora.dashboard({
-    character:character, event:next, staff:staff, lead:lead, name:CU.pseudo||CU.name,
+    character:character, ownCharacter:ownCharacter, event:next, staff:staff, lead:lead, name:CU.pseudo||CU.name,
     pendingCount:pending
   });
   if(character) NPAurora.refreshCondition(character);
