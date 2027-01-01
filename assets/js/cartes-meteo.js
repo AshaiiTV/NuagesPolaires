@@ -35,9 +35,7 @@
   const quarters=Object.keys(seasons);
   const labels={clear:'Ciel clair',rain:'Pluie',storm:'Orage',snow:'Neige',mist:'Brume'};
   const frontMs=20*60*1000;
-  function sample(key,epochMs,season='auto',weather='auto') {
-    const now=Number.isFinite(epochMs)?epochMs:Date.now();
-    const index=Math.max(0,names.indexOf(key));
+  function stateAt(index,now,season,weather) {
     const [wet,cold,damp,electric,drift]=profiles[names[index]];
     const selected=Object.hasOwn(seasons,season);
     if(!selected)season=quarters[Math.floor(((new Date(now).getUTCMonth()+1)%12)/3)];
@@ -75,6 +73,30 @@
     return {season,seasonLabel:seasons[season],weather,label,cloud,mist,rain,storm,snow,pollen,wind};
   }
 
+  function sample(key,epochMs,season='auto',weather='auto') {
+    const now=Number.isFinite(epochMs)?epochMs:Date.now();
+    const index=Math.max(0,names.indexOf(key));
+    const state=stateAt(index,now,season,weather);
+    state.approach=0;
+    if(Object.hasOwn(labels,weather)||state.weather==='storm')return state;
+    // Le vent sonore annonce le seuil réel du front local, sans modifier
+    // le vent des particules. Rechercher aussi les orages brefs dans la minute.
+    const stormAt=delay=>stateAt(index,now+delay,season,weather).weather==='storm';
+    const step=15000,horizon=60000;
+    for(let delay=step;delay<=horizon;delay+=step){
+      if(!stormAt(delay))continue;
+      let lo=delay-step,hi=delay;
+      while(hi-lo>500){
+        const mid=(lo+hi)/2;
+        if(stormAt(mid))hi=mid;
+        else lo=mid;
+      }
+      state.approach=1-smooth(0,horizon,hi);
+      break;
+    }
+    return state;
+  }
+
   // Une seule décharge par cycle, décalée d'une région à l'autre.
   // La lumière monte progressivement puis s'estompe en plus d'une seconde.
   function impulse(key,time) {
@@ -82,6 +104,9 @@
     const t=(time+index*3.1+2.7)/14;
     const cycle=Math.floor(t);
     return {age:(t-cycle)*14-1.6-4.8*random(cycle,61+index),cycle,index};
+  }
+  function strikeOffset(index,cycle) {
+    return {u:random(cycle,142+index)-.5,v:random(cycle,192+index)-.5};
   }
   function lightning(key,time) {
     const {age}=impulse(key,time);
@@ -250,7 +275,7 @@
         const pulse=reducedMotion?0:lightning(climateKey,time)*storm*opacity;
         if(pulse>.001){
           const {cycle,index}=impulse(climateKey,time);
-          const u=random(cycle,142+index)-.5,v=random(cycle,192+index)-.5;
+          const {u,v}=strikeOffset(index,cycle);
           glow.position.set(x+u*rx,y+12,z+v*rz);
           glow.material.uniforms.seed.value=16*u;
           glow.material.uniforms.pulse.value=pulse;
@@ -270,5 +295,5 @@
     }
     return {update,dispose};
   }
-  window.NPAtlasMeteo={sample,lightning,create};
+  window.NPAtlasMeteo={sample,impulse,strikeOffset,lightning,create};
 })();

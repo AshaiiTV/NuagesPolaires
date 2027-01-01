@@ -9,7 +9,7 @@ const T=require('../assets/vendor/three/three-0.160.1.min.js');
 const window={};
 const file=require.resolve('../assets/js/cartes-meteo.js');
 compileFunction(readFileSync(file,'utf8'),['window'],{filename:file})(window);
-const {sample,lightning,create}=window.NPAtlasMeteo;
+const {sample,impulse,strikeOffset,lightning,create}=window.NPAtlasMeteo;
 const keys=['cite','foret','marais','canyon','north','z1','z2','z3','z4','z5'];
 const factors=['rain','storm','snow','pollen','wind','cloud','mist'];
 const start=Date.UTC(2026,0,1);
@@ -64,11 +64,40 @@ test('Les fronts évoluent en continu avec une humidité et une température pro
   assert.ok(total.marais.storm>0);
 });
 
+test('Le vent annonce seulement les orages automatiques de chaque biome dans la minute à venir',()=>{
+  const summer=Date.UTC(2026,6,1);
+  for(const key of keys){
+    // Chercher une entrée en orage au pas d’une minute sur les fronts réels.
+    let onset=summer;
+    while(onset<summer+86400000){
+      onset+=60000;
+      if(sample(key,onset).weather==='storm'&&sample(key,onset-60000).weather!=='storm')break;
+    }
+    assert.ok(onset<summer+86400000,key);
+    while(sample(key,onset-1000).weather==='storm')onset-=1000;
+    assert.equal(sample(key,onset-61000).approach,0);
+    let previous=0;
+    for(let delay=55;delay>=5;delay-=5){
+      const {weather,approach}=sample(key,onset-delay*1000);
+      assert.notEqual(weather,'storm');
+      assert.ok(approach>previous&&approach<=1,key);
+      previous=approach;
+    }
+    assert.ok(previous>.95);
+    assert.equal(sample(key,onset).approach,0);
+    for(const mode of ['clear','rain','storm','snow','mist']){
+      assert.equal(sample(key,onset-10000,'auto',mode).approach,0);
+    }
+  }
+});
+
 test('Les lueurs d’orage montent et décroissent progressivement, sans rafale',()=>{
   for(const key of keys){
     let previous=0,first=true,last=0;
     for(let i=0;i<60*60;i++){
       const pulse=lightning(key,i/60);
+      const {age}=impulse(key,i/60);
+      assert.equal(pulse>0,age>0&&age<1.47);
       assert.ok(pulse>=0&&pulse<=1);
       if(i)assert.ok(Math.abs(pulse-previous)<.09);
       if(pulse>.5&&previous<=.5){
@@ -99,6 +128,9 @@ test('Seules les régions à découvert reçoivent des particules, ancrées au t
   assert.deepEqual(rain.position.toArray(),[zone.x,zone.y,zone.z]);
   assert.ok(glow.visible&&rain.visible);
   assert.ok(rain.material.depthTest&&glow.material.depthTest);
+  const {index,cycle}=impulse(zone.key,time);
+  const {u,v}=strikeOffset(index,cycle);
+  assert.deepEqual(glow.position.toArray(),[zone.x+u*zone.rx,zone.y+12,zone.z+v*zone.rz]);
   const position=glow.position.clone(),pulse=glow.material.uniforms.pulse.value;
   climate.update(frame);
   assert.deepEqual(glow.position,position);

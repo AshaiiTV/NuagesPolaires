@@ -1,7 +1,11 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {mix}=require('../assets/js/atlas-audio');
+const {mix,strike}=require('../assets/js/atlas-audio');
+const browser={};
+const file=require.resolve('../assets/js/cartes-meteo');
+require('node:vm').compileFunction(require('node:fs').readFileSync(file,'utf8'),['window'],{filename:file})(browser);
+const meteo=browser.NPAtlasMeteo;
 
 const zones=[
   ['foret',13,0,39,28],['cite',-45,-12,39,33],
@@ -9,12 +13,15 @@ const zones=[
 ].map(([climateKey,x,z,rx,rz])=>({climateKey,x,z,rx,rz,amount:1}));
 const falls=[{x:1,z:14},{x:0,z:58.5},{x:-66.6,z:28}];
 const hear=(frame={})=>mix({x:13,z:0,span:40,azimuth:0,night:0,dusk:0,zones,falls,...frame});
+const sky=(weather,now=Date.UTC(2026,6,1))=>zones.map(area=>({
+  ...area,state:meteo.sample(area.climateKey,now,'auto',weather)
+}));
 
 test('Atlas · le survol fait varier le vent, les roseaux et la vie en forêt',()=>{
   const [woods,city,canyon,swamp]=zones.map(({x,z})=>hear({x,z}));
   assert.ok(woods.feuilles>city.feuilles && woods.oiseaux>city.oiseaux);
   assert.ok(canyon.vent>woods.vent && swamp.roseaux>canyon.roseaux);
-  const storm=hear({zones:zones.map(area=>({...area,state:{weather:'storm'}}))});
+  const storm=hear({zones:sky('storm')});
   assert.ok(storm.vent>woods.vent && storm.oiseaux<woods.oiseaux);
 });
 
@@ -37,11 +44,52 @@ test('Atlas · la cascade suit la rotation et s’éloigne quand la caméra pren
 });
 
 test('Atlas · aucun indice sonore des régions encore sous la brume',()=>{
-  const hidden={climateKey:'north',x:13,z:0,rx:40,rz:40,amount:0};
+  const hidden={climateKey:'north',x:13,z:0,rx:40,rz:40,amount:0,state:sky('storm')[0].state};
   assert.deepEqual(hear({zones:[...zones,hidden]}),hear());
   const revealed=amount=>hear({zones:[...zones,{...hidden,amount}]}).cascade;
   assert.ok(revealed(1)>revealed(.8) && revealed(.8)>revealed(0));
   const unknown=hear({zones:[],falls:[]});
-  for(const key of ['feuilles','cascade','oiseaux','nuit','roseaux'])assert.equal(unknown[key],0);
+  for(const key of ['feuilles','cascade','oiseaux','nuit','roseaux','pluie','canopee'])assert.equal(unknown[key],0);
   assert.ok(Object.values(unknown).every(Number.isFinite));
+});
+
+test('Atlas · gouttes sous les arbres, averse à découvert et ciel sans pluie',()=>{
+  const zones=sky('rain'),woods=hear({zones}),canyon=hear({zones,x:4,z:36});
+  assert.ok(woods.canopee>canyon.canopee && canyon.pluie>woods.pluie);
+  assert.ok(hear({zones:sky('storm')}).pluie>woods.pluie);
+  assert.ok(hear({zones,span:230}).canopee<woods.canopee);
+  assert.ok(hear({zones,night:1}).nuit<hear({zones:sky('clear'),night:1}).nuit);
+  for(const weather of ['snow','mist','clear']){
+    const sound=hear({zones:sky(weather)});
+    assert.equal(sound.canopee,0);
+    assert.equal(sound.pluie,0);
+  }
+});
+
+test('Atlas · le vent monte avant le seuil d’orage sans avancer les gouttes',()=>{
+  const hour=Date.UTC(2026,6,1,0,10,40);
+  const forest=sky('auto',hour)[0];
+  assert.notEqual(forest.state.weather,'storm');
+  assert.ok(forest.state.approach>.8);
+  const before=hear({zones:[forest]});
+  const neutral=hear({zones:[{...forest,state:{...forest.state,approach:0}}]});
+  assert.ok(before.vent>neutral.vent && before.feuilles>neutral.feuilles);
+  assert.equal(before.pluie,neutral.pluie);
+  assert.equal(before.canopee,neutral.canopee);
+});
+
+test('Atlas · le tonnerre suit la position et la phase du véritable éclair local',()=>{
+  const area=sky('storm')[0],{climateKey:key}=area;
+  const {age,index,cycle}=meteo.impulse(key,6);
+  const {u,v}=meteo.strikeOffset(index,cycle);
+  const frame={seconds:6-age+.3,x:area.x+u*area.rx,z:area.z+v*area.rz,weatherFade:1,zones:[area]};
+  assert.ok(meteo.lightning(key,frame.seconds)>.99);
+  const local=strike(frame,meteo),far=strike({...frame,x:frame.x+40},meteo);
+  assert.equal(local.x,frame.x);
+  assert.equal(local.z,frame.z);
+  assert.ok(far.due>local.due && local.due>frame.seconds+1 && far.level<local.level);
+  for(const patch of [{still:true},{weatherFade:0},{zones:[{...area,amount:0}]},{zones:sky('rain')},
+    {seconds:frame.seconds+2},{seconds:frame.seconds-.5}]){
+    assert.equal(strike({...frame,...patch},meteo),null);
+  }
 });

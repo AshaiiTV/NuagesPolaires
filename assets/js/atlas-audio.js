@@ -1,7 +1,7 @@
 /* Atlas RP. Une même scène sonore suit le cadrage manuel et le survol. */
 (() => {
   'use strict';
-  const tracks=['vent','feuilles','cascade','oiseaux','nuit','roseaux','aurore'];
+  const tracks=['vent','feuilles','cascade','oiseaux','nuit','roseaux','aurore','pluie','canopee','tonnerre'];
   // Vent, feuillage, eaux vives, oiseaux, vie nocturne et roseaux.
   const colors={
     cite:   [.58,.27,.12,.43,.33,.00],
@@ -18,16 +18,28 @@
   const clamp=v=>Math.max(0,Math.min(1,v));
   // Les districts sont ceux du rendu météo, après application de la brume.
   // Les lieux secondaires héritent du milieu de leur région.
-  function mix({x,z,azimuth,span,night,dusk,zones,falls}){
+  function mix({x,z,azimuth,span,night,dusk,zones,falls,seconds=0,weatherFade=1}){
     const sum=[0,0,0,0,0,0];
-    let total=0,storm=0,water=0,pan=0;
+    let total=0,water=0,pan=0,rain=0,drops=0,storm=0,wind=0,hush=0;
     for(const area of zones){
       const tone=colors[area.climateKey];
       if(!tone||area.amount<=0)continue;
       const dx=(x-area.x)/area.rx,dz=(z-area.z)/area.rz;
       const weight=area.amount*Math.exp(-1.6*(dx*dx+dz*dz));
       for(let i=0;i<tone.length;i++)sum[i]+=weight*tone[i];
-      if(['storm','rain'].includes(area.state?.weather))storm+=weight;
+      const state=area.state;
+      if(state){
+        const shower=state.rain??0;
+        const leaves=tone[1];
+        rain+=weight*shower*(1-.45*leaves);
+        drops+=weight*shower*leaves;
+        storm+=weight*(state.storm??0);
+        hush+=weight*(.46*(state.snow??0)+.24*(state.mist??0));
+        // Même oscillation que les rafales sur les particules du paysage.
+        const gust=.74+.23*Math.sin(.86*seconds+(x-area.x)*.09);
+        const front=state.weather==='storm'?1:(state.approach??0);
+        wind+=weight*((state.wind??.25)-.25+front*gust);
+      }
       total+=weight;
     }
     for(const fall of falls){
@@ -39,15 +51,39 @@
     }
     const near=1/(1+Math.pow(span/133,2));
     const norm=Math.max(.24,total),local=near/norm;
-    const [wind,leaves,stream,birds,owls,pond]=sum;
+    const [air,leaves,stream,birds,owls,pond]=sum;
+    const weather=weatherFade/norm,wet=(rain+.45*drops)*weather;
+    const cover=clamp(hush*weather),breeze=wind*weather;
+    const shelter=clamp(.65*wet+.33*storm*weather+.7*cover);
     return {
-      vent:.19*(1-clamp(total/.24)*near)+(.72*wind+.2*storm)*local,
-      feuilles:.87*leaves*local*(1-.26*night),
+      vent:.19*(1-clamp(total/.24)*near)+.72*air*local*(1-.45*cover)+.31*breeze*near,
+      feuilles:leaves*local*(.75+.32*breeze)*(1-.26*night)*(1-.61*wet-.45*cover),
       cascade:Math.max(stream*local,.74*water*near),
-      oiseaux:birds*local*(1-night)*(1-.55*storm/norm),
-      nuit:owls*local*night,roseaux:pond*local*(.8+.2*night),
-      aurore:.78+.13*night+.11*dusk+.13*(1-near),pan:pan*water,cutoff:11400-5400*night
+      pluie:.78*rain*weather*near,canopee:.88*drops*weather*near,
+      oiseaux:birds*local*(1-night)*(1-shelter),
+      nuit:owls*local*night*(1-.83*shelter),roseaux:pond*local*(.8+.2*night),
+      aurore:.78+.13*night+.11*dusk+.13*(1-near),pan:pan*water,cutoff:11400-5400*night-2800*cover
     };
+  }
+
+  // Écouter les mêmes décharges que la maquette. Les lieux d'une même
+  // région partagent une impulsion, on ne garde que l'écho le plus proche.
+  function strike(frame,meteo){
+    if(frame.still||!frame.weatherFade)return null;
+    let best=null;
+    for(const area of frame.zones){
+      if(!(area.amount>0 && area.state?.storm>.08))continue;
+      const {age,index,cycle}=meteo.impulse(area.climateKey,frame.seconds);
+      if(age<0||age>1.47)continue;
+      const {u,v}=meteo.strikeOffset(index,cycle);
+      const x=area.x+u*area.rx,z=area.z+v*area.rz;
+      const distance=Math.hypot(x-frame.x,z-frame.z);
+      const level=area.amount*area.state.storm*frame.weatherFade/(1+(distance/43)**2);
+      if(level<.07||level<=(best?.level??0))continue;
+      const delay=1.5+Math.min(3,distance*.052);
+      best={area,x,z,level,due:frame.seconds-age+delay,rate:1+u*.14};
+    }
+    return best;
   }
 
   // Fondre la fin de chaque enregistrement naturel dans son début une seule
@@ -75,6 +111,7 @@
     const volume=key=>controls.querySelector('[data-volume='+key+']');
     const layers=new Map();
     let context,master,nature,music,filter,pan,loading,stopTimer,last=-Infinity;
+    let thunderBuffer,echo;
     let enabled=false,automatic=true,active=false,closed=false;
     const audible=()=>enabled&&active&&!closed&&!document.hidden&&root.isConnected;
     function state(value){
@@ -91,6 +128,47 @@
       music.gain.setTargetAtTime((volume('music').valueAsNumber/100)**2,context.currentTime,.05);
       nature.gain.setTargetAtTime((volume('nature').valueAsNumber/100)**2,context.currentTime,.05);
     }
+    function cancelThunder(){
+      if(!echo)return;
+      if(echo.source){
+        echo.gain.gain.setTargetAtTime(0,context.currentTime,.08);
+        echo.source.stop(context.currentTime+.4);
+      }
+      echo=null;
+    }
+    function thunder(frame,now){
+      if(!thunderBuffer)return;
+      if(echo&&(frame.still||!frame.weatherFade||!frame.zones.includes(echo.area)||
+          !echo.area.amount||!echo.area.state?.storm))cancelThunder();
+      if(!echo?.source){
+        // Un éclair proche peut encore prendre le pas sur un grondement
+        // lointain en attente. Ne jamais interrompre un tonnerre déjà lancé.
+        const fresh=strike(frame,window.NPAtlasMeteo);
+        if(fresh&&(!echo||fresh.level>1.5*echo.level))echo=fresh;
+      }
+      if(!echo||frame.seconds<echo.due)return;
+      const dx=echo.x-frame.x,dz=echo.z-frame.z;
+      const direction=Math.tanh((dx*Math.cos(frame.azimuth)-dz*Math.sin(frame.azimuth))/28);
+      const volume=echo.area.amount*Math.sqrt(echo.area.state.storm)*frame.weatherFade/
+        (1+(dx*dx+dz*dz)/2300+(frame.span/170)**2);
+      if(!echo.source){
+        const event=echo;
+        const source=event.source=context.createBufferSource(),gain=event.gain=context.createGain();
+        const stereo=event.pan=context.createStereoPanner?.();
+        source.buffer=thunderBuffer;
+        source.playbackRate.value=event.rate;
+        source.connect(gain);gain.connect(stereo||nature);stereo?.connect(nature);
+        gain.gain.value=volume;
+        if(stereo)stereo.pan.value=.54*direction;
+        source.onended=()=>{
+          source.disconnect();gain.disconnect();stereo?.disconnect();
+          if(echo===event)echo=null;
+        };
+        source.start();
+      }
+      echo.gain.gain.setTargetAtTime(volume,now,.45);
+      echo.pan?.pan.setTargetAtTime(.54*direction,now,.35);
+    }
     function update(force=false){
       if(!audible()||!context||!layers.size)return;
       const now=context.currentTime;
@@ -99,7 +177,8 @@
       const frame=readFrame();
       if(!frame)return;
       const sound=mix(frame);
-      for(const [key,gain] of layers)gain.setTargetAtTime(sound[key],now,.65);
+      for(const [key,gain] of layers)gain.setTargetAtTime(sound[key],now,key==='vent'?1.1:.65);
+      thunder(frame,now);
       filter.frequency.setTargetAtTime(sound.cutoff,now,1.1);
       pan?.pan.setTargetAtTime(sound.pan,now,.55);
     }
@@ -128,11 +207,18 @@
       }
       const buffer=await context.decodeAudioData(raw);
       if(closed)return;
+      if(key==='tonnerre'){thunderBuffer=buffer;return;}
       const source=context.createBufferSource(),gain=context.createGain();
       if(key!=='aurore')crossfade(source,buffer);
       source.buffer=buffer;source.loop=true;
       gain.gain.value=0;
-      source.connect(gain);gain.connect(key==='aurore'?filter:key==='cascade'&&pan?pan:nature);
+      source.connect(gain);
+      if(key==='feuilles'){
+        // Réserver les fréquences aiguës aux gouttes qui frappent le feuillage.
+        const leaves=context.createBiquadFilter();
+        leaves.type='lowpass';leaves.frequency.value=3900;leaves.Q.value=-2;
+        gain.connect(leaves);leaves.connect(nature);
+      }else gain.connect(key==='aurore'?filter:key==='cascade'&&pan?pan:nature);
       layers.set(key,gain.gain);
       source.start(0,source.loopStart);
       update(true);
@@ -147,6 +233,7 @@
       if(closed)return;
       clearTimeout(stopTimer);
       if(!audible()){
+        cancelThunder();
         state(enabled?'suspended':'muted');
         if(!context)return;
         master.gain.setTargetAtTime(0,context.currentTime,.035);
@@ -164,8 +251,9 @@
         master.gain.setTargetAtTime(1,context.currentTime,.22);
         state(layers.size?'playing':'loading');
         update(true);
-        if(!loading&&layers.size<tracks.length){
-          loading=Promise.allSettled(tracks.filter(k=>!layers.has(k)).map(add)).then(()=>{
+        const missing=tracks.filter(k=>k==='tonnerre'?!thunderBuffer:!layers.has(k));
+        if(!loading&&missing.length){
+          loading=Promise.allSettled(missing.map(add)).then(()=>{
             loading=null;
             if(!audible())return;
             if(!layers.size)failure();
@@ -182,11 +270,11 @@
       fullscreen(on){if(automatic){enabled=on;sync();}},
       visible(on){active=on;sync();},
       dispose(){
-        closed=true;clearTimeout(stopTimer);layers.clear();
+        closed=true;clearTimeout(stopTimer);cancelThunder();layers.clear();thunderBuffer=null;
         context?.close().catch(()=>{});
       }
     };
   }
-  if(typeof module!=='undefined'&&module.exports)module.exports={mix};
+  if(typeof module!=='undefined'&&module.exports)module.exports={mix,strike};
   else window.NPAtlasAudio={create};
 })();
