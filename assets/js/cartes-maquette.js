@@ -832,6 +832,9 @@
       const extents=[[0,0,0,77,55,18]];
       if(north)extents.push([5,2,-121,92,73,29]);
       for(const {origin,small,scale} of chapters.values()) extents.push(small?[...origin,20*scale,19*scale,12*scale]:[...origin,51,43,21]);
+      return frameExtents(angle,pitch,extents);
+    }
+    function frameExtents(angle,pitch,extents,local=false){
       const ca=cos(angle),sa=sin(angle),sp=sin(pitch),cp=cos(pitch);
       let lo=Infinity,hi=-Infinity,top=Infinity,bottom=-Infinity;
       for(const [x,y,z,rx,rz,rise] of extents){
@@ -839,10 +842,27 @@
         const a=Math.hypot(rx*ca,rz*sa),b=Math.hypot(rx*sa,rz*ca)*sp;
         lo=min(lo,u-a);hi=max(hi,u+a);top=min(top,v-b-rise*cp);bottom=max(bottom,v+b);
       }
-      const portrait=w<620, t=portrait?106:99,b=portrait?115:72;
-      const scale=min((w-(portrait?14:94))/(hi-lo),max(h*.45,h-t-b)/(bottom-top));
-      const u=(lo+hi)/2, v=((top+bottom)/2+(b-t)/2/scale)/sp;
+      const portrait=w<620;
+      const t=local?(portrait?126:138):(portrait?106:99);
+      const b=local?(portrait?138:95):(portrait?115:72);
+      const l=local?37:portrait?7:47,r=local?(portrait?81:171):l;
+      const scale=min(max(w*.45,w-l-r)/(hi-lo),max(h*.42,h-t-b)/(bottom-top));
+      const u=(lo+hi)/2+(r-l)/2/scale, v=((top+bottom)/2+(b-t)/2/scale)/sp;
       return {x:u*ca+v*sa,z:v*ca-u*sa,scale};
+    }
+    // Garder le centre de la région et les destinations de sa périphérie
+    // dans le même cadre, en réservant la place des commandes de la carte.
+    function fitSites(origin,sites,angle,pitch){
+      const a=angle*PI/180,e=pitch*PI/180;
+      const bounds=[[...origin,25,24,12]];
+      for(const key of sites){
+        const [x,y,z]=chapters.get(key).origin;
+        bounds.push([x,y+3,z,3,3,2]);
+      }
+      const area=frameExtents(a,e,bounds,true),low=frameWorld(a,e).scale;
+      const high=baseScale(a,e,2)*4.5,scale=min(high,max(low,area.scale));
+      return {x:.5+area.x/160,y:.5+area.z/112,z:1+3.5*clamp((scale-low)/(high-low)),
+        span:min(w,h)/scale,minSpan:min(w,h)/high,free:1,lift:0,world:0};
     }
     let w=0,h=0, unit=1, azimuth=0, elevation=0;
     function baseScale(angle,pitch,zoom) {
@@ -854,24 +874,16 @@
       const gutter=w/h<1.17 ? 28*clamp(2-zoom) : 0;
       return min(max(1,w-gutter)/span,h/(depth+6));
     }
-    function draw(cam,width,height,seconds=0) {
-      if(rimDirty){blendRim();rimDirty=false;}
-      if(w!==width||h!==height) {
-        w=width;h=height;
-        renderer.setPixelRatio(min(max(devicePixelRatio||1,1.12),2,sqrt(1850000/(w*h))));
-        renderer.setSize(w,h,false);
-      }
-      azimuth=(cam.angle+cam.dx*2.6)*PI/180;
-      elevation=(cam.pitch-cam.dy*2.3)*PI/180;
+    // Convertir le cadrage d’une région en une vue libre sans déplacer le décor.
+    // La portée, exprimée en unités de terrain, suit le petit côté de l’écran.
+    function framingOf(cam,azimuth,elevation) {
+      if(cam.free===1)return {x:X(cam.x*1000),y:cam.lift,z:Z(cam.y*1000),unit:min(w,h)/cam.span};
       const portrait=w/h<1.17;
       const cx=X(cam.x*1000),cz=Z(cam.y*1000);
       const polar=north?smooth(0,-.48,cam.y)*(1-smooth(52,101,abs(cx-5))):0;
       const scale=baseScale(azimuth,elevation,cam.z);
-      unit=mix(scale,min(w/(portrait?139:222),h/151),polar)*cam.z;
+      let unit=mix(scale,min(w/(portrait?139:222),h/151),polar)*cam.z;
       const retreat=clamp(cam.horizon||0);
-      heightOfView.value=retreat;
-      canvas.dataset.horizon=retreat.toFixed(4);
-      let distance=270;
       const zoomed=clamp(cam.z-1);
       let focus=cam.y<0?mix(3.2,6.6,polar):ground(cam.x*1000,cam.y*1000)+2;
       for(const {origin:[x,y,z],small} of chapters.values()){
@@ -888,13 +900,56 @@
         focus=mix(focus,y+2.7*siteScale,a);
         unit=mix(unit,min(w/(portrait?123:172),h/106)*cam.z/mix(1,siteScale,zoomed),a);
       }
-      center.set(cx,mix(1.7,focus,zoomed),cz);
+      let x=cx,y=mix(1.7,focus,zoomed),z=cz;
       const framing=max(cam.world||0,(north||chapters.size)?smooth(0,.62,retreat):0);
       if(framing>0){
         const all=frameWorld(azimuth,elevation);
-        center.lerp(temp.set(all.x,0,all.z),framing);
+        x=mix(x,all.x,framing);y*=1-framing;z=mix(z,all.z,framing);
         unit=mix(unit,all.scale,framing);
       }
+      if(cam.free){
+        x=mix(x,cx,cam.free);y=mix(y,cam.lift,cam.free);z=mix(z,cz,cam.free);
+        unit=mix(unit,min(w,h)/cam.span,cam.free);
+      }
+      return {x,y,z,unit};
+    }
+    // La projection orthographique permet d’ancrer n’importe quel relief sans
+    // lancer de rayons. Calculer sur la cible inclut les gestes entre deux images.
+    function navigate(cam,factor,px,py,dx,dy,extended) {
+      const a=(cam.angle+cam.dx*2.6)*PI/180,e=(cam.pitch-cam.dy*2.3)*PI/180;
+      const before=framingOf(cam,a,e);
+      const low=extended?frameWorld(a,e).scale:baseScale(a,e,1);
+      // Certains petits lieux s’ouvrent déjà plus près que la limite du monde.
+      // Garder leur amplitude pendant le déplacement et à travers les rotations.
+      const high=cam.free===1?min(w,h)/cam.minSpan:max(baseScale(a,e,2),before.unit/cam.z)*4.5;
+      const scale=factor===1?before.unit:min(high,max(low,before.unit*factor));
+      const step=1-before.unit/scale;
+      const u=((px-w*.5)*step-dx)/before.unit;
+      const v=((py-h*.5)*step-dy)/(before.unit*sin(e));
+      return {
+        x:.5+(before.x+u*cos(a)+v*sin(a))/160,
+        y:.5+(before.z-u*sin(a)+v*cos(a))/112,
+        z:1+3.5*clamp((scale-low)/(high-low)),span:min(w,h)/scale,minSpan:min(w,h)/high,
+        lift:before.y,free:1,world:1-smooth(1.04,1.5,scale/low)
+      };
+    }
+    function draw(cam,width,height,seconds=0) {
+      if(rimDirty){blendRim();rimDirty=false;}
+      if(w!==width||h!==height) {
+        w=width;h=height;
+        renderer.setPixelRatio(min(max(devicePixelRatio||1,1.12),2,sqrt(1850000/(w*h))));
+        renderer.setSize(w,h,false);
+      }
+      azimuth=(cam.angle+cam.dx*2.6)*PI/180;
+      elevation=(cam.pitch-cam.dy*2.3)*PI/180;
+      const portrait=w/h<1.17;
+      const pose=framingOf(cam,azimuth,elevation);
+      center.set(pose.x,pose.y,pose.z);
+      unit=pose.unit;
+      const retreat=clamp(cam.horizon||0);
+      heightOfView.value=retreat;
+      canvas.dataset.horizon=retreat.toFixed(4);
+      let distance=270;
       // Recul du film. Au loin, conserver les commandes d'inclinaison et de
       // rotation, et recentrer la trouée sur les seules terres déjà atteintes.
       const perspective=smooth(0,.93,retreat);
@@ -1013,7 +1068,7 @@
       scene.traverse(o=>{if(o.geometry&&o.material){o.geometry.dispose();o.material.dispose();}});
       sun.shadow.dispose(); renderer.dispose();
     }
-    return {setClimate,scout:weather.scout,draw,animate,setLight,project,pan,pick,fit,trail:showTrail,dispose,paths,extend,attach,reveal,worldPoint,opening,revision:T.REVISION};
+    return {setClimate,scout:weather.scout,draw,animate,setLight,project,pan,pick,navigate,fit,fitSites,trail:showTrail,dispose,paths,extend,attach,reveal,worldPoint,opening,revision:T.REVISION};
   }
   window.NPAtlas3D={create,makePaths,noise,smooth};
 })();

@@ -4502,7 +4502,7 @@ function _openAdminAtlas(host){
       && generation===_dbSessionGeneration && !window.__logoutBusy && !!_dbToken && isAdminRole(CU);
   }
   if(current() && window.NPAtlasInspection?.embed){
-    _adminAtlasView={current,dispose:window.NPAtlasInspection.embed(host,current)};
+    _adminAtlasView={current,dispose:window.NPAtlasInspection.embed(host,current,null,_atlasDiscovery.adminCampaign)};
   }
 }
 function renderDatabase(){
@@ -4520,7 +4520,7 @@ function renderDatabase(){
   var focus=el.contains(document.activeElement)?document.activeElement:null;
   var selection=focus&&focus.id==="db-search"?[focus.selectionStart,focus.selectionEnd]:null;
   var tabs=[{k:"dashboard",l:"Vue d’ensemble"},{k:"atlas",l:"Atlas complet"},{k:"comptes",l:"Comptes"},{k:"demandes",l:"Demandes"},{k:"themes",l:"Thèmes"},{k:"historiques",l:"Journal"}];
-  var heading=_tab==="atlas" ? 'Carte sans brume · '+Object.keys(NPAtlasLieux.siteGroups).length+' régions · '+Object.keys(NPAtlasLieux.siteParents).length+' lieux · Lecture seule'
+  var heading=_tab==="atlas" ? 'Choisis un repère pour lever la brume en RP.'
     : 'Données confidentielles réservées aux administrateurs.';
   var html='<header class="db-heading"><h1>Administration</h1><p>'+heading+'</p></header>';
   html+='<div class="np-db-admin-tabbar" role="group" aria-label="Rubriques de l’administration">';
@@ -11976,6 +11976,21 @@ var _atlasDiscovery=(function(){
       }
     }
   }
+  // La vue privée lit le même instantané que la carte RP. Seule la confirmation
+  // explicite transmet une clé. Ne pas traiter une clé inconnue comme le lac.
+  async function adminCampaign(zone,signal){
+    if(!isAdminRole(CU)||!_dbToken||_navCurrent!=='database'||window._dbTab!=='atlas'||
+       document.hidden||signal.aborted||navigator.onLine===false) throw new Error('Atlas indisponible');
+    var payload={action:'atlas_discovery'};
+    if(zone!==null){
+      if(!keys.includes(zone)) throw new Error('Destination inconnue');
+      payload=zone==='nord'?{action:'atlas_reveal'}:{action:'atlas_reveal',zone};
+    }
+    var result=await _dbCall(payload,{silent:true,signal});
+    if(!valid(result)||!result.canManage||(zone!==null&&!opened(result,zone)))
+      throw new Error('Découverte non confirmée');
+    return keys.filter(key=>opened(result,key));
+  }
   // Les événements du navigateur et les nouvelles tentatives ne font que lire l’état.
   function refresh(){ sync(); }
   function open(){
@@ -11994,7 +12009,7 @@ var _atlasDiscovery=(function(){
   window.addEventListener('offline',refresh);
   window.addEventListener('pagehide',pause);
   window.addEventListener('pageshow',refresh);
-  return {open:open,stop:stop};
+  return {open:open,stop:stop,adminCampaign};
 })();
 
 // La position n'est jamais stockée dans les fiches ou le cache hors connexion.

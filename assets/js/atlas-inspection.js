@@ -51,8 +51,8 @@
 
   // Le raccourci de la carte RP et l’onglet Administration partagent les mêmes
   // contrôles. Seul l’onglet intégré peut se rouvrir au retour sur la page.
-  function embed(host,authorized,closeDialog){
-    let frame,timer,checking;
+  function embed(host,authorized,closeDialog,campaign){
+    let frame,timer,checking,controls;
     if(!closeDialog)host.replaceChildren();
     host.insertAdjacentHTML('beforeend','<p role="status">Ouverture de l’atlas privé…</p>'+
       '<p data-defog-error role="alert" hidden>Atlas privé indisponible. Vérifie ta session administrateur. '+
@@ -62,6 +62,7 @@
     function stop(){
       clearTimeout(timer);
       checking?.abort();checking=null;
+      controls?.dispose();controls=null;
       frame?.remove();frame=null;
     }
     function hide(){if(closeDialog)closeDialog();else stop();}
@@ -81,6 +82,7 @@
         const result=await fetch(endpoint,{method:'HEAD',credentials:'same-origin',cache:'no-store',signal:controller.signal});
         if(current!==frame)return;
         if(result.status!==204||!authorized())return refuse();
+        controls?.refresh();
         timer=setTimeout(verify,30000);
       }catch{if(current===frame)refuse();}
       finally{clearTimeout(timeout);}
@@ -104,6 +106,7 @@
             if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeDialog();}
           },true);
           view.NPCartes.render(view.document.querySelector('main'));
+          if(campaign)controls=bindCampaign(view,campaign,()=>frame===current&&authorized(),refuse);
           status.hidden=true;
           clearTimeout(timer);
           timer=setTimeout(verify,30000);
@@ -127,6 +130,125 @@
       retry.removeEventListener('click',open);
       status.remove();error.remove();
     };
+  }
+  function bindCampaign(view,campaign,authorized,refuse){
+    const doc=view.document,root=doc.querySelector('[data-atlas]');
+    const {siteParents,regions}=view.NPAtlasLieux;
+    const zoneOf=key=>key==='north'?'nord':key;
+    const name=key=>view.NPCartes.discoveredName(key);
+    const selected=()=>zoneOf(root.dataset.activeRegion);
+    const panel=doc.createElement('div');
+    panel.dataset.rpStatus='';
+    panel.setAttribute('aria-live','polite');
+    panel.innerHTML='<span></span><button type="button" data-rp-reveal>Révéler en RP</button>'+
+      '<button type="button" data-rp-parent></button><button type="button" data-rp-refresh>Actualiser</button>';
+    const prompt=doc.createElement('dialog');
+    prompt.dataset.rpPrompt='';
+    prompt.setAttribute('aria-labelledby','np-rp-name');
+    prompt.setAttribute('aria-describedby','np-rp-impact');
+    prompt.innerHTML='<small>Découverte RP</small><h2 id="np-rp-name"></h2>'+
+      '<p id="np-rp-impact">Lever définitivement la brume sur <strong></strong> pour tous les joueurs ?</p>'+
+      '<p data-rp-children>Les lieux de cette région resteront sous la brume.</p>'+
+      '<div><button type="button" data-rp-cancel autofocus>Annuler</button>'+
+      '<button type="button" data-rp-confirm>Lever la brume</button></div>';
+    root.querySelector('.np-at-scene').append(panel,prompt);
+    const reveal=panel.querySelector('[data-rp-reveal]'),parent=panel.querySelector('[data-rp-parent]');
+    const retry=panel.querySelector('[data-rp-refresh]'),label=panel.querySelector('span');
+    const legend=doc.createElement('div');
+    legend.className='np-rp-legend';
+    legend.innerHTML='<span>Sous la brume</span><span>Visible en RP</span>';
+    root.querySelector('.np-at-list').before(legend);
+    let visible,request,decision,failed=false,writing=false;
+    function required(zone){
+      const owner=siteParents[zone];
+      if((zone==='z5'||owner==='z5')&&!visible.has('nord'))return 'nord';
+      if(owner&&!regions[owner]&&!visible.has(owner))return owner;
+    }
+    function state(zone){
+      if(failed)return 'error';
+      if(!visible)return 'loading';
+      return visible.has(zone)?'open':required(zone)?'locked':'hidden';
+    }
+    function render(){
+      const zone=selected(),now=state(zone);
+      if(prompt.open&&(decision!==zone||now!=='hidden'))prompt.close();
+      panel.hidden=!name(zone);
+      if(panel.hidden)return;
+      panel.dataset.state=now;
+      reveal.hidden=now!=='hidden'||writing;
+      parent.hidden=now!=='locked'||writing;
+      retry.hidden=now!=='error'||writing;
+      if(!parent.hidden){
+        parent.textContent='D’abord '+name(required(zone));
+        parent.title='Découvre d’abord '+name(required(zone));
+      }
+      label.textContent=writing?'Enregistrement…':now==='open'?'Visible en RP':now==='error'?'État inconnu':now==='loading'?'Vérification…':'';
+      label.hidden=!label.textContent;
+    }
+    function paint(){
+      for(const pin of root.querySelectorAll('[data-visit],[data-world-place],[data-site-pin]')){
+        const key=zoneOf(pin.dataset.visit||pin.dataset.worldPlace||pin.dataset.sitePin);
+        if(!name(key))continue;
+        const status=state(key);
+        pin.dataset.rpState=status;
+        const hint=({open:'Visible en RP',locked:'Région à découvrir',hidden:'Sous la brume'})[status];
+        const title=hint?name(key)+' · '+hint:name(key);
+        pin.title=title;
+        if(pin.hasAttribute('data-site-pin'))pin.setAttribute('aria-label',title);
+      }
+      render();
+    }
+    async function sync(zone=null){
+      if(!authorized()||document.hidden||writing||(request&&zone===null))return;
+      if(zone!==null&&(zone!==selected()||!name(zone)||state(zone)!=='hidden'))return;
+      request?.abort();
+      const controller=request=new AbortController(),signal=controller.signal;
+      const timeout=setTimeout(()=>controller.abort(),12000);
+      writing=zone!==null;
+      failed=false;
+      render();
+      try{
+        if(writing){
+          const access=await fetch(endpoint,{method:'HEAD',credentials:'same-origin',cache:'no-store',signal});
+          if(request!==controller||!authorized())return;
+          if(access.status!==204)return refuse();
+        }
+        const result=await campaign(zone,signal);
+        if(request===controller&&authorized())visible=new Set(result);
+      }catch{
+        if(request===controller){failed=true;visible=null;}
+      }finally{
+        clearTimeout(timeout);
+        if(request===controller){request=null;writing=false;paint();}
+      }
+    }
+    reveal.addEventListener('click',()=>{
+      const zone=selected();
+      if(!authorized()||writing||!name(zone)||state(zone)!=='hidden'||prompt.open)return;
+      decision=zone;
+      prompt.querySelector('h2').textContent=name(zone);
+      prompt.querySelector('strong').textContent=siteParents[zone]?'ce lieu':'cette région';
+      prompt.querySelector('[data-rp-children]').hidden=!!siteParents[zone];
+      prompt.showModal();
+    });
+    prompt.querySelector('[data-rp-cancel]').onclick=()=>prompt.close();
+    prompt.querySelector('[data-rp-confirm]').onclick=()=>{
+      if(!prompt.open||!decision)return;
+      const zone=decision;
+      prompt.close();decision=null;
+      sync(zone);
+      root.querySelector('.np-at-view').focus({preventScroll:true});
+    };
+    prompt.addEventListener('keydown',e=>e.stopPropagation());
+    parent.onclick=()=>{
+      if(state(selected())!=='locked')return;
+      root.dispatchEvent(new view.CustomEvent('np:visit-discovery',{detail:{zone:required(selected())}}));
+    };
+    retry.onclick=()=>sync();
+    root.addEventListener('np:atlas-selection',render);
+    root.addEventListener('np:atlas-directory',paint);
+    sync();
+    return {refresh:()=>sync(),dispose(){request?.abort();request=null;}};
   }
   window.NPAtlasInspection={mount,embed};
 })();
