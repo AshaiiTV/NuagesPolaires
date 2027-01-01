@@ -55,9 +55,10 @@ async function fixture(app) {
     {kind:'memory', id:'dossier-' + fact.id, playerId, label:'Alice',
       bindingId:binding.bindingId, watchId:await dossiers.watchId(channel)}
   ];
-  await app.sql`INSERT INTO np_mj_drafts (id, guild_id, channel_id, channel_name, requested_by, status, draft_text, sources)
+  const world = {placeKey:'taverne', watch:await dossiers.watchId(channel), version:0, fallback:null, ids:[], warnings:[]};
+  await app.sql`INSERT INTO np_mj_drafts (id, guild_id, channel_id, channel_name, requested_by, status, draft_text, sources, world_context)
     VALUES ('810000000000000005', ${guild}, ${channel}, 'le-phare', 'admin', 'ready',
-      'Le passeur salue la voyageuse.', ${JSON.stringify(sources)}::jsonb)`;
+      'Le passeur salue la voyageuse.', ${JSON.stringify(sources)}::jsonb, ${JSON.stringify(world)}::jsonb)`;
 }
 
 async function layout(page, mobile) {

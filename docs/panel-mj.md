@@ -107,6 +107,14 @@ Ouvre **Équipe → Panel MJ → Dossiers** et choisis une fiche. Le portrait, l
 
 Les notes manuelles fonctionnent aussi sans Discord. En l’absence de `DISCORD_GUILD_ID`, elles appartiennent à un espace distinct sans serveur. Configurer un serveur ensuite ne les transfère pas. Les dossiers, les liens de compte et les salons sont conservés dans les tables privées `np_mj_dossiers`, `np_mj_bindings` et `np_mj_channels`. Les sauvegardes limitées à `np_store` ne les couvrent pas.
 
+### Accueillir un nouveau joueur
+
+Dans **Premiers pas**, un visiteur peut demander une invitation. Un joueur inscrit retrouve son pseudo et un exemple de ticket pour faire valider sa fiche. Les connexions Google et Discord permettent de revenir sur le site. Le suivi du jeu dépend d’une liaison distincte.
+
+Après validation du personnage, ouvre **Équipe → Personnages → Comptes à lier** en tant qu’administrateur. Choisis le compte et la fiche, puis **Lier les comptes**. Vérifie toi-même l’identité dans le ticket privé et copie l’identifiant numérique du titulaire depuis Discord. Le Compagnon vérifie le format et les associations existantes. Il ne prouve pas à qui appartient le compte.
+
+Choisis **Vérifier**, relis le récapitulatif puis confirme. Si la connexion se coupe, reviens dans **Gérer → Compte, Discord et rôle**. Le dialogue relit les liaisons et propose de terminer celle qui manque. En cas de conflit, vérifie les titulaires avant de poursuivre. Indique ensuite au joueur le fil de son groupe et invite-le à actualiser sa fiche.
+
 ### Activer le suivi automatique
 
 Le suivi démarre sans salon ni compte sélectionné. **Seul un administrateur du Compagnon peut les configurer.**
@@ -186,7 +194,16 @@ Lie chaque personnage à son compte Discord dans **Suivi Discord**. La fiche du 
 
 **Quand un joueur agit sans commande**, seuls les salons suivis et les comptes liés sont admissibles. Une narration directe comme « Je me blesse à la main. » peut poser un préjudice physique sur sa propre fiche. Une contribution de joueur ne peut ni guérir un personnage, ni lui attribuer un avantage, ni modifier un tiers. Une tentative, une négation, une réplique balisée et une hypothèse ne constituent pas une résolution. Le filtre repose sur des formulations simples. Une réplique sans guillemets ni tiret peut être prise pour une narration. Les formulations implicites peuvent lui échapper.
 
-Le système ne déduit aucun nombre de PV, objet, gain d’XP ou dépense de ressource du récit. Ni le texte Discord ni les notes privées ne sont copiés sur la fiche. Un ancien message collecté après une guérison ne rétablit pas la blessure. La table privée `np_mj_status_clock` conserve le dernier repère traité par statut et personnage. Corrige le statut sur la fiche si le message est modifié ou supprimé après traitement.
+La collecte seule ne change ni le sac, ni l’équipement, ni les ressources, ni l’XP. Le texte Discord et les notes privées restent hors de la fiche. Un ancien message collecté après une guérison ne rétablit pas la blessure. La table privée `np_mj_status_clock` conserve le dernier repère traité par statut et personnage. Corrige le statut sur la fiche si le message est modifié ou supprimé après traitement.
+
+### Sac, équipement et progression
+
+Dans **Vérifier l’envoi**, relis les changements proposés pour les personnages liés du groupe. Les phrases explicites du passage MJ peuvent produire des suggestions déjà cochées. Par exemple, « Iris ramasse une Lanterne. Iris perd 3 PV. Iris gagne 5 XP. » donne trois changements distincts. Les gestes matériels racontés par un joueur restent décochés. Une tentative, un nom ambigu ou une formulation indirecte peuvent laisser la liste vide.
+
+1. Vérifie les destinataires, les quantités et l’ordre des opérations. Une pièce doit être dans le sac pour pouvoir être équipée. Seul un administrateur peut changer l’arme.
+2. Décoche, modifie ou ajoute un changement si nécessaire. Tu peux aussi corriger les PV, l’énergie physique (EP), l’énergie magique (EM) et attribuer de l’expérience. Le serveur vérifie le stock, les limites et les droits. Un passage accepte jusqu’à 32 changements.
+3. Vérifie aussi les statuts, le lieu et les PNJ. Décoche une proposition pour en écarter l’effet. Pour changer la phrase publiée, reviens au texte et relance la vérification.
+4. Après confirmation de l’envoi par Discord, contrôle les fiches. Si une fiche ou une liaison a changé avant l’envoi, actualise l’aperçu. Si le panel signale un conflit après publication, vérifie les personnages et corrige les écarts sans renvoyer le passage. Un refus ou un envoi incertain n’applique aucun changement du passage.
 
 **Délai visé** — La fiche d’un joueur connecté dans un onglet visible interroge le serveur environ toutes les 12 secondes et à la reprise de l’onglet ou de la connexion. Le changement est donc normalement visible dans la minute, même sans recharger. Les délais de collecte, une file chargée, les limites de Discord, une coupure ou un onglet suspendu peuvent retarder l’affichage.
 
