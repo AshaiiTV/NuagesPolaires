@@ -132,11 +132,17 @@ async function mobile(app, browser, motion, errors) {
   }
   if(motion==='no-preference') await shot(page,'17-menu');
   await page.getByRole('dialog',{name:'Univers',exact:true}).getByRole('button',{name:/^Serments/}).tap();
-  const tree=page.locator('dialog#np-oath-tree[open]');
+  const tree=page.locator('main#np-oath-tree');
   await tree.locator('[data-tree-oath="Duelliste"]').waitFor();
-  await page.locator('#serments.active').waitFor({state:'attached'});
+  assert.equal(new URL(page.url()).hash,'#serments');
+  assert.equal(await page.locator('#s-app.active').evaluate(el=>getComputedStyle(el).display),'none');
+  assert.equal(await page.getByRole('main').count(),1,'Une seule page accessible');
+  assert.equal(await tree.evaluate(el=>!!el.closest('dialog,[role="dialog"],[aria-modal="true"]')),false);
+  const box=await tree.boundingBox(), viewport=page.viewportSize();
+  assert.ok(Math.abs(box.x)<=1 && Math.abs(box.y)<=1 && Math.abs(box.width-viewport.width)<=1 && Math.abs(box.height-viewport.height)<=1,
+    'L’arbre couvre tout l’écran mobile');
   await page.locator('#mobile-drawer[inert]').waitFor({state:'attached'});
-  await tree.locator('[data-tree-close]').tap();
+  await tree.locator('[data-tree-exit]').tap();
   await tree.waitFor({state:'hidden'});
   await page.locator('#accueil.active .au-intro').waitFor();
   assert.equal(await page.locator('#burger-btn').getAttribute('aria-expanded'),'false');

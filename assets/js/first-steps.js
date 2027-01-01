@@ -91,7 +91,7 @@
     var html = '<section class="np-steps-route" aria-label="Comment commencer"><div class="np-steps-section-title"><h2>De l’invitation au premier RP</h2></div><ol class="np-steps-list">';
     html += step(1, 'Ouvrir un ticket privé', 'Utilise le lien reçu pour rejoindre le serveur Discord. Dans <strong>#modèle-fiche</strong>, consulte le modèle et ouvre un ticket privé pour présenter ton personnage.',
       connected ? button('Découvrir les Serments', 'serments') :
-        '<button type="button" class="np-steps-button" data-open-oath-tree="public" aria-haspopup="dialog">Découvrir les Serments</button>');
+        '<button type="button" class="np-steps-button" data-open-oath-tree="public">Découvrir les Serments</button>');
     html += step(2, connected ? 'Retrouver ton pseudo' : 'Créer ton compte ici',
       (connected ? 'Ton pseudo du Compagnon figure dans Mon compte. Ton mot de passe reste privé. ' : 'Lis et accepte le règlement hors jeu (HRP). Choisis un <strong>pseudo et un mot de passe</strong>. ') +
       'Ensuite, les connexions Discord ou Google sont facultatives. Tu peux les ajouter dans Mon compte si elles sont disponibles.',

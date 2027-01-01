@@ -1,5 +1,5 @@
-/* Arbre des Serments. Toute exploration est locale. Seuls les deux formulaires
-   staff peuvent reprendre un nom, et ils gardent leur validation habituelle. */
+/* Exploration locale. Seul le formulaire de création peut reprendre un nom,
+   avec validation par le MJ dans le formulaire. */
 (function () {
   'use strict';
   const {icon:arms,compass,rim,stat:statIcon,constellation} = window.NPOathEmblems;
@@ -16,7 +16,7 @@
     ['Arcaniste',    ['#b2a1ff', 'Déchaîne les étoiles sur une zone entière ou concentre leur énergie sur une cible.']]
   ]);
   const symbols = {
-    close:'M5 5L19 19M19 5L5 19', previous:'M15 5L8 12L15 19', next:'M9 5L16 12L9 19',
+    back:'M21 12H3M11 4L3 12L11 20', previous:'M15 5L8 12L15 19', next:'M9 5L16 12L9 19',
     help:'M12 7Q8 4 2 5V18Q8 17 12 20Q16 17 22 18V5Q16 4 12 7V20M16 6V12L18 10L20 12V5M5 9L9 10M5 13L9 14',
     copy:'M4 16V4Q4 2 6 2H15M8 19V8Q8 6 10 6H21V16M11 10H17M11 13H14M8 17H5Q5 21 9 21H13M21 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0M17 21L16 23M19 21L20 23',
     link:'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19',
@@ -45,36 +45,35 @@
     });
   }
   function allowed(target){
-    if (!target) return false;
-    const creating=target.id==='np-c';
-    return target.isConnected && target.closest(creating?'#m-addp.open':'#m-changeserm.open') &&
-      can(creating?'manage_players':'manage_stats') && !target.disabled;
+    return target?.isConnected && target.closest('#m-addp.open') && can('manage_players') && !target.disabled;
   }
-  function launch(key,trigger,onClose){
+  function launch(key,trigger,exit){
     if (document.getElementById('np-oath-tree')) return;
-    const target=['np-c','mcs-sel'].includes(key)?document.getElementById(key):null;
+    const target=key==='np-c'?document.getElementById(key):null;
     if (key!=='public' && key!=='library' && !allowed(target)) return;
     // Relire la taille à l’ouverture, même après une rotation hors de l’arbre.
     const compact=window.matchMedia('(max-width: 899px)');
     const narrow=window.matchMedia('(max-width: 599px)');
     const list=catalogue(key==='library');
-    const dialog=document.createElement('dialog');
-    dialog.id='np-oath-tree';
-    dialog.dataset.treeMode=key;
-    dialog.setAttribute('aria-labelledby','ot-heading');
+    const title=document.title, scrollY=window.scrollY;
+    const root=document.createElement('main');
+    root.id='np-oath-tree';
+    root.dataset.treeMode=key;
+    root.setAttribute('aria-labelledby','ot-heading');
     const card=name=>list.find(x=>x.name===name);
     let current=card(target?.value)||list[0], arm=0;
     // Un même niveau de prévisualisation est conservé entre les fiches et le comparatif.
     let level=2, previewMax=20;
     let pinned=null, comparing=false, origin=null;
-    const $=q=>dialog.querySelector(q);
-    const heading=`<header class="ot-bar"><div class="ot-heading"><span>${rose}</span><h2 id="ot-heading">Arbre des Serments</h2></div>
-      <button type="button" class="ot-tool ot-back" data-tree-return hidden>${icon('previous')} Arbre</button>
+    const $=q=>root.querySelector(q);
+    const heading=`<header class="ot-bar">
+      <button type="button" class="ot-tool ot-exit" data-tree-exit aria-label="Retour">${icon('back')}<span>Retour</span></button>
+      <div class="ot-heading"><span>${rose}</span><h1 id="ot-heading">Arbre des Serments</h1></div>
+      <button type="button" class="ot-tool ot-back" data-tree-return hidden>${icon('tree')} Arbre</button>
       <div class="ot-browse" hidden><button type="button" class="ot-tool" aria-label="Serment précédent" data-tree-shift="-1">${icon('previous')}</button>
       <button type="button" class="ot-tool" aria-label="Serment suivant" data-tree-shift="1">${icon('next')}</button></div>
-      <div class="ot-tools"><button type="button" class="ot-tool ot-help" aria-label="Comment choisir son Serment" aria-expanded="false" aria-controls="ot-rules" data-tree-help>${icon('help')}<span>Comment choisir</span></button>
-      <button type="button" class="ot-tool ot-close" aria-label="Fermer l’arbre" data-tree-close>${icon('close')}</button></div></header>`;
-    dialog.innerHTML=heading+`<div id="ot-rules" hidden>
+      <button type="button" class="ot-tool ot-help" aria-label="Comment choisir son Serment" aria-expanded="false" aria-controls="ot-rules" data-tree-help>${icon('help')}<span>Comment choisir</span></button></header>`;
+    root.innerHTML=heading+`<div id="ot-rules" hidden>
       <strong>Du premier choix à la Résonance</strong>
       <p>Choisis une arme pour voir son Serment. Les petits sceaux ouvrent ses techniques, disponibles dès le niveau 2.</p>
       <p>Le grand nombre indique le total au niveau choisi. En dessous, tu vois le gain par niveau. Les réserves sont affichées au maximum, sans équipement ni effet de combat.</p>
@@ -82,37 +81,40 @@
       <p>Ton personnage commence au niveau 1 sans branche. Le Veilleur suit ensuite tes choix en RP. Le MJ confirme les étapes importantes sur Discord.</p>
       <p>${target?'La sélection préremplit seulement le formulaire.':'Explorer une voie ou copier son nom ne change pas ta fiche.'}</p>
       <button type="button" class="ot-text" data-tree-help>Compris</button></div>`;
-    document.body.append(dialog);
-    function dispose(){
+    document.title='Serments — Nuages Polaires';
+    document.body.append(root);
+    window.scrollTo({top:0,behavior:'instant'});
+    function dismiss(){
+      window.removeEventListener('keydown',onEscape,true);
       compact.removeEventListener('change',layout);
       narrow.removeEventListener('change',layout);
-      dialog.remove();
-      if(trigger?.isConnected && !document.querySelector('#np-oath-tree[open]')) trigger.focus({preventScroll:true});
+      root.remove();
+      if(key!=='library'){
+        document.title=title;
+        window.scrollTo({top:scrollY,behavior:'instant'});
+        if(trigger?.isConnected) trigger.focus({preventScroll:true});
+      }
     }
-    function closed(){
-      dispose();
-      onClose?.();
-    }
-    function dismiss(){
-      dialog.removeEventListener('close',closed);
-      dialog.close();
-      dispose();
-    }
-    dialog.addEventListener('close',closed,{once:true});
-    dialog.addEventListener('keydown',e=>{
+    // WebKit peut laisser le focus sur le document après un clic. Échap
+    // appartient alors à la page, même si le formulaire du MJ est encore ouvert.
+    function onEscape(e){
+      if(e.key!=='Escape' || e.isComposing || e.defaultPrevented) return;
       e.stopPropagation();
-      if(e.key==='Escape'){
-        e.preventDefault();
-        if(!$('#ot-rules').hidden) help(false);
-        else dialog.close();
-      } else if(['ArrowRight','ArrowLeft','ArrowUp','ArrowDown'].includes(e.key) && e.target.matches('.ot-node')){
+      e.preventDefault();
+      if(!$('#ot-rules').hidden) help(false);
+      else exit();
+    }
+    window.addEventListener('keydown',onEscape,true);
+    root.addEventListener('keydown',e=>{
+      e.stopPropagation();
+      if(['ArrowRight','ArrowLeft','ArrowUp','ArrowDown'].includes(e.key) && e.target.matches('.ot-node')){
         e.preventDefault();
         const key=e.key, horizontal=key==='ArrowRight'||key==='ArrowLeft';
         const sign=key==='ArrowRight'||key==='ArrowDown'?1:-1;
         const pos=b=>{const r=b.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];};
         const [x,y]=pos(e.target);
         let nearest, distance=Infinity;
-        for(const b of dialog.querySelectorAll('.ot-node')){
+        for(const b of root.querySelectorAll('.ot-node')){
           const [u,v]=pos(b);
           const along=(horizontal?u-x:v-y)*sign, across=Math.abs(horizontal?v-y:u-x);
           if(along<3) continue;
@@ -129,8 +131,8 @@
     }
     function layout(){
       if(!current) return;
-      const reading=dialog.classList.contains('ot-reading');
-      dialog.classList.remove('ot-reading');
+      const reading=root.classList.contains('ot-reading');
+      root.classList.remove('ot-reading');
       $('[data-tree-return]').hidden=true;
       $('.ot-browse').hidden=true;
       drawMap(); renderDetail();
@@ -192,13 +194,13 @@
     }
     function decorate(){
       const id=list.indexOf(current), other=list.indexOf(pinned);
-      dialog.style.setProperty('--tone',current.color);
-      dialog.querySelectorAll('[data-tree-id]').forEach(b=>{
+      root.style.setProperty('--tone',current.color);
+      root.querySelectorAll('[data-tree-id]').forEach(b=>{
         const match=Number(b.dataset.treeId)===id;
         b.classList.toggle('ot-pinned',Number(b.dataset.treeId)===other);
         b.setAttribute('aria-pressed',String(match && (b.dataset.arm===undefined||Number(b.dataset.arm)===arm)));
       });
-      dialog.querySelectorAll('[data-link]').forEach(g=>{
+      root.querySelectorAll('[data-link]').forEach(g=>{
         const match=Number(g.dataset.link)===id;
         g.classList.toggle('ot-light',match);
         g.querySelectorAll('[data-fork]').forEach(f=>f.classList.toggle('ot-light',match&&Number(f.dataset.fork)===arm));
@@ -253,12 +255,12 @@
       $('[data-tree-value]').textContent=level;
       $('[data-tree-delta="-1"]').disabled=level===1;
       const totals=new Map();
-      dialog.querySelectorAll('[data-tree-stat]').forEach(el=>{
+      root.querySelectorAll('[data-tree-stat]').forEach(el=>{
         const {treeIndex,treeStat}=el.dataset;
         if(!totals.has(treeIndex)) totals.set(treeIndex,stats(list[treeIndex]));
         el.textContent=totals.get(treeIndex)[treeStat].value;
       });
-      dialog.querySelectorAll('[data-tree-effect]').forEach(el=>{
+      root.querySelectorAll('[data-tree-effect]').forEach(el=>{
         el.innerHTML=effect(list[el.dataset.treeEffect].branches[el.dataset.arm]);
       });
     }
@@ -320,7 +322,7 @@
     }
     function read(show){
       const on=compact.matches && show;
-      dialog.classList.toggle('ot-reading',on);
+      root.classList.toggle('ot-reading',on);
       $('[data-tree-return]').hidden=!on;
       $('.ot-browse').hidden=!on || list.length<2 || !!pinned;
       if(on) $('.ot-scroll').scrollTop=0;
@@ -375,15 +377,15 @@
         $('.ot-message').append(field);field.focus();field.select();
       }
     }
-    dialog.addEventListener('input',e=>{
+    root.addEventListener('input',e=>{
       if(e.target.matches('[data-tree-level]')) setLevel(e.target.valueAsNumber);
     });
-    dialog.addEventListener('click',e=>{
+    root.addEventListener('click',e=>{
       const b=e.target.closest('button');
-      if(!$('#ot-rules').hidden){help(false); if(!b?.hasAttribute('data-tree-close'))return;}
+      if(!$('#ot-rules').hidden){help(false); if(!b?.hasAttribute('data-tree-exit'))return;}
       if(!b) return;
       const d=b.dataset;
-      if('treeClose' in d){dialog.close();return;}
+      if('treeExit' in d){exit();return;}
       if('treeHelp' in d){help(true);return;}
       if('treeReturn' in d){read(false);if(!target) NPOathLinks.select();return;}
       if('treeShift' in d){
@@ -433,13 +435,13 @@
         if(!valid){say('Ce choix a changé. Rouvre la liste des Serments.');return;}
         target.value=current.name;
         target.dispatchEvent(new Event('change',{bubbles:true}));
-        dialog.close();
+        exit();
       }
     });
     if(!current){
-      dialog.insertAdjacentHTML('beforeend','<p class="ot-empty">Aucun Serment disponible pour le moment.</p>');
+      root.insertAdjacentHTML('beforeend','<p class="ot-empty">Aucun Serment disponible pour le moment.</p>');
     } else {
-      dialog.insertAdjacentHTML('beforeend',`<div class="ot-body">
+      root.insertAdjacentHTML('beforeend',`<div class="ot-body">
         <section class="ot-map" aria-label="Serments disponibles"><div class="ot-sky" aria-hidden="true"></div>
           <div class="ot-board"><div class="ot-field"></div></div>
           <div class="ot-legend"><span class="ot-note" role="status"></span><span class="ot-pages"></span></div>
@@ -449,13 +451,8 @@
       compact.addEventListener('change',layout);
       narrow.addEventListener('change',layout);
     }
-    dialog.showModal();
-    if(current) $('.ot-root[aria-pressed="true"]').focus({preventScroll:true});
+    (current?$('.ot-root[aria-pressed="true"]'):$('[data-tree-exit]')).focus({preventScroll:true});
     return {mode:key,dismiss,reveal};
   }
   window.NPOathTree={launch};
-  document.addEventListener('click',event=>{
-    const trigger=event.target.closest('button[data-open-oath-tree]');
-    if(trigger && trigger.dataset.openOathTree!=='public') launch(trigger.dataset.openOathTree,trigger);
-  });
 })();

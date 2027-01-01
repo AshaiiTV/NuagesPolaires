@@ -176,11 +176,11 @@ function inspectFamily(selector) {
           await page.locator('#burger-btn').click();
           await page.locator('#mobile-drawer [data-drawer-page="' + target + '"]').click();
         }
-        await page.locator('#' + target + '.active').waitFor({ state: target === 'serments' ? 'attached' : 'visible' });
-        if (target === 'serments') await page.locator('dialog#np-oath-tree[open]').waitFor();
+        await page.locator(target === 'serments' ? 'main#np-oath-tree' : '#' + target + '.active').waitFor();
       }
-      async function closeTree(previous) {
-        await page.locator('dialog#np-oath-tree[open] [data-tree-close]').click();
+      async function exitTree(previous) {
+        await page.locator('main#np-oath-tree [data-tree-exit]').click();
+        await page.locator('main#np-oath-tree').waitFor({state:'hidden'});
         await page.locator('#' + previous + '.active').waitFor();
       }
       async function audit(theme, family, selector, target = page) {
@@ -275,8 +275,8 @@ function inspectFamily(selector) {
         // La fiche présente les textes et actions sur fond uni aussi sur mobile.
         await page.locator('#np-oath-tree [data-tree-oath="Duelliste"]').click();
         await page.locator('#np-oath-tree [data-tree-detail] h3').waitFor();
-        await audit(theme, 'reference', 'dialog#np-oath-tree[open]');
-        await closeTree('evenements');
+        await audit(theme, 'reference', 'main#np-oath-tree');
+        await exitTree('evenements');
         await navigate('accueil');
         await page.locator('#hdr-profile').click();
         await page.locator('#profil.active').getByRole('heading', { name: 'Mon compte', exact: true }).waitFor();
@@ -299,10 +299,10 @@ function inspectFamily(selector) {
         await page.locator('#burger-btn').click();
         await audit(theme, 'menu', '#mobile-drawer:not([inert])');
         await page.locator('#mobile-drawer [data-drawer-page=serments]').click();
-        await page.locator('dialog#np-oath-tree[open] [data-tree-oath="Duelliste"]').waitFor();
+        await page.locator('main#np-oath-tree [data-tree-oath="Duelliste"]').waitFor();
         const motion = await page.evaluate(() => {
           const styles = [];
-          for (const selector of ['html', 'body', '#s-app']) {
+          for (const selector of ['html', 'body', '#s-app', 'main#np-oath-tree']) {
             const el = document.querySelector(selector);
             for (const pseudo of [null, '::before', '::after']) {
               const css = getComputedStyle(el, pseudo);
@@ -313,7 +313,7 @@ function inspectFamily(selector) {
           return { reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, styles, meteors: document.querySelectorAll('.tm-galaxy-meteor').length };
         });
         check(motion.reduced && !motion.styles.length && motion.meteors === 0, `${size}/${theme}: décors animés désactivés en mouvement réduit`, motion);
-        await closeTree('accueil');
+        await exitTree('accueil');
         console.log(`Matrice ${size} / ${theme} : 11 vues inspectées.`);
       }
       await context.close();

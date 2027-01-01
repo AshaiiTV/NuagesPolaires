@@ -6,7 +6,7 @@ window.NPModal = (function () {
     'm-addi','m-remi','m-serm','m-branch','m-palier','m-lieu']);
   let editor, opener, returning;
   const editing = () => editor && editor.root.isConnected && editor.root.classList.contains('open') && !window.__logoutBusy;
-  const active = () => editing() && !document.querySelector('dialog[open], #m-avatar-crop.open');
+  const active = () => editing() && !document.querySelector('dialog[open], #m-avatar-crop.open, #np-oath-tree');
   const fields = root => Array.from(root.querySelectorAll('input, textarea, select'));
   const read = field => field.type === 'checkbox' || field.type === 'radio' ? field.checked : field.value;
   const changed = () => editor.values.some(([field,value]) => read(field) !== value) ||

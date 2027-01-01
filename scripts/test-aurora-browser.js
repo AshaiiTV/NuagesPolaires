@@ -45,7 +45,16 @@ const { createLocalApp } = require('./helpers/local-app');
     }
 
     await page.goto(app.origin);
-    const tree = find('dialog#np-oath-tree[open]');
+    const tree = find('main#np-oath-tree');
+    async function checkTreePage(previous) {
+      await tree.locator('[data-tree-exit]').waitFor();
+      assert.equal(await find(previous+'.active').evaluate(el=>getComputedStyle(el).display), 'none');
+      assert.equal(await tree.evaluate(el=>!!el.closest('dialog,[role="dialog"],[aria-modal="true"]')), false);
+      assert.equal(await tree.evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        return Math.abs(r.x)<=1 && Math.abs(r.y)<=1 && Math.abs(r.width-innerWidth)<=1 && Math.abs(r.height-innerHeight)<=1;
+      }), true, 'L’arbre occupe toute la page');
+    }
     await find('.np-public-nav [data-public-section="np-univers"]').click();
     await find('#np-univers:focus').waitFor();
     for (const entry of ['.np-public-nav', '.np-discover']) {
@@ -54,11 +63,13 @@ const { createLocalApp } = require('./helpers/local-app');
       const y = await page.evaluate(()=>window.scrollY);
       await trigger.click();
       await tree.locator('[data-tree-oath="Duelliste"]').waitFor();
+      await checkTreePage('#s-home');
+      assert.equal(new URL(page.url()).hash, '#serments');
       assert.equal(await tree.locator('[data-tree-pick]').count(), 0);
-      await tree.locator('[data-tree-close]').click();
+      await tree.locator('[data-tree-exit]').click();
       await tree.waitFor({state:'hidden'});
       await find(entry+' [data-open-oath-tree="public"]:focus').waitFor();
-      assert.equal(await page.evaluate(()=>window.scrollY), y, entry+' conserve sa position');
+      await page.waitForFunction(top=>window.scrollY===top,y);
     }
     await find('.np-public-nav [data-public-section="np-home-content"]').click();
     await find('#np-home-content:focus').waitFor();
@@ -68,6 +79,7 @@ const { createLocalApp } = require('./helpers/local-app');
     const guideTree=find('#s-first-steps [data-open-oath-tree="public"]');
     await guideTree.click();
     await tree.locator('[data-tree-oath="Croisé"]').waitFor();
+    await checkTreePage('#s-first-steps');
     await page.keyboard.press('Escape');
     await find('#s-first-steps.active [data-open-oath-tree="public"]:focus').waitFor();
     await find('#s-first-steps .np-steps-footer .np-steps-button').click();
@@ -168,6 +180,7 @@ const { createLocalApp } = require('./helpers/local-app');
     await find('.cmdk-item.active').filter({ hasText: 'Duelliste' }).waitFor();
     await find('#cmdk-input').press('Enter');
     await tree.locator('[data-tree-oath="Duelliste"][aria-pressed="true"]:focus').waitFor();
+    await checkTreePage('#s-app');
     await page.keyboard.press('Escape');
     await tree.waitFor({state:'hidden'});
     await find('#accueil.active .au-hero').waitFor();

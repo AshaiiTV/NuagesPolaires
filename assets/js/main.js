@@ -1603,7 +1603,7 @@ function _focusOnScreen(target, behavior){
   var el = (typeof target === 'string') ? ge(target) : target;
   // Les rappels différés de la vue précédente ne doivent pas annuler un lien profond.
   if(el && el.matches?.('.screen:not(.active),.tab-content:not(.active)')) return;
-  if(ge('np-oath-tree')?.open) return;
+  if(ge('np-oath-tree')) return;
   if(el && (el.id==='s-app' || el.id==='bestiaire') && document.activeElement?.matches('#bestiaire.active #p-bgrd .bnm')) return;
   var top = 0;
   try{
@@ -3214,7 +3214,7 @@ function _buildStaffModals(){
   +'<div class="frow"><label class="flbl" for="np-n">Nom du personnage</label><input type="text" id="np-n" placeholder="Nom IRP" oninput="previewMJProfile()"></div>'
   +characterSexField('np-sexe')
   +'<div class="frow"><label class="flbl" for="np-c">Serment</label><select id="np-c" onchange="previewMJProfile()"></select></div>'
-  +'<button type="button" class="ot-entry" data-open-oath-tree="np-c" aria-haspopup="dialog">Choisir dans l’arbre des Serments</button>'
+  +'<button type="button" class="ot-entry" data-open-oath-tree="np-c">Choisir dans l’arbre des Serments</button>'
   +'<section id="np-mj-profile" class="mj-character-profile" hidden></section>'
   +'<div class="frow"><label class="flbl">Avatar (URL ou import)</label><input type="text" id="np-av" placeholder="https://i.imgur.com/..." oninput="renderNewPlayerAvatarDraft()"></div>'
   +'<div style="display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:start;margin-top:-4px;margin-bottom:10px;">'
@@ -5122,7 +5122,7 @@ function _recordAppTab(id,replacing){
   }
 }
 
-var TAB_POPUP_IDS=['synopsis','cartes','serments','bestiaire','bestiaire-admin','serments-admin','combat','reglement','profil','fiche','joueurs','panel-mj','evenements','carte','database','premiers-pas','archives'];
+var TAB_POPUP_IDS=['synopsis','cartes','bestiaire','bestiaire-admin','serments-admin','combat','reglement','profil','fiche','joueurs','panel-mj','evenements','carte','database','premiers-pas','archives'];
 var _activePopupTab=null;
 function _isTabPopup(id){ return !!id && TAB_POPUP_IDS.indexOf(id)>=0; }
 function _ensureTabPopupBackdrop(){
@@ -5337,7 +5337,7 @@ function switchTab(id, btn, _isBack, managedPid){
 // illustrations ne doit jamais rouvrir une page que le joueur vient de quitter.
 window.addEventListener("popstate", function(e){
   if(!CU || !ge('s-app')?.classList.contains('active')) return;
-  if(window.NPModal?.navigation(e)) return;
+  if(NPOathLinks.formNavigation(e) || window.NPModal?.navigation(e)) return;
   if(_notifPanelOpen) closeNotifPanel();
   if(ge('mobile-drawer') && !ge('mobile-drawer').inert) closeMobileDrawer();
   if(ge('cmdk')?.classList.contains('open')) closeCommandPalette();

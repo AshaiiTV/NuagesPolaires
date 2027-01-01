@@ -1,30 +1,28 @@
 /* Arbre des Serments · le cadran et ses gravures restent sur un fond de nuit. */
-html[data-np-design] body :is(#m-addp,#m-changeserm) .ot-entry {
+html[data-np-design] body #m-addp .ot-entry {
   display:inline-flex;align-items:center;justify-content:center;gap:8px;
   min-height:42px;padding:8px 16px!important;border-radius:8px!important;
   background:linear-gradient(120deg,#153243,#0e273b)!important;border:1px solid #609eab!important;
   color:#c0f7f5!important;font:650 14px/1.3 Manrope,sans-serif;cursor:pointer;letter-spacing:0;text-transform:none;
   box-shadow:inset 0 0 12px #63d8ff0d;
 }
-html[data-np-design] body :is(#m-addp,#m-changeserm) .ot-entry:hover {border-color:#b3fff5!important;background:#204355!important}
-:is(#m-addp,#m-changeserm) .ot-entry {width:100%;margin:-2px 0 14px}
-html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!important;overscroll-behavior:none}
+html[data-np-design] body #m-addp .ot-entry:hover {border-color:#b3fff5!important;background:#204355!important}
+#m-addp .ot-entry {width:100%;margin:-2px 0 14px}
+/* Une seule page visible. Les formulaires masqués conservent leurs champs. */
+body:has(> #np-oath-tree) :is(.screen, .np-access-footer, .moverlay.open, #tab-popup-backdrop) {display:none!important}
 #np-oath-tree {
   --pale:#f1f6fc;--muted:#aec4d5;--gold:#ffdf9a;--rim:#a4966b;--panel:#0a1826;
   --edge:#91bec540;--ink:#07121d;--serif:'Cormorant Garamond',Georgia,serif;
   --rim-metal:conic-gradient(from 25deg,#876847,#ffe9a8 10%,#76634b 21%,#c39652 29%,#5a4f4a 38%,#fff5b2 54%,#d1a069 59%,#735d41 70%,#ffe4a0 82%,#7e7364 94%,#876847);
-  position:fixed;inset:0;isolation:isolate;box-sizing:border-box;
-  width:min(1550px,97vw);height:min(1010px,96dvh);max-width:100%;max-height:100dvh;
-  margin:auto;padding:0;overflow:hidden;border:1px solid #918467;border-radius:16px;
+  position:relative;isolation:isolate;box-sizing:border-box;
+  display:grid;grid-template-rows:auto minmax(0,1fr);
+  width:100%;height:100vh;height:100dvh;margin:0;padding:0;overflow:hidden;
   background:var(--ink);color:var(--pale);font:500 14px/1.5 Manrope,sans-serif;letter-spacing:0;
-  box-shadow:0 12px 110px #000b,0 0 0 3px #0f1d29;
   color-scheme:dark;overscroll-behavior:contain;
 }
-#np-oath-tree[open] {display:grid;grid-template-rows:auto minmax(0,1fr)}
-#np-oath-tree::backdrop {background:#010710d9;backdrop-filter:blur(8px)}
 #np-oath-tree * {box-sizing:border-box}
 #np-oath-tree [hidden] {display:none!important}
-#np-oath-tree :is(h2,h3,h4,p,dl,dd) {margin:0;padding:0;color:inherit;letter-spacing:0;text-transform:none}
+#np-oath-tree :is(h1,h2,h3,h4,p,dl,dd) {margin:0;padding:0;color:inherit;letter-spacing:0;text-transform:none}
 #np-oath-tree button {
   appearance:none;border:none;background:none!important;cursor:pointer;line-height:1.35;
   padding:0;margin:0;font:inherit;color:inherit!important;letter-spacing:0;text-transform:none;
@@ -38,11 +36,16 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
   padding:12px 22px 12px 26px;min-width:0;
   background:linear-gradient(100deg,#132739,#091625);border-bottom:1px solid #c1a97766;
 }
-#np-oath-tree .ot-heading,#np-oath-tree .ot-tools {display:flex;align-items:center;gap:16px}
+#np-oath-tree .ot-heading {display:flex;align-items:center;gap:14px;margin-right:auto}
+#np-oath-tree .ot-heading h1 {white-space:nowrap}
 #np-oath-tree .ot-heading span {display:flex;width:40px;aspect-ratio:1;flex:none;color:#80deee}
-#np-oath-tree .ot-heading h2 {font:600 clamp(26px,2.4vw,36px)/1.07 var(--serif);color:#fff7e2;letter-spacing:-.02em}
+#np-oath-tree .ot-heading h1 {font:600 clamp(26px,2.4vw,36px)/1.07 var(--serif);color:#fff7e2;letter-spacing:-.02em}
 #np-oath-tree .ot-tool {color:#c6d7e5!important;min-height:41px;font-size:14px;font-weight:600}
-#np-oath-tree .ot-close {width:42px;flex:none;border:1px solid var(--edge)!important;border-radius:50%}
+#np-oath-tree .ot-exit {
+  flex:none;min-width:44px;padding-inline:12px;border-radius:8px;
+  color:var(--gold)!important;border:1px solid #e8cd894d!important;margin-right:10px;
+}
+#np-oath-tree .ot-help {padding-inline:10px;border-radius:8px}
 #np-oath-tree .ot-tool:hover,#np-oath-tree .ot-text:hover {color:white!important;background:#9bd3f51a!important}
 #np-oath-tree #ot-rules {
   position:absolute;z-index:5;right:17px;top:63px;width:min(369px,calc(100% - 34px));
@@ -52,7 +55,7 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
 #np-oath-tree #ot-rules strong {font:600 24px/1.1 var(--serif);color:var(--gold)}
 #np-oath-tree #ot-rules p {margin:10px 0}
 #np-oath-tree .ot-body {
-  display:grid;grid-template-columns:minmax(0,1fr) clamp(344px,28vw,424px);
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(344px,28vw,500px);
   min-height:0;min-width:0;position:relative;
 }
 #np-oath-tree .ot-map {
@@ -75,9 +78,9 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
 }
 #np-oath-tree .ot-field {
   position:relative;width:min(100%,152cqh);height:min(100%,87cqw);
-  --diam:clamp(54px,min(8.35cqw,10.75cqh),91px);
-  --bud:clamp(36px,min(4.85cqw,6.35cqh),55px);
-  --caption:clamp(13px,min(1.7cqw,2.27cqh),18px);
+  --diam:clamp(54px,min(8.35cqw,10.75cqh),112px);
+  --bud:clamp(36px,min(4.85cqw,6.35cqh),66px);
+  --caption:clamp(13px,min(1.7cqw,2.27cqh),21px);
 }
 #np-oath-tree .ot-lines {position:absolute;inset:0;width:100%;height:100%;fill:none;overflow:visible}
 #np-oath-tree .ot-lines path {vector-effect:non-scaling-stroke}
@@ -352,7 +355,6 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
 }
 #np-oath-tree .ot-lines .ot-flare {display:none}
 @media (prefers-reduced-motion:no-preference) {
-  #np-oath-tree[open] {animation:ot-appear .24s ease-out}
   #np-oath-tree .ot-sky::before {animation:ot-aurora 14s ease-in-out infinite alternate}
   #np-oath-tree .ot-sky::after {animation:ot-drift 19s ease-in-out infinite alternate}
   #np-oath-tree .ot-core::after {animation:ot-heart 3.8s ease-in-out infinite alternate}
@@ -371,7 +373,6 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
   #np-oath-tree .ot-actions button:active {transform:scale(.97)}
   #np-oath-tree .ot-node:active .ot-gem {transform:scale(.96)}
 }
-@keyframes ot-appear {from {opacity:0}}
 @keyframes ot-aurora {from {transform:translate(-4%,1%) skewX(5deg);opacity:.66} to {transform:translate(5%,-2%) skewX(-5deg);opacity:1}}
 @keyframes ot-drift {from {transform:translate(-1%,2%);opacity:.48} to {transform:translate(1%,-3%);opacity:.82}}
 @keyframes ot-heart {from {opacity:.25;transform:scale(.8)} to {opacity:.85;transform:scale(1.45)}}
@@ -380,6 +381,15 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
 @keyframes ot-starmap {from {stroke-dasharray:1;stroke-dashoffset:1;opacity:.1} to {stroke-dasharray:1;stroke-dashoffset:0}}
 @keyframes ot-beacon {from {opacity:.77;transform:scale(.88)} to {opacity:1;transform:scale(1.08)}}
 
+@media (min-width:1700px) and (min-height:1000px){
+  #np-oath-tree .ot-detail {--pad:30px}
+  #np-oath-tree .ot-hero {min-height:190px}
+  #np-oath-tree :is(.ot-weapon,.ot-pitch,.ot-effect,.ot-story) {font-size:16px}
+  #np-oath-tree .ot-arms button {min-height:68px;font-size:15px}
+  #np-oath-tree .ot-attributes {padding-block:16px;margin-bottom:24px}
+  #np-oath-tree .ot-attributes dt,#np-oath-tree .ot-gain {font-size:14px}
+  #np-oath-tree .ot-attributes .ot-total {font-size:32px}
+}
 @media (max-height:800px){
   #np-oath-tree .ot-bar {padding-block:7px}
   #np-oath-tree .ot-hero {min-height:110px}
@@ -388,7 +398,6 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
   #np-oath-tree .ot-weapon {margin:2px 0 8px}
 }
 @media (max-width:1080px){
-  #np-oath-tree {width:100vw;max-width:100vw;height:100dvh;border-radius:0;border:none}
   #np-oath-tree .ot-name {padding-inline:6px;font-size:15px}
 }
 @media (max-width:899px){
@@ -397,15 +406,19 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
   #np-oath-tree .ot-map {min-height:0}
   #np-oath-tree .ot-detail {display:none;--pad:clamp(16px,5vw,36px)}
   #np-oath-tree.ot-reading .ot-detail {display:flex}
-  #np-oath-tree.ot-reading :is(.ot-map,.ot-heading) {display:none}
+  #np-oath-tree.ot-reading .ot-map {display:none}
+  #np-oath-tree.ot-reading .ot-heading {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #np-oath-tree .ot-back {min-width:72px;color:var(--gold)!important}
   #np-oath-tree .ot-body {background:var(--panel)}
   #np-oath-tree .ot-scroll {padding-bottom:24px}
   #np-oath-tree .ot-hero {min-height:clamp(114px,16dvh,157px)}
-  #np-oath-tree .ot-tools {gap:8px}
+  #np-oath-tree .ot-heading {margin:0 auto}
+  #np-oath-tree .ot-exit {padding:0;margin:0}
+  #np-oath-tree .ot-exit span {display:none}
+  #np-oath-tree .ot-bar {gap:4px}
   #np-oath-tree .ot-browse {display:flex;align-items:center;gap:3px}
   #np-oath-tree .ot-browse .ot-tool {width:44px;border-radius:50%}
-  #np-oath-tree .ot-help {width:42px}
+  #np-oath-tree .ot-help {width:44px;flex:none}
   #np-oath-tree .ot-help span {display:none}
   #np-oath-tree .ot-actions {padding-bottom:max(11px,env(safe-area-inset-bottom))}
   #np-oath-tree .ot-arms button {min-height:60px}
@@ -414,7 +427,7 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
   #np-oath-tree .ot-bar {padding:7px 12px;gap:4px}
   #np-oath-tree .ot-heading {gap:9px}
   #np-oath-tree .ot-heading span {width:26px}
-  #np-oath-tree .ot-heading h2 {font-size:clamp(21px,6.3vw,29px)}
+  #np-oath-tree .ot-heading h1 {font-size:clamp(21px,6.3vw,29px)}
   #np-oath-tree .ot-tool {min-height:42px}
   #np-oath-tree .ot-board {min-height:0;flex:1 1 auto;container-type:normal;padding:8px 0;overflow:auto;align-items:safe center}
   #np-oath-tree .ot-field {

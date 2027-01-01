@@ -10,9 +10,9 @@ const {native,rankKey,atLevel,weaponDamage} = require('../assets/js/serments');
 
 const roots = Object.keys(native).filter(name=>!native[name].hidden && rankKey(name)==='basic');
 const hidden = Object.keys(native).filter(name=>native[name].hidden);
-const tree = page=>page.locator('dialog#np-oath-tree[open]');
-const node = (dialog,name)=>dialog.locator('[data-tree-oath="'+name+'"]');
-const technique = (dialog,name,arm)=>dialog.locator('[data-tree-skill="'+name+'"][data-arm="'+arm+'"]');
+const tree = page=>page.locator('main#np-oath-tree');
+const node = (surface,name)=>surface.locator('[data-tree-oath="'+name+'"]');
+const technique = (surface,name,arm)=>surface.locator('[data-tree-skill="'+name+'"][data-arm="'+arm+'"]');
 const clean = s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/g,'');
 
 // Les réserves de départ ne reçoivent leur premier gain qu'au niveau 2.
@@ -52,8 +52,8 @@ async function capture(page,name) {
   }
 }
 
-async function fits(dialog) {
-  const issues=await dialog.evaluate(async el=>{
+async function fits(surface) {
+  const issues=await surface.evaluate(async el=>{
     await document.fonts.ready;
     const boxes=[el,...el.querySelectorAll('[data-tree-detail],.ot-scroll,.ot-comparison,table,.ot-levels,.ot-attributes')];
     return boxes.filter(box=>box.getClientRects().length).flatMap(box=>{
@@ -68,19 +68,19 @@ async function fits(dialog) {
 async function open(page,trigger,keyboard=false) {
   if (keyboard) await trigger.press('Enter');
   else await trigger.click();
-  const dialog=tree(page);
-  await dialog.waitFor();
-  await page.waitForFunction(()=>document.querySelector('#np-oath-tree[open]')?.contains(document.activeElement));
-  await fits(dialog);
-  return dialog;
+  const surface=tree(page);
+  await surface.waitFor();
+  await page.waitForFunction(()=>document.querySelector('main#np-oath-tree')?.contains(document.activeElement));
+  await fits(surface);
+  return surface;
 }
 
-async function checkNodes(dialog) {
-  const names=await dialog.locator('[data-tree-oath]').evaluateAll(list=>list.map(n=>n.dataset.treeOath));
-  const skills=await dialog.locator('[data-tree-skill]').evaluateAll(list=>list.map(n=>[n.dataset.treeSkill,n.dataset.arm]));
+async function checkNodes(surface) {
+  const names=await surface.locator('[data-tree-oath]').evaluateAll(list=>list.map(n=>n.dataset.treeOath));
+  const skills=await surface.locator('[data-tree-skill]').evaluateAll(list=>list.map(n=>[n.dataset.treeSkill,n.dataset.arm]));
   assert.deepEqual(names.sort(),[...roots].sort(),'Les dix bases du catalogue');
   assert.deepEqual(skills.sort(),roots.flatMap(name=>[[name,'0'],[name,'1']]).sort(),'Les deux techniques de chaque base');
-  const marks=await dialog.locator('.ot-node').evaluateAll(nodes=>nodes.map(node=>{
+  const marks=await surface.locator('.ot-node').evaluateAll(nodes=>nodes.map(node=>{
     const svg=node.querySelector('.ot-gem > svg.ot-mark');
     if(!svg || !svg.querySelector('path') || svg.querySelector('image') || svg.getAttribute('aria-hidden')!=='true') return null;
     const {width,height}=svg.getBoundingClientRect();
@@ -88,22 +88,22 @@ async function checkNodes(dialog) {
   }));
   assert.ok(marks.every(Boolean),'Pictogrammes vectoriels visibles et carrés, avec le nom accessible porté par le bouton');
   assert.equal(new Set(marks).size,names.length+skills.length,'Un dessin distinct par Serment et par technique');
-  assert.equal(await dialog.locator('.ot-node .ot-rim').count(),names.length,'Une monture par Serment de départ');
-  const content=clean(await dialog.innerText());
+  assert.equal(await surface.locator('.ot-node .ot-rim').count(),names.length,'Une monture par Serment de départ');
+  const content=clean(await surface.innerText());
   for(const name of hidden) assert.ok(!content.includes(clean(name)),name+' doit rester masqué');
-  assert.equal(await dialog.locator('[data-tree-pick]:visible').count(),0,'Aucune attribution en consultation');
+  assert.equal(await surface.locator('[data-tree-pick]:visible').count(),0,'Aucune attribution en consultation');
 }
 
 async function explore(page,width,anonymous) {
   const trigger=page.locator('.np-discover [data-open-oath-tree="public"]');
   const keyboard=width>=1000;
-  const dialog=anonymous?await open(page,trigger,keyboard):tree(page);
-  await dialog.waitFor();
-  await fits(dialog);
+  const surface=anonymous?await open(page,trigger,keyboard):tree(page);
+  await surface.waitFor();
+  await fits(surface);
   assert.equal(await page.locator('#serments-grid,#np-serments').count(),0);
-  await checkNodes(dialog);
+  await checkNodes(surface);
   if(anonymous) {
-    const effects=()=>dialog.evaluate(d=>[
+    const effects=()=>surface.evaluate(d=>[
       getComputedStyle(d.querySelector('.ot-sky'),'::before').animationName,
       getComputedStyle(d.querySelector('.ot-light > .ot-flare')).animationName,
       getComputedStyle(d.querySelector('[aria-pressed=true] .ot-gem'),'::after').animationName
@@ -111,18 +111,18 @@ async function explore(page,width,anonymous) {
     assert.deepEqual(await effects(),['none','none','none'],'Respect de la réduction des mouvements');
     await page.emulateMedia({reducedMotion:'no-preference'});
     assert.deepEqual(await effects(),['ot-aurora','ot-trace','ot-shine']);
-    const tone=()=>dialog.evaluate(d=>d.style.getPropertyValue('--tone'));
+    const tone=()=>surface.evaluate(d=>d.style.getPropertyValue('--tone'));
     const first=await tone();
-    await node(dialog,'Arcaniste').click();
+    await node(surface,'Arcaniste').click();
     assert.notEqual(await tone(),first,'L’éclairage suit le Serment sélectionné');
-    await node(dialog,'Duelliste').click();
+    await node(surface,'Duelliste').click();
     await page.emulateMedia({reducedMotion:'reduce'});
   }
   await capture(page,(anonymous?'accueil-':'catalogue-')+width);
-  const blade=technique(dialog,'Duelliste',1);
+  const blade=technique(surface,'Duelliste',1);
   if(keyboard) await blade.press('Enter');
   else await blade.tap();
-  const detail=dialog.locator('[data-tree-detail]');
+  const detail=surface.locator('[data-tree-detail]');
   await detail.filter({hasText:'Taille Double'}).waitFor();
   await checkConstellations(detail,1);
   const slider=detail.getByRole('slider',{name:'Niveau'});
@@ -153,7 +153,7 @@ async function explore(page,width,anonymous) {
   await detail.locator('[data-tree-arm="0"]').click();
   assert.equal(await slider.inputValue(),'3');
   assert.equal(await detail.locator('.ot-effect p').innerText(),atLevel(oath.bA,3).desc);
-  await fits(dialog);
+  await fits(surface);
   await capture(page,'niveau-'+width);
   await slider.press('End');
   await plus.click();
@@ -161,9 +161,9 @@ async function explore(page,width,anonymous) {
   assert.equal(await detail.locator('.ot-effect p').innerText(),atLevel(oath.bA,21).desc);
   assert.equal(await detail.locator('[data-tree-damage]').innerText(),String(oath.dmg+21));
   await checkStats(detail,21,oath);
-  await fits(dialog);
+  await fits(surface);
   await page.keyboard.press('Escape');
-  await dialog.waitFor({state:'hidden'});
+  await surface.waitFor({state:'hidden'});
   if(anonymous) {
     await page.waitForURL(url=>!url.hash);
     if(keyboard) assert.ok(await trigger.evaluate(el=>el===document.activeElement),'Retour clavier au déclencheur');
@@ -172,21 +172,21 @@ async function explore(page,width,anonymous) {
     await page.locator('#accueil.active').waitFor();
     await page.locator('#burger-btn').click();
     await page.locator('[data-drawer-page="serments"]').click();
-    await dialog.waitFor();
+    await surface.waitFor();
   }
-  await node(dialog,'Croisé').click();
+  await node(surface,'Croisé').click();
   await detail.filter({hasText:'Croisé'}).waitFor();
   await plus.click();
   assert.equal(await slider.inputValue(),'3');
-  await fits(dialog);
+  await fits(surface);
   if (width<900) {
-    await dialog.locator('[data-tree-shift="1"]').click();
+    await surface.locator('[data-tree-shift="1"]').click();
     await detail.locator('h3').filter({hasText:'Rôdeur'}).waitFor();
-    await dialog.locator('[data-tree-shift="-1"]').click();
+    await surface.locator('[data-tree-shift="-1"]').click();
   }
-  await dialog.locator('[data-tree-compare]').click();
-  await node(dialog,'Duelliste').click();
-  const table=dialog.getByRole('table');
+  await surface.locator('[data-tree-compare]').click();
+  await node(surface,'Duelliste').click();
+  const table=surface.getByRole('table');
   await table.getByText('Croisé').waitFor();
   await table.getByText('Duelliste').waitFor();
   assert(await table.evaluate(el=>el.rows[0].offsetWidth>el.closest('[data-tree-detail]').clientWidth*.75),'Comparatif sur toute la largeur');
@@ -200,7 +200,7 @@ async function explore(page,width,anonymous) {
   assert.equal(await fold.locator('p').innerText(),atLevel(native['Croisé'].bA,4).desc);
   assert.deepEqual(await table.locator('[data-tree-damage]').allTextContents(),['Croisé','Duelliste'].map(name=>String(weaponDamage(native[name],4))));
   await checkStats(table,4,native['Croisé'],oath);
-  await fits(dialog);
+  await fits(surface);
   await capture(page,'comparaison-'+width);
   await detail.getByRole('button',{name:'Explorer · Croisé'}).click();
   await detail.locator('h3').filter({hasText:'Croisé'}).waitFor();
@@ -209,10 +209,10 @@ async function explore(page,width,anonymous) {
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
     writeText:async text=>{window.copiedChoice=text;}
   }}));
-  await dialog.locator('[data-tree-copy]').click();
+  await surface.locator('[data-tree-copy]').click();
   assert.equal(await page.evaluate(()=>window.copiedChoice),'Mon souhait de Serment · Croisé — '+native['Croisé'].arme);
   if (keyboard && !anonymous) {
-    const data=await dialog.evaluate(d=>{
+    const data=await surface.evaluate(d=>{
       const read=selector=>d.querySelector(selector);
       return [...d.querySelectorAll('[data-tree-skill]')].flatMap(b=>{
         b.click();
@@ -235,8 +235,8 @@ async function explore(page,width,anonymous) {
       assert.deepEqual(stats,totals(native[name],level),name+' · réserves et dégâts au niveau '+level);
     }
   }
-  await dialog.locator('[data-tree-close]').first().click();
-  await dialog.waitFor({state:'hidden'});
+  await surface.locator('[data-tree-exit]').first().click();
+  await surface.waitFor({state:'hidden'});
 }
 
 async function form(page,mode) {
@@ -254,16 +254,31 @@ async function form(page,mode) {
   const parent=page.locator('#m-addp.open');
   const select=parent.locator('#'+mode), trigger=parent.locator('[data-open-oath-tree="'+mode+'"]');
   const before=await select.inputValue();
-  const dialog=await open(page,trigger);
-  await node(dialog,'Arcaniste').click();
+  const surface=await open(page,trigger);
+  const formUrl=page.url();
+  assert.equal(new URL(formUrl).hash,'#serments');
+  assert.equal(await parent.isVisible(),false);
+  assert.equal(await page.getByRole('dialog').count(),0);
+  await node(surface,'Arcaniste').click();
+  assert.equal(page.url(),formUrl,'Aucun champ dans l’adresse');
+  await page.goBack();
+  await parent.waitFor();
+  assert.equal(await select.inputValue(),before);
+  if(creating) assert.equal(await parent.locator('#np-n').inputValue(),'Nora');
+  await page.goForward();
+  await surface.waitFor();
+  await surface.locator('.ot-help').click();
   await page.keyboard.press('Escape');
-  await dialog.waitFor({state:'hidden'});
-  assert.ok(await parent.isVisible(),'Échap ferme uniquement l’arbre');
+  await surface.locator('#ot-rules').waitFor({state:'hidden'});
+  await surface.locator('.ot-bar').click({position:{x:1,y:1}});
+  await page.keyboard.press('Escape');
+  await surface.waitFor({state:'hidden'});
+  assert.ok(await parent.isVisible(),'Échap ramène au formulaire');
   assert.equal(await select.inputValue(),before,'Une exploration ne change pas la sélection');
   await open(page,trigger);
-  await node(dialog,'Croisé').click();
-  await dialog.locator('[data-tree-pick]').click();
-  await dialog.waitFor({state:'hidden'});
+  await node(surface,'Croisé').click();
+  await surface.locator('[data-tree-pick]').click();
+  await surface.waitFor({state:'hidden'});
   assert.ok(await parent.isVisible(),'Le formulaire attend la validation du MJ');
   assert.equal(await select.inputValue(),'Croisé');
   if(creating) {
@@ -314,20 +329,20 @@ async function main() {
       Arcaniste:{...native.Arcaniste,hidden:true}
     });
     await visit('alice',1440,'#serments',async page=>{
-      const dialog=tree(page);
-      await dialog.waitFor();
-      assert.equal(await node(dialog,'Arcaniste').count(),0,'Base masquée par le MJ');
-      await node(dialog,'Duelliste').click();
-      await dialog.locator('[data-tree-detail]').filter({hasText:'Rapière des glaces'}).waitFor();
-      await checkStats(dialog,2,custom);
-      await node(dialog,'Sauvageon').click();
-      const effects=dialog.locator('.ot-effect p');
+      const surface=tree(page);
+      await surface.waitFor();
+      assert.equal(await node(surface,'Arcaniste').count(),0,'Base masquée par le MJ');
+      await node(surface,'Duelliste').click();
+      await surface.locator('[data-tree-detail]').filter({hasText:'Rapière des glaces'}).waitFor();
+      await checkStats(surface,2,custom);
+      await node(surface,'Sauvageon').click();
+      const effects=surface.locator('.ot-effect p');
       assert.deepEqual(await effects.allTextContents(),['Frappe 4.']);
-      await dialog.locator('[data-tree-delta="1"]').click();
+      await surface.locator('[data-tree-delta="1"]').click();
       assert.deepEqual(await effects.allTextContents(),['Frappe 6.','Réduit la visibilité.']);
-      await dialog.locator('[data-tree-compare]').click();
-      await node(dialog,'Duelliste').click();
-      await checkStats(dialog.getByRole('table'),3,native.Sauvageon,custom);
+      await surface.locator('[data-tree-compare]').click();
+      await node(surface,'Duelliste').click();
+      await checkStats(surface.getByRole('table'),3,native.Sauvageon,custom);
     });
     assert.equal((await app.read('players')).version,before.version,'Fiches inchangées');
     assert.equal(app.requests.filter(r=>r.key==='players' && r.action==='set').length,0);

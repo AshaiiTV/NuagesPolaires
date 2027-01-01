@@ -60,11 +60,11 @@ Les commandes `npm run backup:store -- --output <nouveau-fichier>` et `npm run b
 
 ## Arbre des Serments
 
-**Serments** ouvre directement l’arbre depuis l’accueil public ou le menu **Univers**. La carte **Les Serments** de l’accueil ouvre le même arbre. Choisis une arme puis un sceau et règle le niveau pour voir l’effet de la technique. Pour comparer deux styles, sélectionne une arme, choisis **Comparer**, puis une seconde arme. Le bouton de fermeture et la touche Échap ramènent à la vue précédente.
+Depuis l’accueil public, le guide ou le menu **Univers**, **Serments** ouvre une page dédiée dans le même onglet. Choisis une arme puis un sceau et règle le niveau pour voir l’effet de la technique. Pour comparer deux styles, sélectionne une arme, choisis **Comparer**, puis une seconde arme. **Retour** et la touche Échap ramènent à la vue précédente. Sur mobile, **Arbre** permet de revoir toutes les voies sans quitter la page.
 
 Le grand nombre indique le **maximum théorique au niveau choisi**. Le gain par niveau figure en dessous. Au niveau 1, tu as 30 PV, 50 EP et 20 EM. Au niveau 6, le Duelliste atteint **60 PV, 80 EP, 30 EM et 17 dégâts** avant défense. Il gagne +6 PV, +6 EP, +2 EM et +1 dégât d’arme par niveau. Le niveau s’ajoute aux dégâts de base de l’arme. Chaque technique suit [sa propre progression](docs/fusion-xp.md).
 
-**Copier le lien** ouvre la branche affichée. **Copier mon choix** prépare un texte à partager sans envoyer de message sur Discord. Les évolutions et la Résonance restent liées au RP. À la création d’un personnage, l’équipe peut reprendre un nom depuis l’arbre et confirmer le formulaire.
+**Copier le lien** copie l’adresse de la branche affichée. **Copier mon choix** prépare un texte à partager sans envoyer de message sur Discord. Les évolutions et la Résonance restent liées au RP. À la création d’un personnage, l’équipe peut reprendre un nom depuis l’arbre et confirmer le formulaire.
 
 Le parcours se vérifie avec `npm run test:oath-tree` sur des comptes fictifs. Il couvre aussi les Serments personnalisés, la sélection du niveau, le clavier et le mobile.
 

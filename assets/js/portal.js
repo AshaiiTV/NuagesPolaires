@@ -38,7 +38,7 @@ window.NPPortal=(function(){
   const busy=()=>window._authEntryPending || !byId('login-recovery').hidden || !byId('reg-loading').hidden;
 
   function canRestore(){
-    if(!guest() || busy() || queued || document.querySelector('dialog[open]')) return false;
+    if(!guest() || busy() || queued || document.querySelector('dialog[open], #np-oath-tree')) return false;
     const id=current()?.id;
     // Une session restaurée tardivement ne doit pas interrompre une visite du site.
     return (id==='s-home' && !used) || (id==='s-login' && !byId('login-id').value && !byId('login-pass').value);

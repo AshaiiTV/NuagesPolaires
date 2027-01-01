@@ -55,7 +55,7 @@ async function checkTree(context,origin){
   const page=await context.newPage();
   await page.goto(origin+'/#serments');
   await page.locator('#db-loader').waitFor({state:'detached'});
-  const tree=page.locator('dialog#np-oath-tree[open]');
+  const tree=page.locator('main#np-oath-tree');
   const nodes=tree.locator('[data-tree-oath]');
   await nodes.first().waitFor();
   await page.evaluate(()=>document.fonts.ready);
@@ -63,9 +63,13 @@ async function checkTree(context,origin){
   assert.equal(await nodes.count(),10);
   const marks=await nodes.evaluateAll(list=>list.map(b=>b.querySelector('svg.ot-mark')?.innerHTML));
   assert.ok(marks.every(Boolean) && new Set(marks).size===10,'Dix pictogrammes distincts');
-  for(const [width,height] of [[1440,900],[390,844],[320,640],[640,450],[568,320]]){
+  for(const [width,height] of [[2476,1232],[1440,900],[390,844],[320,640],[640,450],[568,320]]){
     await page.setViewportSize({width,height});
     await page.waitForFunction(()=>document.querySelector('.ot-field')?.getBoundingClientRect().width>0);
+    // WebKit peut arrondir la hauteur dynamique au 1/64 de pixel.
+    const box=await tree.boundingBox();
+    assert.deepEqual([box.x,box.y,box.width,box.height].map(Math.round),[0,0,width,height]);
+    assert.equal(await tree.locator('.ot-bar').evaluate(el=>el.clientWidth>=el.scrollWidth),true);
     const first=tree.locator('[data-tree-oath="Duelliste"] .ot-name');
     await first.waitFor();
     assert.equal(await first.innerText(),'Duelliste');
@@ -79,23 +83,25 @@ async function checkTree(context,origin){
 }
 async function publicLinks(page,origin){
   await page.goto(origin+'/#np-serments');
-  const dialog=page.locator('dialog#np-oath-tree[open]');
-  await dialog.waitFor();
-  await dialog.locator('[data-tree-close]').tap();
+  const surface=page.locator('main#np-oath-tree');
+  await surface.waitFor();
+  await checkView(page,'Serments');
+  assert.equal(await page.getByRole('dialog').count(),0);
+  await surface.locator('[data-tree-exit]').tap();
   await page.waitForURL(u=>!u.hash);
   await page.locator('.np-discover [data-open-oath-tree="public"]').tap();
-  await dialog.locator('[data-tree-skill="Duelliste"][data-arm="1"]').tap();
+  await surface.locator('[data-tree-skill="Duelliste"][data-arm="1"]').tap();
   const link=page.url();
   assert.match(new URL(link).hash,/voie=Duelliste&branche=/);
   await page.goBack();
-  await dialog.waitFor({state:'hidden'});
+  await surface.waitFor({state:'hidden'});
   await page.goForward();
-  await dialog.locator('[data-tree-arm="1"][aria-pressed=true]').filter({hasText:'Taille Double'}).waitFor();
+  await surface.locator('[data-tree-arm="1"][aria-pressed=true]').filter({hasText:'Taille Double'}).waitFor();
   await page.reload();
-  await dialog.locator('[data-tree-arm="1"][aria-pressed=true]').waitFor();
-  await dialog.locator('[data-tree-return]').tap();
-  await dialog.locator('[data-tree-oath="Croisé"]').waitFor();
-  await dialog.locator('[data-tree-close]').tap();
+  await surface.locator('[data-tree-arm="1"][aria-pressed=true]').waitFor();
+  await surface.locator('[data-tree-return]').tap();
+  await surface.locator('[data-tree-oath="Croisé"]').waitFor();
+  await surface.locator('[data-tree-exit]').tap();
   await page.waitForURL(u=>!u.hash);
 }
 async function run(){
@@ -123,11 +129,13 @@ async function run(){
     await checkView(p,'Bestiaire');
     await checkLibrary(p);
     await search(p,'arcaniste');
-    const tree='dialog#np-oath-tree[open]';
+    const tree='main#np-oath-tree';
     const arm=tree+' [data-tree-arm="0"][aria-pressed=true]';
     await p.locator(arm).filter({hasText:'Domaine'}).waitFor();
     assert.equal(await p.title(),'Serments — Nuages Polaires');
-    assert.equal(await p.getByRole('dialog',{name:'Arbre des Serments'}).count(),1);
+    await checkView(p,'Serments');
+    assert.equal(await p.getByRole('main',{name:'Arbre des Serments'}).count(),1);
+    assert.equal(await p.locator('dialog[open],#tab-popup-backdrop.open,.tab-popup-active').count(),0);
     await p.locator(arm).tap();
     await p.waitForURL(/branche=/);
     const share=p.locator(tree+' [data-copy-branch]');
@@ -144,7 +152,7 @@ async function run(){
     const r=await q.locator(arm).boundingBox();
     assert.ok(r.y>0&&r.y+r.height<755,'Branche visible après partage, y='+r.y);
     await shot(q,'18-lien');
-    await q.locator(tree+' [data-tree-close]').tap();
+    await q.locator(tree+' [data-tree-exit]').tap();
     await checkView(q,'Accueil');
     await search(q,'domaine etoile');
     await q.locator(arm).waitFor();
@@ -165,8 +173,8 @@ async function run(){
     assert.deepEqual(app.errors,[]);
     console.log('16 · Ressources du bestiaire et effets du système à 320, 390, 430 et 1 440 px');
     console.log('18 · Lien de branche, ancien lien public, nouvelle fenêtre, Retour, Suivant, recherche et lien indisponible OK');
-    console.log('Serments · 10 emblèmes et premier nom visible sur cinq formats');
-    console.log('19 · Titres, zones principales et dialogue de l’arbre OK');
+    console.log('Serments · 10 emblèmes et premier nom visible sur six formats');
+    console.log('19 · Titres, zones principales et page de l’arbre OK');
   }finally{await browser.close();await app.close();}
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});
