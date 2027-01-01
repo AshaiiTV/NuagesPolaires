@@ -196,7 +196,7 @@
     function discordSettings(main) {
       const title = create('h3', 'Suivi Discord');
       title.tabIndex = -1;
-      main.append(title, create('p', 'Le Compagnon vérifie les salons sélectionnés environ toutes les 30 secondes et conserve les nouveaux messages RP des comptes liés, même sans /mj. Une blessure explicite de son propre personnage peut mettre à jour sa fiche. Le suivi ne publie rien sur Discord.'));
+      main.append(title, create('p', 'Le Compagnon vérifie les salons sélectionnés environ toutes les 12 secondes et conserve les nouveaux messages RP des comptes liés, même sans /mj. Une blessure explicite de son propre personnage peut mettre à jour sa fiche. Le suivi ne publie rien sur Discord.'));
       if (data.admin) main.append(create('p', 'Préviens les joueurs avant d’activer le suivi. L’IA utilise les textes RP et les noms des personnages pour classer les extraits et analyser les choix qui orientent leur Serment. Les affinités restent privées dans le panel MJ.', 'mj-note'));
       if (!data.configured) main.append(create('p', 'Termine la configuration du bot et du serveur dans le Panel MJ pour activer le suivi.', 'mj-warning'));
       if (!data.admin) main.append(create('p', 'Seul un administrateur peut gérer les comptes et les salons.', 'mj-note'));
@@ -215,6 +215,16 @@
               update('dossier_link', {discordId});
             }
           }));
+        }
+        if (data.standIn) {
+          const form = idForm('Salon privé np-test- (identifiant)', 'Démarrer un essai', channelId => {
+            if (window.confirm('Suivre cet auteur uniquement dans le salon privé pendant 15 minutes avec la fiche de ' + name + ' ? Les effets seront réels sur cette fiche.')) {
+              update('dossier_watch', {channelId,enabled:true,trialAuthor:author.value});
+            }
+          });
+          const author = form.querySelector('input').cloneNode();
+          form.insertBefore(field('Compte Discord de l’auteur lié (identifiant)', author), form.lastElementChild);
+          group.append(create('p', 'Essai avec NP. Seul cet auteur jouera cette fiche dans le salon privé. Son personnage de campagne reste lié ailleurs.', 'mj-note'), form);
         }
         main.append(group);
       }
@@ -236,6 +246,7 @@
         const address = discordLink({...item, guildId:data.guildId}, null, channel(item));
         const info = create('div');
         info.append(address || create('strong', channel(item)), create('p', item.lastSync ? 'Dernière lecture le ' + date(item.lastSync) : 'Première lecture en attente', 'mj-note'));
+        if (item.trialUntil) info.append(create('p', 'Essai privé jusqu’au ' + date(item.trialUntil), 'mj-note'));
         if (item.error) info.append(create('p', item.error, 'mj-warning'));
         line.append(info);
         if (data.admin) line.append(button('Arrêter le suivi', () => {

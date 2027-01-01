@@ -168,14 +168,16 @@ test('La relève automatique localise séparément deux personnages, sans comman
   const {createMapFixture}=require('./helpers/map-fixture');
   const {local,sync,queue,tree,inn,author,a,b,say,locationOf}=await createMapFixture();
   t.after(() => local.close());
+  let step = 0;
   await sync.dispatch();
   await sync.handle(new Request('https://test.invalid/', {method:'POST', body:JSON.stringify(queue.shift())}),
     async () => {
-      assert.equal(await locationOf(a), 'arbre-geant');
+      assert.equal(await locationOf(a), step++ === 0 ? 'arbre-geant' : 'taverne');
       assert.equal(await locationOf(b), 'taverne');
-      say(108, inn, author, '*Je m’installe sur un banc.*');
+      if (step === 1) say(108, inn, author, '*Je m’installe sur un banc.*');
       await local.sql`UPDATE np_mj_channels SET next_poll = now()`;
     });
+  assert.equal(step,4);
   assert.equal(await locationOf(a), 'taverne');
   assert.equal(await locationOf(b), 'taverne');
   assert.deepEqual(local.errors, []);

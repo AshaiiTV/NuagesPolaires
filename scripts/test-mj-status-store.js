@@ -148,7 +148,7 @@ test('Seule une insertion RP admise pose un statut, même après reprise ou arr�
   const claim = await dossiers.claimChannel();
   const [delay] = await app.sql`SELECT extract(epoch FROM next_poll - now())::int AS seconds
     FROM np_mj_channels WHERE guild_id = ${guildId}`;
-  assert.ok(delay.seconds > 20 && delay.seconds <= 25);
+  assert.ok(delay.seconds > 5 && delay.seconds <= 8);
   const first = message(101);
   const batch = [first, message(102, { discordId: id(21) }), message(103, { createdAt: '2000-01-01T00:00:00Z' })];
   const effects = [rp(101), rp(101), rp(101, 'gel'), rp(102, 'brulure'), rp(103, 'peur'), rp(104, 'entrave'),

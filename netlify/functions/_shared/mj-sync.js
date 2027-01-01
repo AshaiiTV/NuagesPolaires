@@ -36,33 +36,51 @@ function validJob(job) {
   return timingSafeEqual(Buffer.from(job.signature, 'hex'), Buffer.from(sign(job.timestamp), 'hex'));
 }
 
+// Each scheduled minute covers five evenly spaced sweeps. Claim the rooms
+// together and acknowledge unchanged cursors in one query. A Discord
+// throttle stops the queue, including subsequent sweeps of this invocation.
+const interval = 12_000;
 async function collect(dossiers) {
   const guildId = process.env.DISCORD_GUILD_ID;
-  const start = Date.now();
-  let active = false;
-  let players;
-  // Sequential requests and expiring leases keep each pass bounded, including
-  // when a slow channel or an unavailable model overlaps another invocation.
-  for (let i = 0; i < 10 && Date.now() - start < 55_000; i++) {
-    const claim = await dossiers.claimChannel();
-    if (!claim) break;
-    try {
-      const bindings = await dossiers.bindings();
-      if (!bindings.length) {
-        await dossiers.failChannel(claim, 'Aucun personnage lié. Lecture en pause.');
-        break;
-      }
-      active = true;
-      const batch = await collector.readBatch({ guildId, channelId: claim.channelId, cursor: claim.cursor, bindings });
-      if (batch.messages.length) players ??= await require('../db').companion.readStore('players', []);
-      const effects = batch.messages.length ? playerEffects(batch.messages, bindings, players) : [];
-      await dossiers.ingest(claim, batch, effects, bindings);
-    } catch (error) {
-      await dossiers.failChannel(claim, error.panelMessage || 'Lecture interrompue. Reprise au prochain passage.', error.retryAfter);
-      if (error.status === 429 || error.status === 401) break;
+  const claims = await dossiers.claimChannels(20);
+  if (!claims.length) return dossiers.dueSoon();
+  const lease = claims[0].lease;
+  const idle = [];
+  let stopped = false;
+  try {
+    const players = await require('../db').companion.readStore('players', []);
+    const bindings = await dossiers.bindings(players);
+    if (!bindings.length) {
+      await dossiers.failChannel(claims[0], 'Aucun personnage lié. Lecture en pause.');
+      return false;
     }
+    const until = Date.now() + interval - 1000;
+    async function readNext() {
+      while (!stopped && Date.now() < until) {
+        const claim = claims.shift();
+        if (!claim) return;
+        try {
+          const batch = await collector.readBatch({guildId, channelId:claim.channelId,
+            cursor:claim.cursor, bindings, trial:claim.trial, skipUnchanged:true});
+          if (batch.cursor === claim.cursor && !batch.messages.length) {
+            idle.push(claim.channelId);
+            continue;
+          }
+          const effects = playerEffects(batch.messages, bindings, players);
+          await dossiers.ingest(claim, batch, effects, bindings);
+        } catch (error) {
+          if (error.status === 401 || error.status === 429) stopped = true;
+          await dossiers.failChannel(claim, error.panelMessage || 'Lecture interrompue. Reprise au prochain passage.', error.retryAfter);
+        }
+      }
+    }
+    const results = await Promise.allSettled(Array.from({length:Math.min(claims.length,4)}, readNext));
+    const failed = results.find(r => r.status === 'rejected');
+    if (failed) throw failed.reason;
+    return !stopped;
+  } finally {
+    await dossiers.finishClaims(lease, idle);
   }
-  return active;
 }
 
 async function classify(dossiers) {
@@ -107,23 +125,30 @@ async function handle(request, wait = ms => new Promise(resolve => setTimeout(re
   const dossiers = store.dossiers;
   const start = Date.now();
   const active = await collect(dossiers);
-  // Don't hold a worker open for an empty configuration. New status changes
-  // are committed on ingest, independently of slow or unavailable AI tagging.
-  const secondRead = async () => {
-    if (!active || Date.now() - start >= 45_000) return;
-    await wait(Math.max(0, 30_000 - (Date.now() - start)));
-    await collect(dossiers);
-  };
-  // Give the second collection a chance to join fragments of the same
-  // decision before scoring. No waiting for an inactive configuration.
-  await Promise.all([classify(dossiers), secondRead().then(async () => {
-    const prepare = async () => {
-      if (!aiConfigured()) return;
-      try { await store.syncScenes(); }
-      catch { console.error('Préparation des scènes interrompue. Vérifie la file du panel MJ.'); }
-    };
-    await Promise.all([resonate(dossiers.resonance), prepare()]);
-  })]);
+  // Slow model calls must not hold up the next collection or a player's
+  // explicit physical status. Never run two scene loops in this worker.
+  let preparing;
+  function prepare() {
+    if (!aiConfigured() || preparing) return;
+    preparing = store.syncScenes()
+      .catch(() => console.error('Préparation des scènes interrompue. Vérifie la file du panel MJ.'))
+      .finally(() => { preparing = null; });
+  }
+  async function sweep() {
+    prepare();
+    if (active) {
+      for (let n = 1; n < 5; n++) {
+        const due = start + n * interval;
+        if (Date.now() >= start + 55_000) break;
+        await wait(Math.min(interval, Math.max(0, due - Date.now())));
+        const again = await collect(dossiers);
+        prepare();
+        if (!again) break;
+      }
+    }
+    await Promise.all([preparing, resonate(dossiers.resonance)]);
+  }
+  await Promise.all([classify(dossiers), sweep()]);
   if (active) {
     try {
       await store.syncRecognitions();

@@ -13,13 +13,17 @@ function get(path) {
   return discordRequest(path, { signal: AbortSignal.timeout(8000) });
 }
 
-async function checkChannel(guildId, channelId) {
+async function checkChannel(guildId, channelId, trial = false) {
   if (!isSnowflake(guildId) || guildId !== process.env.DISCORD_GUILD_ID || !isSnowflake(channelId)) {
     throw discordError('Vérifie le serveur et l’identifiant du salon Discord.');
   }
   const channel = await get('/channels/' + channelId);
   if (channel?.id !== channelId || channel.guild_id !== guildId || ![0, 5, 10, 11, 12].includes(channel.type)) {
     throw discordError('Choisis un salon textuel ou un fil de RP du serveur configuré.');
+  }
+  if (trial && (channel.type !== 0 || !/^np-test-/.test(channel.name) ||
+      !channel.permission_overwrites?.some(p => p.type === 0 && p.id === guildId && (BigInt(p.deny) & 1024n)))) {
+    throw discordError('Un essai nécessite un salon textuel privé np-test- masqué à @everyone.');
   }
   return channel;
 }
@@ -38,8 +42,8 @@ async function history(channel, cursor) {
   return rows;
 }
 
-async function inspectChannel({ guildId, channelId }) {
-  const channel = await checkChannel(guildId, channelId);
+async function inspectChannel({ guildId, channelId, trial }) {
+  const channel = await checkChannel(guildId, channelId, trial);
   const [last] = await history(channel);
   if (last && (!isSnowflake(last.id) || last.channel_id !== channelId)) {
     throw discordError('Impossible de vérifier le dernier message du salon.');
@@ -67,9 +71,20 @@ function linkedAuthors(bindings) {
 
 // Read exactly one bounded page per claim. Even rows that cannot become RP
 // advance the cursor. The caller commits the page and its checkpoint together.
-async function readBatch({ guildId, channelId, cursor, bindings }) {
+async function readBatch({ guildId, channelId, cursor, bindings, trial, skipUnchanged = false }) {
   if (!isSnowflake(cursor)) throw discordError('Le repère de lecture Discord est invalide.');
-  const channel = await checkChannel(guildId, channelId);
+  let actor;
+  if (trial) {
+    const speaker = bindings.find(b => b.bindingId === trial.speaker);
+    actor = bindings.find(b => b.bindingId === trial.actor);
+    if (!speaker || !actor || actor.discordId !== process.env.DISCORD_APPLICATION_ID ||
+        speaker === actor || !(Date.parse(trial.until) > Date.now())) {
+      throw discordError('Essai terminé ou liaison modifiée. Arrête le suivi du salon d’essai.');
+    }
+    bindings = [{...actor, discordId:speaker.discordId}];
+  }
+  const channel = await checkChannel(guildId, channelId, trial);
+  if (skipUnchanged && channel.last_message_id === cursor) return {cursor, messages:[]};
   const rows = await history(channel, cursor);
   const authors = linkedAuthors(bindings);
   const page = new Map();
@@ -96,7 +111,7 @@ async function readBatch({ guildId, channelId, cursor, bindings }) {
     const text = roleplay(row.content);
     if (!text || !words(text.replace(/\[(?:lien|adresse|joueur|mention)\]/giu, ''))) continue;
     const replyTo = replyTarget(row, guildId);
-    messages.push({ playerId: binding.playerId, discordId, messageId: row.id, text, createdAt: new Date(timestamp).toISOString(),
+    messages.push({ playerId: binding.playerId, discordId: actor?.discordId ?? discordId, messageId: row.id, text, createdAt: new Date(timestamp).toISOString(),
       ...(replyTo ? { replyTo } : {}) });
   }
   return { cursor, messages, ...(rows.length === PAGE_SIZE ? { fullPage: true } : {}) };

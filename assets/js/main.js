@@ -12311,6 +12311,7 @@ var _atlasPosition=(function(){
 // ── Statuts IRP fiche ─────────────────────────────────────────────────────────
 var _playerStatusSync = (function(){
   var timer, request;
+  const sheetDelay=5000, defaultDelay=12000;
   const inventoryVersions=new WeakMap();
   // Le transport de fond ne doit pas ouvrir la bannière d'erreur des actions interactives.
   var read=window.fetch.bind(window);
@@ -12360,11 +12361,12 @@ var _playerStatusSync = (function(){
     clearTimeout(timer);
     var session=CU, generation=_dbSessionGeneration, pid=CU.pid, player=gpid(pid), snapshot=_playerReadSnapshot();
     if(!player || snapshot.pending || _dbOffline){
-      timer=setTimeout(refresh,12000);
+      timer=setTimeout(refresh,defaultDelay);
       return;
     }
     var controller=request=new AbortController();
     var deadline=setTimeout(function(){controller.abort();},10000);
+    var delay=defaultDelay;
     try{
       // Une lecture partielle ne valide jamais la version du registre complet.
       var response=await read('/.netlify/functions/db',{
@@ -12389,13 +12391,14 @@ var _playerStatusSync = (function(){
       NPAurora.refreshCondition(player);
       if(getViewPid()===pid) _renderPlayerStatuses(player,true);
       await refreshInventory(session,player,generation,current.version,result.version,controller.signal);
+      if(_navCurrent==='fiche' && session.role==='joueur' && getViewPid()===pid) delay=sheetDelay;
     }catch(error){
       // Conserver les derniers effets connus en cas de coupure ou de session expirée.
     }finally{
       clearTimeout(deadline);
       if(request===controller){
         request=null;
-        if(active()) timer=setTimeout(refresh,12000);
+        if(active()) timer=setTimeout(refresh,delay);
       }
     }
   }

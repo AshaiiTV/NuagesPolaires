@@ -77,6 +77,7 @@ async function check(ctx, app, width) {
   }
   await watch.locator('summary').press('Enter');
   await watch.getByText(/Dernière lecture/).waitFor();
+  await watch.getByText(/8 secondes de calme/).waitFor();
   await watch.locator('summary').press('Enter');
   await filters.locator('[data-stage=wait]').press('Enter');
   await main.getByText(waiting.error).waitFor();
@@ -91,6 +92,8 @@ async function check(ctx, app, width) {
   await search.fill('Soren');
   assert.equal(await page.locator('.mj-item').count(),1);
   await search.fill('');
+  // Even when no draft is generating, the next RP must appear promptly.
+  Object.assign(work,{status:'waiting', revision:work.revision + 1});
   // An untouched draft can be replaced without jumping to the history tab.
   drafts.splice(drafts.indexOf(ready),1,{...ready, status:'archived', revision:ready.revision + 1});
   Object.assign(ready,{id:'1410000000000000007',revision:1,text:'Un troisième signal apparaît près du ponton.'});
@@ -106,6 +109,18 @@ async function check(ctx, app, width) {
   await page.locator('.mj-item').filter({hasText:'les-arches'}).waitFor();
   assert.equal(await editor.inputValue(),edited);
   assert.equal(await main.locator('h2').innerText(),'#le-passage');
+  const visibility = hidden => page.evaluate(value => {
+    Object.defineProperty(document,'hidden',{configurable:true,value});
+    document.dispatchEvent(new Event('visibilitychange'));
+  },hidden);
+  await visibility(true);
+  const paused = actions.length;
+  await page.clock.fastForward(35000);
+  assert.equal(actions.length,paused);
+  tracking.pending = 3;
+  await visibility(false);
+  await watch.getByText(/3 à analyser/).waitFor({timeout:3000});
+  assert.equal(await editor.inputValue(),edited);
   await verify.click();
   const dialog = page.getByRole('dialog');
   await dialog.getByText('Iris et Soren',{exact:true}).waitFor();

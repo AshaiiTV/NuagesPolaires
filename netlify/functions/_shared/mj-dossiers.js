@@ -43,6 +43,8 @@ function createDossierStore({
       AND to_regclass('np_mj_status_clock') IS NOT NULL
       AND to_regclass('np_mj_dossier_position') IS NOT NULL
       AND to_regclass('np_mj_scene_pending') IS NOT NULL
+      AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('np_mj_channels')
+        AND attname='trial' AND NOT attisdropped)
       AND to_regclass('np_mj_resonance_due') IS NOT NULL`;
     if (existing) return;
     await sql`CREATE TABLE IF NOT EXISTS np_mj_bindings (
@@ -60,6 +62,7 @@ function createDossierStore({
     )`;
     // Existing channels keep their cursor, schedule and outstanding lease.
     await sql`ALTER TABLE np_mj_channels ADD COLUMN IF NOT EXISTS place_key TEXT`;
+    await sql`ALTER TABLE np_mj_channels ADD COLUMN IF NOT EXISTS trial JSONB`;
     // Keep the ordering marker even after healing removes the visible status.
     await sql`CREATE TABLE IF NOT EXISTS np_mj_status_clock (
       guild_id TEXT NOT NULL, player_id TEXT NOT NULL, status_id TEXT NOT NULL,
@@ -156,24 +159,39 @@ function createDossierStore({
     }
   }
 
-  async function watch(g, { channelId, enabled, channelName, cursor }) {
+  async function watch(g, { channelId, enabled, channelName, cursor, trialAuthor, playerId }) {
     if (!isSnowflake(g) || !isSnowflake(channelId) || typeof enabled !== 'boolean') {
       throw problem(400, 'Vérifie le serveur et le salon Discord.');
     }
     // Never rewind, even after disabling a channel. This also prevents a
     // retried job from recreating a contribution deliberately deleted by a MJ.
     if (!enabled) {
-      await sql`UPDATE np_mj_channels SET active = false, lease = NULL, expires = NULL, watch_id = DEFAULT
+      await sql`UPDATE np_mj_channels SET active = false, lease = NULL, expires = NULL, watch_id = DEFAULT, trial = NULL
         WHERE guild_id = ${g} AND channel_id = ${channelId} AND active`;
       return;
     }
     if (!isSnowflake(cursor) || !content(channelName, 200)) throw problem(400, 'Salon Discord introuvable.');
-    await sql`INSERT INTO np_mj_channels (guild_id, channel_id, channel_name, cursor_id)
-      VALUES (${g}, ${channelId}, ${channelName}, ${cursor})
+    // An isolated rehearsal can only target the sheet linked to NP. Freeze
+    // both grants, never change the speaker's campaign binding or an active room.
+    let trial = null;
+    if (trialAuthor !== undefined) {
+      const bot = process.env.DISCORD_APPLICATION_ID;
+      if (!isSnowflake(trialAuthor) || !isSnowflake(bot) || trialAuthor === bot || !/^np-test-/.test(channelName)) {
+        throw problem(400, 'Choisis un auteur lié et un salon privé np-test-.');
+      }
+      const [pair] = await sql`SELECT a.binding_id::text AS speaker, b.binding_id::text AS actor
+        FROM np_mj_bindings a JOIN np_mj_bindings b USING (guild_id)
+        WHERE a.guild_id=${g} AND a.discord_id=${trialAuthor} AND b.discord_id=${bot} AND b.player_id=${playerId}`;
+      if (!pair) throw problem(409, 'Vérifie le lien du joueur et la fiche fictive de NP.');
+      trial = JSON.stringify({...pair, until: new Date(Date.now() + 15 * 60_000).toISOString()});
+    }
+    const saved = await sql`INSERT INTO np_mj_channels (guild_id, channel_id, channel_name, cursor_id, trial)
+      VALUES (${g}, ${channelId}, ${channelName}, ${cursor}, ${trial}::jsonb)
       ON CONFLICT (guild_id, channel_id) DO UPDATE SET active = true,
-        channel_name = excluded.channel_name, next_poll = now(), last_sync = NULL, error = NULL,
+        channel_name = excluded.channel_name, next_poll = now(), last_sync = NULL, error = NULL, trial = excluded.trial,
         cursor_id = greatest(np_mj_channels.cursor_id::numeric, excluded.cursor_id::numeric)::text
-      WHERE NOT np_mj_channels.active`;
+      WHERE NOT np_mj_channels.active RETURNING channel_id`;
+    if (trial && !saved.length) throw problem(409, 'Ce salon est déjà suivi.');
   }
 
   async function setPlace(g, { channelId, placeKey }) {
@@ -241,7 +259,8 @@ function createDossierStore({
     else if (action !== 'dossier') await change(g, body);
 
     const [channels, links, totals, entries] = await Promise.all([
-      sql`SELECT channel_id AS "channelId", channel_name AS "channelName", place_key AS "placeKey", last_sync AS "lastSync", error
+      sql`SELECT channel_id AS "channelId", channel_name AS "channelName", place_key AS "placeKey", last_sync AS "lastSync", error,
+          trial->>'until' AS "trialUntil"
         FROM np_mj_channels WHERE guild_id = ${g} AND active ORDER BY channel_name, channel_id`,
       admin && player ? sql`SELECT discord_id FROM np_mj_bindings WHERE guild_id = ${g} AND player_id = ${playerId}` : [],
       player ? sql`SELECT kind, count(*)::int AS total, (count(*) FILTER (WHERE pending))::int AS pending
@@ -261,7 +280,8 @@ function createDossierStore({
     ]);
     return {
       admin, guildId: g, characters, playerId, profile: player?.mjProfile ?? null, avatar: avatarOf(player),
-      ...(admin ? { discordId: links[0]?.discord_id || '' } : {}),
+      ...(admin ? { discordId: links[0]?.discord_id || '',
+        ...(links[0]?.discord_id && links[0].discord_id === process.env.DISCORD_APPLICATION_ID ? {standIn:true} : {}) } : {}),
       channels: channels.map(c => ({ ...c, autoPlaceKey: atlas.resolve(c.channelName) })),
       entries: entries.slice(0, pageSize), hasMore: entries.length > pageSize,
       counts: Object.fromEntries(totals.map(t => [t.kind, t.total])),
@@ -296,19 +316,41 @@ function createDossierStore({
     return (await watchId(channelId)) !== null;
   }
 
-  async function claimChannel() {
+  async function claimChannels(limit) {
     const g = guild();
-    if (!isSnowflake(g)) return null;
+    if (!isSnowflake(g)) return [];
     await ensureSchema();
-    const [claim] = await sql`WITH candidate AS (
+    return sql`WITH expired AS (
+        UPDATE np_mj_channels SET active=false, watch_id=DEFAULT, trial=NULL, lease=NULL, expires=NULL
+        WHERE guild_id=${g} AND active AND trial IS NOT NULL AND (trial->>'until')::timestamptz<=now()
+      ), candidate AS (
         SELECT channel_id FROM np_mj_channels WHERE guild_id = ${g} AND active AND next_poll <= now()
-          AND (lease IS NULL OR expires < now()) ORDER BY next_poll, channel_id LIMIT 1 FOR UPDATE SKIP LOCKED
+          AND (trial IS NULL OR (trial->>'until')::timestamptz > now())
+          AND (lease IS NULL OR expires < now()) ORDER BY next_poll, channel_id LIMIT ${limit} FOR UPDATE SKIP LOCKED
       )
       UPDATE np_mj_channels SET lease = ${randomUUID()}, expires = now() + interval '2 minutes',
-        next_poll = now() + interval '25 seconds'
+        next_poll = now() + interval '8 seconds'
       WHERE guild_id = ${g} AND channel_id IN (SELECT channel_id FROM candidate)
-      RETURNING channel_id AS "channelId", channel_name AS "channelName", place_key AS "placeKey", cursor_id AS cursor, lease`;
-    return claim || null;
+      RETURNING channel_id AS "channelId", channel_name AS "channelName", place_key AS "placeKey", cursor_id AS cursor, lease, trial`;
+  }
+
+  async function claimChannel() {
+    return (await claimChannels(1))[0] || null;
+  }
+
+  async function dueSoon() {
+    const [row] = await sql`SELECT 1 FROM np_mj_channels WHERE guild_id=${guild()} AND active
+      AND next_poll<=now()+interval '12 seconds' LIMIT 1`;
+    return Boolean(row);
+  }
+
+  // Only release unprocessed or unchanged channels from this same claim.
+  // A skipped read must never count as a successful check of a quiet scene.
+  async function finishClaims(lease, idle) {
+    await sql`UPDATE np_mj_channels SET lease=NULL, expires=NULL,
+      last_sync=CASE WHEN ${JSON.stringify(idle)}::jsonb ? channel_id THEN now() ELSE last_sync END,
+      error=CASE WHEN ${JSON.stringify(idle)}::jsonb ? channel_id THEN NULL ELSE error END
+      WHERE guild_id=${guild()} AND active AND lease=${lease} AND expires>now()`;
   }
 
   async function failChannel({channelId, lease}, error, retryAfter = 0) {
@@ -348,7 +390,10 @@ function createDossierStore({
     const [result] = await withStatusEffects(sql, 'rp', effects)`WITH accepted AS (
         UPDATE np_mj_channels SET cursor_id = ${cursor}, lease = NULL, expires = NULL, last_sync = now(), error = NULL
         WHERE guild_id = ${g} AND channel_id = ${claim.channelId} AND cursor_id = ${claim.cursor}
-          AND active AND lease = ${claim.lease} AND expires > now() RETURNING *
+          AND active AND lease = ${claim.lease} AND expires > now()
+          AND (trial IS NULL OR ((trial->>'until')::timestamptz > now() AND EXISTS (
+            SELECT 1 FROM np_mj_bindings b WHERE b.guild_id=${g} AND b.binding_id=(trial->>'speaker')::bigint FOR SHARE)))
+          RETURNING *
       ), linked AS (
         SELECT m.*, b.binding_id FROM jsonb_to_recordset(${JSON.stringify(batch)}::jsonb)
           AS m(player text, author text, message text, body text, sent timestamptz, reply text, present boolean)
@@ -359,8 +404,10 @@ function createDossierStore({
         INSERT INTO np_mj_dossiers (guild_id, player_id, kind, body, created_at, channel_id, channel_name, message_id,
           binding_id, watch_id, position_watch_id, resonance_watch, resonance_due, scene_due, scene_reply)
         SELECT a.guild_id, m.player, 'rp', m.body, m.sent, a.channel_id, a.channel_name, m.message, m.binding_id,
-          a.watch_id, CASE WHEN m.present THEN a.watch_id END, a.watch_id, now(), now() + interval '90 seconds', m.reply
-        FROM accepted a CROSS JOIN linked m ORDER BY m.message::numeric
+          a.watch_id, CASE WHEN m.present AND a.trial IS NULL THEN a.watch_id END, a.watch_id, now(), now() + interval '8 seconds', m.reply
+        FROM accepted a CROSS JOIN linked m
+        WHERE a.trial IS NULL OR m.binding_id=(a.trial->>'actor')::bigint
+        ORDER BY m.message::numeric
         ON CONFLICT (guild_id, message_id) DO NOTHING RETURNING guild_id, player_id, message_id, created_at
       ), invalidated AS (
         INSERT INTO np_mj_resonance_state (guild_id, player_id)
@@ -445,7 +492,7 @@ function createDossierStore({
     return rows.map(asFact);
   }
 
-  return { ensureSchema, manage, bindings, watchId, isWatched, claimChannel, failChannel, ingest, claimAnalysis, finishAnalysis, recall, resolve, resonance };
+  return { ensureSchema, manage, bindings, watchId, isWatched, claimChannel, claimChannels, dueSoon, finishClaims, failChannel, ingest, claimAnalysis, finishAnalysis, recall, resolve, resonance };
 }
 
 module.exports = { createDossierStore };

@@ -33,11 +33,13 @@ function createScenes({ sql, guild, dossiers, ensureSchema, generate, problem, r
         GROUP BY d.resonance_watch
       )
       SELECT p.id, c.watch_id::text AS watch, c.channel_id AS channel, c.channel_name AS name,
-        b.discord_id AS author, b.binding_id::text AS binding, d.created_at AS sent
+        b.discord_id AS author, b.binding_id::text AS binding, d.created_at AS sent, c.trial
       FROM pending p JOIN np_mj_channels c ON c.watch_id=p.resonance_watch
       JOIN np_mj_dossiers d ON d.guild_id=c.guild_id AND d.message_id=p.id
       JOIN np_mj_bindings b ON b.binding_id=d.binding_id
       WHERE c.active AND c.error IS NULL AND c.lease IS NULL AND c.last_sync >= p.due
+        AND (c.trial IS NULL OR ((c.trial->>'until')::timestamptz > now()
+          AND EXISTS (SELECT 1 FROM np_mj_bindings s WHERE s.guild_id=c.guild_id AND s.binding_id=(c.trial->>'speaker')::bigint)))
         AND p.due <= now() AND c.guild_id=${guild()}
         AND NOT EXISTS (SELECT 1 FROM np_mj_drafts sending WHERE sending.guild_id=c.guild_id
           AND sending.channel_id=c.channel_id AND sending.status='sending')
@@ -63,8 +65,9 @@ function createScenes({ sql, guild, dossiers, ensureSchema, generate, problem, r
         AND NOT scene_handled AND message_id::numeric <= ${head.id}::numeric`;
       return;
     }
-    const grouped = history.length > 0 && Object.keys(history[0].scene).length > 0;
-    let scene = grouped ? groups.resumeGroup(history, g, head.author) : {};
+    const grouped = Boolean(head.trial) || (history.length > 0 && Object.keys(history[0].scene).length > 0);
+    let scene = head.trial ? groups.selectGroup('<@' + head.author + '>', g, links, problem)
+      : grouped ? groups.resumeGroup(history, g, head.author) : {};
     let pause = null;
     if (!scene || !groups.linksUnchanged(scene, g, links)) {
       // Unknown speakers never merge established groups. Do not send the
@@ -152,7 +155,9 @@ function createScenes({ sql, guild, dossiers, ensureSchema, generate, problem, r
     const invalid = await sql`SELECT d.id FROM np_mj_drafts d
       WHERE d.guild_id=${guild()} AND d.id IN (SELECT jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))
         AND (NOT EXISTS (SELECT 1 FROM np_mj_channels c WHERE c.guild_id=d.guild_id AND c.active
-          AND c.channel_id=d.channel_id AND c.watch_id=(d.automatic->>'watch')::bigint)
+          AND c.channel_id=d.channel_id AND c.watch_id=(d.automatic->>'watch')::bigint
+          AND (c.trial IS NULL OR ((c.trial->>'until')::timestamptz > now()
+            AND EXISTS (SELECT 1 FROM np_mj_bindings s WHERE s.guild_id=c.guild_id AND s.binding_id=(c.trial->>'speaker')::bigint))))
         OR EXISTS (
           SELECT 1 FROM jsonb_array_elements_text(d.automatic->'ids') x
           WHERE NOT EXISTS (SELECT 1 FROM np_mj_dossiers m WHERE m.guild_id=d.guild_id
@@ -201,7 +206,7 @@ function createScenes({ sql, guild, dossiers, ensureSchema, generate, problem, r
   // even during memory extraction. Never advance the collector's cursor here.
   async function beforeSend(row) {
     if (!row.automatic) return;
-    const [channel] = await sql`SELECT cursor_id FROM np_mj_channels WHERE guild_id=${guild()}
+    const [channel] = await sql`SELECT cursor_id, trial FROM np_mj_channels WHERE guild_id=${guild()}
       AND channel_id=${row.channel_id} AND active AND watch_id=${row.automatic.watch}`;
     if (!channel) throw problem(409, expired);
     const bindings = await dossiers.bindings();
@@ -211,7 +216,7 @@ function createScenes({ sql, guild, dossiers, ensureSchema, generate, problem, r
     const include = groups.permits(row.scene, row.guild_id);
     let batch;
     try {
-      batch = await readBatch({guildId: row.guild_id, channelId: row.channel_id, cursor: channel.cursor_id, bindings});
+      batch = await readBatch({guildId: row.guild_id, channelId: row.channel_id, cursor: channel.cursor_id, bindings, trial:channel.trial});
     } catch {
       throw problem(503, 'Lecture du salon indisponible. Aucun envoi effectué. Vérifie le salon avant de réessayer.');
     }

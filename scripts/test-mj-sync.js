@@ -215,15 +215,16 @@ test('Deux lieux alimentent le même dossier privé sans /mj, puis le rappel sui
   say(forest,'« Je suis blessée. »');
   say(forest,'Alice est blessée.', stranger);
   await sync.dispatch();
-  let waited = false;
+  let waited = 0;
   await sync.handle(trigger(queues.shift()), async ms => {
-    waited = true;
-    assert.ok(ms >= 0 && ms <= 30_000);
-    assert.deepEqual(await status(), []);
-    say(forest,'*Je me blesse à la main.*');
+    assert.ok(ms >= 0 && ms <= 12_000);
+    if (++waited === 1) {
+      assert.deepEqual(await status(), []);
+      say(forest,'*Je me blesse à la main.*');
+    } else assert.equal((await status())[0]?.id, 'blesse');
     await app.sql`UPDATE np_mj_channels SET next_poll = next_poll - interval '30 seconds'`;
   });
-  assert.equal(waited,true);
+  assert.equal(waited,4);
   assert.deepEqual((await status()).map(s => [s.id,s.source]), [['blesse','rp']]);
   assert.deepEqual((await app.call('db', {action:'player_status'}, await app.cookie('bob'))).data.statuts, []);
   await watch(forest,false);
@@ -233,5 +234,87 @@ test('Deux lieux alimentent le même dossier privé sans /mj, puis le rappel sui
   assert.deepEqual((await status()).map(s => s.id), ['blesse']);
   assert.equal(drafts.length,0);
   assert.deepEqual(unexpected,[]);
+  assert.deepEqual(app.errors,[]);
+});
+
+test('Quinze lieux et un essai privé, cinq passages sans commande, auteur isolé et arrêt', async t => {
+  const bot = '820000000000000099', initial = '820000000000000100', next = '820000000000000101';
+  const rooms = Array.from({length:15}, (_,n) => String(820000000000000020n + BigInt(n)));
+  let job, secret = false, checks = 0, pages = 0, tick = 0;
+  const messages = [];
+  const app = await createLocalApp({async fetchImpl(url, options) {
+    const {origin, pathname, searchParams} = new URL(url);
+    if (origin === app.origin && pathname.endsWith('/mj-collect-background')) {
+      job = JSON.parse(options.body);
+      return new Response(null, {status:202});
+    }
+    if (origin === 'https://discord.com' && options.method === 'GET') {
+      const [, , , , channel, part] = pathname.split('/');
+      assert.ok(rooms.includes(channel) || channel === forest);
+      if (!part) {
+        checks++;
+        return Response.json({id:channel,guild_id:guildId,type:0,name:'np-test-atelier',
+          permission_overwrites:secret ? [{type:0, id:guildId, deny:'1024'}] : [],
+          last_message_id:channel === forest && messages.length ? next : initial});
+      }
+      pages++;
+      if (!searchParams.has('after')) return Response.json([{id:initial,channel_id:forest}]);
+      return Response.json(messages.filter(m => m.channel_id===channel && m.id>searchParams.get('after')));
+    }
+    if (origin === 'https://api.openai.com' && pathname === '/v1/responses') {
+      const body = JSON.parse(options.body);
+      const answer = {dossiers_mj:{observations:[]},resonance_mj:{decisions:[]},
+        analyse_mj:{decision:'intervenir',appuis:[{ref:'S1',fait:'Le piège réagit.'}]},
+        brouillon_mj:{texte:'Le piège claque.'}}[body.text.format.name];
+      return Response.json({status:'completed',output:[{type:'message',role:'assistant',
+        content:[{type:'output_text',text:JSON.stringify(answer)}]}]});
+    }
+    throw Error('Appel non prévu');
+  }});
+  t.after(() => app.close());
+  Object.assign(app.env, { DISCORD_GUILD_ID:guildId, DISCORD_APPLICATION_ID:bot,
+    DISCORD_BOT_TOKEN:'test-only',NP_MJ_OPENAI_API_KEY:'test-only' });
+  const sync = app.panel.require('./_shared/mj-sync');
+  const store = app.panel.require('./_shared/mj-store');
+  const d = store.dossiers;
+  const manage = body => d.manage(body, 'admin');
+  await manage({action:'dossier_link', playerId, discordId});
+  assert.equal((await manage({action:'dossier_link', playerId:'p_bob', discordId:bot})).standIn,true);
+  for (const id of rooms) await manage({action:'dossier_watch', enabled:true, channelId:id, channelName:'quai', cursor:initial});
+  const admin = await app.cookie('admin');
+  const trial = {action:'dossier_watch', channelId:forest, trialAuthor:discordId, playerId:'p_bob', enabled:true};
+  assert.equal((await app.call('mj-panel',trial,await app.cookie('mj'))).status,403);
+  assert.equal((await app.call('mj-panel',trial,admin)).status,502);
+  secret = true;
+  assert.equal((await app.call('mj-panel',{...trial,playerId},admin)).status,409);
+  assert.equal((await app.call('mj-panel',trial,admin)).status,200);
+  assert.equal((await app.call('mj-panel',trial,admin)).status,409);
+  checks=pages=0;
+  await sync.dispatch();
+  await sync.handle(trigger(job), async ms => {
+    assert.ok(ms>=0 && ms<=12000);
+    tick++;
+    assert.equal(checks,16*tick);
+    if (tick===1) messages.push({id:next,channel_id:forest,author:{id:discordId},type:0,
+      timestamp:new Date().toISOString(),content:'Je suis brûlé à la main. Que déclenche le piège ?'});
+    if (tick===2) {
+      const [row] = await app.sql`SELECT extract(epoch from (scene_due-now())) AS left_s FROM np_mj_dossiers WHERE kind='rp'`;
+      assert.ok(Number(row.left_s)>0 && Number(row.left_s)<=8);
+      await app.sql`UPDATE np_mj_dossiers SET scene_due=now()-interval '1 second' WHERE scene_due IS NOT NULL`;
+    }
+    await app.sql`UPDATE np_mj_channels SET next_poll=now()`;
+  });
+  assert.equal(tick,4);
+  assert.equal(checks,80);
+  assert.equal(pages,1);
+  assert.deepEqual((await manage({action:'dossier',playerId})).entries,[]);
+  assert.equal((await manage({action:'dossier',playerId:'p_bob'})).counts.rp,1);
+  const draft = await store.get(next);
+  assert.equal(draft.status,'ready',draft.error);
+  assert.equal(draft.automatic.participants.join(),'Bob');
+  await manage({...trial,enabled:false});
+  assert.equal((await store.tracking()).watched,15);
+  assert.equal((await store.get(next)).outdated,true);
+  assert.equal((await manage({action:'dossier',playerId})).discordId,discordId);
   assert.deepEqual(app.errors,[]);
 });

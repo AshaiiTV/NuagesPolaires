@@ -85,7 +85,7 @@ async function check(browser, app, width) {
     // Let the real timer deliver the injury without navigation or a manual refresh.
     const response = await read();
     const interval = reads.at(-1).time - before;
-    assert(interval >= 11000 && interval < 17000, 'Intervalle de lecture : ' + interval);
+    assert(interval >= 4800 && interval < 9500, 'Intervalle de lecture : ' + interval);
     assert.equal(response.status(), 200);
     assert.notEqual((await response.json()).version, version);
     await inventory.getByText('Blessé',{exact:true}).waitFor();

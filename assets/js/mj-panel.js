@@ -169,7 +169,7 @@
           !t.linked || !t.watched ? 'Un administrateur doit lier les personnages et choisir les salons dans le suivi Discord des dossiers.' :
           'Vérifie la connexion à Discord et à l’IA avec un administrateur.', 'mj-warning'));
       }
-      p.watchInfo.append(create('p', 'Après environ 90 secondes de calme, le Veilleur examine les nouveaux messages RP au prochain passage. Il prépare un brouillon privé si le monde doit réagir. Un MJ ou un administrateur doit valider chaque envoi sur Discord.'));
+      p.watchInfo.append(create('p', 'Après 8 secondes de calme, le Veilleur examine les messages RP à la lecture suivante. Si le monde doit réagir, il prépare un brouillon privé. Un MJ ou un administrateur valide chaque envoi sur Discord.'));
     }
     const counts = {review:0,issue:0,work:0,wait:0};
     for (const row of pending) counts[stage(row)]++;
@@ -1888,12 +1888,18 @@
     }
   }
 
+  function canPoll(p) {
+    return active(p) && !p.demo && !document.hidden && navigator.onLine !== false &&
+      p.layout.closest('.tab-content')?.classList.contains('active');
+  }
+
   function poll(p) {
     clearTimeout(timer);
-    if (!active(p) || p.demo || document.hidden || !p.layout.closest('.tab-content').classList.contains('active')) return;
+    if (!canPoll(p)) return;
     const pending = p.rows.some(row => ['queued','generating','sending'].includes(row.status));
-    if (!pending && !p.configuration.discord && !p.configuration.tracking?.enabled) return;
-    timer = setTimeout(() => refresh(p, true), pending ? 5000 : 30000);
+    const live = pending || p.configuration.tracking?.enabled;
+    if (!live && !p.configuration.discord && !p.readFailed) return;
+    timer = setTimeout(() => refresh(p, true), live && !p.readFailed ? 5000 : 30000);
   }
 
   function sameDraft(a, b) {
@@ -1904,13 +1910,14 @@
 
   async function refresh(p, quiet = false) {
     if (!active(p) || p.demo || p.writing || p.loading) return;
-    if (quiet && (document.hidden || !p.layout.closest('.tab-content').classList.contains('active'))) return;
+    if (quiet && !canPoll(p)) return;
     const sequence = p.sequence;
     p.loading = true;
     p.refresh.disabled = true;
     try {
       const {drafts, configuration} = await request('list');
       if (!active(p) || p.sequence !== sequence) return;
+      p.readFailed = false;
       if (drafts.some(row => row.automatic)) drafts.sort((a,b) => priority(a) - priority(b));
       const unchanged = drafts.length === p.rows.length && drafts.every((row, i) => sameDraft(p.rows[i], row));
       if (!p.rows.length && !p.selected && drafts.length) p.past = drafts.every(inHistory);
@@ -1960,7 +1967,10 @@
       }
       await select(p, target);
     } catch (error) {
-      if (active(p) && p.sequence === sequence) feedback(p, error.message, true);
+      if (active(p) && p.sequence === sequence) {
+        p.readFailed = true;
+        feedback(p, error.message, true);
+      }
     } finally {
       if (active(p)) {
         p.loading = false;
@@ -2190,9 +2200,13 @@
     }, {once:true});
   };
 
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && panel) poll(panel);
-  });
+  function resumeWatch() {
+    clearTimeout(timer);
+    if (panel && canPoll(panel)) refresh(panel, true);
+  }
+  document.addEventListener('visibilitychange', resumeWatch);
+  window.addEventListener('online', resumeWatch);
+  window.addEventListener('offline', resumeWatch);
   window.addEventListener('beforeunload', event => {
     if (!panel || panel.demo || !dirty(panel)) return;
     event.preventDefault();

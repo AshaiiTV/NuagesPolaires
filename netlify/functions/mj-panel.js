@@ -18,7 +18,7 @@ async function dossier(body, role) {
     if (!configured) throw store.problem(503, 'Configure le serveur et le bot Discord avant de suivre un salon.');
     // The browser cannot choose a starting point or override the channel name.
     try {
-      body = { ...body, ...await inspectChannel({ guildId, channelId }) };
+      body = { ...body, ...await inspectChannel({ guildId, channelId, trial: body.trialAuthor !== undefined }) };
     } catch (error) {
       throw store.problem(502, error.panelMessage || 'Impossible de vérifier le salon Discord.');
     }
