@@ -31,7 +31,7 @@
   const pageSize = 10;
   const compact = window.matchMedia('(max-width: 899px)');
   const narrow = window.matchMedia('(max-width: 599px)');
-  const metrics=[['pvN','PV','Points de vie'],['epN','EP','Énergie physique'],['emN','EM','Énergie magique'],['dmg','Dégâts','Dégâts de l’arme']];
+  const metrics=[['pvN','PV','Points de vie'],['epN','EP','Énergie physique'],['emN','EM','Énergie magique'],['dmg','Dégâts','Dégâts de l’arme au niveau affiché']];
 
   function catalogue(){
     const all=getAllSD();
@@ -61,7 +61,9 @@
     dialog.id='np-oath-tree';
     dialog.setAttribute('aria-labelledby','ot-heading');
     const card=name=>list.find(x=>x.name===name);
-    let current=card(target?.value)||list[0], arm=0, step=0;
+    let current=card(target?.value)||list[0], arm=0;
+    // Un même niveau de prévisualisation est conservé entre les fiches et le comparatif.
+    let level=2, previewMax=20;
     let pinned=null, comparing=false, origin=null;
     const $=q=>dialog.querySelector(q);
     const heading=`<header class="ot-bar"><div class="ot-heading"><span>${rose}</span><h2 id="ot-heading">Arbre des Serments</h2></div>
@@ -72,7 +74,8 @@
       <button type="button" class="ot-tool ot-close" aria-label="Fermer l’arbre" data-tree-close>${icon('close')}</button></div></header>`;
     dialog.innerHTML=heading+`<div id="ot-rules" hidden>
       <strong>Du premier choix à la Résonance</strong>
-      <p>Les armes représentent les Serments de départ. Leurs petits sceaux ouvrent les techniques. Compare les paliers pour voir comment évolue chaque style.</p>
+      <p>Choisis une arme pour voir son Serment. Les petits sceaux ouvrent ses techniques, disponibles dès le niveau 2.</p>
+      <p>Chaque niveau augmente les dégâts de ton arme et des attaques de ta branche. Le curseur actualise ces valeurs pour les deux Serments comparés. Le bouton + te permet d’aller au-delà du niveau 20.</p>
       <p>Ton personnage commence au niveau 1 sans branche. Le Veilleur suit ensuite tes choix en RP. Le MJ confirme les étapes importantes sur Discord.</p>
       <p>${target?'La sélection préremplit seulement le formulaire.':'Explorer une voie ou copier son nom ne change pas ta fiche.'}</p>
       <button type="button" class="ot-text" data-tree-help>Compris</button></div>`;
@@ -188,39 +191,81 @@
     function art(v){
       return v.art<0?'':`<div class="ot-portrait" style="--ax:${v.art%3*50}%;--ay:${Math.floor(v.art/3)*100/3}%" aria-hidden="true"></div>`;
     }
-    function stat(v,metric){return safe(v.s[metric[0]]??'—');}
+    function stat(v,metric){
+      if(metric[0]==='dmg') return `<span data-tree-damage="${list.indexOf(v)}">${safe(NPSerments.weaponDamage(v.s,level))}</span>`;
+      return safe(v.s[metric[0]]??'—');
+    }
+    function levelControl(){
+      return `<div class="ot-levels" role="group" aria-label="Niveau de l’aperçu">
+        <label for="ot-level">Niveau <span data-tree-value aria-hidden="true">${level}</span></label>
+        <button type="button" data-tree-delta="-1" aria-label="Niveau précédent" ${level===1?'disabled':''}>−</button>
+        <input id="ot-level" data-tree-level type="range" min="1" max="${previewMax}" step="1" value="${level}" style="--progress:${progress()}%">
+        <button type="button" data-tree-delta="1" aria-label="Niveau suivant">+</button>
+        </div>`;
+    }
+    function progress(){return 100*(level-1)/(previewMax-1);}
+    function effect(br){
+      const abilities=NPSerments.abilitiesAtLevel(br,level);
+      const fallback=br.desc||br.flavor||br.descPhys||'Description à venir.';
+      if(!abilities.length){
+        const range=NPSerments.levelRange(br);
+        if(range && level<range[0]) return `<p>Technique disponible au niveau ${safe(range[0])}.</p>`;
+        return `<p>${safe(fallback)}</p>`;
+      }
+      return abilities.map(a=>`${a.nom && (abilities.length>1 || !skillName(br).toLowerCase().includes(String(a.nom).toLowerCase()))?`<strong>${safe(a.nom)}</strong>`:''}
+        ${a.cout?`<div class="ot-cost">${safe(a.cout)}</div>`:''}
+        <p>${safe(a.desc||fallback)}</p>`).join('');
+    }
+    function branchEffect(v,j){
+      return `<div class="ot-effect" data-tree-effect="${list.indexOf(v)}" data-arm="${j}" aria-live="polite">${effect(v.branches[j])}</div>`;
+    }
+    function setLevel(next){
+      if(!Number.isSafeInteger(next) || next<1 || next===level) return;
+      // Garder le contrôle natif en place pendant le glisser et la navigation au clavier.
+      level=next;
+      if(level>previewMax) previewMax=10*Math.ceil(level/10);
+      const slider=$('[data-tree-level]');
+      slider.max=previewMax;
+      slider.value=level;
+      slider.style.setProperty('--progress',progress()+'%');
+      $('[data-tree-value]').textContent=level;
+      $('[data-tree-delta="-1"]').disabled=level===1;
+      dialog.querySelectorAll('[data-tree-damage]').forEach(el=>{
+        el.textContent=NPSerments.weaponDamage(list[el.dataset.treeDamage].s,level);
+      });
+      dialog.querySelectorAll('[data-tree-effect]').forEach(el=>{
+        el.innerHTML=effect(list[el.dataset.treeEffect].branches[el.dataset.arm]);
+      });
+    }
     function basics(v){
       const cat=getSermCatLabel(normalizeSermCat(v.s.cat||SERM_CATS[v.name]));
       return `<div class="ot-hero">${art(v)}<div class="ot-identity"><span>${safe(cat)}</span><h3>${safe(v.title)}</h3></div></div>
         <div class="ot-main-copy">
         <p class="ot-weapon">${safe(v.s.arme)}</p>
         ${v.desc?`<p class="ot-pitch">${safe(v.desc)}</p>`:''}
+        ${levelControl()}
         <dl class="ot-attributes">${metrics.map((m,i)=>`<div title="${m[2]}${i<3?' par niveau':''}"><dt>${m[1]}${i<3?' / niv.':''}</dt><dd>${statIcon(m[0])}${i<3&&v.s[m[0]]>0?'+':''}${stat(v,m)}</dd></div>`).join('')}</dl>
         </div>`;
     }
     function techniques(v){
       const b=v.branches[arm];
       if(!b) return '<p class="ot-empty">Aucune technique renseignée pour ce Serment.</p>';
-      const levels=b.paliers||[], a=levels[step];
       return `<section class="ot-abilities">
         <h4>Techniques</h4>
         <div class="ot-arms">${v.branches.map((br,j)=>`<button type="button" data-tree-arm="${j}" aria-pressed="${arm===j}">
         <span class="ot-mini">${arms(v.name,j)}</span><span>${safe(skillName(br))}</span></button>`).join('')}</div>
-        ${levels.length?`<div class="ot-levels" role="group" aria-label="Paliers de la technique"><span>Niveau</span>${levels.map((l,i)=>`<button type="button" data-tree-level="${safe(l.niv)}" data-step="${i}" aria-label="Niveau ${safe(l.niv)}" aria-pressed="${step===i}">${safe(l.niv)}</button>`).join('')}</div>`:''}
-        <div class="ot-effect" aria-live="polite">
-          ${a?.nom && !skillName(b).toLowerCase().includes(String(a.nom).toLowerCase())?`<strong>${safe(a.nom)}</strong>`:''}
-          ${a?.cout?`<div class="ot-cost">${safe(a.cout)}</div>`:''}
-          <p>${safe(a?.desc||b.desc||b.flavor||b.descPhys||'Description à venir.')}</p>
-        </div></section>`;
+        ${branchEffect(v,arm)}</section>`;
     }
     function comparison(){
       const pair=[pinned,current];
       const pairCards=pair.map(v=>`<div class="ot-versus" style="--tone:${v.color}">${art(v)}<h4>${safe(v.title)}</h4><p>${safe(v.s.arme)}</p></div>`).join('');
       return `<div class="ot-comparison"><div class="ot-pair">${pairCards}</div>
+        ${levelControl()}
         <table><caption>Progression et dégâts</caption><thead><tr><th>Attribut</th>${pair.map(v=>`<th scope="col">${safe(v.title)}</th>`).join('')}</tr></thead>
         <tbody>${metrics.map((m,i)=>`<tr><th scope="row">${m[1]}${i<3?' / niv.':''}</th>${pair.map(v=>`<td>${stat(v,m)}</td>`).join('')}</tr>`).join('')}</tbody></table>
         ${pair.map(v=>`<div class="ot-contrast" style="--tone:${v.color}"><h4>${safe(v.title)}</h4>
-          <p>${safe(v.desc)}</p><p>${safe(v.branches.map(skillName).join(' · '))}</p>
+          <p>${safe(v.desc)}</p>
+          ${v.branches.map((br,j)=>`<details><summary>${safe(skillName(br))}</summary>${branchEffect(v,j)}</details>`).join('')}
           <button type="button" class="ot-text" data-keep="${list.indexOf(v)}">Explorer · ${safe(v.title)} ${icon('next')}</button></div>`).join('')}</div>`;
     }
     function renderDetail(){
@@ -235,10 +280,9 @@
         <div class="ot-message" role="status"></div>
         ${list.length>1?`<button type="button" class="ot-compare" data-tree-compare aria-pressed="${!!pinned}">${icon('compare')} ${pinned?'Quitter la comparaison':'Comparer'}</button>`:''}
         ${comparing?'':primary}</div>`;
-      if(remember && ('treeArm' in remember || 'step' in remember)){
+      if(remember && 'treeArm' in remember){
         $('.ot-scroll').scrollTop=scroll;
-        const ref='step' in remember?'[data-step="'+step+'"]':'[data-tree-arm="'+arm+'"]';
-        $(ref)?.focus({preventScroll:true});
+        $('[data-tree-arm="'+arm+'"]')?.focus({preventScroll:true});
       }
     }
     function read(show){
@@ -255,7 +299,7 @@
     }
     function choose(v,j){
       const prev=Math.floor(list.indexOf(current)/pageSize);
-      current=v;arm=j;step=0;
+      current=v;arm=j;
       comparing=!!pinned && pinned!==v;
       if(prev!==Math.floor(list.indexOf(v)/pageSize)) drawMap(); else decorate();
       renderDetail();read(true);
@@ -276,6 +320,9 @@
         $('.ot-message').append(field);field.focus();field.select();
       }
     }
+    dialog.addEventListener('input',e=>{
+      if(e.target.matches('[data-tree-level]')) setLevel(e.target.valueAsNumber);
+    });
     dialog.addEventListener('click',e=>{
       const b=e.target.closest('button');
       if(!$('#ot-rules').hidden){help(false); if(!b?.hasAttribute('data-tree-close'))return;}
@@ -295,15 +342,12 @@
       if('treePage' in d){
         const pages=Math.ceil(list.length/pageSize);
         const page=(Math.floor(list.indexOf(current)/pageSize)+Number(d.treePage)+pages)%pages;
-        current=list[page*pageSize];arm=step=0;comparing=!!pinned && current!==pinned;
+        current=list[page*pageSize];arm=0;comparing=!!pinned && current!==pinned;
         layout();$('.ot-root').focus();return;
       }
-      if('treeArm' in d || 'step' in d){
-        if('treeArm' in d){
-          const level=current.branches[arm]?.paliers?.[step]?.niv;
-          arm=Number(d.treeArm);
-          step=Math.max(0,current.branches[arm]?.paliers?.findIndex(l=>l.niv===level)||0);
-        } else step=Number(d.step);
+      if('treeDelta' in d){setLevel(level+Number(d.treeDelta));return;}
+      if('treeArm' in d){
+        arm=Number(d.treeArm);
         renderDetail();decorate();return;
       }
       if('treeCompare' in d){

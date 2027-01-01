@@ -138,6 +138,25 @@ html[data-np-design="polar"] #s-app #serments .serm-branch-style { grid-column: 
 html[data-np-design="polar"] #s-app #serments .serm-branch-head::after { grid-column: 2; grid-row: 1 / span 2; border: 0; font: 400 21px var(--fb); color: var(--glacier) !important; }
 html[data-np-design="polar"] #s-app #serments :is(.serm-branch-phys,.serm-branch-desc) { margin: 0 16px 16px; padding: 0 0 0 12px; border-radius: 0; background: none; font: 400 12px/1.85 var(--fb); color: var(--dim) !important; border-left: 1px solid var(--border2) !important; }
 html[data-np-design="polar"] #s-app #serments .serm-branch-progress { margin: 0 16px 16px; border-top: 1px solid var(--border2); }
+/* Même lecture chiffrée dans le catalogue, la fiche et le formulaire MJ. */
+.serm-level-preview {display:grid;gap:12px;padding:4px 0 14px;min-width:0}
+.serm-level-chooser {display:grid;grid-template-columns:minmax(0,1fr) 42px 42px;align-items:end;gap:7px}
+.serm-level-chooser label {display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0;font:600 13px/1.5 var(--fb)}
+.serm-level-chooser input[type=number] {min-width:0;flex:1 1 72px;width:70px;min-height:42px;padding:6px 8px;text-align:center;font-size:16px}
+.serm-level-chooser .btn {min-width:42px;min-height:42px;font-size:18px}
+.serm-base-hit {font-weight:600;color:var(--glacier);margin:0 0 8px}
+.serm-level-result,#p-serm-c .serm-palier-next {font:500 13px/1.6 var(--fb);overflow-wrap:anywhere;min-width:0}
+.serm-level-result .serm-palier-chip,#p-serm-c .serm-palier-next .serm-palier-chip {
+  display:grid!important;grid-template-columns:minmax(0,1fr);gap:4px;width:100%;margin-top:7px;white-space:normal;
+}
+.serm-level-result .serm-palier-chip em,#p-serm-c .serm-palier-next em {font-style:normal;font-weight:650}
+#p-serm-c .serm-palier-next summary {cursor:pointer;padding:7px 0}
+.serm-reference-editor {padding:8px 0;border-top:1px solid var(--border2);line-height:1.5}
+.serm-reference-editor summary {cursor:pointer;padding:8px 0;color:var(--glacier)}
+.serm-reference-editor fieldset {border:1px solid var(--border2);border-radius:8px;padding:8px 12px 12px;min-width:0;margin:12px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.serm-reference-editor label,.serm-reference-editor p {font:500 13px/1.5 var(--fb);color:var(--dim)}
+.serm-reference-editor input {margin-top:5px;width:100%;min-width:0}
+.serm-reference-editor .serm-admin-row-actions {display:flex;flex-wrap:wrap;gap:8px}
 html[data-np-design="polar"] #s-app #serments .serm-branch-progress > summary { min-height: 48px; color: var(--text) !important; gap: 8px; }
 html[data-np-design="polar"] #s-app #serments .serm-branch-progress > summary span { font: 500 11px/1.6 var(--fb); letter-spacing: 0; text-transform: none; }
 html[data-np-design="polar"] #s-app #serments .serm-branch-progress > summary strong { font: 400 10px/1.6 var(--fb); color: var(--dim) !important; }

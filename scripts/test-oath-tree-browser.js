@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const {engine,touchOptions} = require('./helpers/ux-browser');
 const {createLocalApp} = require('./helpers/local-app');
-const {native,rankKey} = require('../assets/js/serments');
+const {native,rankKey,atLevel,weaponDamage} = require('../assets/js/serments');
 
 const roots = Object.keys(native).filter(name=>!native[name].hidden && rankKey(name)==='basic');
 const hidden = Object.keys(native).filter(name=>native[name].hidden);
@@ -24,7 +24,7 @@ async function capture(page,name) {
 async function fits(dialog) {
   const issues=await dialog.evaluate(async el=>{
     await document.fonts.ready;
-    const boxes=[el,...el.querySelectorAll('[data-tree-detail],.ot-scroll,.ot-comparison,table')];
+    const boxes=[el,...el.querySelectorAll('[data-tree-detail],.ot-scroll,.ot-comparison,table,.ot-levels,.ot-attributes')];
     return boxes.filter(box=>box.getClientRects().length).flatMap(box=>{
       const r=box.getBoundingClientRect();
       if(r.left>=-1 && r.right<=innerWidth+1 && box.scrollWidth<=box.clientWidth+1) return [];
@@ -74,20 +74,48 @@ async function explore(page,width,anonymous) {
   else await blade.tap();
   const detail=dialog.locator('[data-tree-detail]');
   await detail.filter({hasText:'Taille Double'}).waitFor();
-  await dialog.locator('[data-tree-level="5"]').click();
-  const text=clean(await detail.innerText());
-  const oath=native.Duelliste, level=oath.bB.paliers.find(step=>step.niv===5);
-  for(const value of ['Duelliste',oath.arme,level.cout,level.desc]){
-    assert.ok(text.includes(clean(value)),'Détail manquant au niveau 5 · '+value);
+  const slider=detail.getByRole('slider',{name:'Niveau'});
+  const plus=detail.locator('[data-tree-delta="1"]'), minus=detail.locator('[data-tree-delta="-1"]');
+  assert.equal(await slider.inputValue(),'2');
+  await minus.click();
+  assert.equal(await slider.inputValue(),'1');
+  assert.ok(await minus.isDisabled());
+  assert.match(await detail.locator('.ot-effect').innerText(),/disponible au niveau 2/);
+  assert.equal(await detail.locator('[data-tree-damage]').innerText(),String(native.Duelliste.dmg+1));
+  if(keyboard) {
+    await slider.press('ArrowRight');
+    await slider.press('ArrowRight');
+    assert.ok(await slider.evaluate(input=>input===document.activeElement),'Le curseur garde le focus');
+  } else {
+    await plus.tap();
+    await plus.tap();
   }
+  assert.equal(await slider.inputValue(),'3');
+  assert.equal(await detail.locator('[data-tree-value]').innerText(),'3');
+  const text=clean(await detail.innerText());
+  const oath=native.Duelliste, level=atLevel(oath.bB,3);
+  for(const value of ['Duelliste',oath.arme,level.cout,level.desc]){
+    assert.ok(text.includes(clean(value)),'Détail manquant au niveau 3 · '+value);
+  }
+  await detail.locator('[data-tree-arm="0"]').click();
+  assert.equal(await slider.inputValue(),'3');
+  assert.equal(await detail.locator('.ot-effect p').innerText(),atLevel(oath.bA,3).desc);
   await fits(dialog);
-  await capture(page,'palier-'+width);
+  await capture(page,'niveau-'+width);
+  await slider.press('End');
+  await plus.click();
+  assert.equal(await slider.inputValue(),'21');
+  assert.equal(await detail.locator('.ot-effect p').innerText(),atLevel(oath.bA,21).desc);
+  assert.equal(await detail.locator('[data-tree-damage]').innerText(),String(oath.dmg+21));
+  await fits(dialog);
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
   if(keyboard) assert.ok(await trigger.evaluate(el=>el===document.activeElement),'Retour clavier au déclencheur');
   await open(page,trigger);
   await node(dialog,'Croisé').click();
   await detail.filter({hasText:'Croisé'}).waitFor();
+  await plus.click();
+  assert.equal(await slider.inputValue(),'3');
   await fits(dialog);
   if (width<900) {
     await dialog.locator('[data-tree-shift="1"]').click();
@@ -100,10 +128,18 @@ async function explore(page,width,anonymous) {
   await table.getByText('Croisé').waitFor();
   await table.getByText('Duelliste').waitFor();
   assert(await table.evaluate(el=>el.rows[0].offsetWidth>el.closest('[data-tree-detail]').clientWidth*.75),'Comparatif sur toute la largeur');
+  assert.equal(await slider.inputValue(),'3','Le niveau choisi est commun aux deux Serments');
+  const fold=detail.locator('.ot-contrast details').first();
+  await fold.locator('summary').click();
+  await plus.click();
+  assert.equal(await slider.inputValue(),'4');
+  assert.equal(await fold.locator('p').innerText(),atLevel(native['Croisé'].bA,4).desc);
+  assert.deepEqual(await table.locator('[data-tree-damage]').allTextContents(),['Croisé','Duelliste'].map(name=>String(weaponDamage(native[name],4))));
   await fits(dialog);
   await capture(page,'comparaison-'+width);
   await detail.getByRole('button',{name:'Explorer · Croisé'}).click();
   await detail.locator('h3').filter({hasText:'Croisé'}).waitFor();
+  assert.equal(await slider.inputValue(),'4');
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
     writeText:async text=>{window.copiedChoice=text;}
   }}));
@@ -114,18 +150,21 @@ async function explore(page,width,anonymous) {
       const read=selector=>d.querySelector(selector);
       return [...d.querySelectorAll('[data-tree-skill]')].flatMap(b=>{
         b.click();
-        return [...d.querySelectorAll('[data-tree-level]')].map(button=>{
-          const level=button.dataset.treeLevel;
-          read('[data-tree-level="'+level+'"]').click();
-          return [b.dataset.treeSkill,b.dataset.arm,level,read('.ot-effect').innerText];
+        const slider=read('[data-tree-level]');
+        return Array.from({length:19},(_,i)=>{
+          const level=i+2;
+          slider.value=level;
+          slider.dispatchEvent(new Event('input',{bubbles:true}));
+          return [b.dataset.treeSkill,b.dataset.arm,level,read('.ot-effect').textContent,read('[data-tree-damage]').textContent];
         });
       });
     });
-    assert.equal(data.length,80);
-    for (const [name,arm,level,value] of data) {
-      const expected=native[name][arm==='0'?'bA':'bB'].paliers.find(p=>String(p.niv)===level);
+    assert.equal(data.length,380);
+    for (const [name,arm,level,value,damage] of data) {
+      const expected=atLevel(native[name][arm==='0'?'bA':'bB'],level);
       assert(clean(value).includes(clean(expected.desc)),name+' · effet au niveau '+level);
       assert(clean(value).includes(clean(expected.cout)),name+' · coût au niveau '+level);
+      assert.equal(Number(damage),native[name].dmg+level,name+' · dégâts d’arme au niveau '+level);
     }
   }
   await dialog.locator('[data-tree-close]').first().click();
@@ -196,6 +235,11 @@ async function main() {
     await visit('admin',1440,'#joueurs',p=>form(p,'mcs-sel'));
     await app.seed('serments_custom',{
       Duelliste:{...native.Duelliste,arme:'Rapière des glaces'},
+      Sauvageon:{...native.Sauvageon,branches:[{nom:'Glace',paliers:[
+        {niv:2,nom:'Éclat',cout:'3 EM',desc:'Frappe 2+Niv.'},
+        {niv:3,nom:'Brouillard',cout:'1 EM',desc:'Réduit la visibilité.'},
+        {niv:6,nom:'Éclat',cout:'3 EM',desc:'Frappe 6+Niv.'}
+      ]}]},
       Arcaniste:{...native.Arcaniste,hidden:true}
     });
     await visit('alice',1440,'#serments',async page=>{
@@ -203,6 +247,11 @@ async function main() {
       assert.equal(await node(dialog,'Arcaniste').count(),0,'Base masquée par le MJ');
       await node(dialog,'Duelliste').click();
       await dialog.locator('[data-tree-detail]').filter({hasText:'Rapière des glaces'}).waitFor();
+      await node(dialog,'Sauvageon').click();
+      const effects=dialog.locator('.ot-effect p');
+      assert.deepEqual(await effects.allTextContents(),['Frappe 4.']);
+      await dialog.locator('[data-tree-delta="1"]').click();
+      assert.deepEqual(await effects.allTextContents(),['Frappe 6.','Réduit la visibilité.']);
     });
     assert.equal((await app.read('players')).version,before.version,'Fiches inchangées');
     assert.equal(app.requests.filter(r=>r.key==='players' && r.action==='set').length,0);

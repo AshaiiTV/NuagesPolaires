@@ -225,7 +225,7 @@ Le panel écarte les apartés entre `((` et `))` et les fins de ligne précédé
 
 Dans **Joueurs → Nouveau joueur**, choisis un Serment pour voir le profil avant la création. Le personnage commence au niveau 1, à 0 / 30 XP, sans branche. Le serveur construit le profil en même temps que la fiche. Cette opération fonctionne sans Discord et sans appel à l’IA.
 
-Dans **Panel MJ → Mémoire**, choisis une fiche pour consulter son rang de Serment, son niveau, son XP et ses capacités de branche, même avant sa première scène. Le profil suit la [progression commune](fusion-xp.md) et les personnalisations du catalogue. Pour une même capacité, seul le dernier palier atteint figure dans le profil. Une branche absente ou ambiguë ne donne aucune capacité.
+Dans **Panel MJ → Mémoire**, choisis une fiche pour consulter son rang de Serment, son niveau, son XP et ses capacités de branche, même avant sa première scène. Le profil suit la [progression commune](fusion-xp.md) et les personnalisations du catalogue. Le Veilleur reçoit les dégâts de l’arme et les effets chiffrés des techniques natives au niveau actuel. Ces valeurs incluent déjà le niveau. Il ne les divulgue pas en narration. Les descriptions libres du catalogue personnalisé restent hors de ce profil. Une branche absente ou ambiguë ne donne aucune capacité.
 
 Un profil de Duelliste peut suggérer au Veilleur de prêter attention aux distances et au rythme. Le joueur reste libre du caractère, des réactions et du passé de son personnage. Seuls les événements joués peuvent créer des souvenirs.
 

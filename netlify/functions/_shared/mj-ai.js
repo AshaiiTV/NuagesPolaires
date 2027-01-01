@@ -88,7 +88,7 @@ function characterExcerpt(player) {
       fields.push(resource.toUpperCase() + ' : ' + current + '/' + maximum);
     }
   }
-  fields.push(prose(profileRules.training(profile), 230));
+  fields.push(prose(profileRules.training(profile), 520));
   if (profile.focus) fields.push('Repère narratif : ' + prose(profile.focus, 170));
   const equipment = ['helmet', 'chest', 'legs'].map(slot => prose(player.equipment?.[slot], 60)).filter(Boolean);
   if (equipment.length) fields.push('Équipement : ' + equipment.join(', '));
@@ -288,7 +288,7 @@ const analysisInstructions = [
   'Décision hors_jeu pour une discussion entre joueurs sur les horaires, règles, absences ou tours sans enjeu de fiction. Écarte tout aparté, même sans balise. Décision groupes_distincts si plusieurs scènes indépendantes sont entremêlées ou si on ne peut pas attribuer une action à un groupe sans deviner. N’utilise pas le passage précédent pour réunir des groupes éloignés.',
   'Décision laisser_jouer si la suite appartient uniquement à un autre joueur, par exemple une question, une offre ou un geste qui appelle sa réaction. Le silence ne vaut jamais consentement. Respecte l’ordre que les joueurs ont convenu sans imposer de tour de table. Pour ces trois décisions, laisse appuis vide.',
   'Décision intervenir si un résultat observable, un arbitrage ou une réaction de PNJ est attendu, y compris si la consigne du MJ le précise. Une discussion entre joueurs peut se poursuivre pendant cette intervention. Laisse leurs choix en suspens.',
-  'Le profil distingue le Serment, son rang, le niveau, la progression vers le prochain niveau et les capacités acquises. L’XP ne débloque rien avant le palier atteint. Un repère narratif ne prouve ni trait de caractère, ni souvenir, ni action.',
+  'Le profil indique les capacités acquises. Les dégâts augmentent à chaque niveau. Les valeurs affichées incluent déjà le niveau, ne l’ajoute jamais une seconde fois. L’XP en cours ne donne aucun bonus anticipé. Une évolution de rang requiert la validation du MJ. Un repère narratif ne prouve ni trait de caractère, ni souvenir, ni action.',
   'Pour intervenir seulement, relève dans appuis un à quatre faits distincts qui contraignent la prochaine réponse. Chaque entrée donne une référence de source unique et une seule phrase factuelle en français (250 caractères maximum).',
   'Pars du dernier geste sans réponse. Si plusieurs personnages agissent ensemble, tiens compte de chacun. Repère ce qui est déjà tranché et ce qui reste à décider. Une tentative ne prouve pas sa réussite. Une fiche ne prouve aucune présence.',
   'Les messages vont du plus ancien au plus récent. La source previous est le dernier passage validé. La consigne privée du MJ peut orienter ta sélection, ne la recopie pas. Ne mélange pas deux sources dans un fait, ne donne aucun conseil de style ou de suite.',

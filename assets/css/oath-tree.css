@@ -225,17 +225,40 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
   border-color:var(--tone)!important;color:var(--tone)!important;background:color-mix(in srgb,var(--tone) 10%,#091727)!important;
 }
 #np-oath-tree .ot-mini {height:30px;width:30px;flex:none;color:var(--tone);filter:drop-shadow(0 2px 2px #010613)}
-#np-oath-tree .ot-levels {display:flex;gap:6px;min-height:46px;align-items:center;margin-bottom:8px}
-#np-oath-tree .ot-levels span {color:var(--muted);margin-right:auto;font-size:13px}
-#np-oath-tree .ot-levels button {flex:0 1 44px;min-height:44px;position:relative;font-size:14px;color:#cfe0ee;font-weight:650;isolation:isolate}
+#np-oath-tree .ot-levels {display:flex;align-items:center;margin-top:8px;gap:2px}
+#np-oath-tree .ot-levels + .ot-attributes {margin-top:5px}
+#np-oath-tree .ot-comparison .ot-levels {margin-inline:var(--pad)}
+#np-oath-tree .ot-levels label {
+  display:flex;align-items:center;gap:7px;flex:none;margin:0;
+  color:var(--muted);font:600 13px Manrope,sans-serif;
+}
+#np-oath-tree .ot-levels span {
+  color:var(--tone);font:700 24px/1 var(--serif);font-variant-numeric:lining-nums tabular-nums;
+  min-width:2ch;text-align:center;
+}
+#np-oath-tree .ot-levels button {
+  flex:none;width:44px;height:44px;position:relative;isolation:isolate;
+  color:var(--tone)!important;font:500 21px/1 Manrope,sans-serif;border-radius:50%;
+}
 #np-oath-tree .ot-levels button:before {
-  content:"";position:absolute;z-index:-1;background:#0a1724;border:1px solid #5b7788;inset:4px;border-radius:50%;
+  content:"";position:absolute;z-index:-1;background:#081929;border:1px solid #648093;inset:5px;border-radius:50%;
 }
-#np-oath-tree .ot-levels button+button:after {
-  content:"";position:absolute;height:1px;width:15px;right:calc(100% - 4px);top:50%;background:#688396;z-index:-2;
+#np-oath-tree .ot-levels button:disabled {opacity:.45;cursor:default}
+#np-oath-tree .ot-levels button:enabled:hover:before {border-color:var(--tone)}
+#np-oath-tree .ot-levels input {
+  appearance:none;flex:1;min-width:0;height:44px;margin:0;padding:0;border:0;cursor:pointer;
+  background:linear-gradient(to right,var(--tone) var(--progress),#688598 var(--progress)) center / calc(100% - 18px) 4px no-repeat!important;
+  box-shadow:none!important;border-radius:6px;
 }
-#np-oath-tree .ot-levels button[aria-pressed=true] {color:var(--ink)!important}
-#np-oath-tree .ot-levels button[aria-pressed=true]:before {background:var(--tone);border-color:#e4fffe;box-shadow:0 0 13px color-mix(in srgb,var(--tone) 32%,transparent)}
+#np-oath-tree .ot-levels input:focus-visible {outline:2px solid #fff3ae;outline-offset:-3px!important}
+#np-oath-tree .ot-levels input::-webkit-slider-thumb {
+  appearance:none;box-sizing:border-box;width:18px;height:18px;background:var(--tone);border-radius:50%;
+  border:2px solid #e8feff;box-shadow:0 0 0 2px var(--ink),0 0 12px color-mix(in srgb,var(--tone) 45%,transparent);
+}
+#np-oath-tree .ot-levels input::-moz-range-thumb {
+  box-sizing:border-box;width:18px;height:18px;background:var(--tone);border-radius:50%;
+  border:2px solid #e8feff;box-shadow:0 0 0 2px var(--ink),0 0 12px color-mix(in srgb,var(--tone) 45%,transparent);
+}
 #np-oath-tree .ot-effect {font-size:14px;line-height:1.55}
 #np-oath-tree .ot-cost {color:var(--gold);font-weight:600;margin-bottom:4px}
 #np-oath-tree .ot-effect p {color:#e1e9f2}
@@ -250,7 +273,6 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
 #np-oath-tree .ot-cta {background:linear-gradient(125deg,#ffe6af,#d9af6c)!important;border:1px solid #f1d79d!important;color:#191812!important}
 #np-oath-tree .ot-cta:hover {filter:brightness(1.1)}
 #np-oath-tree :is(.ot-compare,.ot-arms button):hover {border-color:var(--pale)!important;background-color:#87dbff14!important}
-#np-oath-tree .ot-levels button:hover:before {border-color:var(--gold)}
 #np-oath-tree .ot-message {width:100%;font-size:13px;color:var(--gold)}
 #np-oath-tree .ot-message:empty {display:none}
 #np-oath-tree .ot-message textarea {display:block;width:100%;font:inherit;color:#fff;background:#05111e;border:1px solid #899eae;margin-block:4px}
@@ -270,7 +292,10 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
 #np-oath-tree .ot-contrast {padding:12px var(--pad) 0}
 #np-oath-tree .ot-contrast h4 {color:var(--tone)}
 #np-oath-tree .ot-contrast p {margin-top:5px;font-size:13px}
-#np-oath-tree .ot-contrast p+p {color:var(--muted)}
+#np-oath-tree .ot-contrast details {border-bottom:1px solid var(--edge)}
+#np-oath-tree .ot-contrast summary {padding-block:12px;cursor:pointer;font-weight:600;color:var(--tone)}
+#np-oath-tree .ot-contrast summary:focus-visible {outline:2px solid #fff3ae}
+#np-oath-tree .ot-contrast .ot-effect {padding-bottom:10px}
 @media (max-height:800px){
   #np-oath-tree .ot-bar {padding-block:7px}
   #np-oath-tree .ot-hero .ot-portrait {max-height:18dvh}
@@ -352,6 +377,7 @@ html:has(#np-oath-tree[open]),body:has(#np-oath-tree[open]) {overflow:hidden!imp
   #np-oath-tree .ot-identity h3 {font-size:30px}
   #np-oath-tree .ot-pitch,#np-oath-tree .ot-effect {font-size:13px;line-height:1.45}
   #np-oath-tree .ot-attributes {margin:8px 0}
+  #np-oath-tree .ot-levels {margin-top:3px}
   #np-oath-tree .ot-arms {margin-block:5px}
   #np-oath-tree .ot-scroll {padding-bottom:12px}
 }

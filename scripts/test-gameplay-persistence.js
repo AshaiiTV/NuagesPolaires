@@ -31,7 +31,7 @@ for (const classe of ['Custom', 'Native']) {
       CU: { name: 'Admin', pid: 'another-player' }, esc: value => value,
       sysLog() {}, ge: () => null, renderSPList() {}, notif() {},
       up: async () => ({ ok: true }), _confirmDbSave: async promise => (await promise).ok,
-      _npClone: value => value, getSermPalierDefsFor: () => [],
+      _npClone: value => value, NPSerments: require('../assets/js/serments'),
       _progPid: null, saveProgressionPlayer: async () => true, refreshProgressionPanel() {}, switchProgTab() {}
     };
     vm.createContext(context);

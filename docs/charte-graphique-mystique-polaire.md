@@ -41,7 +41,7 @@ Les panneaux sont mats, les angles discrets et les séparateurs fins. Éviter le
 - **Connexion et règlement** : champs lisibles, boutons identifiables, surfaces cohérentes avec la marque.
 - **Tableau de bord** : entrée éditoriale, statistiques adaptées au rôle, prochain événement, derniers combats, personnage et accès au monde.
 - **Compagnon** : menus, fiches, formulaires, listes et outils reprennent les mêmes règles de composition, avec les couleurs du thème choisi.
-- **Fiche personnage** : portrait et identité, puis quatre chapitres numérotés — ressources, équipement, journal, serment. Une navigation directe déplace aussi le focus clavier. Une seule barre d'XP accompagne le niveau du personnage ; ce niveau détermine aussi les paliers de sa branche. Les couleurs des jauges conservent leur sens ; les branches et leurs commandes restent lisibles sur téléphone. Le rang du serment (Basique, Aguerri, etc.) reste un libellé distinct du niveau.
+- **Fiche personnage** — Le portrait et l’identité précèdent quatre chapitres numérotés consacrés aux ressources, à l’équipement, au journal et au Serment. Une navigation directe déplace aussi le focus clavier. Une seule barre d’XP accompagne le niveau du personnage. Les techniques de la branche affichent leurs effets à ce niveau. Les couleurs des jauges conservent leur sens. Les branches et leurs commandes restent lisibles sur téléphone. Le rang du Serment (Basique, Aguerri, etc.) reste un libellé distinct du niveau.
 - **Agenda** : dates en blocs de calendrier, événements à venir et passés, disponibilité et participation explicites. Les inscriptions et les outils staff gardent leurs permissions.
 - **Compte et collection** : identité distincte du personnage, export, accès et session regroupés ; suppression à part. Les thèmes se présentent dans une galerie adaptable, avec états possédé, actif, verrouillé et bloqué, et sélection au clavier. L'aperçu est réversible et ne change pas les possessions. Un thème devient actif après confirmation du serveur ; un échec conserve le dernier choix confirmé.
 
@@ -51,9 +51,9 @@ Les valeurs affichées proviennent du projet : aucun faux nombre de joueurs en l
 
 - `assets/css/polar-identity.css` : polices, accueil public et formulaires de connexion.
 - `assets/css/polar-connected.css` : navigation, carnet connecté, fiches et composants.
-- `assets/css/polar-reference.css` : Serments, Bestiaire et Système de jeu, avec descriptions de paliers consultables au clavier et sur mobile.
+- `assets/css/polar-reference.css` — Serments, Bestiaire et Système de jeu, avec descriptions des techniques consultables au clavier et sur mobile.
 - `assets/css/first-steps.css` et `assets/css/adventure-archives.css` : guide de démarrage et lecture des récits de combat.
-- `assets/css/polar-sheet.css` : dossier du personnage, chapitres, équipement, récits, progression commune et paliers du serment.
+- `assets/css/polar-sheet.css` — Dossier du personnage, chapitres, équipement, récits, progression commune et techniques au niveau actuel.
 - `assets/css/polar-events.css` : agenda, cartes calendrier, participants et commandes d'événement.
 - `assets/css/polar-account.css` : compte, formulaires personnels et galerie de thèmes.
 - `assets/js/theme-catalog.js` : catalogue partagé et versionné, palettes complètes, aliases historiques et calcul des contrastes. Ajouter un thème ne demande plus de recopier sa palette dans plusieurs modules.

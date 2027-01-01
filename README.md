@@ -60,11 +60,13 @@ Les commandes `npm run backup:store -- --output <nouveau-fichier>` et `npm run b
 
 ## Arbre des Serments
 
-Sur l’accueil, ouvre **Serments → Explorer l’arbre des Serments**. Depuis la bibliothèque, choisis **Serments → Arbre**. Les grandes armes représentent les Serments basiques visibles du catalogue. Les petits sceaux permettent de consulter chaque technique et ses paliers. Pour comparer deux styles, sélectionne une arme, choisis **Comparer**, puis une seconde arme.
+Sur l’accueil, ouvre **Serments → Explorer l’arbre des Serments**. Depuis la bibliothèque, choisis **Serments → Arbre**. Les grandes armes représentent les Serments basiques visibles du catalogue. Choisis un petit sceau puis un niveau pour consulter la technique à ce niveau. Pour comparer deux styles, sélectionne une arme, choisis **Comparer**, puis une seconde arme.
+
+Les dégâts augmentent à chaque niveau. L’arbre, la fiche, le combat et le profil du Veilleur suivent la [même progression linéaire](docs/fusion-xp.md). Les montants affichés incluent déjà le niveau.
 
 **Copier mon choix** prépare une préférence à partager soi-même avec le MJ. Aucun message ne part sur Discord. Les évolutions et la Résonance restent liées au RP. Dans **Nouveau joueur** et **Changer de Serment**, les membres de l’équipe habilités peuvent reprendre un nom depuis l’arbre puis confirmer dans le formulaire habituel.
 
-Le parcours se vérifie avec `npm run test:oath-tree` sur des comptes fictifs. Il couvre aussi les variantes du catalogue, les paliers, le clavier et le mobile.
+Le parcours se vérifie avec `npm run test:oath-tree` sur des comptes fictifs. Il couvre aussi les variantes du catalogue, la sélection du niveau, le clavier et le mobile.
 
 ## Panel MJ pour Discord
 

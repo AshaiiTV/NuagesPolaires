@@ -103,7 +103,9 @@ test('Le franchissement de plusieurs niveaux respecte le Serment, le KO et le pr
   assert.deepEqual(earned.history.map(h=>h.type),['xp','level','level']);
   assert.equal(earned.mjProfile.level,3);
   assert.equal(earned.mjProfile.extra,'conservé');
-  assert.equal(earned.mjProfile.abilities[0].level,2);
+  assert.equal(earned.mjProfile.weaponDamage,14);
+  assert.equal(earned.mjProfile.abilities[0].level,3);
+  assert.match(earned.mjProfile.abilities[0].effect,/\b11\b/);
   const custom=applyGame(sheet(),[xp(5)],{serments:{Duelliste:{pvN:8,epN:0}}});
   assert.deepEqual([custom.pvMax,custom.epMax,custom.emMax],[38,50,22]);
 });

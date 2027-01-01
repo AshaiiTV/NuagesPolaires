@@ -168,8 +168,11 @@ function npRulesContent(tid){
   h+='<li>Le Serment reconnaît son porteur — ce lien est narrativement immuable et ne peut être ignoré en RP.</li>';
   h+='<li>Nul ne peut s\'approprier le Serment d\'un autre, même temporairement. L\'arme d\'un Serment qui ne vous appartient pas ne répond pas.</li>';
   h+='<li>À la mort d\'un personnage, son arme de Serment disparaît instantanément et sans trace.</li>';
-  h+='<li>Les capacités du serment se débloquent selon le niveau du personnage. Une seule expérience fait progresser ses statistiques et ses capacités. Utiliser une capacité non encore débloquée est considéré comme du cheating.</li>';
+  h+='<li>L’expérience du personnage fait progresser ses statistiques et ses techniques. Une branche de Serment basique peut être reconnue dès le niveau 2. Vous pouvez utiliser uniquement les capacités acquises sur votre fiche.</li>';
+  h+='<li><strong>À chaque niveau gagné, vous infligez plus de dégâts.</strong> Une attaque ordinaire inflige les dégâts de base de l’arme du Serment plus votre niveau. Chaque technique offensive suit sa propre progression linéaire dès son acquisition. Le montant indiqué au niveau choisi inclut déjà ce niveau. Les coûts et les effets secondaires sont précisés sur chaque technique.</li>';
+  h+='<li>La Résonance et la validation du MJ déterminent les évolutions. Le niveau seul ne confère ni une nouvelle branche ni un nouveau rang. Une technique héritée continue de progresser.</li>';
   h+='</ul>';
+  h+='<div class="hlbox">Par exemple, avant toute défense, l’Élan Tranchant du Duelliste inflige à distance <strong>8, 11, 13 puis 16 dégâts</strong> aux niveaux 2 à 5. Quand une technique frappe plusieurs fois, chaque frappe se calcule et se défend séparément.</div>';
 
     // Mécanique II.4-II.8 → Système de jeu
   h+='<div class="hlbox" style="border-color:var(--glacier);margin-bottom:16px;">';
@@ -243,9 +246,9 @@ function npRulesContent(tid){
   var terms=[
     {t:"Dimenséa",d:"Relique aux pouvoirs dimensionnels, autrefois entre les mains de l\'Argonaute. Son changement de mains a déclenché le champ dimensionnel qui a projeté l\'humanité dans le futur. Elle est l\'origine de tout."},
     {t:"Élève du Serment",d:"Terme désignant les survivants qui portent un Serment. Ils forment une minorité parmi les rescapés de la projection dimensionnelle. Le Dimenséa a fait d\'eux ce qu\'ils sont."},
-    {t:"Serment",d:"Lien sacré entre un porteur et son arme liée. Il ne se choisit pas — il reconnaît son porteur. Il se déploie à travers quatre paliers adaptés à son rang à mesure que le porteur s\'en montre digne."},
+    {t:"Serment",d:"Lien sacré entre un porteur et son arme liée. Le Serment reconnaît son porteur. Les dégâts de ses techniques offensives progressent à chaque niveau du personnage."},
     {t:"Arme du Serment",d:"Manifestation physique du lien entre le porteur et son Serment. Elle peut être invoquée ou renvoyée à volonté (1 EM). Elle ne peut pas être maniée par quelqu\'un d\'autre. À la mort du porteur, elle disparaît instantanément."},
-    {t:"Palier",d:"Seuil de progression d\'un Serment. Les paliers des serments basiques suivent les niveaux du personnage 2, 5, 7 et 10 ; ceux des aguerris suivent les niveaux 10, 13, 16 et 20. Le rang du serment est distinct du niveau du personnage. Chaque palier débloque ou transforme une capacité."},
+    {t:"Progression linéaire",d:"Chaque technique offensive acquise gagne des dégâts à chaque niveau. Le jeu calcule la valeur au niveau actuel et arrondit à l’entier le plus proche, vers le haut en cas d’égalité. Les défenses et les effets de combat s’appliquent ensuite."},
     {t:"Gemme de Sang",d:"Fragment cristallin extrait des créatures vaincues. Il en existe trois grades : Blanche (+5 XP), Incarnate (+20 XP) et Écarlate (+50 XP). Consommée lors de la fusion, elle apporte de l’expérience au personnage et contribue à débloquer les capacités de son serment."},
     {t:"PV",d:"Points de Vie. Mesure la résistance vitale d\'un personnage. À 0, le personnage est KO (voire mort selon le contexte). Base Niv. 1 : 30 PV."},
     {t:"EP",d:"Énergie Physique. Carburant de toutes les actions physiques (frappes, esquives, déplacements, etc.). À 0, le personnage s\'effondre et est hors combat. Base Niv. 1 : 50 EP."},

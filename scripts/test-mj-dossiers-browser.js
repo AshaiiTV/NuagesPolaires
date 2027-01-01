@@ -122,7 +122,7 @@ async function inspect(page, app, mobile) {
   await picker.selectOption(playerId);
   await view.getByText(thought, {exact:true}).waitFor();
   await view.getByText('Niveau 4 · 72 / 120 XP').waitFor();
-  await view.getByText(/Taille Double .*Palier acquis au niveau 2/).waitFor();
+  await view.getByText(/15 dégâts.*Taille Double .*Effet au niveau 4.*11\b/).waitFor();
   const image = view.getByRole('img', {name:'Portrait du personnage'});
   await image.waitFor();
   assert(await image.evaluate(async el => { await el.decode(); return el.naturalWidth > 0; }));
