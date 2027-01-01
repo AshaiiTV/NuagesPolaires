@@ -74,6 +74,17 @@ async function checkCreation(page, app, mobile) {
 async function checkRole(browser, app, role, mobile) {
   const page = await visit(browser,app,role,mobile);
   try {
+    // Changer de rubrique ne doit pas déplacer les repères permanents.
+    const navigation = () => page.evaluate(async () => {
+      await document.fonts.ready;
+      return ['#main-tabs', '#main-tabs [data-app-tab=accueil]', '#au-search-btn', '#hdr-profile'].map(selector => {
+        const el = document.querySelector(selector);
+        const bounds = el.getBoundingClientRect();
+        return [selector, Math.round(bounds.x), Math.round(bounds.y+ (el.closest('#main-tabs') ? 0 : scrollY)),
+          Math.round(bounds.width), Math.round(bounds.height), getComputedStyle(el).borderRadius];
+      });
+    });
+    const onHome = await navigation();
     const admin = role==='admin', staff = admin || role==='mj';
     const shot = async name=>{
       if(!process.env.NP_NAV_SCREENSHOTS || !admin) return;
@@ -100,8 +111,10 @@ async function checkRole(browser, app, role, mobile) {
       await page.locator('#cmdk-input').fill('Suivi NP');
       await page.locator('#cmdk-list .cmdk-item').filter({hasText:'Suivi NP'}).click();
       await page.locator('#panel-mj.active').waitFor();
+      assert.deepEqual(await navigation(), onHome, 'Navigation stable entre accueil et suivi NP');
       await page.locator('#team-btn').click();
       await menu.locator('strong').filter({hasText:'Suivi NP'}).waitFor();
+      assert.deepEqual(await navigation(), onHome, 'Navigation stable entre accueil et équipe');
       // Le registre existe déjà en arrière-plan. Son ouverture le remplace
       // après synchronisation, y compris si le compte n'a pas changé.
       const oldRow = await page.$('#pr-p_alice');
@@ -168,6 +181,12 @@ async function checkRole(browser, app, role, mobile) {
     } else if (role==='bob') {
       assert.equal(await page.locator('#accueil .au-primary').getAttribute('data-au-route'),'premiers-pas');
     }
+    // Le retour de la fiche lance une lecture différée de l’Atlas. Le test
+    // de signet détruit le document, y compris les requêtes tout juste lancées.
+    const backOnHome = role==='alice' ? page.waitForResponse(response=>
+      response.url().endsWith('/.netlify/functions/db') &&
+      response.request().postDataJSON()?.action==='atlas_premieres'
+    ).then(response=>response.finished()) : null;
     for (const id of retired) {
       await page.evaluate(id=>switchTab(id),id);
       await page.locator(staff?'#panel-mj.active':'#accueil.active').waitFor();
@@ -175,6 +194,7 @@ async function checkRole(browser, app, role, mobile) {
     }
     if (admin || role==='alice') {
       const bookmark = mobile?'apparitions':'combat-mj';
+      await backOnHome;
       await page.goto(app.origin+'/?bookmark=1#'+bookmark);
       await page.locator('#db-loader').waitFor({state:'detached'});
       await page.locator(staff?'#panel-mj.active':'#accueil.active').waitFor();

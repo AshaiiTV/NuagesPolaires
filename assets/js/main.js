@@ -152,20 +152,54 @@ async function _authCall(payload, opts){
   if(themeRead){Object.defineProperty(response,'__npThemeRead',{value:themeRead});_protectThemeReadResponse(response);}
   return response;
 }
+// Keep only confirmed portraits, scoped to this in-memory session cache.
+// The editable player objects can already contain optimistic or queued changes.
+var _playerAvatarSnapshots = new WeakMap();
+function _rememberPlayerAvatars(players, version, previous){
+  if(!Array.isArray(players) || !version) return;
+  var images = new Map(previous);
+  players.forEach(function(p){
+    if(p.avatar) images.set(p.id, p.avatar);
+    else images.delete(p.id);
+  });
+  _playerAvatarSnapshots.set(_dbCache, {generation:_dbSessionGeneration, version:version, images:images});
+}
 async function _dbCall(payload, opts){
   var sessionGeneration = _dbSessionGeneration;
   var playerRead=payload.action==='get_all'||(payload.action==='get'&&payload.key==='players')?_playerReadSnapshot():null;
   if(playerRead)playerRead.direct=payload.action==='get';
   var themeRead=payload.action==='get_all'||(payload.action==='get'&&payload.key==='accounts')?_themeReadSnapshot():null;
   if(themeRead)themeRead.direct=payload.action==='get';
-  var resp = await _jsonPost('/.netlify/functions/db', payload, opts);
+  var savePlayers = payload.action==='set' && payload.key==='players';
+  var patchPlayers = payload.action==='patch_own_player' || payload.action==='dismiss_notifications';
+  var known = (savePlayers || patchPlayers) && _playerAvatarSnapshots.get(_dbCache);
+  if(known && (known.generation !== sessionGeneration || known.version !== payload.expectedVersion)) known = null;
+  var outgoing = payload;
+  if(savePlayers && known && known.images.size && Array.isArray(payload.value)){
+    outgoing = Object.assign({}, payload, {retainPlayerAvatars:true, value:payload.value.map(function(p){
+      return p.avatar && known.images.get(p.id) === p.avatar ? Object.assign({}, p, {avatar:null}) : p;
+    })});
+  }
+  var resp = await _jsonPost('/.netlify/functions/db', outgoing, opts);
   _assertDbSessionGeneration(sessionGeneration);
   if(playerRead){Object.defineProperty(resp,'__npPlayerRead',{value:playerRead});_protectPlayerReadResponse(resp);}
   if(themeRead){Object.defineProperty(resp,'__npThemeRead',{value:themeRead});_protectThemeReadResponse(resp);}
   if(resp && resp.ok !== false && resp.status < 400){
+    if(savePlayers && resp.ok === true){
+      if(resp.key !== 'players' || !resp.version || !Array.isArray(resp.value)) throw new Error('Sauvegarde des personnages à vérifier. Recharge la page.');
+      resp.value.forEach(function(p){
+        if(p.avatar !== null) return;
+        if(!outgoing.retainPlayerAvatars || !known?.images.has(p.id)) throw new Error('Portrait à vérifier. Recharge les personnages.');
+        p.avatar = known.images.get(p.id);
+      });
+      _rememberPlayerAvatars(resp.value, resp.version);
+    }else if(known && resp.key === 'players' && patchPlayers){
+      _rememberPlayerAvatars(resp.value, resp.version, known.images);
+    }
     if(payload.action === 'get' && Object.prototype.hasOwnProperty.call(resp, 'version')){
       var readVersion={};readVersion[payload.key]=resp.version;_rememberDbVersions(readVersion);
       _dbCache[payload.key] = resp.value == null ? null : _normalizeDbValueForKey(payload.key, resp.value);
+      if(payload.key==='players') _rememberPlayerAvatars(resp.value, resp.version);
     }
     if(resp.versions){
       var readVersions=Object.assign({},resp.versions);
@@ -450,6 +484,7 @@ function _hydrateBundleData(bundle, sessionGeneration){
     if(bundle.versions) _rememberDbVersions(bundle.versions);
     var data = bundle.data || bundle;
     if(!data || typeof data !== 'object') return bundle;
+    if(data.players) _rememberPlayerAvatars(data.players, bundle.versions?.players);
     data = _npClone(data);
     if(data.serments_custom && typeof data.serments_custom === 'object') _dbCache.serments_custom = data.serments_custom;
     Object.keys(data).forEach(function(key){ data[key] = _normalizeDbValueForKey(key, data[key]); });
@@ -1178,11 +1213,28 @@ function sv(k, v){
 }
 async function _savePlayerPatch(pid, patch){
   if(!isStaffRole(CU)) throw new Error('Fiche en lecture seule.');
+  var generation = _dbSessionGeneration;
+  var previous = _DB_WRITE_QUEUE.players;
+  if(previous?._failed) throw new Error('Recharge les personnages avant de réessayer.');
   var players = _cloneForDb(gp());
   var target = players.find(function(p){ return String(p.id) === String(pid); });
   if(!target) throw new Error('Personnage introuvable.');
   Object.assign(target, patch);
-  return sp(players);
+  // Keep the draft out of the visible cache until the server confirms the save.
+  // A queued full snapshot must not overwrite this edit with its older portrait.
+  var request = _enqueueDbWrite('players', players);
+  request._containsOwnPlayerMutation = true;
+  try{
+    var result = await request;
+    _assertDbSessionGeneration(generation);
+    if(_dbVersions.players === result.version) _dbCache.players = _normalizeDbValueForKey('players', result.value);
+    return result;
+  }catch(error){
+    // A definite validation refusal is safe to retry. Keep conflicts and
+    // ambiguous network failures blocked until a fresh version has been read.
+    if(!previous && _DB_WRITE_QUEUE.players === request && [400,403,413].includes(error.status)) delete _DB_WRITE_QUEUE.players;
+    throw error;
+  }
 }
 async function _confirmDbSave(promise){
   try{
@@ -1380,7 +1432,8 @@ function _ensureGlobalModalRoot(){
 function _hoistModalToRoot(el){
   if(!el) return null;
   var host=_ensureGlobalModalRoot();
-  if(el.parentNode!==host) host.appendChild(el);
+  // À z-index égal, le dialogue rouvert doit rester au-dessus de son formulaire parent.
+  if(host.lastElementChild!==el) host.appendChild(el);
   return el;
 }
 function openModal(id){
@@ -2284,6 +2337,7 @@ function updateHdrProfile(){
 // ==========================================
 // AVATAR / IMAGE CROPPER
 // ==========================================
+var _cropLoadId=0;
 var _cropImg=null,_cropX=0,_cropY=0,_cropScale=1,_cropDragging=false,_cropDX=0,_cropDY=0,_cropSize=0;
 var _cropTargetPid=null, _cropBeastId=null, _cropDraftInputId=null, _cropDraftPreviewId=null;
 var _cropNaturalW=0,_cropNaturalH=0,_cropMinScale=0.5,_cropMaxScale=4,_cropSourceLabel="",_cropSourceBytes=0,_cropLoadedUrl="";
@@ -2357,14 +2411,16 @@ function _cropUpdateUi(){
   _cropRenderPreview();
   if(!_cropImg){
     _cropSetText("crop-meta","Aucune image chargée.");
-    _cropSetText("crop-export-line","Export automatique optimisé pour la base.");
+    _cropSetText("crop-export-line",_cropBeastId ? "Image carrée, jusqu’à 320 px." : "Choisis une image d’au moins 1 280 × 1 280 px pour un portrait net sur PC.");
     return;
   }
   var meta=_cropNaturalW+"×"+_cropNaturalH+" px";
   if(_cropSourceLabel) meta+=" · "+_cropSourceLabel;
   if(_cropSourceBytes) meta+=" · "+_cropBytesLabel(_cropSourceBytes);
   _cropSetText("crop-meta",meta);
-  _cropSetText("crop-export-line","Sortie carrée optimisée automatiquement (WebP/JPEG) pour un stockage plus léger.");
+  var side=_cropOutputSize();
+  var hint=!_cropBeastId && side<768 ? " · "+(Math.min(_cropNaturalW,_cropNaturalH)<768 ? "Une source plus grande sera plus nette sur PC." : "Dézoome pour gagner en netteté.") : "";
+  _cropSetText("crop-export-line","Jusqu’à "+side+" × "+side+" px"+hint);
 }
 function _cropGetRecentImages(){ return _cropRecentImages.slice(); }
 function _cropStoreRecentImage(dataUrl){
@@ -2400,6 +2456,7 @@ function cropClearRecentImages(){
   notif("Historique d'images locales vidé.","ok");
 }
 function _resetCropState(){
+  _cropLoadId++;
   _cropX=0;_cropY=0;_cropScale=1;_cropImg=null;_cropDragging=false;_cropDX=0;_cropDY=0;
   _cropNaturalW=0;_cropNaturalH=0;_cropMinScale=0.5;_cropMaxScale=4;_cropSourceLabel="";_cropSourceBytes=0;_cropLoadedUrl="";
   if(ge("crop-url")) ge("crop-url").value="";
@@ -2433,8 +2490,7 @@ function _bindCropEvents(){
   zone.onwheel=function(e){
     var input=_cropGetZoomInput();
     var z=parseFloat(input&&input.value)||_cropScale||1;
-    var step=(e.deltaY>0?0.08:-0.08);
-    z=Math.min(_cropMaxScale,Math.max(_cropMinScale,z-step));
+    z=Math.min(_cropMaxScale,Math.max(_cropMinScale,z*(e.deltaY>0?1/1.08:1.08)));
     if(input) input.value=z;
     cropDraw();
     e.preventDefault();
@@ -2580,14 +2636,18 @@ function cropLoadLocalFile(input){
     input.value="";
     return;
   }
+  var loadId=++_cropLoadId;
+  _cropImg=null;
   _cropSourceLabel=file.name||"Image locale";
   _cropSourceBytes=file.size||0;
   var reader=new FileReader();
   reader.onload=function(ev){
+    if(loadId!==_cropLoadId) return;
     if(ge("crop-url")) ge("crop-url").value="";
     cropLoadImg(String(ev&&ev.target&&ev.target.result||""));
   };
   reader.onerror=function(){
+    if(loadId!==_cropLoadId) return;
     ge("crop-err").textContent="Impossible de lire le fichier local.";
     input.value="";
   };
@@ -2595,23 +2655,26 @@ function cropLoadLocalFile(input){
 }
 
 function cropLoadImg(url){
+  var loadId=++_cropLoadId;
+  _cropImg=null;
   url=_normalizeImageDataUrl(url);
   if(!url){cropClear();return;}
   var img=new Image();
   if(!/^data:/i.test(url)) img.crossOrigin="anonymous";
   img.onload=function(){
+    if(loadId!==_cropLoadId) return;
     _cropImg=img;_cropLoadedUrl=url;
     _cropNaturalW=img.width||0;_cropNaturalH=img.height||0;
     var canvas=ge("crop-canvas");
     _cropSize=(canvas&&canvas.width)||((ge("crop-zone")&&ge("crop-zone").offsetWidth)||300);
     var sc=Math.max(_cropSize/img.width,_cropSize/img.height);
-    _cropMinScale=Math.max(0.25,sc);
-    _cropMaxScale=Math.max(4,Math.ceil(_cropMinScale*4*20)/20);
+    _cropMinScale=sc;
+    _cropMaxScale=Math.max(1,sc*6);
     var input=_cropGetZoomInput();
     if(input){
       input.min=_cropMinScale;
       input.max=_cropMaxScale;
-      input.step=0.02;
+      input.step="any";
       input.value=_cropMinScale;
     }
     _cropScale=_cropMinScale;
@@ -2622,6 +2685,7 @@ function cropLoadImg(url){
     ge("crop-err").textContent="";
   };
   img.onerror=function(){
+    if(loadId!==_cropLoadId) return;
     ge("crop-err").textContent="Impossible de charger l'image. Vérifie l'URL ou le fichier choisi.";
     cropClear(true);
   };
@@ -2645,8 +2709,12 @@ function cropDraw(){
   }
   var input=_cropGetZoomInput();
   if(input){
+    var before=_cropScale;
     _cropScale=parseFloat(input.value)||_cropScale||1;
     _cropScale=Math.max(parseFloat(input.min)||_cropMinScale,Math.min(parseFloat(input.max)||_cropMaxScale,_cropScale));
+    var center=_cropSize/2;
+    _cropX=center+(_cropX-center)*_cropScale/before;
+    _cropY=center+(_cropY-center)*_cropScale/before;
     input.value=_cropScale;
   }
   _cropClampPosition();
@@ -2657,6 +2725,7 @@ function cropDraw(){
 }
 
 function cropClear(keepInputs){
+  _cropLoadId++;
   var canvas=ge("crop-canvas");if(canvas){ var ctx=canvas.getContext("2d");ctx.clearRect(0,0,canvas.width,canvas.height); }
   _cropImg=null;_cropNaturalW=0;_cropNaturalH=0;_cropLoadedUrl="";
   if(!keepInputs){
@@ -2719,44 +2788,85 @@ async function cropRemoveStoredImage(){
   notif("Avatar supprimé.","ok");
 }
 
+function _cropOutputSize(){
+  return Math.max(1,Math.min(_cropBeastId ? 320 : 1280,Math.round(_cropSize/_cropScale)));
+}
 function _cropBuildOutputCanvas(size){
   var out=document.createElement("canvas");
   out.width=size; out.height=size;
   var ctx=out.getContext("2d");
   ctx.imageSmoothingEnabled=true;
   try{ ctx.imageSmoothingQuality="high"; }catch(e){}
-  var canvas=ge("crop-canvas");
-  var ref=((canvas&&canvas.offsetWidth)||_cropSize||size);
-  var ratio=size/ref;
-  ctx.drawImage(_cropImg,_cropX*ratio,_cropY*ratio,_cropImg.width*_cropScale*ratio,_cropImg.height*_cropScale*ratio);
+  // Le cadre de travail et le fichier final partagent exactement le même rectangle source.
+  var side=Math.min(_cropNaturalW,_cropNaturalH,_cropSize/_cropScale);
+  var x=Math.max(0,Math.min(-_cropX/_cropScale,_cropNaturalW-side));
+  var y=Math.max(0,Math.min(-_cropY/_cropScale,_cropNaturalH-side));
+  ctx.drawImage(_cropImg,x,y,side,side,0,0,size,size);
   return out;
 }
-function _cropExportCompressed(){
-  var sizes=[320,300,280,260,240,220];
-  var qualities=[0.90,0.86,0.82,0.78,0.74,0.70,0.64,0.58];
-  var formats=["image/webp","image/jpeg"];
-  var best="";
-  for(var s=0;s<sizes.length;s++){
-    var out=_cropBuildOutputCanvas(sizes[s]);
-    for(var f=0;f<formats.length;f++){
-      for(var q=0;q<qualities.length;q++){
-        var data="";
-        try{ data=out.toDataURL(formats[f],qualities[q]); }catch(e){ data=""; }
-        if(!data) continue;
-        if(!best || data.length<best.length) best=data;
-        if(data.length<=280000){
-          return data;
-        }
+async function _cropExportCompressed(){
+  var size=_cropOutputSize();
+  var existing=_cropBeastId ? getBeastById(_cropBeastId)?.img :
+    _cropDraftInputId ? ge(_cropDraftInputId)?.value : gpid(_cropTargetPid)?.avatar;
+  // Ne jamais réencoder les mêmes pixels à chaque ouverture. Les nouveaux fichiers
+  // passent toujours par le canevas, qui écarte aussi leurs métadonnées privées.
+  if(existing===_cropLoadedUrl && existing.startsWith("data:") && existing.length<=350000 &&
+     _cropNaturalW===size && _cropNaturalH===size && Math.abs(_cropSize/_cropScale-size)<0.001) return existing;
+  var frame=_cropBuildOutputCanvas(size);
+  // 350 000 caractères, en comptant le préfixe et les groupes de quatre du base64.
+  var maxBytes=Math.floor((350000-24)/4)*3;
+  var type="image/webp";
+  var sizes=[size].concat([1024,896,768,640,512,384,320,256,224].filter(function(n){return n<size;}));
+  for(var width of sizes){
+    var out=frame;
+    if(width!==size){
+      out=document.createElement("canvas");
+      out.width=out.height=width;
+      var ctx=out.getContext("2d");
+      ctx.imageSmoothingQuality="high";
+      ctx.drawImage(frame,0,0,width,width);
+    }
+    for(var quality of [0.93,0.85,0.78]){
+      var blob=await new Promise(function(resolve){out.toBlob(resolve,type,quality);});
+      if(!blob) return "";
+      // Certains navigateurs renvoient du PNG à la place du WebP. Garder la transparence.
+      if(blob.type!==type){
+        var pixels=out.getContext("2d").getImageData(0,0,width,width).data;
+        type="image/jpeg";
+        for(var i=3;i<pixels.length;i+=4) if(pixels[i]!==255){type="image/png";break;}
       }
+      if(blob.size<=maxBytes) return new Promise(function(resolve,reject){
+        var reader=new FileReader();
+        reader.onload=function(){resolve(reader.result);};
+        reader.onerror=reject;
+        reader.readAsDataURL(blob);
+      });
+      if(type==="image/png")break;
     }
   }
-  return best||"";
+  return "";
 }
 
 async function cropApply(){
   if(!isStaffRole(CU)) return;
   if(!_cropImg){ge("crop-err").textContent="Aucune image chargée.";return;}
-  var dataUrl=_cropExportCompressed();
+  var modal=ge("m-avatar-crop"), image=_cropImg;
+  if(modal.hasAttribute("aria-busy")) return;
+  modal.setAttribute("aria-busy","true");
+  var form=modal.querySelector(".crop-modal");
+  if(form) form.inert=true;
+  try{
+    var dataUrl=await _cropExportCompressed();
+    if(_cropImg!==image || !modal.classList.contains("open") || !isStaffRole(CU)) return;
+    await _cropSaveOutput(dataUrl);
+  }catch(e){
+    ge("crop-err").textContent="Impossible de traiter cette image. Essaie un autre fichier.";
+  }finally{
+    if(form) form.inert=false;
+    modal.removeAttribute("aria-busy");
+  }
+}
+async function _cropSaveOutput(dataUrl){
   if(!dataUrl){
     ge("crop-err").textContent="Impossible d'optimiser l'image.";
     return;

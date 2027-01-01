@@ -77,10 +77,8 @@ html[data-np-design] body #s-app #dd-joueurs-pending-badge {
 /* L’accueil reste visible dès que le chargement libère l’écran. */
 html[data-np-design] body #s-app #accueil.active { animation:none!important }
 
-/* Sommaires en pleine page. Le paysage et la rose reprennent la palette active. */
+/* Sommaires et recherche. Les titres reprennent la rose et le rythme de l’accueil. */
 html[data-np-design] body #s-app #app-root > .np-directory {
-  --directory-space:clamp(16px,1.7vw,28px);
-  --directory-accent:var(--tm-link);
   margin-inline:auto!important;
   max-width:1240px!important;
   padding:clamp(10px,2.1svh,30px) 0!important;
@@ -96,99 +94,127 @@ html[data-np-design] body #s-app #app-root .np-directory :is(.drawer-item,.np-me
 #s-app #app-root .np-directory-rose {
   width:1em;height:1em;flex:none;filter:drop-shadow(0 2px 5px var(--tm-bg));
 }
+:is(.np-directory,#np-search) {
+  --directory-edge:color-mix(in srgb,var(--tm-link) 24%,transparent);
+  --directory-highlight:color-mix(in srgb,var(--tm-link) 11%,transparent);
+  --directory-icon:clamp(24px,2vw,34px);
+  --directory-gap:clamp(14px,1.4vw,25px);
+  --directory-inset:clamp(12px,1.15vw,24px);
+}
+#s-app #app-root :is(.np-directory,#np-search) h1 {
+  gap:clamp(12px,1.1vw,20px);font:500 clamp(43px,min(5.1vw,8svh),84px)/1.1 var(--au-serif);
+  margin-bottom:clamp(24px,4.6svh,62px);letter-spacing:-.034em;
+}
+#s-app #app-root :is(.np-directory,#np-search) h1 .np-directory-rose {
+  width:.8em;height:.8em;
+}
 #s-app #app-root .np-directory .np-menu-groups {
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:clamp(24px,3vw,54px);align-items:start;border:0!important;
+  gap:clamp(26px,4vw,86px);align-items:start;border:0!important;
 }
-#s-app #app-root .np-menu-groups:has(> section:only-child) {grid-template-columns:minmax(0,760px)}
+#s-app #app-root .np-directory .np-menu-groups:has(> section:only-child) {grid-template-columns:minmax(0,690px)}
 #s-app #app-root .np-menu-groups section {min-width:0}
-#s-app #app-root .np-menu-groups section+section {
-  --directory-accent:color-mix(in srgb,var(--tm-link) 32%,var(--tm-text));
-}
 #s-app #app-root .np-menu-groups h3 {
-  display:flex;align-items:center;gap:14px;
-  margin:0 0 12px;color:var(--directory-accent);
-  font:600 clamp(28px,2.3vw,36px)/1.15 var(--au-serif);
-  letter-spacing:0;text-transform:none;text-shadow:0 1px 5px var(--tm-bg),0 0 20px var(--tm-bg);
+  margin:0 0 6px;padding:0 0 14px;border-bottom:1px solid var(--directory-edge);
+  color:var(--tm-text);font:500 clamp(26px,2.25vw,38px)/1.14 var(--au-serif);
+  letter-spacing:-.02em;text-transform:none;text-shadow:0 1px 5px var(--tm-bg);
 }
-#s-app #app-root .np-menu-groups h3::after {
-  content:"";height:1px;flex:1;background:linear-gradient(to right,var(--directory-accent),transparent);opacity:.55;
+/* Un voile continu conserve le contraste des descriptions sur l’aurore. */
+#s-app #app-root :is(.np-menu-groups,#np-search) {
+  position:relative;isolation:isolate;
 }
-#s-app #app-root .np-directory .np-menu-items {
-  background:var(--tm-bg2);
-  border:1px solid var(--tm-border-strong);border-radius:20px;
-  box-shadow:inset 0 1px var(--np-sheen),var(--au-shadow);
+#s-app #app-root :is(.np-menu-groups,#np-search)::before {
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:linear-gradient(transparent,var(--tm-bg) 15%,var(--tm-bg) 80%,transparent);
+  inset:-44px -12px;opacity:.62;mask-image:linear-gradient(90deg,transparent,#000 7% 93%,transparent);
 }
-html[data-np-design] body #s-app #app-root .np-directory .drawer-item {
-  display:flex!important;align-items:center;gap:var(--directory-space)!important;
-  box-sizing:border-box;min-width:0;width:100%;margin:0;min-height:clamp(94px,12.5svh,130px)!important;
-  padding:16px var(--directory-space)!important;cursor:pointer;
-  background:transparent!important;box-shadow:none!important;border:0!important;border-radius:0!important;
+#s-app #app-root #np-search::before {top:64px}
+html[data-np-design] body #s-app #app-root .np-directory .drawer-item,
+html[data-np-design] body #np-search #cmdk-list button.cmdk-item {
+  display:flex!important;position:relative;align-items:center;gap:var(--directory-gap)!important;
+  box-sizing:border-box;min-width:0;width:100%;margin:0;min-height:clamp(83px,10.8svh,111px)!important;
+  padding:12px var(--directory-inset)!important;cursor:pointer;touch-action:manipulation;
+  background:transparent!important;box-shadow:none!important;border:0!important;border-radius:8px!important;
   text-align:left;text-transform:none!important;color:var(--tm-text)!important;
-  white-space:normal!important;letter-spacing:0!important;
-  scroll-margin-block:14px;
+  white-space:normal!important;letter-spacing:0!important;scroll-margin-block:16px 110px;
 }
-html[data-np-design] body #s-app #app-root .np-directory .drawer-item+.drawer-item {
-  border-top:1px solid var(--tm-border)!important;
+#s-app #app-root .np-directory .drawer-item+.drawer-item::before,
+#np-search #cmdk-list .cmdk-item+.cmdk-item::before {
+  content:"";height:1px;background:var(--directory-edge);position:absolute;top:0;
+  inset-inline:calc(var(--directory-inset) + var(--directory-icon) + var(--directory-gap)) var(--directory-inset);
+  pointer-events:none;opacity:.73;
 }
-html[data-np-design] body #s-app #app-root .np-directory .drawer-item:first-child {
-  border-start-start-radius:19px!important;border-start-end-radius:19px!important;
+#s-app #app-root .np-directory .drawer-item .au-icon,
+#np-search #cmdk-list .cmdk-item > .np-picto {
+  flex:none;box-sizing:border-box;width:var(--directory-icon);height:var(--directory-icon);
+  stroke-width:1.55;color:var(--tm-link);
 }
-html[data-np-design] body #s-app #app-root .np-directory .drawer-item:last-child {
-  border-end-start-radius:19px!important;border-end-end-radius:19px!important;
+#s-app #app-root .np-directory .np-link-copy,
+#np-search #cmdk-list .cmdk-item-main {
+  flex:1;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere;
 }
-#s-app #app-root .np-directory .drawer-item .au-icon {
-  flex:none;box-sizing:border-box;
-  width:clamp(48px,4.2vw,66px);height:auto;padding:clamp(10px,.9vw,15px);
-  stroke-width:1.55;border-radius:50%;color:var(--directory-accent);
-  border:1px solid color-mix(in srgb,currentColor 40%,transparent);
-  background:linear-gradient(145deg,color-mix(in srgb,currentColor 16%,transparent),transparent 84%);
-  box-shadow:inset 0 0 0 3px var(--tm-bg2),inset 0 0 0 4px var(--np-sheen);
+#s-app #app-root .np-directory .np-link-copy strong,
+#np-search #cmdk-list .cmdk-item-title {
+  font:650 clamp(17px,1.26vw,21px)/1.3 var(--au-sans)!important;
+  color:var(--tm-text)!important;letter-spacing:-.015em!important;
 }
-#s-app #app-root .np-directory .np-link-copy {
-  flex:1;min-width:0;display:grid;gap:4px;overflow-wrap:anywhere;
-}
-#s-app #app-root .np-directory .np-link-copy strong {
-  font:700 clamp(17px,1.25vw,21px)/1.3 var(--au-sans)!important;
-  color:var(--tm-text)!important;letter-spacing:0!important;
-}
-#s-app #app-root .np-directory .np-link-copy small {
-  font:500 clamp(14px,1vw,16px)/1.5 var(--au-sans)!important;
+#s-app #app-root .np-directory .np-link-copy small,
+#np-search #cmdk-list .cmdk-item-sub {
+  font:500 clamp(14px,1.03vw,16px)/1.4 var(--au-sans)!important;
   color:var(--tm-text-soft)!important;letter-spacing:0!important;
 }
 #s-app #app-root .np-directory .drawer-item::after {
-  content:"";width:8px;height:8px;flex:none;margin-right:4px;
-  color:var(--directory-accent);border:solid currentColor;border-width:2px 2px 0 0;
-  transform:rotate(45deg);
+  content:"";width:7px;height:7px;flex:none;margin-right:4px;
+  color:var(--tm-text-soft);border:solid currentColor;border-width:1.5px 1.5px 0 0;
+  transform:rotate(45deg);opacity:.84;
 }
-html[data-np-design] body #s-app #app-root .np-directory .drawer-item:is(:hover,:focus-visible) {
-  background:var(--tm-control-bg-hover)!important;
+html[data-np-design] body #s-app #app-root .np-directory .drawer-item:is(:hover,:focus-visible,:active),
+html[data-np-design] body #np-search #cmdk-list .cmdk-item:is(:hover,:focus-visible,:active) {
+  background:var(--directory-highlight)!important;
 }
-html[data-np-design] body #s-app #app-root .np-directory .drawer-item:focus-visible {
-  outline:2px solid var(--tm-focus,var(--tm-link))!important;outline-offset:-3px!important;
+html[data-np-design] body #s-app #app-root .np-directory .drawer-item:focus-visible,
+html[data-np-design] body #np-search #cmdk-list .cmdk-item:focus-visible {
+  outline:2px solid var(--tm-focus,var(--tm-link))!important;outline-offset:-2px!important;
 }
 @media (prefers-reduced-motion:no-preference) {
-  #s-app #app-root .np-directory .drawer-item::after,
-  #s-app #app-root .np-directory .drawer-item .au-icon {transition:translate .18s ease,filter .18s ease}
+  #s-app #app-root .np-directory .drawer-item::after {transition:translate .18s ease}
   #s-app #app-root .np-directory .drawer-item:is(:hover,:focus-visible)::after {translate:3px 0}
-  #s-app #app-root .np-directory .drawer-item:is(:hover,:focus-visible) .au-icon {
-    filter:drop-shadow(0 0 6px color-mix(in srgb,currentColor 32%,transparent));
-  }
 }
+
+/* Même liste pour les suggestions, avec l’action d’Entrée sur la ligne sélectionnée. */
+section#np-search .cmdk-top {border-radius:10px;gap:clamp(7px,1vw,14px)}
+section#np-search .cmdk-top:focus-within {outline-offset:1px}
+#np-search .cmdk-top #cmdk-input::placeholder {font:500 clamp(13px,4vw,15px)/1.35 var(--au-sans);color:var(--tm-text-soft);opacity:1}
+section#np-search .cmdk-top button {
+  background:transparent;color:var(--tm-link);padding-inline:12px;border-radius:6px;
+}
+#np-search .cmdk-top button:is(:hover,:focus-visible) {background:var(--directory-highlight)}
+#s-app #app-root #np-search .cmdk-hint {font:500 14px/1.5 var(--au-sans);color:var(--tm-text-soft)!important}
+#np-search #cmdk-list {gap:0;min-width:0;margin-top:18px;grid-template-columns:minmax(0,1fr)}
+html[data-np-design] body #np-search #cmdk-list button.cmdk-item {min-height:72px!important}
+html[data-np-design] body #np-search #cmdk-list button.cmdk-item.active {
+  background:color-mix(in srgb,var(--tm-link) 13%,var(--tm-bg2))!important;
+  box-shadow:inset 3px 0 0 var(--tm-link)!important;
+}
+#np-search #cmdk-list :is(.cmdk-item.active,.cmdk-item.active + .cmdk-item)::before {opacity:0}
+#np-search #cmdk-list .cmdk-empty {padding:20px 2px;line-height:1.5;text-wrap:pretty}
+#np-search #cmdk-list .cmdk-empty strong {font-weight:500;letter-spacing:-.02em}
 @media(max-width:860px) {
-  #s-app #app-root .np-directory .np-menu-groups {grid-template-columns:minmax(0,1fr);gap:18px}
+  :is(.np-directory,#np-search) {--directory-inset:10px;--directory-gap:13px;--directory-icon:23px}
+  #s-app #app-root .np-directory .np-menu-groups {grid-template-columns:minmax(0,1fr);gap:22px}
   #s-app #app-root h1:has(> .np-directory-rose) {font-size:clamp(38px,9vw,48px);margin-bottom:16px}
-  #s-app #app-root .np-menu-groups h3 {font-size:25px;margin-bottom:8px}
-  html[data-np-design] body #s-app #app-root .np-directory .drawer-item {
-    --directory-space:12px;min-height:74px!important;padding-block:12px!important;
-  }
-  #s-app #app-root .np-directory .np-link-copy {gap:2px}
-  #s-app #app-root .np-directory .np-link-copy strong {font-size:16px!important}
-  #s-app #app-root .np-directory .drawer-item .au-icon {width:42px;padding:8px}
+  #s-app #app-root :is(.np-directory,#np-search) h1 {font-size:clamp(36px,10.8vw,52px);margin-bottom:22px}
+  #s-app #app-root .np-menu-groups h3 {font-size:25px;margin-bottom:3px;padding-bottom:9px}
+  html[data-np-design] body #s-app #app-root .np-directory .drawer-item,
+  html[data-np-design] body #np-search #cmdk-list button.cmdk-item {min-height:68px!important;padding-block:10px!important}
+  #s-app #app-root .np-directory .np-link-copy,#np-search #cmdk-list .cmdk-item-main {gap:2px}
+  #s-app #app-root .np-directory .np-link-copy strong,#np-search #cmdk-list .cmdk-item-title {font-size:16px!important}
+  #np-search #cmdk-list {margin-top:14px}
 }
 @media(max-width:370px) {
-  html[data-np-design] body #s-app #app-root .np-directory .drawer-item {--directory-space:9px}
-  #s-app #app-root .np-directory .drawer-item .au-icon {width:36px;padding:7px}
+  :is(.np-directory,#np-search) {--directory-inset:6px;--directory-gap:10px;--directory-icon:22px}
+  section#np-search .cmdk-top {padding-inline:8px 4px;gap:5px}
+  html[data-np-design] body #np-search .cmdk-top button {padding-inline:5px!important}
 }
 
 /* Un seul retour sur les pages, les fermetures restent réservées aux dialogues. */
@@ -256,49 +282,8 @@ html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn {font-weight:650
 }
 
 .np-account-label{display:none}
-/* Sur un écran de bureau les textes sont placés à côté des icônes. */
+/* En-tête et largeur de lecture sur grand écran. */
 @media(min-width:1180px){
-  html[data-np-design] body #s-home {
-    --public-left:max(calc((100vw - 2020px) / 2 + 300px),calc(var(--np-nav-width) + clamp(48px,4.4vw,86px)));
-  }
-  html[data-np-design] body #s-home .np-public-nav {
-    top:50%;bottom:auto;transform:translateY(-50%);max-height:calc(100svh - 24px);
-    overflow-y:auto;scrollbar-width:thin;justify-content:flex-start;box-sizing:border-box;
-  }
-  html[data-np-design] body #s-home .np-public-nav button{
-    width:100%!important;min-height:44px;flex-shrink:0;
-  }
-  html[data-np-design] body #s-home .np-public-nav button[aria-current] {
-    background:linear-gradient(145deg,#65b7cc45,#304b6466)!important;
-    border-color:#c5f8ff66!important;box-shadow:inset 0 0 16px #bdeaff20;
-  }
-  html[data-np-design] body #s-home .np-public-nav button[aria-current] svg{ color:#a0f4e4 }
-  html[data-np-design] body :is(#s-home,#s-app) {
-    --np-nav-width:clamp(174px,13.2vw,224px);
-    --au-left:calc(var(--np-nav-width) + clamp(48px,4.4vw,86px));
-    --au-head:clamp(90px,6.6vw,124px);
-  }
-  html[data-np-design] body #s-home .np-public-nav,
-  html[data-np-design] body #s-app #main-tabs.hdr-nav {
-    left:max(1.35vw,calc((100vw - 2020px)/2 + 22px))!important;
-    width:var(--np-nav-width)!important;border-radius:24px!important;
-    padding:9px!important;gap:6px!important;
-    background:linear-gradient(145deg,#2c4765ab,#11233aac),#071725e0!important;
-  }
-  html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn,
-  html[data-np-design] body #s-home .np-public-nav button,
-  html[data-np-design] body #s-app #main-tabs.hdr-nav #burger-btn {
-    flex-direction:row!important;justify-content:flex-start!important;
-    gap:clamp(11px,1vw,18px)!important;
-    padding:0 clamp(12px,1.14vw,20px)!important;
-    height:clamp(52px,7.3svh,78px)!important;letter-spacing:0!important;
-    font:600 clamp(16px,1.08vw,19px)/1.35 var(--au-sans)!important;
-    border-radius:15px!important;white-space:nowrap;box-sizing:border-box;
-  }
-  html[data-np-design] body #s-app #main-tabs button svg.au-icon{
-    width:clamp(23px,1.56vw,29px);flex-shrink:0;stroke-width:1.55
-  }
-  html[data-np-design] body #s-app #main-tabs.hdr-nav #burger-btn::before{left:10%;right:10%}
   html[data-np-design] body #s-app .app-header #hdr-profile {
     display:inline-flex!important;gap:10px;width:auto!important;height:52px!important;min-width:max-content!important;max-width:none!important;
     padding:4px 18px 4px 4px!important;border-radius:32px!important;box-sizing:border-box;
@@ -330,7 +315,4 @@ html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn {font-weight:650
 }
 @media(min-width:761px) and (max-width:1179px) {
   html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn{font-size:13px!important}
-}
-@media(min-width:1850px) {
-  html[data-np-design] body #s-app #main-tabs.hdr-nav {left:max(24px,calc((100vw - 2020px)/2 + 24px))!important}
 }

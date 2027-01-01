@@ -112,13 +112,19 @@ html[data-np-design] body[data-theme-engine] #s-app #app-root #fiche #p-cls {
   color:color-mix(in srgb,var(--tm-text) 70%,var(--np-ink))!important;
 }
 html[data-np-design] body[data-theme-engine] #s-app #app-root #fiche .np-sheet-nav {
-  background:var(--tm-bg2)!important;border-color:var(--np-line)!important;
+  background:var(--tm-bg2)!important;border-color:var(--menu-edge)!important;
+  border-radius:calc(var(--menu-corner) + 4px);
 }
 html[data-np-design] body[data-theme-engine] #s-app #app-root #fiche .np-sheet-nav button {
   background:transparent!important;color:var(--tm-text-soft)!important;box-shadow:none!important;
+  border-color:transparent!important;border-radius:var(--menu-corner)!important;
 }
-html[data-np-design] body[data-theme-engine] #s-app #app-root #fiche .np-sheet-nav button:is(:hover,[aria-pressed="true"],[aria-selected="true"],[aria-current="true"],.active) {
-  color:var(--np-ink)!important;background:var(--tm-bg3)!important;border-color:var(--tm-link)!important;
+html[data-np-design] body[data-theme-engine] #s-app #app-root #fiche .np-sheet-nav button:hover {
+  background:var(--tm-control-bg-hover)!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app #app-root #fiche .np-sheet-nav button:is([aria-pressed="true"],[aria-selected="true"],[aria-current="true"],.active) {
+  color:var(--menu-active)!important;background:var(--menu-tint)!important;
+  box-shadow:inset 0 -2px var(--menu-active)!important;
 }
 #s-app #app-root #fiche #np-sheet-inventory :is(.np-inv-label,.np-inv-muted,.iitype,.is-empty .np-inv-value) {
   color:var(--tm-text-soft)!important;

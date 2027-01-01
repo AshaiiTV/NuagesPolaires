@@ -43,7 +43,6 @@ html[data-np-design] #s-app #app-root #fiche .np-sheet-nav {
 }
 /* Le ciel reste continu jusqu’au bord supérieur de la fiche. */
 @media (min-width:1024px) and (min-height:700px) {
-  html[data-np-design] #s-app:has(#fiche.active) {--au-head:78px}
   /* Laisser respirer le contour du portrait sous les raccourcis. */
   html[data-np-design] #s-app #app-root #fiche .np-sheet-summary {padding-block-start:12px}
   @supports (animation-timeline:scroll(root block)) {

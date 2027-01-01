@@ -345,6 +345,24 @@ function normalizeStoreValue(key, value, serments = {}) {
   if (String(key || "").startsWith("combat_arc_")) return (Array.isArray(value) ? value : []).slice(0, 500);
   return value;
 }
+// A compact write uses null only for an existing portrait on this exact revision.
+// Empty strings still remove portraits, and old clients keep sending full sheets.
+function restorePlayerAvatars(players, current) {
+  if (!Array.isArray(players)) throw new Error("Liste de personnages attendue.");
+  const saved = new Map(current.map(player => [player.id, player.avatar]));
+  const retained = new Map();
+  for (const player of players) {
+    if (player?.avatar !== null) continue;
+    const id = player.id;
+    const avatar = saved.get(id);
+    if (typeof id !== "string" || !id || sanitizeText(id) !== id || !avatar || retained.has(id)) {
+      throw new Error("Portrait introuvable. Recharge les personnages avant de réessayer.");
+    }
+    player.avatar = avatar;
+    retained.set(id, avatar);
+  }
+  return retained;
+}
 function sanitizeForKey(key, value, serments = {}) {
   if (key.startsWith("combat_arc_") && !key.startsWith("combat_arc_rec_") && Array.isArray(value)) {
     value = value.slice(0, key.startsWith("combat_arc_idx_") ? 5000 : 500);
@@ -1137,8 +1155,11 @@ exports.handler = async (event) => {
       if (!hasExpectedVersion(body)) return versionRequiredResponse(headers);
       const current = key === "players" ? await readVersionedStore(key, []) : null;
       if (current && current.version !== body.expectedVersion) return conflictResponse(headers, key);
-      let sanitized;
+      let sanitized, retainedAvatars;
       try {
+        if (current && body.retainPlayerAvatars === true) {
+          retainedAvatars = restorePlayerAvatars(body.value, current.value);
+        }
         sanitized = sanitizeForKey(key, body.value, current?.serments || {});
       } catch (e) {
         await auditDb(event, caller, "db_set_rejected", { key, reason: e.message || "validation_error" });
@@ -1165,6 +1186,11 @@ exports.handler = async (event) => {
       if (!savedRows.length) return conflictResponse(headers, key);
       await auditDb(event, caller, "db_set", { key, summary: summarizeValue(sanitized) });
       const filtered = filterValueForCaller(caller, key, sanitized);
+      if (retainedAvatars && Array.isArray(filtered)) {
+        for (const player of filtered) {
+          if (player.avatar && retainedAvatars.get(player.id) === player.avatar) player.avatar = null;
+        }
+      }
       return {
         statusCode: 200,
         headers,

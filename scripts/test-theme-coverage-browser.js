@@ -26,6 +26,15 @@ function layout({surfaces, labels}) {
     if (!node?.getClientRects().length) continue;
     const css = getComputedStyle(node);
     panel[selector] = [css.backgroundColor, css.backgroundImage];
+    // Sur le ciel, on contrôle les pixels porteurs de couleur. Le rail de bureau
+    // et la loupe mobile n’ont pas de panneau opaque derrière leurs pictogrammes.
+    if (css.backgroundColor === 'rgba(0, 0, 0, 0)' && css.backgroundImage === 'none') {
+      if (selector === '#main-tabs') {
+        const active = getComputedStyle(node.querySelector('[aria-current=page]'));
+        panel[selector].push(active.backgroundColor, active.color);
+      }
+      if (selector === '#au-search-btn') panel[selector].push(getComputedStyle(node.querySelector('svg')).color);
+    }
     // Les lignes d’équipement transparentes laissent voir le panneau déjà
     // mesuré. Leur propre surface colorée est le trait de séparation.
     if (selector === '#p-equip button' && css.backgroundColor === 'rgba(0, 0, 0, 0)' &&

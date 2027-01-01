@@ -171,8 +171,19 @@
   // Les avatars recadrés sont carrés. Une illustration en pied doit garder sa hauteur.
   home.addEventListener('load', event => {
     const image = event.target;
-    if (image.matches?.('.au-portrait-image') && image.naturalHeight > image.naturalWidth * 1.24) {
+    if (!image.matches?.('.au-portrait-image')) return;
+    if (image.naturalHeight > image.naturalWidth * 1.24) {
       image.classList.add('au-full-length');
+    } else if (image.dataset.fallback && Math.min(image.naturalWidth,image.naturalHeight) <= 384) {
+      // Les anciens carrés de 300 et 320 px n’ont plus d’original dans la fiche.
+      // Limiter leur étirement et relever légèrement les contours à l’écran uniquement.
+      image.style.setProperty('--portrait-limit',Math.max(240,Math.round(1.35*Math.min(image.naturalWidth,image.naturalHeight)))+'px');
+      image.insertAdjacentHTML('beforebegin','<svg width="0" height="0" style="position:absolute" aria-hidden="true">'+
+        '<defs><filter id="au-portrait-focus" color-interpolation-filters="sRGB">'+
+        '<feGaussianBlur in="SourceGraphic" stdDeviation="1.15" result="soft"/>'+
+        '<feComposite in="SourceGraphic" in2="soft" operator="arithmetic" k2="1.48" k3="-0.48"/>'+
+        '</filter></defs></svg>');
+      image.classList.add('au-small-portrait');
     }
   }, true);
   home.addEventListener('error', event => {

@@ -20,10 +20,13 @@ html[data-np-design] body[data-theme-engine] #s-app .app-header .np-app-wordmark
 }
 html[data-np-design] body[data-theme-engine] #s-app .app-header :is(#team-btn,#hdr-back,#notif-bell,#au-search-btn,#hdr-profile) {
   color:var(--tm-text)!important;
-  background:linear-gradient(140deg,color-mix(in srgb,var(--tm-link) 10%,transparent),transparent 80%),
-    color-mix(in srgb,var(--tm-bg2) 89%,transparent)!important;
-  border-color:color-mix(in srgb,var(--tm-text) 28%,transparent)!important;
-  box-shadow:inset 0 1px 8px color-mix(in srgb,var(--tm-text) 6%,transparent),var(--tm-shadow-soft)!important;
+  background:transparent!important;
+  border-color:transparent!important;box-shadow:none!important;
+  border-radius:var(--menu-corner)!important;backdrop-filter:none!important;
+}
+html[data-np-design] body[data-theme-engine] #s-app .app-header #au-search-btn {
+  background:color-mix(in srgb,var(--tm-bg) 56%,transparent)!important;
+  border-color:var(--tm-border-strong)!important;
 }
 html[data-np-design] body[data-theme-engine] #s-app .app-header #hdr-profile .np-account-label {color:inherit}
 html[data-np-design] body[data-theme-engine] #s-app .app-header #hdr-av {
@@ -37,7 +40,7 @@ html[data-np-design] body[data-theme-engine] #s-app .app-header #au-search-btn::
   background:var(--tm-bg)!important;
   border-color:var(--tm-border-strong)!important;
 }
-html[data-np-design] body[data-theme-engine] #s-app .app-header :is(#team-btn,#hdr-back,#notif-bell,#au-search-btn,#hdr-profile):is(:hover,[aria-expanded=true],[aria-current=page]) {
+html[data-np-design] body[data-theme-engine] #s-app .app-header :is(#team-btn,#hdr-back,#notif-bell,#au-search-btn,#hdr-profile):is(:hover,:focus-visible,[aria-expanded=true],[aria-current=page]) {
   background:var(--tm-control-bg-hover)!important;
   border-color:var(--tm-link)!important;
 }
@@ -46,37 +49,110 @@ html[data-np-design] body[data-theme-engine] #s-app .app-header :is(button,#hdr-
   outline-offset:3px!important;
 }
 
-/* La barre latérale et la barre tactile partagent le même relief. */
-html[data-np-design] body[data-theme-engine] #s-app #main-tabs.hdr-nav {
-  color:var(--tm-text)!important;
-  background:linear-gradient(145deg,color-mix(in srgb,var(--tm-link) 10%,transparent),transparent 65%),
-    color-mix(in srgb,var(--tm-bg2) 94%,transparent)!important;
-  box-shadow:inset 0 0 16px color-mix(in srgb,var(--tm-link) 8%,transparent),var(--tm-shadow-soft)!important;
-  border-color:var(--tm-border-strong)!important;
+
+/* Mêmes repères sur le portail, l’accueil et les pages intérieures. */
+html[data-np-design] body :is(#s-app,#s-home) {
+  --menu-corner:10px;
+  --menu-ink:var(--tm-text-soft,#d3e2ef);
+  --menu-active:var(--tm-link,#a1f2ef);
+  --menu-surface:var(--tm-bg2,#101d2e);
+  --menu-tint:color-mix(in srgb,var(--menu-active) 12%,transparent);
+  --menu-edge:var(--tm-border,#b7daf12e);
 }
-html[data-np-design] body[data-theme-engine] #s-app #main-tabs.hdr-nav .au-nav-btn {
-  color:var(--tm-text)!important;
-  background:transparent!important;
+html[data-np-design] body:not([data-np-authenticated=true]) #s-home {
+  --menu-active:#a1f2ef;--menu-surface:#101d2e;--menu-ink:#d3e2ef;--menu-edge:#b7daf12e;
 }
-html[data-np-design] body[data-theme-engine] #s-app #main-tabs.hdr-nav .au-nav-btn:is(:hover,[aria-expanded=true]) {
-  background:var(--tm-control-bg-hover)!important;
+/* Les commandes et les onglets gardent leur silhouette de la fiche au suivi MJ. */
+html[data-np-design] body[data-theme-engine] #s-app #app-root :is(#profil,#evenements,#fiche,#joueurs,#panel-mj,#archives,#database,#bestiaire) :is(.btn,.mj-button,.player-manage,.player-view,.player-dossier) {
+  border-radius:var(--menu-corner)!important;
 }
-html[data-np-design] body[data-theme-engine] #s-app #main-tabs.hdr-nav .au-nav-btn.active {
-  color:var(--tm-text)!important;
-  background:color-mix(in srgb,var(--tm-link) 17%,var(--tm-bg2))!important;
-  border-color:color-mix(in srgb,var(--tm-link) 58%,var(--tm-bg2))!important;
-  box-shadow:inset 0 0 9px color-mix(in srgb,var(--tm-link) 10%,transparent)!important;
+html[data-np-design] body[data-theme-engine] #s-app #app-root :is(#profil,#evenements,#joueurs,#panel-mj,#fiche) :is(.np-account-panel,.np-account-identity,.np-events-empty,.np-fiche-section,.np-sheet-bars,.player-card,.mj-shortcuts .mj-button) {
+  border-color:var(--menu-edge)!important;
+  background:color-mix(in srgb,var(--menu-surface) 94%,transparent)!important;
+  box-shadow:none!important;
 }
-html[data-np-design] body[data-theme-engine] #s-app #main-tabs.hdr-nav .au-nav-btn.active svg {
-  color:var(--tm-link)!important;
-  filter:none;
+html[data-np-design] body[data-theme-engine] #s-app #app-root #panel-mj .mj-shortcuts .mj-button:is(:hover,:focus-visible) {
+  color:var(--tm-link)!important;background:var(--tm-control-bg-hover)!important;
 }
-html[data-np-design] body[data-theme-engine] #s-app #main-tabs [data-app-tab=accueil].active svg {fill:currentColor}
-html[data-np-design] body[data-theme-engine] #s-app #main-tabs.hdr-nav #burger-btn::before {background:var(--tm-border-strong)}
-html[data-np-design] body[data-theme-engine] #s-app #main-tabs.hdr-nav .au-nav-btn:focus-visible {
-  outline-color:var(--tm-focus)!important;
-  box-shadow:inset 0 0 0 6px var(--tm-bg)!important;
+html[data-np-design] body[data-theme-engine] #s-app #app-root :is(#profil .np-account-heading h1,#evenements .np-events-intro h1,#panel-mj .mj-header h1,#joueurs .players-title) {
+  font:500 clamp(42px,min(4.5vw,7.2svh),72px)/1.08 var(--au-serif)!important;
+  letter-spacing:-.03em!important;
 }
+@media(max-width:760px) {
+  html[data-np-design] body[data-theme-engine] #s-app #app-root :is(#profil .np-account-heading h1,#evenements .np-events-intro h1,#panel-mj .mj-header h1,#joueurs .players-title) {
+    font-size:clamp(31px,9vw,42px)!important;
+  }
+}
+html[data-np-design] body #s-app.screen #main-tabs.hdr-nav :is(.au-nav-btn,#burger-btn),
+html[data-np-design] body #s-home.screen .np-public-nav button {
+  background:transparent!important;color:var(--menu-ink)!important;
+  border:0!important;box-shadow:none!important;border-radius:var(--menu-corner)!important;
+  font-family:var(--au-sans)!important;letter-spacing:0!important;
+}
+html[data-np-design] body #s-app.screen #main-tabs.hdr-nav :is(.au-nav-btn,#burger-btn):is(:hover,:focus-visible),
+html[data-np-design] body #s-home.screen .np-public-nav button:is(:hover,:focus-visible) {
+  background:var(--tm-control-bg-hover,#22394d)!important;
+}
+html[data-np-design] body #s-app.screen #main-tabs.hdr-nav :is(.au-nav-btn,#burger-btn):is(.active,[aria-current=page],[aria-expanded=true]),
+html[data-np-design] body #s-home.screen .np-public-nav button[aria-current] {
+  background:var(--menu-tint)!important;color:var(--menu-active)!important;
+}
+html[data-np-design] body #s-app.screen #main-tabs.hdr-nav .au-nav-btn.active svg,
+html[data-np-design] body #s-home.screen .np-public-nav [aria-current] svg {
+  color:currentColor!important;filter:none!important;stroke-width:1.75;
+}
+html[data-np-design] body #s-app #main-tabs [data-app-tab=accueil].active svg {fill:currentColor}
+html[data-np-design] body #s-app #main-tabs.hdr-nav #burger-btn::before {background:var(--tm-border-strong)}
+html[data-np-design] body :is(#s-app #main-tabs.hdr-nav,#s-home .np-public-nav) button:focus-visible {
+  outline:2px solid var(--tm-focus,#adfafa)!important;outline-offset:-3px!important;
+}
+@media(min-width:761px) {
+  html[data-np-design] body :is(#s-app,#s-home) {
+    --au-left:clamp(150px,14vw,300px);
+    --au-right:clamp(40px,5.5vw,120px);
+    --public-left:max(calc((100vw - 2020px)/2 + 300px),var(--au-left));
+  }
+  html[data-np-design] body :is(#s-app #main-tabs.hdr-nav,#s-home .np-public-nav) {
+    top:50%;bottom:auto;transform:translateY(-50%);max-height:calc(100svh - 12px);
+    width:106px!important;left:max(1.1vw,calc((100vw - 2020px)/2 + 20px))!important;
+    background:transparent!important;border:none!important;border-radius:0!important;
+    box-shadow:none!important;backdrop-filter:none!important;
+    padding:0!important;gap:6px!important;overflow-y:auto;scrollbar-width:thin;
+    justify-content:flex-start;box-sizing:border-box;
+  }
+  html[data-np-design] body #s-app.screen #main-tabs.hdr-nav :is(.au-nav-btn,#burger-btn),
+  html[data-np-design] body #s-home.screen .np-public-nav button {
+    flex-direction:column!important;align-items:center!important;justify-content:center!important;
+    gap:6px!important;font:600 14px/1.26 var(--au-sans)!important;
+    width:100%!important;height:clamp(60px,8.5svh,85px)!important;
+    padding:0 3px!important;box-sizing:border-box;flex-shrink:0;
+  }
+  html[data-np-design] body :is(#s-app #main-tabs.hdr-nav,#s-home .np-public-nav) button svg {
+    width:23px!important;height:23px!important;
+  }
+}
+@media(min-width:761px) and (max-height:420px) {
+  html[data-np-design] body #s-app.screen #main-tabs.hdr-nav :is(.au-nav-btn,#burger-btn),
+  html[data-np-design] body #s-home.screen .np-public-nav button {
+    height:clamp(46px,16.5svh,60px)!important;min-height:44px!important;gap:2px!important;font-size:12px!important;
+  }
+}
+@media(max-width:760px) {
+  #s-app .np-app-footer::after {
+    content:"";position:fixed;inset:auto 0 0;height:calc(90px + env(safe-area-inset-bottom));
+    background:linear-gradient(transparent,var(--tm-bg) 16px);pointer-events:none;z-index:1;
+  }
+  html[data-np-design] body[data-theme-engine] #s-app.screen .app-header #au-search-btn:not(:hover,:focus-visible) {
+    background:transparent!important;border-color:transparent!important;
+  }
+  html[data-np-design] body :is(#s-app #main-tabs.hdr-nav,#s-home .np-public-nav) {
+    border:1px solid var(--menu-edge)!important;border-radius:16px!important;
+    background:color-mix(in srgb,var(--menu-surface) 97%,transparent)!important;
+    box-shadow:0 3px 14px #0002!important;padding:5px!important;
+  }
+}
+@media(max-height:640px) and (max-width:760px) {#s-app.screen {--au-head:62px}}
+@media(max-height:500px) and (orientation:landscape) {#s-app.screen {--au-head:60px}}
 
 /* Les notifications reprennent les couleurs du thème actif. */
 html[data-np-design] body[data-theme-engine] #s-app #notif-panel {
@@ -102,12 +178,4 @@ html[data-np-design] body[data-theme-engine] #np-search .cmdk-item:is(:hover,.ac
 
 @media(max-width:760px){
   html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn[data-app-tab="evenements"] {flex:1.55 1 0!important;max-width:132px}
-}
-@media(min-width:761px) and (max-width:1179px){
-  html[data-np-design] body #s-app {--au-left:132px}
-  html[data-np-design] body #s-app #main-tabs.hdr-nav {width:106px!important}
-  html[data-np-design] body #s-app #main-tabs.hdr-nav .au-nav-btn[data-app-tab="evenements"] {padding-inline:1px!important}
-}
-@media(min-width:1180px) and (max-width:1470px){
-  html[data-np-design] body #s-app {--np-nav-width:194px}
 }

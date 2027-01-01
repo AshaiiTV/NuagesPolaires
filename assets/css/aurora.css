@@ -29,7 +29,7 @@ html[data-np-design="polar"] body[data-theme-active="dark"] #s-app {
   --au-left: clamp(131px, 11.65vw, 220px);
   --au-right: clamp(24px, 2.4vw, 85px);
   --au-height: clamp(551px, 40.5vw, 810px);
-  --au-head: clamp(90px, 7.85vw, 146px);
+  --au-head: clamp(76px, 10svh, 104px);
   --au-photo: #f8fbff;
   --au-edge: #dcefff55;
   --au-glass: inset 0 0 16px #d6e5ff1c, 0 6px 24px #0003;
@@ -50,11 +50,8 @@ html[data-np-design] body #s-app.screen::before {
   background:linear-gradient(to bottom,#0a122336,transparent 35%,transparent 73%,var(--tm-bg) 100%),
     linear-gradient(90deg,#00071154,transparent 46%,#10163014), var(--au-sky) center 52% / cover no-repeat;
 }
-html[data-np-design] body #s-app:has(.tab-content.active:not(#accueil))::before {opacity:.55}
-/* A more subdued skyline leaves room for stats and chapter headings. */
-html[data-np-design] body #s-app:has(#fiche.active,#profil.active)::before {
-  --au-sky: url('../images/portail/aurore.webp?v=lune');
-  opacity:.64;
+html[data-np-design] body #s-app:has(.tab-content.active:not(#accueil))::before {
+  opacity:.55;mask-image:linear-gradient(black 80%,transparent);
 }
 html[data-np-design] body[data-theme-tone="light"] #s-app:has(.tab-content.active:not(#accueil))::before {opacity:.28}
 html[data-np-design] body #s-app .app-header,
@@ -104,7 +101,7 @@ html[data-np-design] body .moverlay.open {
   #s-app{--au-left:108px;--au-right:20px;--au-height:560px}
 }
 @media(max-width:760px) {
-  #s-app{--au-left:18px;--au-right:18px;--au-height:500px;--au-head:76px}
+  #s-app{--au-left:18px;--au-right:18px;--au-height:500px;--au-head:70px}
   html[data-np-design] body #s-app #app-root.app-body{padding-bottom:calc(110px + env(safe-area-inset-bottom))!important}
   html:has(#s-app.active){scroll-padding-bottom:100px}
 }
@@ -116,7 +113,7 @@ html[data-np-design] body .moverlay.open {
   }
 }
 @media(max-width:375px) {
-  #s-app{--au-left:13px;--au-right:13px;--au-head:68px;--au-height:432px}
+  #s-app{--au-left:13px;--au-right:13px;--au-head:70px;--au-height:432px}
 }
 
 /* Barre principale partagée entre ordinateur et mobile. */
