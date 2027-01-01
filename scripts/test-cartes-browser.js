@@ -132,32 +132,32 @@ async function checkMotion({page, atlas, action, activate, reduced, shot, admin}
 }
 
 async function checkCamera(page, atlas, action, activate, shot) {
-  const options = atlas.locator('.np-at-options');
-  assert.equal(await action('view').getAttribute('aria-expanded'), 'false');
-  await activate(action('view'));
-  await options.waitFor();
-  assert.equal(await action('view').getAttribute('aria-expanded'), 'true');
-  assert.ok(await options.evaluate(el => el.contains(document.activeElement)), 'Le focus entre dans le panneau Vue');
-  const change = async (control, field) => {
-    const before = await atlas.getAttribute('data-' + field);
-    assert.ok(before && Number.isFinite(+before), 'Angle manquant pour ' + control);
-    await activate(options.locator('[data-action="' + control + '"]'));
-    await page.waitForFunction(({selector, field, before}) => {
-      const value = Number(document.querySelector(selector)?.dataset[field]);
-      return Number.isFinite(value) && value !== before;
-    }, {selector:atlasSelector, field, before:+before});
-    assert.ok(await options.isVisible(), 'Les réglages restent ouverts après ' + control);
-  };
-  await change('rotate-left', 'angle');
-  await change('tilt', 'pitch');
+  const view = atlas.locator('.np-at-view');
+  const angle = async () => Number(await atlas.getAttribute('data-angle'));
+  const pitch = async () => Number(await atlas.getAttribute('data-pitch'));
+  const initialAngle = await angle(), initialPitch = await pitch();
+  await view.press('Shift+ArrowLeft');
+  assert.ok(await angle() < initialAngle, 'Maj + gauche tourne la caméra');
+  await view.press('Shift+ArrowUp');
+  assert.ok(await pitch() > initialPitch, 'Maj + haut incline la caméra');
   await checkWidth(page);
   await shot('inclinaison');
-  await change('rotate-right', 'angle');
-  await page.keyboard.press('Escape');
-  await options.waitFor({state:'hidden'});
-  assert.equal(await action('view').getAttribute('aria-expanded'), 'false');
-  assert.ok(await action('view').evaluate(el => el === document.activeElement), 'Échap rend le focus au bouton Vue');
+  await view.press('Shift+ArrowRight');
+  await view.press('Shift+ArrowDown');
+  assert.equal(await angle(), initialAngle);
+  assert.equal(await pitch(), initialPitch);
+  if (page.viewportSize().width >= 760) {
+    const box = await view.boundingBox();
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 75, y + 40, {steps:5});
+    await page.mouse.up();
+    assert.ok(await angle() > initialAngle && await pitch() > initialPitch, 'Le glissement oriente la vue d’ensemble');
+  }
   await activate(action('reset'));
+  assert.equal(await angle(), initialAngle);
+  assert.equal(await pitch(), initialPitch);
 }
 
 async function checkRoutes(page, atlas, action, activate, shot) {
@@ -271,6 +271,8 @@ async function exercise(browser, app, mobile, {temporaryFailure = false, admin =
     await checkEngine(page);
     await overview();
     assert.equal(await atlas.locator('.np-at-gallery').count(), 0, 'Les anciennes bannières doivent être retirées');
+    assert.equal(await atlas.locator('[data-action="view"],.np-at-options,.np-at-camera,[data-action="close-view"]').count(), 0,
+      'Le bouton et le panneau Vue sont absents de la carte');
     assert.equal(new URL(page.url()).hash, '#cartes');
     const versions = async () => Promise.all(['lieux','players'].map(async key => (await app.read(key)).version));
     const before = await versions();

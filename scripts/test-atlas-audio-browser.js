@@ -114,6 +114,7 @@ async function exercise(browser, app, account, mobile) {
     await page.locator(selector + '[data-engine="three"]').waitFor({timeout:45000});
     await sound.waitFor();
     await master.waitFor();
+    assert.equal(await root.locator('.np-at-options,[data-action=view],[data-volume=nature],[data-volume=music]').count(),0);
     assert.deepEqual(await master.evaluate(el => [Number(el.min || 0), Number(el.max || 100), el.valueAsNumber]), [0,100,0]);
     assert.equal(await sound.getAttribute('aria-pressed'), 'false');
     if (account !== 'admin') {
@@ -213,19 +214,7 @@ async function exercise(browser, app, account, mobile) {
       assert.deepEqual(await page.evaluate(() => window.atlasSound.revealed), ['nord']);
       await page.locator(selector + '[data-engine="three"]').waitFor();
     }
-    await press(button('view'));
-    const volume = name => root.locator('input[type="range"][data-volume="' + name + '"]');
-    for (const [name, level] of [['music','0'],['nature','65']]) {
-      const slider = volume(name);
-      await slider.waitFor();
-      assert.equal(await slider.evaluate(el => Number(el.min || 0)), 0);
-      assert.equal(await slider.evaluate(el => Number(el.max || 100)), 100);
-      await slider.fill(level);
-    }
-    assert.equal(await volume('music').inputValue(), '0', 'Le niveau de la nature ne change pas la musique');
-    assert.equal(await volume('nature').inputValue(), '65');
-    await press(button('close-view'));
-    assert.equal(await master.inputValue(), level, 'Les volumes Nature et Musique ne changent pas le volume général');
+    assert.equal(await master.inputValue(), level);
     await masterAt(level);
     await press(sound);
     await state('muted');
@@ -248,7 +237,7 @@ async function exercise(browser, app, account, mobile) {
     assert.equal(requests.length, new Set(requests).size, 'Les pistes décodées sont réutilisées');
     assert.deepEqual(requests.filter(key => !themes.has(key)).sort(), baseTracks);
     assert.deepEqual(errors, []);
-    console.log('Atlas · son en immersion, météo, musique adaptative, volumes indépendants, silence explicite et suspension · ' +
+    console.log('Atlas · son en immersion, météo, musique adaptative, volume général, silence explicite et suspension · ' +
       (mobile ? 'mobile' : 'bureau'));
   } finally { await context.close(); }
 }

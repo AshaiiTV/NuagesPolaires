@@ -230,7 +230,6 @@
     radial-gradient(ellipse at center,transparent 48%,#112a3b26 77%,#101e3299 100%);
 }
 [data-atlas][data-engine=three][data-active-region=""][data-routes=false] .np-at-lines,
-[data-atlas][data-labels=false] :is(.np-at-lines,.np-at-pins) {visibility:hidden}
 [data-atlas][data-engine=three] .np-at-pin {width:clamp(34px,3.2cqw,50px)}
 [data-atlas][data-engine=three] .np-at-pin span {font-size:clamp(21px,1.9cqw,33px)}
 @container atlas (max-width:620px) {

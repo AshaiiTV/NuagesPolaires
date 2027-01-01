@@ -182,7 +182,8 @@
   }
   // Choix de la session seulement. Une découverte automatique ne doit pas
   // rétablir un son coupé explicitement dans l'Atlas ou à l'accueil.
-  let muted=false,musicLevel=.59,masterLevel=100;
+  const musicLevel=.59,natureLevel=.68;
+  let muted=false,masterLevel=100;
   const masterGain=()=> (masterLevel/100)**2;
   // Les trois commandes ont le même niveau. Le silence garde en mémoire
   // le dernier niveau audible pour le bouton du haut-parleur.
@@ -251,7 +252,7 @@
         source.start(0,entryOffset(scene.key,source.buffer));
       }
       const cue=crescendo(scene.amount);
-      gain.gain.setTargetAtTime(cue.gain*(musicLevel||.59)**2,context.currentTime,.075);
+      gain.gain.setTargetAtTime(cue.gain*musicLevel**2,context.currentTime,.075);
       filter.frequency.setTargetAtTime(cue.cutoff,context.currentTime,.1);
       if(scene.finished&&!session.finished){
         session.finished=true;
@@ -304,7 +305,7 @@
         const key=themeFor(zone);
         if(!melodies.includes(key))return;
         scene={key,amount:0,finished:false};
-        if(!still&&!muted&&musicLevel)play();
+        if(!still&&!muted)play();
       },
       progress(fraction,amount){
         if(!scene)return;
@@ -317,7 +318,7 @@
       stop,
       dispose(){
         stop();controls.dispose();document.removeEventListener('visibilitychange',visibility);
-        muted=false;musicLevel=.59;masterLevel=100;
+        muted=false;masterLevel=100;
       }
     };
   }
@@ -329,9 +330,7 @@
   }
   function create(root,readFrame,icon){
     const buttons=root.querySelectorAll('[data-action=sound],[data-action=reel-sound]');
-    const controls=root.querySelector('.np-at-volumes');
     if(!Audio)return null;
-    const volume=key=>controls.querySelector('[data-volume='+key+']');
     const layers=new Map(),pending=new Map(),failed=new Set(),privateSources=new Map();
     let context,master,nature,music,filter,pan,loading,stopTimer,last=-Infinity;
     let thunderBuffer,echo;
@@ -359,12 +358,6 @@
         button.setAttribute('aria-label',button.title);
         button.innerHTML=icon(enabled?'sound':'quiet');
       }
-    }
-    function levels(){
-      musicLevel=volume('music').valueAsNumber/100;
-      if(!context)return;
-      music.gain.setTargetAtTime(musicLevel**2,context.currentTime,.05);
-      nature.gain.setTargetAtTime((volume('nature').valueAsNumber/100)**2,context.currentTime,.05);
     }
     function cancelThunder(){
       if(!echo)return;
@@ -420,7 +413,7 @@
       for(const key of themes){
         if(layers.has(key)||(sound[key]<.025&&frame.discovery?.theme!==key))continue;
         sound.aurore=Math.max(sound.aurore,.76*sound[key]);
-        if(!pending.has(key)&&!failed.has(key)&&volume('music').valueAsNumber>0){
+        if(!pending.has(key)&&!failed.has(key)){
           const request=new AbortController();
           pending.set(key,request);
           add(key,request.signal).catch(()=>{
@@ -428,10 +421,8 @@
           }).finally(()=>{if(pending.get(key)===request)pending.delete(key);});
         }
       }
-      // Dégager les cordes sous l'averse sans atténuer le tonnerre ni
-      // toucher à l'ambiance si l'on écoute la nature seule.
       if(layers.has('tempete')){
-        const space=1-.15*sound.tempete*clamp(volume('music').valueAsNumber/59);
+        const space=1-.15*sound.tempete;
         sound.pluie*=space;sound.canopee*=space;sound.vent*=space;
       }
       for(const [key,gain] of layers){
@@ -455,7 +446,8 @@
       const limiter=context.createDynamicsCompressor();
       limiter.threshold.value=-6;limiter.knee.value=5;limiter.ratio.value=8;
       master.connect(limiter);limiter.connect(context.destination);
-      levels();
+      music.gain.value=musicLevel**2;
+      nature.gain.value=natureLevel**2;
     }
     async function add(key,signal){
       const buffer=await decode(context,key,signal);
@@ -529,7 +521,6 @@
         }
       }catch{failure();}
     }
-    controls.addEventListener('input',()=>{levels();update(true);});
     state('muted');
     return {
       update,conceal,

@@ -42,7 +42,7 @@ La lecture `atlas_premieres` liste uniquement les ouvertures confirmées. La fin
 
 Chaque région possède son thème. Ses cinq petits lieux le reprennent. À l’accueil et dans l’Atlas, la même fraction de terrain dévoilé commande le volume et l’ouverture du filtre. Pendant le survol, le mix suit la distance, le jour, la nuit, les aurores et la météo.
 
-Le curseur près du haut-parleur règle le volume général de 0 à 100 % sur la carte et dans les deux cinématiques. Monter le curseur active directement le son. À zéro, le haut-parleur rétablit le dernier niveau audible de la session. Le panneau de réglages de la carte conserve les volumes séparés de la nature et de la musique.
+Le curseur près du haut-parleur règle le volume général de 0 à 100 % sur la carte et dans les deux cinématiques. Monter le curseur active directement le son. À zéro, le haut-parleur rétablit le dernier niveau audible de la session. La carte équilibre automatiquement les ambiances et la musique.
 
 La fonction `atlas-musique` vérifie la découverte effective de la région comme `atlas-nord` le fait pour son terrain. La remise de la brume sur la région coupe son thème protégé dès la synchronisation. Masquer un seul lieu laisse disponible le thème de sa région encore visible.
 

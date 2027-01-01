@@ -102,15 +102,25 @@ async function exercise(browser, app, mobile, admin=false) {
       await press('clock'); await press('day'); await press('clock');
     }
     const day = await shot(admin ? 'jour' : 'automatique');
-    const angle = await atlas.getAttribute('data-angle');
-    await press('view');
-    await press('rotate-left');
-    assert.notEqual(await atlas.getAttribute('data-angle'), angle);
-    if (mobile || !admin) await press('close-view');
-    else await press('clock');
-    await atlas.locator('.np-at-options').waitFor({state:'hidden'});
+    const angle = Number(await atlas.getAttribute('data-angle'));
+    if (mobile && engine === chromium) {
+      // À la limite du dézoom, un glissement à un doigt oriente le panorama.
+      const box = await view.boundingBox();
+      const x = box.x + box.width * .6, y = box.y + box.height * .5;
+      const cdp = await context.newCDPSession(page);
+      try {
+        await cdp.send('Input.dispatchTouchEvent', {type:'touchStart', touchPoints:[{x,y,id:1}]});
+        for (const dx of [20, 45, 70])
+          await cdp.send('Input.dispatchTouchEvent', {type:'touchMove', touchPoints:[{x:x-dx,y,id:1}]});
+        // Immobiliser le doigt avant de le lever pour terminer la rotation
+        // sans lancer un balayage inertiel qui absorberait la tape suivante.
+        await page.waitForTimeout(180);
+        await cdp.send('Input.dispatchTouchEvent', {type:'touchEnd', touchPoints:[]});
+      } finally { await cdp.detach(); }
+    } else await view.press('Shift+ArrowLeft');
+    assert.ok(Number(await atlas.getAttribute('data-angle')) < angle, 'Rotation vers la gauche au grand recul');
     if (admin) {
-      if (mobile) await press('clock');
+      await press('clock');
       await press('night'); await press('clock');
     }
     await rendered(1);

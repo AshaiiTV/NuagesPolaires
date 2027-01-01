@@ -83,6 +83,8 @@ const action=req=>req.method()==='POST' && req.url().endsWith('/.netlify/functio
       assert.equal(await world.getAttribute('data-zones'),ids.slice(1).join(' '));
       assert.equal(await world.getAttribute('data-sites'),siteIds.join(' '));
       assert.equal(await world.locator('[data-visit^="s"]').count(),50);
+      assert.equal(await world.locator('[data-action="view"],.np-at-options,[data-action="close-view"]').count(),0,
+        'La carte privée ne contient plus le menu Vue');
       assert.equal(await atlas.locator('.np-at-expeditions,[data-expedition],[data-atlas-defog]').count(),0);
       assert.equal(loads.length,mobile?2:1,'Une seule lecture privée par ouverture');
       assert.ok(loads.every(id=>id==='admin'));
@@ -92,10 +94,11 @@ const action=req=>req.method()==='POST' && req.url().endsWith('/.netlify/functio
         box.y+box.height<=viewport.height+1,'La sortie de la vue privée reste accessible');
       if(mobile)await close.click();
       else{
-        await world.locator('[data-action="view"]').click();
+        await world.locator('[data-action="regions"]').click();
+        await world.locator('.np-at-directory').waitFor();
         await page.keyboard.press('Escape');
-        await world.locator('.np-at-options').waitFor({state:'hidden'});
-        assert.ok(await dialog.isVisible(),'Échap referme d’abord les réglages de la carte');
+        await world.locator('.np-at-directory').waitFor({state:'hidden'});
+        assert.ok(await dialog.isVisible(),'Échap referme d’abord le répertoire des régions');
         await world.locator('[data-action="regions"]').click();
         await world.locator('[data-visit="s50"]').click();
         const visit=atlas.locator('[data-atlas][data-active-region="s50"]');
