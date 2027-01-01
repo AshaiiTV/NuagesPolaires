@@ -1004,6 +1004,29 @@ exports.handler = async (event) => {
       return playerActionError(headers, 403, "Le jeu est en lecture seule pour les joueurs.", "PLAYER_READ_ONLY");
     }
 
+    if (action === "atlas_conceal") {
+      if (caller.role !== "admin") return playerActionError(headers, 403, "Seul un administrateur peut remettre la brume.");
+      const { zone } = body;
+      if (Object.keys(body).length !== 2 || !ATLAS_SCENES.includes(zone)) {
+        return playerActionError(headers, 400, "Une seule destination explicite est requise.");
+      }
+      // Une région masquée suffit à protéger ses dépendances. Conserver leurs
+      // validations et les pistes RP, même si une autre carte est restée ouverte.
+      const required = ATLAS_REQUIRED[zone] || [];
+      const changed = await sql`
+        UPDATE np_store SET value = 'false'::jsonb, updated_at = now()
+        WHERE key = ${atlasKey(zone)} AND value = 'true'::jsonb
+          AND (SELECT count(*) FROM np_store WHERE key = ANY(${required}::text[]) AND value = 'true'::jsonb) = ${required.length}
+        RETURNING key
+      `;
+      if (changed.length) await auditDb(event, caller, "atlas_conceal", { zone });
+      const { state, open } = await readAtlasSnapshot();
+      if (!atlasReady(open, zone) || open.has(atlasKey(zone))) {
+        return playerActionError(headers, 409, "La carte a changé. Vérifie la région avant de réessayer.", "ATLAS_CONFLICT");
+      }
+      return atlasResponse(headers, caller, state);
+    }
+
     if (action === "atlas_reveal") {
       if (!canRevealAtlas(caller)) return playerActionError(headers, 403, "Découverte réservée aux MJ et administrateurs.");
       const zone = body.zone;

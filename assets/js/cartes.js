@@ -376,6 +376,7 @@
     let model=null, starting=false;
     let north=null, panorama=false, synchronized=false, film=null,requestedVisit=null;
     const discovered=new Map(), pending=new Map(), worldPins=[], sitePins=new Map();
+    let permitted=new Set();
     const directory=get('.np-at-directory'), directoryList=get('.np-at-list');
     const regionToggle=action('regions'),leaders=get('.np-at-leaders');
     const reel=get('.np-at-reel'), skip=action('skip');
@@ -434,6 +435,7 @@
     }
     function makeDirectory(){
       regionToggle.hidden=!north&&!discovered.size;
+      if(regionToggle.hidden)action('world')?.remove();
       if(!action('world')&&!regionToggle.hidden){
         get('.np-at-clock').insertAdjacentHTML('beforebegin',tool('world','globe','Voir le monde entier'));
       }
@@ -528,12 +530,58 @@
       regionToggle.setAttribute('aria-label',title);
       makeDirectory();
     }
+    function forgetScene(key){
+      if(key==='north')delete window.NPAtlasNorth;
+      else delete window.NPAtlasZones[key];
+    }
+    function restoreFog(){
+      const removed=allKnown().filter(key=>!permitted.has(zoneOf(key)));
+      if(requestedVisit&&!permitted.has(zoneOf(requestedVisit)))requestedVisit=null;
+      if(!removed.length)return;
+      endDiscovery();
+      pauseFlight();
+      for(const key of removed){
+        if(key==='north'){
+          north=null;
+          action('north')?.remove();
+          delete root.dataset.north;
+        }else{
+          discovered.delete(key);
+          sitePins.get(key)?.remove();
+          sitePins.delete(key);
+        }
+        forgetScene(key);
+      }
+      root.dataset.sites=siteKeys.filter(id=>discovered.has(id)).join(' ');
+      root.dataset.zones=identifiers.filter(id=>discovered.has(id)).join(' ');
+      // Reconstituer le terrain public : la géométrie, les sentiers et les
+      // limites du dézoom dépendent de toutes les scènes encore autorisées.
+      const rebuild=!!model;
+      if(rebuild){
+        cancelAnimationFrame(frame);
+        frame=last=0;
+        model.dispose();model=null;
+      }
+      openDirectory(false);
+      openClock(false);forecast.replaceChildren();
+      openSearch(false);matches=[];query.value='';list.replaceChildren();
+      reel.querySelector('strong').textContent='';
+      if(removed.includes(active)||panorama||target.free){
+        if(north||discovered.size)visit('world');
+        else overview();
+      }
+      makeDirectory();
+      if(rebuild)initModel();
+    }
     function loadRegion(key,firstVisit) {
+      if(!permitted.has(zoneOf(key)))return Promise.resolve();
       if(known(key))return Promise.resolve();
       if(pending.has(key))return pending.get(key);
       const isNorth=key==='north';
       const task=(async()=>{
         const region=await loadScene(zoneOf(key));
+        // Une réponse lancée avant la correction ne doit pas rouvrir le lieu.
+        if(!permitted.has(zoneOf(key))){forgetScene(key);return;}
         if(!root.isConnected)return;
         if(isNorth){
           model?.extend(region);north=region;
@@ -560,9 +608,14 @@
       return task;
     }
     root.addEventListener('np:discovery',async ({detail})=>{
-      if(!/^https?:$/.test(location.protocol)||typeof detail?.discovered!=='boolean')return;
+      if(inspection||!/^https?:$/.test(location.protocol)||typeof detail?.discovered!=='boolean')return;
       const live=synchronized;
       synchronized=true;
+      const open=new Set([...(detail.discovered?['nord']:[]),
+        ...identifiers.filter(id=>detail.zones?.includes(id)),...siteKeys.filter(id=>detail.sites?.includes(id))]);
+      for(const id of open)if(prerequisites(id).some(p=>!open.has(p)))open.delete(id);
+      permitted=open;
+      restoreFog();
       for(const m of marches){
         const level=detail.progress?.[m.key];
         m.level=(level===1||level===2)&&!known(nameOf(m.key))&&
@@ -571,12 +624,10 @@
       }
       if(model&&!motion)trace(0);
       refresh();
-      const open=new Set([...(detail.discovered?['nord']:[]),
-        ...identifiers.filter(id=>detail.zones?.includes(id)),...siteKeys.filter(id=>detail.sites?.includes(id))]);
+      if(detail.removeOnly)return;
       const tasks=new Map();
       for(const id of open){
         const parents=prerequisites(id);
-        if(parents.some(p=>!open.has(p)))continue;
         tasks.set(id,Promise.all(parents.map(p=>tasks.get(p))).then(()=>{
           if(parents.every(p=>known(nameOf(p))))return loadRegion(nameOf(id),live);
         }));

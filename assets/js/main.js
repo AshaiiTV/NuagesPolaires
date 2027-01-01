@@ -4531,7 +4531,7 @@ function renderDatabase(){
   var focus=el.contains(document.activeElement)?document.activeElement:null;
   var selection=focus&&focus.id==="db-search"?[focus.selectionStart,focus.selectionEnd]:null;
   var tabs=[{k:"dashboard",l:"Vue d’ensemble"},{k:"atlas",l:"Atlas complet"},{k:"comptes",l:"Comptes"},{k:"demandes",l:"Demandes"},{k:"themes",l:"Thèmes"},{k:"historiques",l:"Journal"}];
-  var heading=_tab==="atlas" ? 'Choisis un repère pour lever la brume en RP.'
+  var heading=_tab==="atlas" ? 'Choisis un repère pour gérer la brume en RP.'
     : 'Données confidentielles réservées aux administrateurs.';
   var html='<header class="db-heading"><h1>Administration</h1><p>'+heading+'</p></header>';
   html+='<div class="np-db-admin-tabbar" role="group" aria-label="Rubriques de l’administration">';
@@ -11933,11 +11933,6 @@ var _atlasDiscovery=(function(){
   function manager(){
     return state?.canManage && _dbToken && ['admin','mj'].includes(roleKey(CU));
   }
-  function loaded(){
-    var ready=(atlas.dataset.zones||'').split(' ');
-    var nearby=(atlas.dataset.sites||'').split(' ');
-    return atlas.dataset.north==='open' && zones.every(key=>ready.includes(key)) && sites.every(key=>nearby.includes(key));
-  }
   function hideControl(){
     control?.remove();
     control=decision=null;
@@ -12074,7 +12069,7 @@ var _atlasDiscovery=(function(){
     var prompt=decision && {
       advance:'Valider l’étape '+(level+1)+' pour toute la campagne ? La zone restera sous la brume.',
       dismiss:'Écarter cette demande ? Les étapes déjà validées seront conservées.',
-      reveal:'Le groupe a-t-il atteint cette zone en RP ? La brume sera levée définitivement pour toute la campagne.'
+      reveal:'Le groupe a-t-il atteint cette zone en RP ? La brume sera levée pour toute la campagne.'
     }[decision];
     select.disabled=!!decision || writing;
     control.setAttribute('aria-busy',String(writing));
@@ -12140,10 +12135,14 @@ var _atlasDiscovery=(function(){
       Object.entries(result.progress).every(([key,level])=>allowed(key) && [1,2].includes(level)) &&
       Array.isArray(result.pending) && result.pending.every(allowed) && new Set(result.pending).size===result.pending.length;
   }
+  function applySnapshot(target,result,removeOnly=false){
+    target?.dispatchEvent(new CustomEvent('np:discovery',{detail:{discovered:result.discovered,zones:[...result.zones],
+      sites:[...(result.sites||[])],progress:{...result.progress},pending:[...result.pending],removeOnly}}));
+  }
   async function sync(payload){
     if(!atlas) return;
     if(!current()) return stop();
-    if(document.hidden || navigator.onLine===false || loaded()) return pause();
+    if(document.hidden || navigator.onLine===false) return pause();
     if(request && !payload) return;
     clearTimeout(timer);
     request?.abort(_dbSessionChangedError());
@@ -12173,8 +12172,7 @@ var _atlasDiscovery=(function(){
         atlas.querySelector('.np-at-scene')?.scrollIntoView({block:'nearest'});
       }
       offer();
-      atlas.dispatchEvent(new CustomEvent('np:discovery',{detail:{discovered:result.discovered,zones:[...result.zones],
-        sites:[...(result.sites||[])],progress:{...result.progress},pending:[...result.pending]}}));
+      applySnapshot(atlas,result);
       if(payload) notif(reveal?'Découverte confirmée pour toute la campagne.' :
         payload.action==='atlas_explore'?'Avancée signalée au MJ.' :
         payload.decision==='advance'?'Étape validée pour la campagne.':'Demande écartée.','ok');
@@ -12196,23 +12194,28 @@ var _atlasDiscovery=(function(){
         writing=false;
         request=null;
         if(!current()) stop();
-        else if(!document.hidden && !loaded()) timer=setTimeout(refresh,payload?1500:20000);
+        // Même une carte entièrement découverte peut recevoir une correction RP.
+        else if(!document.hidden) timer=setTimeout(refresh,payload?1500:20000);
       }
     }
   }
   // La vue privée lit le même instantané que la carte RP. Seule la confirmation
   // explicite transmet une clé. Ne pas traiter une clé inconnue comme le lac.
-  async function adminCampaign(zone,signal){
+  async function adminCampaign(change,signal){
     if(!isAdminRole(CU)||!_dbToken||_navCurrent!=='database'||window._dbTab!=='atlas'||
        document.hidden||signal.aborted||navigator.onLine===false) throw new Error('Atlas indisponible');
     var payload={action:'atlas_discovery'};
-    if(zone!==null){
-      if(!keys.includes(zone)) throw new Error('Destination inconnue');
-      payload=zone==='nord'?{action:'atlas_reveal'}:{action:'atlas_reveal',zone};
+    if(change){
+      var {action,zone}=change;
+      if(!keys.includes(zone)||!['atlas_reveal','atlas_conceal'].includes(action)) throw new Error('Destination inconnue');
+      payload=action==='atlas_reveal'&&zone==='nord'?{action}:{action,zone};
     }
     var result=await _dbCall(payload,{silent:true,signal});
-    if(!valid(result)||!result.canManage||(zone!==null&&!opened(result,zone)))
-      throw new Error('Découverte non confirmée');
+    if(!valid(result)||!result.canManage||(change&&Boolean(opened(result,zone))!==(action==='atlas_reveal')))
+      throw new Error('Modification non confirmée');
+    // L’onglet Carte reste dans le DOM. En retirer immédiatement le décor
+    // corrigé, sans y importer le contenu de l’aperçu administrateur.
+    if(action==='atlas_conceal')applySnapshot(ge('p-cartes-c')?.querySelector('[data-atlas]'),result,true);
     return keys.filter(key=>opened(result,key));
   }
   // Les événements du navigateur et les nouvelles tentatives ne font que lire l’état.

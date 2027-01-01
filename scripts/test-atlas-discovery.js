@@ -31,7 +31,8 @@ after(async () => { await app?.close(); });
 
 const state = cookie => app.call('db', {action:'atlas_discovery'}, cookie);
 const reveal = (cookie, zone) => app.call('db', {action:'atlas_reveal', zone}, cookie);
-const audit = async () => ((await app.read('np_audit_log')).value || []).filter(item => item.action === 'atlas_reveal');
+const conceal = (cookie, zone) => app.call('db', {action:'atlas_conceal', zone}, cookie);
+const audit = async (action='atlas_reveal') => ((await app.read('np_audit_log')).value || []).filter(item => item.action === action);
 const revisions = () => app.sql`SELECT key, xmin::text AS revision FROM np_store ORDER BY key`;
 const scene = (zone, cookie) => fetch(zone === undefined ? url : url + '?zone=' + zone, cookie ? {headers:{cookie}} : {});
 
@@ -172,6 +173,74 @@ test('Une course avec le nord ne rend jamais z5 accessible avant son prérequis'
   const opened = last.status === 200;
   assert.deepEqual((await state()).data, {...hidden, discovered:true, zones:opened ? ['z5'] : []});
   assert.equal((await audit()).length, opened ? 2 : 1);
+});
+
+test('Remettre la brume exige un administrateur actif et une cible unique explicite', async () => {
+  await reveal(mj);
+  const before = await revisions();
+  assert.equal((await conceal(undefined, 'nord')).status, 401);
+  for (const cookie of [player, designer, mj]) assert.equal((await conceal(cookie, 'nord')).status, 403);
+  for (const zone of [undefined, null, false, 1, {}, ['nord'], '', 'north', 'NORD', 'nord ', 'z6', 's00', 's51', 'cite', 'progress', '__proto__']) {
+    assert.equal((await conceal(admin, zone)).status, 400, JSON.stringify(zone));
+  }
+  assert.equal((await app.call('db', {action:'atlas_conceal', zone:'nord', force:true}, admin)).status, 400);
+  assert.deepEqual(await revisions(), before);
+  for (const [change, status] of [[{role:'mj'},403], [{sessionVersion:1},401]]) {
+    await app.seed('accounts', app.accounts.map(a => a.id === 'admin' ? {...a, ...change} : a));
+    assert.equal((await conceal(admin, 'nord')).status, status);
+  }
+  assert.equal((await state()).data.discovered, true);
+  assert.deepEqual(await audit('atlas_conceal'), []);
+});
+
+test('Corriger un lieu conserve sa région, son voisin et son avancement sans doubler l’audit', async () => {
+  const routes = {s11:{stage:2}, z1:{stage:1,pending:true}};
+  await app.seed('np_atlas_progress', {routes});
+  for (const zone of ['z1','s11','s12']) assert.equal((await reveal(mj, zone)).status, 200);
+  const expected = {...hidden, zones:['z1'], sites:['s12'], progress:{s11:2}};
+  for (const result of await Promise.all([conceal(admin, 's11'), conceal(admin, 's11')])) {
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.data, {...expected, canManage:true});
+  }
+  await denied(await scene('s11'));
+  await checkScene('s12');
+  assert.deepEqual((await state(player)).data, expected);
+  const before = await revisions();
+  assert.equal((await conceal(admin, 's11')).status, 200);
+  assert.deepEqual(await revisions(), before);
+  assert.deepEqual((await audit('atlas_conceal')).map(e=>[e.actorRole,e.details]), [['admin',{zone:'s11'}]]);
+  assert.deepEqual((await conceal(admin, 'z1')).data, {...hidden, canManage:true, progress:{z1:1}, pending:['z1']});
+  await denied(await scene('s12'));
+  assert.deepEqual((await app.read('np_atlas_progress')).value, {routes});
+  assert.deepEqual((await reveal(mj, 'z1')).data, {...expected, canManage:true});
+  await denied(await scene('s11'));
+  await checkScene('s12');
+});
+
+test('Masquer le nord suspend les scènes et cinématiques dépendantes sans perdre les anciennes validations', async () => {
+  const list = async () => (await app.call('db', {action:'atlas_premieres'}, player)).data.scenes;
+  for (const zone of [undefined,'z5','s50','s09','z3']) assert.equal((await reveal(mj, zone)).status, 200);
+  const previous = await list();
+  const receipt = previous.find(s=>s.zone==='s50');
+  const seen = () => app.call('db', {action:'atlas_seen', zone:receipt.zone, revision:receipt.revision}, player);
+  assert.equal((await seen()).status, 200);
+  assert.deepEqual((await conceal(admin, 'nord')).data, {...hidden, canManage:true, zones:['z3']});
+  assert.deepEqual((await list()).map(s=>s.zone), ['z3']);
+  await checkScene('z3');
+  const masked = await revisions();
+  assert.equal((await seen()).status, 409);
+  await denied(await scene());
+  for (const zone of ['z5','s50','s09']) {
+    await denied(await scene(zone));
+    assert.equal((await conceal(admin, zone)).status, 409);
+    assert.equal((await app.read(key(zone))).value, true);
+  }
+  assert.deepEqual(await revisions(), masked);
+  assert.deepEqual((await reveal(admin)).data, {...hidden, canManage:true, discovered:true, zones:['z3','z5'], sites:['s09','s50']});
+  const restored = await list();
+  assert.equal(restored.find(s=>s.zone==='s50').seen, true);
+  assert.notEqual(restored.find(s=>s.zone==='nord').revision, previous.find(s=>s.zone==='nord').revision);
+  for (const zone of [undefined,'s09','z5','s50']) await checkScene(zone);
 });
 
 test('Les clés internes restent inaccessibles via les actions génériques, même à un admin', async () => {

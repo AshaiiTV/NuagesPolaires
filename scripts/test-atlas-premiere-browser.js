@@ -29,7 +29,7 @@ const action = req => req.url().endsWith('/.netlify/functions/db') &&
         if(!unlocked.has(zone)) errors.push('Chargement prématuré de '+zone);
       }
       const name=action(req);
-      if(['atlas_explore','atlas_progress','atlas_reveal'].includes(name)) errors.push('Écriture de campagne '+name);
+      if(['atlas_explore','atlas_progress','atlas_reveal','atlas_conceal'].includes(name)) errors.push('Écriture de campagne '+name);
       if(!account && name==='atlas_seen') errors.push('Enregistrement anonyme côté serveur');
       return route.continue();
     });
@@ -152,6 +152,32 @@ const action = req => req.url().endsWith('/.netlify/functions/db') &&
     assert.deepEqual([...requested].sort(),['s38','z1'],'Un seul petit lieu et son terrain de départ');
     await cinema.dismiss();
     await cinema.close();
+
+    // Corriger une découverte pendant le film ne vaut pas accusé de lecture.
+    const live=await visit('mj');
+    const receipts=[];
+    live.page.on('request',req=>{if(action(req)==='atlas_seen')receipts.push(req.postDataJSON().zone);});
+    await live.show('s38','playing');
+    const canvas=await live.reel.locator('canvas').elementHandle();
+    await live.sync();
+    assert.ok(await canvas.evaluate(el=>el.isConnected),'Une lecture identique ne relance pas le film');
+    await app.seed('np_atlas_z1',false);
+    unlocked.delete('z1');unlocked.delete('s38');
+    await live.sync();
+    await live.reel.waitFor({state:'hidden',timeout:5000});
+    assert.equal(await canvas.evaluate(el=>el.isConnected),false);
+    await live.sync();
+    await live.menu.waitFor();
+    assert.equal(await live.reel.isVisible(),false,'La scène précédente n’est pas une nouvelle découverte');
+    await live.menu.click();
+    await live.show('nord','playing');
+    await app.seed('np_atlas_nord',false);
+    unlocked.clear();
+    await live.sync();
+    await live.reel.waitFor({state:'hidden',timeout:5000});
+    await live.menu.waitFor({state:'hidden',timeout:5000});
+    assert.deepEqual(receipts,[]);
+    await live.close();
     assert.deepEqual(errors,[]);
     assert.deepEqual(app.errors,[]);
     console.log('Atlas · projection publique et connectée, relecture, suivi multiappareil et mouvement réduit.');

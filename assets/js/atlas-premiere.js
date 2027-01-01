@@ -239,16 +239,39 @@
   }
   async function refresh(){
     if(!menu||request||!validSession()||document.hidden||navigator.onLine===false)return;
-    if(busy()||hall.open){schedule(1500);return;}
+    if(busy()){schedule(1500);return;}
     const controller=request=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),10000);
     try{
       const result=await read(controller.signal);
       if(controller!==request||!validSession()||screen()!==menu||controller.signal.aborted)return;
       if(result.signedIn!==!!account)return;
+      const previous=scenes;
       scenes=result.scenes;
       signedIn=result.signedIn;
-      for(const entry of pending.values())receipt(entry);
+      const available=new Map(scenes.map(entry=>[entry.revision,entry]));
+      if(showing){
+        const current=available.get(showing.entry.revision);
+        if(!current){
+          leave(false);
+          title.textContent='';
+          delete hall.dataset.zone;
+        }else{
+          // La projection continue sur le même canevas. Seul l’index de
+          // navigation doit suivre la nouvelle liste de découvertes.
+          showing.entry=current;
+          if(!buttons.hidden)prepareControls(hall.dataset.state==='error');
+        }
+      }
+      // Si la dernière découverte a été corrigée, la précédente ne doit
+      // pas être annoncée comme une nouveauté.
+      const latest=scenes.at(-1);
+      if(latest&&!available.has(previous.at(-1)?.revision)&&previous.some(s=>s.revision===latest.revision))
+        offered=latest.revision;
+      for(const entry of pending.values()){
+        if(available.has(entry.revision))receipt(entry);
+        else pending.delete(entry.revision);
+      }
       // Si un invité poursuit directement vers la connexion, éviter le doublon
       // sur le même trajet. Une nouvelle session aura ses propres reçus.
       if(signedIn&&guestViews.size){

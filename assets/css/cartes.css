@@ -800,6 +800,12 @@
 }
 [data-atlas] [data-rp-status][data-state=open] span {color:#b6f4df;border-color:#76dfbc94}
 [data-atlas] [data-rp-status][data-state=open] span::before {content:"✓";margin-right:7px}
+[data-atlas] [data-rp-status] [data-rp-conceal] {
+  color:#e0f3ff;background:#142e42f5;border-color:#accde4ba;box-shadow:0 2px 9px #0e162a50;
+}
+[data-atlas] [data-rp-prompt][data-change=atlas_conceal] [data-rp-confirm] {
+  color:#092338;background:linear-gradient(112deg,#e1f4ff,#a6cdde);
+}
 [data-atlas] [data-rp-status] button:hover,[data-atlas] [data-rp-prompt] button:hover {filter:brightness(1.13)}
 [data-atlas] [data-rp-prompt] {
   width:min(430px,calc(100% - 24px));margin:auto;border-radius:22px;border:1px solid var(--line);
@@ -810,13 +816,17 @@
 [data-atlas] [data-rp-prompt] small {color:#a7e9d9;text-transform:uppercase;letter-spacing:.14em;font:650 11px var(--sans)}
 [data-atlas] [data-rp-prompt] h2 {margin:8px 0;color:var(--gold);font:600 31px/1.06 var(--serif)}
 [data-atlas] [data-rp-prompt] p {margin:10px 0}
+[data-atlas] [data-rp-prompt] #np-rp-impact {text-wrap:balance}
 [data-atlas] [data-rp-prompt] [data-rp-children] {font-size:13px;color:#afd1d4}
 [data-atlas] [data-rp-prompt] div {margin-top:20px;display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;font-weight:650}
 @container atlas (max-width:620px){
   [data-atlas] [data-action=world] {left:auto;top:10px;right:9px}
   [data-atlas] [data-rp-status] {top:55px;left:145px;right:8px;font-size:12px}
   [data-atlas] [data-rp-status] :is(button,span) {padding:4px 10px}
-  [data-atlas] [data-rp-status][data-state=error] span {display:none}
+  [data-atlas] [data-rp-status][data-state=error] span,
+  [data-atlas] [data-rp-status][data-state=open]:has([data-rp-conceal]:not([hidden])) span {display:none}
   [data-atlas] [data-rp-prompt] button {padding:5px 11px;font-size:13px}
+  [data-atlas] [data-rp-prompt] div {gap:6px}
+  [data-atlas] [data-rp-prompt][data-change=atlas_conceal] button {flex-grow:1}
   [data-atlas] [data-world-place][data-rp-state]::before {width:6px;height:6px;margin-right:4px}
 }

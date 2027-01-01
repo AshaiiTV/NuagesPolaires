@@ -141,18 +141,20 @@
     panel.dataset.rpStatus='';
     panel.setAttribute('aria-live','polite');
     panel.innerHTML='<span></span><button type="button" data-rp-reveal>Révéler en RP</button>'+
+      '<button type="button" data-rp-conceal>Remettre la brume</button>'+
       '<button type="button" data-rp-parent></button><button type="button" data-rp-refresh>Actualiser</button>';
     const prompt=doc.createElement('dialog');
     prompt.dataset.rpPrompt='';
     prompt.setAttribute('aria-labelledby','np-rp-name');
-    prompt.setAttribute('aria-describedby','np-rp-impact');
-    prompt.innerHTML='<small>Découverte RP</small><h2 id="np-rp-name"></h2>'+
-      '<p id="np-rp-impact">Lever définitivement la brume sur <strong></strong> pour tous les joueurs ?</p>'+
-      '<p data-rp-children>Les lieux de cette région resteront sous la brume.</p>'+
+    prompt.setAttribute('aria-describedby','np-rp-impact np-rp-children');
+    prompt.innerHTML='<small></small><h2 id="np-rp-name"></h2>'+
+      '<p id="np-rp-impact"></p><p id="np-rp-children" data-rp-children></p>'+
       '<div><button type="button" data-rp-cancel autofocus>Annuler</button>'+
-      '<button type="button" data-rp-confirm>Lever la brume</button></div>';
+      '<button type="button" data-rp-confirm></button></div>';
     root.querySelector('.np-at-scene').append(panel,prompt);
     const reveal=panel.querySelector('[data-rp-reveal]'),parent=panel.querySelector('[data-rp-parent]');
+    const conceal=panel.querySelector('[data-rp-conceal]'),confirm=prompt.querySelector('[data-rp-confirm]');
+    for(const button of [reveal,conceal])button.setAttribute('aria-haspopup','dialog');
     const retry=panel.querySelector('[data-rp-refresh]'),label=panel.querySelector('span');
     const legend=doc.createElement('div');
     legend.className='np-rp-legend';
@@ -169,13 +171,18 @@
       if(!visible)return 'loading';
       return visible.has(zone)?'open':required(zone)?'locked':'hidden';
     }
+    function applicable(change){
+      return change?.zone===selected()&&!!name(change.zone)&&
+        state(change.zone)===(change.action==='atlas_conceal'?'open':'hidden');
+    }
     function render(){
       const zone=selected(),now=state(zone);
-      if(prompt.open&&(decision!==zone||now!=='hidden'))prompt.close();
+      if(prompt.open&&!applicable(decision))prompt.close();
       panel.hidden=!name(zone);
       if(panel.hidden)return;
       panel.dataset.state=now;
       reveal.hidden=now!=='hidden'||writing;
+      conceal.hidden=now!=='open'||writing;
       parent.hidden=now!=='locked'||writing;
       retry.hidden=now!=='error'||writing;
       if(!parent.hidden){
@@ -198,13 +205,13 @@
       }
       render();
     }
-    async function sync(zone=null){
-      if(!authorized()||document.hidden||writing||(request&&zone===null))return;
-      if(zone!==null&&(zone!==selected()||!name(zone)||state(zone)!=='hidden'))return;
+    async function sync(change=null){
+      if(!authorized()||document.hidden||writing||(request&&!change))return;
+      if(change&&!applicable(change))return;
       request?.abort();
       const controller=request=new AbortController(),signal=controller.signal;
       const timeout=setTimeout(()=>controller.abort(),12000);
-      writing=zone!==null;
+      writing=!!change;
       failed=false;
       render();
       try{
@@ -213,7 +220,7 @@
           if(request!==controller||!authorized())return;
           if(access.status!==204)return refuse();
         }
-        const result=await campaign(zone,signal);
+        const result=await campaign(change,signal);
         if(request===controller&&authorized())visible=new Set(result);
       }catch{
         if(request===controller){failed=true;visible=null;}
@@ -222,21 +229,36 @@
         if(request===controller){request=null;writing=false;paint();}
       }
     }
-    reveal.addEventListener('click',()=>{
+    function ask(action){
       const zone=selected();
-      if(!authorized()||writing||!name(zone)||state(zone)!=='hidden'||prompt.open)return;
-      decision=zone;
+      if(!authorized()||writing||prompt.open||!applicable({zone,action}))return;
+      decision={zone,action};
+      const hide=action==='atlas_conceal',site=!!siteParents[zone];
+      prompt.dataset.change=action;
+      prompt.querySelector('small').textContent=hide?'Correction RP':'Découverte RP';
       prompt.querySelector('h2').textContent=name(zone);
-      prompt.querySelector('strong').textContent=siteParents[zone]?'ce lieu':'cette région';
-      prompt.querySelector('[data-rp-children]').hidden=!!siteParents[zone];
+      prompt.querySelector('#np-rp-impact').textContent=(hide?'Remettre':'Lever')+' la brume sur '+
+        (site?'ce lieu':'cette région')+' pour tous les joueurs ?';
+      const note=prompt.querySelector('[data-rp-children]');
+      if(site)note.textContent=hide?'La région et les autres lieux resteront inchangés.':'';
+      else if(hide){
+        const nested=zone==='nord'&&visible.has('z5');
+        note.textContent=(nested?'La brume recouvrira aussi « '+name('z5')+' » et les lieux des deux régions. ':
+          'Les lieux de cette région seront aussi masqués. ')+
+          'Les découvertes déjà validées réapparaîtront à la réouverture.';
+      }else note.textContent='Seules les découvertes déjà validées réapparaîtront avec la région.';
+      note.hidden=!note.textContent;
+      confirm.textContent=hide?'Remettre la brume':'Lever la brume';
       prompt.showModal();
-    });
+    }
+    reveal.onclick=()=>ask('atlas_reveal');
+    conceal.onclick=()=>ask('atlas_conceal');
     prompt.querySelector('[data-rp-cancel]').onclick=()=>prompt.close();
-    prompt.querySelector('[data-rp-confirm]').onclick=()=>{
+    confirm.onclick=()=>{
       if(!prompt.open||!decision)return;
-      const zone=decision;
+      const change=decision;
       prompt.close();decision=null;
-      sync(zone);
+      sync(change);
       root.querySelector('.np-at-view').focus({preventScroll:true});
     };
     prompt.addEventListener('keydown',e=>e.stopPropagation());
