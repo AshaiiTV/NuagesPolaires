@@ -5,7 +5,7 @@ const path=require('node:path');
 const root=path.resolve(__dirname,'..','assets');
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const embed=f=>'data:font/woff2;base64,'+fs.readFileSync(path.join(root,f)).toString('base64');
-const css=read('css/cartes.css');
+const css=['cartes','atlas-panels','atlas-interface'].map(name=>read('css/'+name+'.css')).join('\n');
 const fonts=(read('css/polar-identity.css').match(/@font-face\s*{[^}]*}/g)||[]).join('\n')
   .replace(/\.\.\/fonts\/([\w-]+.woff2)/g,(_,n)=>embed('fonts/'+n));
 const parts=['vendor/three/three-0.160.1.min.js','js/atlas-lieux.js','js/atlas-itineraires.js','js/cartes-lisieres.js','js/cartes-meteo.js','js/cartes-maquette.js',

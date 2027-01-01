@@ -6,6 +6,7 @@
   const documentSource='<!doctype html><html lang="fr"><head><meta charset="utf-8">'+
     '<meta name="viewport" content="width=device-width, initial-scale=1">'+
     '<title>Atlas · vue administrateur</title><link rel="stylesheet" href="/assets/css/cartes.css">'+
+    '<link rel="stylesheet" href="/assets/css/atlas-panels.css"><link rel="stylesheet" href="/assets/css/atlas-interface.css">'+
     '<style>@font-face{font-family:Manrope;font-weight:400 700;src:url(/assets/fonts/manrope-latin.woff2)}'+
     '@font-face{font-family:"Cormorant Garamond";font-weight:400 600;src:url(/assets/fonts/cormorant-garamond-latin.woff2)}'+
     'html,body{background:#07141f;color:#fff9e9;margin:0}main [data-atlas]:not([data-wide=true]) .np-at-scene{height:100dvh;border-radius:0}'+
@@ -103,7 +104,8 @@
         if(!view?.NPAtlasAdminReady||!view.NPCartes)return refuse();
         try{
           if(closeDialog)view.document.addEventListener('keydown',e=>{
-            if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeDialog();}
+            if(e.key!=='Escape'||view.document.querySelector('.np-at-mast [aria-expanded=true],.np-at-dock [aria-expanded=true],[data-cinematic]'))return;
+            e.preventDefault();e.stopPropagation();closeDialog();
           },true);
           view.NPCartes.render(view.document.querySelector('main'));
           if(campaign)controls=bindCampaign(view,campaign,()=>frame===current&&authorized(),refuse);
@@ -151,7 +153,8 @@
       '<p id="np-rp-impact"></p><p id="np-rp-children" data-rp-children></p>'+
       '<div><button type="button" data-rp-cancel autofocus>Annuler</button>'+
       '<button type="button" data-rp-confirm></button></div>';
-    root.querySelector('.np-at-scene').append(panel,prompt);
+    root.querySelector('.np-at-context').append(panel);
+    root.querySelector('.np-at-scene').append(prompt);
     const reveal=panel.querySelector('[data-rp-reveal]'),parent=panel.querySelector('[data-rp-parent]');
     const conceal=panel.querySelector('[data-rp-conceal]'),confirm=prompt.querySelector('[data-rp-confirm]');
     for(const button of [reveal,conceal])button.setAttribute('aria-haspopup','dialog');

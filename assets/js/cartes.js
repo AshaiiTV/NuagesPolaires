@@ -274,6 +274,8 @@
     routes:'M5 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm14 14a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8 5h9a3.5 3.5 0 0 1 0 7H7a3.5 3.5 0 0 0 0 7h9',
     north:'m3 12 6-9 5 8 3-5 4 6M2 16q2.5-2 5 0t5 0 5 0 5 0M2 20q2.5-2 5 0t5 0 5 0 5 0',
     expand:'M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5',
+    places:'M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21ZM9 3v15.5m6-13V21',
+    sliders:'M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z',
     globe:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18Z',
     shrink:'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5',
     plus:'M5 12h14M12 5v14', minus:'M5 12h14', close:'M6 6 18 18M6 18 18 6',
@@ -308,7 +310,7 @@
         .map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('')+'</optgroup>').join('')+'</select></label>';
   }
   function markup() {
-    return '<section data-atlas aria-label="Atlas de Nuages Polaires">'+
+    return '<section data-atlas data-ui="polar" aria-label="Atlas de Nuages Polaires">'+
       '<div class="np-at-scene">'+
         '<div class="np-at-status"><p role="status">Chargement de la carte 3D…</p>'+
           '<button type="button" class="np-at-tool" data-action="retry" hidden>Réessayer la 3D</button></div>'+
@@ -324,31 +326,42 @@
             '<circle cx="18" cy="18" r="12.5" stroke="#62e0d4" stroke-opacity=".52"/>'+
             '<circle cx="18" cy="15" r="3.6" fill="#feefc8"/><path d="M11 25q1-6 7-6t7 6q-7 5-14 0Z" fill="#feefc8"/></svg></div>'+
         '</div>'+
-        '<div class="np-at-heading"><h1>Atlas du monde</h1></div>'+
+        '<div class="np-at-mast">'+
+        '<div class="np-at-caption">'+compass()+'<div class="np-at-heading"><h1>Atlas du monde</h1></div></div>'+
+        '<div class="np-at-context">'+
         '<div class="np-at-position" hidden aria-live="polite" aria-atomic="true">'+
           '<button type="button" data-action="locate" disabled>'+
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">'+
           '<circle cx="12" cy="12" r="7.5"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>'+
           '<span><small>Ma position</small><span data-position-label></span></span></button></div>'+
-        '<div class="np-at-clock"><button type="button" class="np-at-tool" data-action="clock" aria-expanded="false" aria-label="Heure, météo et saisons" title="Heure, météo et saisons">'+
+        '</div><div class="np-at-timebar"><div class="np-at-clock"><button type="button" class="np-at-tool" data-action="clock" aria-expanded="false" aria-label="Heure, météo et saisons" title="Heure, météo et saisons">'+
           icon('day')+'<time>16:30</time>'+icon('sky')+'</button>'+
           '<div class="np-at-sky-panel" hidden><div class="np-at-light" role="group" aria-label="Éclairage de la carte">'+
             '<button type="button" data-action="day" aria-pressed="false">Jour</button>'+
             '<button type="button" data-action="auto" aria-pressed="true" title="Un jour en deux minutes">Cycle</button>'+
             '<button type="button" data-action="night" aria-pressed="false">Nuit</button>'+
           '</div>'+climateControls()+'</div></div>'+
-        '<div class="np-at-tools">'+tool('find','find','Chercher un lieu')+tool('routes','routes','Itinéraires','Itinéraires',false)+tool('labels','labels','Repères',null,true)+tool('expand','expand','Plein écran')+'</div>'+
+        '<div class="np-at-display">'+tool('motion','pause','Animations du paysage',null,true)+tool('expand','expand','Plein écran')+'</div></div></div>'+
+        '<div class="np-at-dock" role="group" aria-label="Explorer la carte">'+
+          '<div class="np-at-browse">'+tool('find','find','Trouver un lieu','Trouver')+
+          '<button class="np-at-tool" data-action="regions" type="button" aria-expanded="false" aria-label="Régions et lieux" title="Régions et lieux" hidden>'+icon('places')+'<span>Lieux</span></button>'+
+          tool('routes','routes','Trajet et itinéraires','Trajet',false)+'</div>'+
+          '<div class="np-at-camera">'+tool('view','sliders','Réglages de la vue','Vue')+'</div>'+
+          '<div class="np-at-scale">'+tool('zoom-out','minus','Zoom arrière')+tool('reset','reset','Recentrer la carte')+tool('zoom-in','plus','Zoom avant')+'</div>'+
+        '</div>'+
         '<div class="np-at-search" hidden><div>'+icon('find')+
           '<input type="search" role="combobox" aria-controls="np-at-matches" aria-expanded="true" aria-autocomplete="list" aria-label="Chercher un lieu" placeholder="Chercher un lieu…" autocomplete="off">'+
           tool('cancel-find','close','Fermer la recherche')+'</div><ul id="np-at-matches" role="listbox" aria-label="Lieux"></ul></div>'+
         '<div class="np-at-flight" hidden>'+tool('fly','fly','Survoler le trajet')+
           '<label><span>Survoler le trajet</span><input type="range" min="0" max="1000" value="0" data-progress aria-label="Progression du survol"></label>'+
           tool('fit','expand','Cadrer le trajet')+'</div>'+
-        '<div class="np-at-orbit">'+tool('rotate-left','left','Tourner à gauche')+tool('tilt','tilt','Changer l’inclinaison')+tool('rotate-right','right','Tourner à droite')+'</div>'+
-        '<div class="np-at-directory" hidden><div class="np-at-head"><strong>Régions découvertes</strong>'+tool('close-regions','close','Fermer les régions')+'</div>'+
+        '<div class="np-at-options" role="group" aria-label="Réglages de la vue" hidden>'+
+          '<div class="np-at-head"><strong>Vue</strong>'+tool('close-view','close','Fermer les réglages')+'</div>'+
+          '<div class="np-at-orientation">'+tool('rotate-left','left','Tourner à gauche','Gauche')+
+          tool('tilt','tilt','Changer l’inclinaison','Incliner')+tool('rotate-right','right','Tourner à droite','Droite')+'</div>'+
+          tool('labels','labels','Repères','Repères de la carte',true)+'</div>'+
+        '<div class="np-at-directory" hidden><div class="np-at-head"><strong>Régions et lieux</strong>'+tool('close-regions','close','Fermer les régions')+'</div>'+
           '<select data-site-filter aria-label="Filtrer les lieux par région" hidden></select><div class="np-at-list"></div></div>'+
-        '<div class="np-at-weather"><button class="np-at-tool" data-action="regions" type="button" aria-expanded="false" aria-label="Régions découvertes" title="Régions découvertes" hidden>'+icon('tilt')+'<span>Régions</span></button>'+tool('motion','pause','Animations du paysage',null,true)+'</div>'+
-        compass()+'<div class="np-at-zoom">'+tool('zoom-in','plus','Zoom avant')+tool('zoom-out','minus','Zoom arrière')+tool('reset','reset','Recentrer la carte')+'</div>'+
         '<div class="np-at-info" hidden></div>'+
         '<div class="np-at-reel" hidden><div role="status"><small aria-hidden="true">✦</small><strong></strong></div>'+
           '<button type="button" class="np-at-tool" data-action="skip">'+icon('play')+'Passer</button></div>'+
@@ -378,6 +391,16 @@
     const discovered=new Map(), pending=new Map(), worldPins=[], sitePins=new Map();
     let permitted=new Set();
     const directory=get('.np-at-directory'), directoryList=get('.np-at-list');
+    const options=get('.np-at-options'),viewToggle=action('view');
+    viewToggle.setAttribute('aria-expanded','false');
+    function openOptions(show,restore=false){
+      options.hidden=!show;
+      viewToggle.setAttribute('aria-expanded',String(show));
+      if(show){
+        pauseFlight();openClock(false);openDirectory(false);openSearch(false);
+        action('rotate-left').focus({preventScroll:true});
+      }else if(restore)viewToggle.focus({preventScroll:true});
+    }
     const regionToggle=action('regions'),leaders=get('.np-at-leaders');
     const reel=get('.np-at-reel'), skip=action('skip');
     const intro=discoveryIntro(reel);
@@ -426,10 +449,11 @@
       directory.hidden=!show;
       regionToggle.setAttribute('aria-expanded',String(show));
       if(show){
-        pauseFlight();openClock(false);openSearch(false);
+        pauseFlight();openClock(false);openSearch(false);openOptions(false);
         siteFilter.value='';
         filterDirectory();
         const current=directoryList.querySelector('[aria-current]');
+        (siteFilter.hidden ? current || directoryList.querySelector('button') : siteFilter)?.focus({preventScroll:true});
         if(current)directoryList.scrollTop=Math.max(0,current.offsetTop+current.offsetHeight-directoryList.clientHeight);
       }
     }
@@ -437,7 +461,7 @@
       regionToggle.hidden=!north&&!discovered.size;
       if(regionToggle.hidden)action('world')?.remove();
       if(!action('world')&&!regionToggle.hidden){
-        get('.np-at-clock').insertAdjacentHTML('beforebegin',tool('world','globe','Voir le monde entier'));
+        get('.np-at-browse').insertAdjacentHTML('beforeend',tool('world','globe','Voir le monde entier','Monde'));
       }
       for(const pin of worldPins) pin.remove();
       worldPins.length=0;
@@ -460,6 +484,7 @@
         const title=region?.name || (key==='home'?'Terres centrales':'Voir le monde entier');
         const b=document.createElement('button');
         b.type='button'; b.dataset.visit=key;
+        if(key==='north')b.dataset.action='north';
         b.innerHTML=icon(key==='world'?'expand':key==='home'?'cite':symbol(key))+'<span></span>'+icon('arrow');
         b.querySelector('span').textContent=title;
         if(isSite(key)){
@@ -505,14 +530,6 @@
     // Une scène par réponse. Aucun regroupement qui pourrait distribuer une zone voisine.
     window.NPAtlasZones ||= Object.create(null);
     function mountNorth(){
-      const button=document.createElement('button');
-      button.type='button';button.className='np-at-tool';button.dataset.action='north';
-      button.setAttribute('aria-pressed','false');
-      button.setAttribute('aria-label',north.name);
-      button.title=north.name;
-      button.innerHTML=icon('north')+'<span></span>';
-      button.querySelector('span').textContent=north.name;
-      get('.np-at-weather').prepend(button);
       root.dataset.north='open';
     }
     function prepareInspection(){
@@ -727,7 +744,10 @@
     let cycle='auto',hour=16.5,night=0,dusk=0,transition=null;
     function openClock(open) {
       modes.hidden=!open;
-      if(open) bulletin();
+      if(open){
+        openSearch(false);openDirectory(false);openOptions(false);
+        bulletin();
+      }
       clock.setAttribute('aria-expanded',String(open));
     }
     function chooseLight(mode) {
@@ -917,7 +937,7 @@
         return {pin,x,y};
       }).sort((a,b)=>a.x-b.x);
       const split=Math.ceil(anchors.length/2),compact=w<760;
-      const upper=compact?118:140, lower=h-(compact?128:91);
+      const upper=compact?126:140, lower=h-(compact?108:102);
       const marks=[];
       for(const side of [-1,1]){
         const rows=(side<0?anchors.slice(0,split):anchors.slice(split)).sort((a,b)=>a.y-b.y);
@@ -927,7 +947,7 @@
           const py=limit(y,prev+size,lower-(rows.length-i-1)*size);
           prev=py;
           const half=pin.offsetWidth*.5;
-          const margin=compact?6:side===1?145:34;
+          const margin=compact?6:34;
           const px=side===1 ? Math.min(w-margin-half,Math.max(w*.74,x+half+48)) :
             Math.max(margin+half,Math.min(w*.26,x-half-48));
           const end=px-side*(half-1);
@@ -956,8 +976,7 @@
         const [u,j,v]=known(key).origin;
         const [px,py]=model.worldPoint(u,j+3,v);
         let x=px,y=py;
-        const fits=()=>x>=22&&x<=w-22&&y>=(w<620?123:139)&&y<=h-(w<620?134:82)&&
-          !(x>w-(w<620?78:168)&&y>h-330)&&
+        const fits=()=>x>=22&&x<=w-22&&y>=(w<620?126:139)&&y<=h-(w<620?94:104)&&
           !placed.some(p=>Math.abs(x-p.x)<44&&Math.abs(y-p.y)<44);
         // En portrait deux sites peuvent se projeter au même endroit. Décaler
         // uniquement le bouton, en le reliant à sa vraie position sur le sol.
@@ -1136,6 +1155,7 @@
     }
 
     function updateView() {
+      openOptions(false);
       if(!routes) clearRoute();
       root.dataset.activeRegion=active;
       panorama=active==='world';
@@ -1143,7 +1163,7 @@
       openDirectory(false); markDirectory();
       const scope=known(active);
       view.setAttribute('aria-label',scope?scope.description+' '+instructions:instructions);
-      action('north')?.setAttribute('aria-pressed',String(active==='north'));
+      action('world')?.setAttribute('aria-pressed',String(panorama));
       root.dataset.routes=String(routes);
       action('routes').setAttribute('aria-pressed',String(routes));
       journey.hidden=!routes;
@@ -1382,7 +1402,7 @@
       search.hidden=!open;
       action('find').setAttribute('aria-expanded',String(open));
       if(open) {
-        pauseFlight(); openClock(false); openDirectory(false);
+        pauseFlight(); openClock(false); openDirectory(false); openOptions(false);
         query.value=''; results();
         query.focus({preventScroll:true});
       } else if(search.contains(document.activeElement)) action('find').focus({preventScroll:true});
@@ -1470,7 +1490,8 @@
     const commands={
       'find':()=>openSearch(search.hidden),'cancel-find':()=>openSearch(false),
       'fly':fly,'fit':fitRoute,
-      'north':visitNorth,
+      'view':()=>openOptions(options.hidden),
+      'close-view':()=>openOptions(false,true),
       'regions':()=>openDirectory(directory.hidden),
       'close-regions':()=>{openDirectory(false);regionToggle.focus({preventScroll:true});},
       'locate':locatePlayer,
@@ -1498,6 +1519,10 @@
       if(film){if(event.target.closest('[data-action="skip"]'))endDiscovery(true);return;}
       if(!modes.hidden&&!event.target.closest('.np-at-clock')) openClock(false);
       const b=event.target.closest('button');
+      if(!options.hidden&&b!==viewToggle&&!options.contains(event.target)){
+        openOptions(false);
+        if(!b)return;
+      }
       if(!directory.hidden && b!==regionToggle && !directory.contains(event.target)){openDirectory(false);if(!b)return;}
       if(!search.hidden && !search.contains(event.target) && b!==action('find')) { openSearch(false); if(!b) return; }
       if (!b) {
@@ -1531,6 +1556,9 @@
       }
       if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.target!==query&&model) {
         e.preventDefault(); e.stopPropagation(); openSearch(true); return;
+      }
+      if(e.key==='Escape'&&!options.hidden){
+        e.stopPropagation();e.preventDefault();openOptions(false,true);return;
       }
       if(e.key==='Escape'&&!directory.hidden){
         e.stopPropagation();e.preventDefault();commands['close-regions']();return;

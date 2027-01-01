@@ -127,20 +127,31 @@ async function checkMotion({page, atlas, action, activate, reduced, shot}) {
 }
 
 async function checkCamera(page, atlas, action, activate, shot) {
+  const options = atlas.locator('.np-at-options');
+  assert.equal(await action('view').getAttribute('aria-expanded'), 'false');
+  await activate(action('view'));
+  await options.waitFor();
+  assert.equal(await action('view').getAttribute('aria-expanded'), 'true');
+  assert.ok(await options.evaluate(el => el.contains(document.activeElement)), 'Le focus entre dans le panneau Vue');
   const change = async (control, field) => {
     const before = await atlas.getAttribute('data-' + field);
     assert.ok(before && Number.isFinite(+before), 'Angle manquant pour ' + control);
-    await activate(action(control));
+    await activate(options.locator('[data-action="' + control + '"]'));
     await page.waitForFunction(({selector, field, before}) => {
       const value = Number(document.querySelector(selector)?.dataset[field]);
       return Number.isFinite(value) && value !== before;
     }, {selector:atlasSelector, field, before:+before});
+    assert.ok(await options.isVisible(), 'Les réglages restent ouverts après ' + control);
   };
   await change('rotate-left', 'angle');
   await change('tilt', 'pitch');
   await checkWidth(page);
   await shot('inclinaison');
   await change('rotate-right', 'angle');
+  await page.keyboard.press('Escape');
+  await options.waitFor({state:'hidden'});
+  assert.equal(await action('view').getAttribute('aria-expanded'), 'false');
+  assert.ok(await action('view').evaluate(el => el === document.activeElement), 'Échap rend le focus au bouton Vue');
   await activate(action('reset'));
 }
 

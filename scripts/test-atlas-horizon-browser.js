@@ -100,9 +100,14 @@ async function exercise(browser, app, mobile) {
     await press('clock'); await press('day'); await press('clock');
     const day = await shot('jour');
     const angle = await atlas.getAttribute('data-angle');
+    await press('view');
     await press('rotate-left');
     assert.notEqual(await atlas.getAttribute('data-angle'), angle);
-    await press('clock'); await press('night'); await press('clock');
+    if (mobile) await press('close-view');
+    else await press('clock');
+    await atlas.locator('.np-at-options').waitFor({state:'hidden'});
+    if (mobile) await press('clock');
+    await press('night'); await press('clock');
     await rendered(1);
     const night = await shot('nuit');
     assert.ok(!day.equals(night), 'Le grand recul reste interactif');

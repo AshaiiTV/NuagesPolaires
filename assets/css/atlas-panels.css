@@ -1,0 +1,219 @@
+/* Atlas polaire. Les mêmes matières et les mêmes repères visuels dans la
+   carte RP, le document d’administration et la version hors ligne. */
+[data-atlas][data-ui=polar], dialog[data-defog-dialog] {
+  --ap-paper:var(--at-panel,rgba(11,32,46,.97));
+  --ap-rule:var(--at-line,rgba(255,244,218,.20));
+  --ap-text:var(--at-ink,#fff9ec);
+  --ap-muted:var(--at-muted,#bfd0d4);
+  --ap-gold:var(--at-gold,#f4d395);
+  --ap-ice:var(--at-ice,#acdacc);
+  --ap-sans:Manrope,Arial,sans-serif;
+  --ap-serif:"Cormorant Garamond",Georgia,serif;
+  --ap-shadow:0 10px 30px #03101b45;
+  --ap-hover:#fff2ca12;
+  --ap-selected:#f4d3951e;
+}
+
+[data-atlas][data-ui=polar] :is(.np-at-search,.np-at-directory,.np-at-sky-panel,.np-at-info,
+    .np-at-flight,.np-at-journey,details.np-at-expeditions,dialog[data-rp-prompt]),
+[data-atlas][data-ui=polar][data-wide=true] .np-at-expeditions section {
+  font:500 14px/1.45 var(--ap-sans);
+  color:var(--ap-text);
+  color-scheme:dark;
+  background:var(--ap-paper);
+  border:1px solid var(--ap-rule);
+  border-radius:16px;
+  box-shadow:var(--ap-shadow);
+  backdrop-filter:blur(16px);
+  scrollbar-color:#f4d39559 transparent;
+  scrollbar-width:thin;
+  overflow-wrap:anywhere;
+}
+[data-atlas][data-ui=polar] :is(.np-at-directory,.np-at-search) {padding:9px}
+[data-atlas][data-ui=polar] :is(.np-at-head,.np-at-search>div) {
+  padding:0 0 8px 8px;
+  border-bottom:1px solid var(--ap-rule);
+}
+[data-atlas][data-ui=polar] :is(.np-at-head,.np-at-info,.np-at-forecast) strong {
+  font:600 24px/1.08 var(--ap-serif);
+  color:var(--ap-text);
+}
+[data-atlas][data-ui=polar] :is(.np-at-head,.np-rp-legend) {flex:none}
+[data-atlas][data-ui=polar] :is(.np-at-search ul,.np-at-list) {
+  min-height:0;
+  scrollbar-color:#f4d39559 transparent;
+  padding:0;
+  margin:5px 0 0;
+}
+[data-atlas][data-ui=polar] .np-at-list {
+  grid-template-columns:minmax(0,1fr) 44px;
+  column-gap:3px;
+}
+[data-atlas][data-ui=polar] :is(.np-at-search,.np-at-list,.np-at-directions) svg {color:var(--ap-gold)}
+[data-atlas][data-ui=polar] .np-at-search input::placeholder {color:var(--ap-muted)}
+[data-atlas][data-ui=polar] .np-at-search>div:has(input:focus-visible) {border-color:var(--ap-gold)}
+[data-atlas][data-ui=polar] .np-at-search li,
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-list [data-visit] {
+  gap:10px;
+  padding:9px 10px!important;
+  min-height:46px!important;
+  font:600 14px/1.4 var(--ap-sans);
+  border-radius:10px!important;
+}
+[data-atlas][data-ui=polar] .np-at-list [data-visit^=s] small,
+[data-atlas][data-ui=polar] .np-at-search li small {
+  font:500 12px/1.35 var(--ap-sans);
+  letter-spacing:0;
+  color:var(--ap-muted);
+}
+[data-atlas][data-ui=polar] .np-at-list [data-visit^=s] small {margin-bottom:2px}
+[data-atlas][data-ui=polar] .np-at-search li small {max-width:42%}
+[data-atlas][data-ui=polar] .np-rp-legend {gap:8px 17px;flex-wrap:wrap;border-color:var(--ap-rule);color:var(--ap-muted)}
+[data-atlas][data-ui=polar] .np-rp-legend span::before,
+[data-atlas][data-ui=polar] .np-at-list [data-rp-state]::before {border-color:var(--ap-gold)}
+[data-atlas][data-ui=polar] .np-rp-legend span:last-child::before,
+[data-atlas][data-ui=polar] .np-at-list [data-rp-state=open]::before {
+  background:var(--ap-ice);border-color:var(--ap-ice);box-shadow:none;
+}
+
+/* La barre de recherche et le répertoire signalent la même sélection
+   par un filet doré, également visible au clavier. */
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-list [data-visit]:is(:hover,:focus-visible),
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-search li[role=option]:hover {
+  background:var(--ap-hover)!important;color:var(--ap-text)!important;
+}
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-list [data-visit][aria-current],
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-search li[role=option][aria-selected=true] {
+  background:var(--ap-selected)!important;color:var(--ap-gold)!important;
+  box-shadow:inset 2px 0 var(--ap-gold)!important;
+}
+
+/* Les contraintes de taille et les fonds de boutons du Compagnon
+   s’appliquent normalement à tous les descendants de #cartes. */
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] :is(.np-at-search,.np-at-directory,
+    .np-at-info,.np-at-journey,.np-at-flight) button.np-at-tool,
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-list [data-replay],
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-expeditions button[data-expedition],
+[data-atlas][data-ui=polar] dialog[data-rp-prompt] button,
+dialog[data-defog-dialog] :is([data-defog-close],[data-defog-retry]) {
+  min-height:44px!important;
+  border:1px solid var(--ap-rule)!important;
+  border-radius:10px!important;
+  color:var(--ap-text)!important;
+  background:#ffffff08!important;
+  box-shadow:none!important;
+  font:600 13px/1.35 var(--ap-sans);
+  text-align:center;
+  cursor:pointer;
+}
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] :is(.np-at-head,.np-at-search) button.np-at-tool,
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-list [data-replay] {
+  background:transparent!important;border-color:transparent!important;
+}
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] :is(.np-at-head,.np-at-info,.np-at-flight,.np-at-fields,
+    .np-at-list,.np-at-search,.np-at-expeditions) button:not([data-visit]):enabled:is(:hover,:focus-visible),
+[data-atlas][data-ui=polar] dialog[data-rp-prompt] [data-rp-cancel]:is(:hover,:focus-visible),
+dialog[data-defog-dialog] [data-defog-close]:is(:hover,:focus-visible) {
+  color:var(--ap-gold)!important;border-color:var(--ap-rule)!important;background:var(--ap-hover)!important;
+}
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] :is(.np-at-head,.np-at-search,.np-at-list,
+    .np-at-sky-panel,.np-at-expeditions,.np-at-fields) :is(button,select):focus-visible {
+  outline:2px solid var(--ap-gold)!important;outline-offset:-3px;
+}
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] :is(.np-at-fields,.np-at-sky-panel,
+    .np-at-expeditions,.np-at-directory) select {
+  appearance:auto!important;
+  background:#102a39!important;
+  color:var(--ap-text)!important;
+  border:1px solid var(--ap-rule)!important;
+  border-radius:10px!important;
+  min-height:44px;
+  font:550 14px/1.3 var(--ap-sans)!important;
+  padding:6px 9px!important;
+  text-overflow:ellipsis;
+}
+[data-atlas][data-ui=polar] .np-at-directory [data-site-filter] {margin-block:9px 2px}
+[data-atlas][data-ui=polar] :is(.np-at-fields label,.np-at-sky-panel label,.np-at-flight label) {
+  color:var(--ap-text);font:600 13px/1.4 var(--ap-sans);
+}
+[data-atlas][data-ui=polar] .np-at-flight [data-progress] {accent-color:var(--ap-gold)}
+[data-atlas][data-ui=polar] .np-at-directions {color:var(--ap-muted)}
+[data-atlas][data-ui=polar] .np-at-directions small,
+[data-atlas][data-ui=polar] .np-at-info div span {font-size:12px;color:var(--ap-muted)}
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-directions button:is([aria-current],:hover,:focus-visible) {
+  color:var(--ap-gold)!important;text-decoration:underline;text-underline-offset:4px;
+}
+
+/* Heure, saison et météo. */
+[data-atlas][data-ui=polar] .np-at-sky-panel .np-at-light {
+  background:#0615218c;border:1px solid var(--ap-rule);border-radius:12px;gap:3px;padding:3px;
+}
+[data-atlas][data-ui=polar] .np-at-skies {grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-sky-panel :is(.np-at-light,.np-at-skies) button {
+  height:auto;min-height:44px!important;
+  border:1px solid transparent!important;border-radius:9px!important;
+  color:var(--ap-text)!important;background:transparent!important;
+  font:600 12px/1.3 var(--ap-sans);text-decoration:none;
+}
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-sky-panel .np-at-skies button {
+  min-height:52px!important;gap:4px;
+}
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-sky-panel :is(.np-at-skies,.np-at-light) button:hover {
+  background:var(--ap-hover)!important;border-color:var(--ap-rule)!important;
+}
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-sky-panel :is(.np-at-skies,.np-at-light) button[aria-pressed=true] {
+  color:var(--ap-gold)!important;background:var(--ap-selected)!important;border-color:#f4d39577!important;
+}
+[data-atlas][data-ui=polar] .np-at-forecast {border-color:var(--ap-rule)}
+[data-atlas][data-ui=polar] .np-at-forecast strong {font-size:21px;margin-block:12px 6px}
+[data-atlas][data-ui=polar] .np-at-forecast div {gap:10px;padding-block:3px}
+[data-atlas][data-ui=polar] .np-at-forecast span {color:var(--ap-ice)}
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-sky-panel [data-action=live-weather] {
+  min-height:44px!important;color:var(--ap-gold)!important;text-underline-offset:4px;
+}
+
+/* Validation RP et vue de consultation. */
+[data-atlas][data-ui=polar] .np-at-expeditions summary {color:var(--ap-text)}
+[data-atlas][data-ui=polar] .np-at-expeditions summary strong {font:600 15px/1.2 var(--ap-sans)}
+[data-atlas][data-ui=polar] .np-at-expeditions summary :is(svg,i),
+[data-atlas][data-ui=polar] .np-exp-steps {color:var(--ap-gold)}
+[data-atlas][data-ui=polar] .np-at-expeditions summary small {color:var(--ap-ice);font-size:12px}
+[data-atlas][data-ui=polar] .np-exp-steps i.verified {background:var(--ap-ice);box-shadow:none}
+[data-atlas][data-ui=polar] .np-exp-info {color:var(--ap-muted)}
+[data-atlas][data-ui=polar] .np-at-expeditions[open] summary {border-bottom:1px solid var(--ap-rule);border-radius:16px 16px 0 0}
+[data-atlas][data-ui=polar] .np-at-expeditions[open] section {padding-top:12px}
+[data-atlas][data-ui=polar] dialog[data-rp-prompt] small {font-size:11px;color:var(--ap-ice)}
+[data-atlas][data-ui=polar] dialog[data-rp-prompt] h2 {color:var(--ap-text);font:600 31px/1.06 var(--ap-serif)}
+[data-atlas][data-ui=polar] dialog[data-rp-prompt] [data-rp-children] {color:var(--ap-muted)}
+[data-atlas][data-ui=polar] dialog[data-rp-prompt]::backdrop {background:#031321a6;backdrop-filter:blur(4px)}
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-expeditions button[data-expedition=reveal] {
+  background:none!important;color:var(--ap-gold)!important;
+}
+:is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-expeditions [data-expedition]:is([data-expedition=confirm],
+    [data-expedition=report],[data-expedition=advance]),
+[data-atlas][data-ui=polar] dialog[data-rp-prompt] [data-rp-confirm] {
+  background:var(--ap-gold)!important;border-color:transparent!important;color:#0b202e!important;
+}
+[data-atlas][data-ui=polar] dialog[data-rp-prompt][data-change=atlas_conceal] [data-rp-confirm] {
+  background:var(--ap-ice)!important;
+}
+dialog[data-defog-dialog] header {background:var(--ap-paper);border-bottom-color:var(--ap-rule)}
+dialog[data-defog-dialog] #np-defog-title {color:var(--ap-text)}
+dialog[data-defog-dialog] header small {color:var(--ap-ice)}
+dialog[data-defog-dialog] [data-defog-retry] {padding:6px 12px}
+
+@container atlas (max-width:620px) {
+  [data-atlas][data-ui=polar] :is(.np-at-search,.np-at-directory) {padding:7px}
+  [data-atlas][data-ui=polar] :is(.np-at-info,.np-at-head) strong {font-size:21px}
+  [data-atlas][data-ui=polar] .np-at-search li,
+  :is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] .np-at-list [data-visit] {
+    font-size:13px;gap:7px;padding:8px!important;
+  }
+  [data-atlas][data-ui=polar] .np-at-search li small {font-size:11px}
+  [data-atlas][data-ui=polar] .np-at-info div span {line-height:1.35}
+  [data-atlas][data-ui=polar] .np-at-expeditions summary {padding-inline:10px;gap:6px}
+  [data-atlas][data-ui=polar] dialog[data-rp-prompt] h2 {font-size:27px}
+  [data-atlas][data-ui=polar] dialog[data-rp-prompt] button {flex-grow:1;padding-inline:9px}
+  :is(#s-app #app-root #cartes,body) [data-atlas][data-ui=polar] :is(.np-at-fields,.np-at-sky-panel,
+    .np-at-expeditions,.np-at-directory) select {font-size:16px!important}
+}

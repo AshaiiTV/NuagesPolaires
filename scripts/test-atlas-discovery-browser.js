@@ -57,11 +57,14 @@ async function checkNorth(page, mobile) {
   await page.locator('#db-loader').waitFor({state:'detached'});
   await page.locator(atlas+'[data-engine="three"] .np-at-three[data-time]').waitFor();
   assert.equal(await root.locator('[data-action="terrain"], .np-at-base, .np-at-gl, .np-at-air').count(),0);
+  await press(action('regions'));
+  await root.locator('.np-at-directory [data-action="north"]').waitFor();
   assert.equal(await action('north').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,'Libellé du nord dans le bouton');
   const shot=async label=>root.locator('.np-at-scene').screenshot({
     path:'test-results/nord/'+page.viewportSize().width+'-'+label+'.png',animations:'disabled'
   });
   await press(action('north'));
+  await root.locator('.np-at-directory').waitFor({state:'hidden'});
   assert.equal(await root.getAttribute('data-active-region'),'north');
   assert.equal(await root.locator('h1').innerText(),nord);
   await root.locator('.np-at-pin').first().waitFor({state:'hidden'});

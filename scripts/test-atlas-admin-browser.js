@@ -92,6 +92,10 @@ const action=req=>req.method()==='POST' && req.url().endsWith('/.netlify/functio
         box.y+box.height<=viewport.height+1,'La sortie de la vue privée reste accessible');
       if(mobile)await close.click();
       else{
+        await world.locator('[data-action="view"]').click();
+        await page.keyboard.press('Escape');
+        await world.locator('.np-at-options').waitFor({state:'hidden'});
+        assert.ok(await dialog.isVisible(),'Échap referme d’abord les réglages de la carte');
         await world.locator('[data-action="regions"]').click();
         await world.locator('[data-visit="s50"]').click();
         const visit=atlas.locator('[data-atlas][data-active-region="s50"]');

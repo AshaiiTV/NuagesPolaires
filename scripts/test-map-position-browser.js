@@ -127,6 +127,12 @@ async function exercise(browser, app, width, height, {linked = true} = {}) {
     const label = atlas.locator('[data-position-label]');
     const action = name => atlas.locator('[data-action="' + name + '"]');
     const activate = name => mobile ? action(name).tap() : action(name).click();
+    const adjust = async name => {
+      await activate('view');
+      await activate(name);
+      await activate('view');
+      await atlas.locator('.np-at-options').waitFor({state:'hidden'});
+    };
     const capture = async name => {
       if (!process.env.NP_POSITION_PREVIEWS) return;
       const file = width + '-3d-' + name + '.jpg';
@@ -178,18 +184,18 @@ async function exercise(browser, app, width, height, {linked = true} = {}) {
       await capture('ruines');
       await resume(reply('arbre-geant'));
       await checkMarker(page, 'Arbre géant', true);
-      await activate('labels');
+      await adjust('labels');
       assert.equal(await atlas.getAttribute('data-labels'), 'false');
       const before = Number(await atlas.getAttribute('data-zoom'));
       await activate('zoom-in');
       assert.ok(Number(await atlas.getAttribute('data-zoom')) > before);
       const angle = await atlas.getAttribute('data-angle');
-      await activate('rotate-right');
+      await adjust('rotate-right');
       assert.notEqual(await atlas.getAttribute('data-angle'), angle);
       await checkMarker(page, 'Arbre géant');
       await resume(reply('taverne'));
       await locate('Taverne');
-      await activate('labels');
+      await adjust('labels');
       const tavern = atlas.locator('[data-place][aria-label="Taverne"]');
       const placeName = tavern.locator('span');
       await placeName.waitFor();
@@ -206,7 +212,7 @@ async function exercise(browser, app, width, height, {linked = true} = {}) {
         'Le nom du lieu reste lisible entre les commandes et le repère à ' + width + ' px');
       await capture('taverne');
       await activate('dismiss');
-      await activate('tilt');
+      await adjust('tilt');
       await checkMarker(page, 'Taverne', true);
       assert.ok(await original.evaluate(el => el.isConnected), 'Le changement de lieu conserve la carte');
       await resume(reply(null));

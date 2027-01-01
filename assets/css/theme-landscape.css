@@ -221,24 +221,4 @@ html[data-np-design] body[data-theme-engine] #s-app #app-root :is(.np-sheet-stor
 html[data-np-design] body[data-theme-engine] #s-app #app-root :is(.np-archive-detail,.np-sheet-archives,.np-sheet-journal,.np-agenda-card,.np-inv-panel)
  :is(.muted,.dim,.np-inv-muted) {color:var(--tm-text-soft)!important}
 
-/* Les commandes et les fiches de l'atlas suivent le thème. Le terrain et son
-   éclairage restent pilotés par le cycle jour/nuit du jeu. */
-html[data-np-design] body[data-theme-engine] #s-app #app-root #cartes [data-atlas] {
-  --glass:color-mix(in srgb,var(--tm-bg2) 95%,transparent);
-  --line:var(--np-line);
-  --night:var(--tm-bg);
-  color-scheme:inherit;
-}
-#s-app #app-root #cartes [data-atlas] :is(.np-at-zoom,.np-at-weather,.np-at-tools,.np-at-info,.np-at-journey,.np-at-directory,.np-at-clock,.np-at-search,.np-at-discovery) {
-  --gold:var(--np-ink);--ivory:var(--tm-text);
-  color:var(--tm-text)!important;border-color:var(--np-line)!important;
-}
-#s-app #app-root #cartes [data-atlas] :is(.np-at-zoom,.np-at-info,.np-at-journey,.np-at-directory,.np-at-clock,.np-at-search,.np-at-fields select,.np-at-tool) {
-  background:var(--glass)!important;color:var(--tm-text)!important;border-color:var(--np-line)!important;
-}
-#s-app #app-root #cartes [data-atlas] :is(.np-at-tool,.np-at-list [data-visit],.np-at-search li[role=option]):is([aria-pressed=true],[aria-selected=true],[aria-current],:hover,:focus-visible) {
-  background:var(--tm-primary-bg)!important;color:var(--tm-primary-text)!important;border-color:var(--tm-primary-bg)!important;
-}
-#s-app #app-root #cartes [data-atlas] .np-at-directions small {color:var(--tm-text-soft)}
-#s-app #app-root #cartes [data-atlas] .np-at-tool svg {color:inherit}
-#s-app #app-root #cartes [data-atlas] :is(button,input,select):focus-visible {outline-color:var(--tm-focus)!important}
+/* La carte, son aperçu et l'export partagent les styles atlas-interface et atlas-panels. */
