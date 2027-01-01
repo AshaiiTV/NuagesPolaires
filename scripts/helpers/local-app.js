@@ -52,6 +52,7 @@ async function createLocalApp({ fetchImpl, httpPreview = false } = {}) {
       if(name.startsWith('.')){let resolved=path.resolve(path.dirname(filename),name);if(!path.extname(resolved))resolved+='.js';return load(resolved).module.exports;}
       return require(name);
     };
+    ctx.structuredClone=structuredClone;
     vm.createContext(ctx);cache.set(filename,ctx);vm.runInContext(fs.readFileSync(filename,'utf8'),ctx,{filename});return ctx;
   }
   let auth, db, panel;

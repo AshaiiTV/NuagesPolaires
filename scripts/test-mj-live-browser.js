@@ -9,7 +9,7 @@ const { createLocalApp } = require('./helpers/local-app');
 
 async function main() {
   const guildId = '820000000000000001', channelId = '820000000000000002', discordId = '820000000000000003';
-  const id = '820000000000000100', wound = 'La dalle cède. Alice est blessée à la jambe.';
+  const id = '820000000000000100', wound = 'La dalle cède. Alice est blessée à la jambe. Alice perd 3 PV. Alice ramasse une Lanterne. Alice gagne 5 XP.';
   const deliveries = [], errors = [];
   const app = await createLocalApp({fetchImpl: async (target, options) => {
     const url = new URL(target);
@@ -101,6 +101,7 @@ async function main() {
     await register.getByRole('button',{name:'Fermer la mémoire du monde'}).click();
     assert.equal(await player.locator('.mj-world,.mj-open-world').count(),0);
     await inventory.getByText('Blessé',{exact:true}).waitFor();
+    await player.locator('#p-inv-c').getByText('Lanterne',{exact:true}).waitFor();
     assert.equal(await controls.count(), 0);
     if (process.env.MJ_SCREENSHOT_DIR) {
       await inventory.evaluate(element => element.scrollIntoView({block:'center',behavior:'instant'}));
@@ -108,6 +109,8 @@ async function main() {
     }
     await player.locator('.np-sheet-nav [aria-controls=np-sheet-resources]').click();
     await player.locator('#p-statuts-content').getByText('Blessé',{exact:true}).waitFor();
+    assert.match(await player.locator('#pv-v').textContent(),/27\s*\/\s*30/);
+    assert.match(await player.locator('#xp-v').textContent(),/^5\s*\//);
     const elapsed = Date.now() - started;
     assert(elapsed < 60000);
     assert.equal(await controls.count(), 0);
@@ -116,6 +119,9 @@ async function main() {
     assert.equal(blocked.status,403);
     const alice = (await app.read('players')).value.find(p => p.id==='p_alice');
     assert.equal(alice.inventory[0].qty,2);
+    assert.equal(alice.inventory[1].name,'Lanterne');
+    assert.equal(alice.xp,5);
+    assert.equal(alice.pvCur,27);
     assert.equal(alice.statuts[0].id,'blesse');
     assert.deepEqual(app.errors,[]);
     assert.deepEqual(errors,[]);

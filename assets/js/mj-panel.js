@@ -832,13 +832,235 @@
     return selected;
   }
 
+  // Seul le MJ décide des écritures. Les actions de joueurs et les avertissements
+  // ne sont jamais validés par défaut. Aucun champ de présentation ne part au serveur.
+  function gameControls(section, {ticket, players, proposals, canEditWeapon}, participants, blockSend) {
+    const kinds = {
+      gain:'Recevoir un objet', consume:'Utiliser ou retirer un objet', equip:'Équiper un objet', unequip:'Retirer une pièce portée',
+      hp:'Points de vie (PV)', ep:'Énergie physique (EP)', em:'Énergie magique (EM)', xp:'Expérience (XP)'
+    };
+    const slots = {helmet:'Casque', chest:'Plastron', legs:'Jambières', weapon:'Arme'};
+    const signed = kind => ['hp','ep','em'].includes(kind);
+    const item = kind => ['gain','consume','equip'].includes(kind);
+    const max = kind => item(kind) ? 999 : 100000;
+    const validName = name => typeof name === 'string' && name.length <= 100 &&
+      /^[\p{L}\p{N}][\p{L}\p{N}\p{M} '’.,()\-–—]*$/u.test(name.trim());
+    const weaponAccess = canEditWeapon === true;
+    const invalid = () => { throw new Error('Aperçu de jeu incomplet. Reviens au brouillon et actualise la scène.'); };
+    if (typeof ticket !== 'string' || !ticket.trim() || !Array.isArray(proposals) ||
+        !Array.isArray(players) || players.length !== participants.length ||
+        players.some(player => !participants.some(p => p.playerId === player?.playerId) ||
+          !Array.isArray(player.items) || !player.equipped || typeof player.equipped !== 'object')) invalid();
+    const actors = new Map(players.map(p => [p.playerId,p]));
+    if (actors.size !== players.length) invalid();
+    const actorName = id => participants.find(p => p.playerId === id).name;
+    const rows = [];
+    const head = create('div',null,'mj-scene-title');
+    const count = create('span',null,'mj-game-count');
+    count.setAttribute('role','status');
+    head.append(create('h3','Sac, équipement et progression'),count);
+    const list = create('div',null,'mj-game-list');
+    const add = button('Ajouter un changement', () => edit());
+    const note = create('p','Seules les cases cochées modifieront les fiches après confirmation de Discord.','mj-note');
+    const editor = create('form',null,'mj-game-editor');
+    editor.hidden = true;
+    section.append(head,note,list,add,editor);
+
+    function operation({playerId,kind,name,qty,slot}) {
+      if (!actors.has(playerId) || !Object.hasOwn(kinds,kind)) invalid();
+      const op = {playerId,kind};
+      if (item(kind) || (kind === 'unequip' && name)) {
+        if (!validName(name)) invalid();
+        op.name = name.trim();
+      }
+      if (kind !== 'equip' && kind !== 'unequip') {
+        if (!Number.isSafeInteger(qty) || qty === 0 || Math.abs(qty) > max(kind) || (!signed(kind) && qty < 0)) invalid();
+        op.qty = qty;
+      }
+      if (kind === 'unequip' || (kind === 'equip' && slot)) {
+        if (!Object.hasOwn(slots,slot)) invalid();
+        op.slot = slot;
+      }
+      return op;
+    }
+
+    function describe({kind,name,qty,slot}) {
+      if (kind === 'gain' || kind === 'consume') return (kind === 'gain' ? '+ ' : '− ') + qty + ' × ' + name;
+      if (kind === 'equip') return 'Équiper ' + name + (slot ? ' · ' + slots[slot] : '');
+      if (kind === 'unequip') return 'Retirer · ' + (name || slots[slot]);
+      return (qty > 0 ? '+ ' : '− ') + Math.abs(qty) + ' ' + (kind === 'hp' ? 'PV' : kind.toUpperCase());
+    }
+    const selected = () => rows.filter(row => row.check.checked && !row.warning).map(row => row.op);
+    function update() {
+      const n = selected().length;
+      const editing = !editor.hidden;
+      note.hidden = !rows.length;
+      count.textContent = editing ? 'Valide ou annule la saisie.' : n > 32 ? 'Choisis au maximum 32 changements.' :
+        n === 0 ? 'Aucun changement retenu' : amount(n,'changement retenu','changements retenus');
+      blockSend(editing || n > 32);
+      add.disabled = editing || n >= 32;
+      for (const row of rows) {
+        row.edit.disabled = editing;
+        row.check.disabled = Boolean(row.warning || editing);
+      }
+    }
+    function setRow(op, row, proposal) {
+      if (!row) {
+        const card = create('div',null,'mj-game-row');
+        const check = create('input');
+        check.type = 'checkbox';
+        check.addEventListener('change', update);
+        const label = create('label');
+        const name = create('strong');
+        const summary = create('span');
+        const source = create('small');
+        const warning = create('p',null,'mj-warning');
+        const change = button('Modifier', () => edit(row), 'mj-link');
+        const info = create('span');
+        info.append(name,summary,source);
+        label.append(check,info);
+        card.append(label,change,warning);
+        list.append(card);
+        row = {card,check,name,summary,source,issue:warning,edit:change};
+        rows.push(row);
+      }
+      row.op = op;
+      row.warning = proposal?.warning || (!weaponAccess && op.slot === 'weapon' ? 'Seul un administrateur peut changer l’arme.' : '');
+      row.name.textContent = actorName(op.playerId);
+      row.summary.textContent = describe(op);
+      row.source.textContent = !proposal ? 'Décision du MJ' : proposal.origin === 'mj' ? 'Récit du MJ' : 'Proposé par le joueur';
+      row.edit.setAttribute('aria-label','Modifier · ' + row.name.textContent + ' · ' + row.summary.textContent);
+      row.issue.hidden = !row.warning;
+      row.issue.textContent = row.warning;
+      row.check.checked = !row.warning && (!proposal || proposal.origin === 'mj');
+      return row;
+    }
+
+    function edit(row) {
+      const op = row?.op;
+      const fields = create('div',null,'mj-game-fields');
+      const issue = create('p',null,'mj-warning');
+      issue.setAttribute('role','alert');
+      const save = create('button',row ? 'Appliquer la correction' : 'Ajouter à la liste','mj-button');
+      save.type = 'submit';
+      const cancel = button('Annuler', () => close(row?.edit || add));
+      const actions = create('div',null,'mj-actions');
+      actions.append(save,cancel);
+      const restriction = create('p','Seul un administrateur peut changer l’arme.','mj-note');
+      editor.replaceChildren(fields,restriction,issue,actions);
+      (row?.card || add).after(editor);
+      editor.hidden = false;
+      update();
+
+      function close(target) {
+        editor.hidden = true;
+        editor.replaceChildren();
+        editor.onsubmit = null;
+        update();
+        target.focus();
+      }
+      function field(title, control) {
+        const label = create('label',title);
+        label.append(control);
+        fields.append(label);
+        return control;
+      }
+      function select(title, options, value) {
+        const control = field(title,create('select'));
+        for (const [id,label] of options) control.add(new Option(label,id));
+        if (value !== undefined) control.value = value;
+        return control;
+      }
+      const actor = select('Personnage concerné',players.map(p => [p.playerId,actorName(p.playerId)]),op?.playerId);
+      const what = select('Changement',Object.entries(kinds),op?.kind);
+      const name = field('Nom de l’objet',create('input'));
+      name.maxLength = 100;
+      name.autocomplete = 'off';
+      name.value = op?.name || '';
+      const inventory = select('Objet du sac',[]);
+      const slot = select('Emplacement',[]);
+      const direction = select('Sens',[['-','Perte'],['+','Gain']], op?.qty > 0 ? '+' : '-');
+      const qty = field('Quantité',create('input'));
+      qty.inputMode = 'numeric';
+      qty.autocomplete = 'off';
+      qty.value = String(Math.abs(op?.qty || 1));
+      function configure(initial) {
+        const kind = what.value;
+        const player = actors.get(actor.value);
+        const contents = new Map(player.items.filter(i => validName(i?.name) && i.qty > 0).map(i => [i.name,i.qty]));
+        // Une pièce obtenue plus tôt dans cette scène peut être équipée aussitôt.
+        for (const entry of rows) {
+          if (entry === row) break;
+          const move = entry.op;
+          if (!entry.check.checked || move.playerId !== actor.value || !['gain','consume'].includes(move.kind)) continue;
+          contents.set(move.name,(contents.get(move.name)||0)+(move.kind === 'gain' ? move.qty : -move.qty));
+        }
+        name.parentNode.hidden = kind !== 'gain';
+        inventory.parentNode.hidden = !['consume','equip'].includes(kind);
+        inventory.replaceChildren(new Option('Choisir un objet…',''));
+        for (const [label,total] of contents) if (total > 0) {
+          const option = new Option(label + ' ×' + total,label);
+          option.dataset.stock = String(total);
+          inventory.add(option);
+        }
+        if (initial && op?.name && contents.has(op.name)) inventory.value = op.name;
+        slot.parentNode.hidden = !['equip','unequip'].includes(kind);
+        restriction.hidden = weaponAccess || slot.parentNode.hidden;
+        slot.replaceChildren(new Option(kind === 'equip' && weaponAccess ? 'Détection automatique' : 'Choisir…',''));
+        for (const [key,label] of Object.entries(slots)) {
+          if (!weaponAccess && key === 'weapon') continue;
+          const worn = player.equipped[key];
+          slot.add(new Option(worn ? label+' · '+worn : label,key));
+        }
+        if (initial && op?.slot) slot.value = op.slot;
+        direction.parentNode.hidden = !signed(kind);
+        qty.parentNode.hidden = !slot.parentNode.hidden;
+        issue.hidden = true;
+      }
+      actor.addEventListener('change',() => configure(false));
+      what.addEventListener('change',() => configure(false));
+      configure(true);
+      editor.onsubmit = event => {
+        event.preventDefault();
+        const kind = what.value;
+        const label = kind === 'gain' ? name.value.trim() : kind === 'unequip'
+          ? actors.get(actor.value).equipped[slot.value] : inventory.value;
+        function warn(control, message) {
+          issue.textContent = message;
+          issue.hidden = false;
+          control.focus();
+        }
+        if (item(kind) && !validName(label)) return kind === 'gain'
+          ? warn(name,'Indique un nom simple pour l’objet.') : warn(inventory,'Choisis un objet disponible dans le sac.');
+        if (!slot.value && (kind === 'unequip' || (kind === 'equip' && !weaponAccess))) return warn(slot,'Choisis un emplacement.');
+        if (kind === 'unequip' && label && !validName(label)) return warn(slot,'Le nom de la pièce est à vérifier sur la fiche.');
+        if (!qty.parentNode.hidden && (!/^[1-9]\d*$/.test(qty.value) || Number(qty.value) > max(kind))) {
+          return warn(qty,'Saisis un nombre entier entre 1 et ' + max(kind).toLocaleString('fr-FR') + '.');
+        }
+        if (kind === 'consume' && Number(qty.value) > Number(inventory.selectedOptions[0].dataset.stock)) {
+          return warn(qty,'La quantité dépasse le stock disponible dans le sac.');
+        }
+        const amount = Number(qty.value) * (signed(kind) && direction.value === '-' ? -1 : 1);
+        close(setRow(operation({playerId:actor.value,kind,name:label,qty:amount,slot:slot.value}),row).check);
+      };
+      actor.focus();
+    }
+
+    for (const proposal of proposals) {
+      if (!['mj','rp'].includes(proposal?.origin)) invalid();
+      setRow(operation(proposal),null,proposal);
+    }
+    update();
+    return () => ({ticket,operations:selected()});
+  }
+
   function topicKey(value) {
     return value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
   }
 
   // Ces arbitrages restent dans le dialogue et sont liés à l'aperçu du texte.
   // Fermer la fenêtre ou corriger la narration impose un nouvel aperçu.
-  function worldControls(section, scene, preview, confirm) {
+  function worldControls(section, scene, preview, blockSend) {
     const {ticket, items, unavailable} = preview || {};
     const {facts = [], warnings = []} = scene;
     const valid = (s, limit) => typeof s === 'string' && s.length <= limit && topicKey(s);
@@ -1017,7 +1239,7 @@
       const badDay = day.value !== '' && (!/^\d{1,5}$/.test(day.value) || Number(day.value) < 1);
       day.setAttribute('aria-invalid', String(badDay));
       const needReview = !review.hidden && !reviewed.checked;
-      confirm.disabled = Boolean(total > 5 || badDay || pending || needReview);
+      blockSend(Boolean(total > 5 || badDay || pending || needReview));
       count.textContent = total > 5 ? 'Tu peux retenir jusqu’à 5 faits. Écarte une proposition ou retire un ajout.' :
         badDay ? 'Choisis un jour RP entier de 1 à 99 999 ou laisse le champ vide.' :
         pending ? amount(pending, 'décision à prendre', 'décisions à prendre') + ' avant l’envoi.' :
@@ -1056,9 +1278,9 @@
     const text = p.editor ? p.editor.value : draft.text;
     const withEffects = publish && !p.demo && draft.hasLinkedActors === true;
     const withWorld = publish && !p.demo && draft.world;
-    let selectedEffects, selectedWorld;
-    if (withWorld) {
-      if (draft.world.stale) return;
+    let selectedEffects, selectedWorld, selectedGame;
+    if (withWorld || withEffects) {
+      if (draft.world?.stale) return;
       dialog.classList.add('mj-world-confirm');
       heading.tabIndex = -1;
       heading.autofocus = true;
@@ -1080,7 +1302,7 @@
     }
     const actions = create('div', null, 'mj-actions');
     const cancel = button('Retour', () => dialog.close());
-    cancel.autofocus = !withWorld;
+    cancel.autofocus = !withWorld && !withEffects;
     const label = publish ? (p.demo ? 'Simuler l’envoi' : 'Valider et envoyer sur Discord') : 'Confirmer l’archivage';
     const confirm = button(label, () => {
       if ((withEffects && !selectedEffects) || (withWorld && !selectedWorld)) return;
@@ -1092,7 +1314,7 @@
         feedback(p, 'Le texte a changé. Vérifie à nouveau le message avant l’envoi.', true);
         return;
       }
-      change(p, action, selectedEffects?.(), world);
+      change(p, action, selectedEffects?.(), world, selectedGame?.());
     }, 'mj-button mj-primary');
     if (withEffects || withWorld) {
       confirm.disabled = true;
@@ -1102,16 +1324,30 @@
       request('preview_effects', {id:draft.id,revision:draft.revision,text}).then(result => {
         if (!dialog.open || !active(p) || p.draft !== draft) return;
         const sections = [];
+        const blocks = new Set();
+        function gate(key) {
+          return blocked => {
+            if (blocked) blocks.add(key);
+            else blocks.delete(key);
+            confirm.disabled = blocks.size > 0;
+          };
+        }
         if (withEffects) {
           const section = create('section', null, 'mj-effects');
           selectedEffects = effectControls(section, result);
           sections.push(section);
+          if (result.game !== undefined) {
+            const game = create('section', null, 'mj-game');
+            selectedGame = gameControls(game,result.game,result.players,gate('game'));
+            sections.push(game);
+          }
         }
         if (withWorld) {
           const section = create('section', null, 'mj-world-review');
-          selectedWorld = worldControls(section, draft.world, result.world, confirm);
+          selectedWorld = worldControls(section, draft.world, result.world, gate('world'));
           sections.push(section);
-        } else confirm.disabled = false;
+        }
+        confirm.disabled = blocks.size > 0;
         pending.replaceWith(...sections);
       }).catch(error => {
         if (!dialog.open || !active(p) || p.draft !== draft) return;
@@ -1500,7 +1736,7 @@
     }
   }
 
-  async function change(p, action, effects, world) {
+  async function change(p, action, effects, world, game) {
     if (!active(p) || p.writing || p.stale || !p.draft) return;
     const draft = p.draft;
     const params = {id:draft.id, revision:draft.revision};
@@ -1511,6 +1747,7 @@
     if (action === 'publish' && !p.demo && draft.hasLinkedActors === true) {
       if (!Array.isArray(effects)) return;
       params.effects = effects;
+      if (game) params.game = game;
     }
     if (p.editor) {
       params.text = p.editor.value;
@@ -1541,7 +1778,8 @@
       if (sent && p.draft.recognition && !p.draft.error) {
         message += ' Fiche mise à jour · ' + p.draft.recognition.displayName + ' · ' + p.draft.recognition.title + '.';
       }
-      feedback(p, message);
+      if (sent && p.draft.error) message += ' Vérifie les avertissements de la scène.';
+      feedback(p, message, Boolean(sent && p.draft.error));
       p.writing = false;
       detailView(p);
     } catch (error) {

@@ -109,12 +109,12 @@ exports.handler = async event => {
       return reply(200, { ok: true, ...await store.memories(body) });
     }
     if (typeof body.id !== 'string' || !/^\d{17,20}$/.test(body.id)) throw store.problem(400, 'Identifiant de brouillon invalide.');
-    if (body.action === 'preview_effects') return reply(200, { ok: true, ...await store.previewEffects(body) });
+    if (body.action === 'preview_effects') return reply(200, { ok: true, ...await store.previewEffects(body,caller.role) });
     if (body.action === 'rewrite') {
       const { text } = await suggestRewrite(body);
       return reply(200, { ok: true, text });
     }
-    const draft = body.action === 'get' ? await store.get(body.id) : await store.review(body, caller.sub);
+    const draft = body.action === 'get' ? await store.get(body.id) : await store.review(body, caller.sub,caller.role);
     return reply(200, { ok: true, draft });
   } catch (err) {
     return reply(err.panelStatus || 503, { ok: false, error: err.panelStatus ? err.message : 'Panel MJ temporairement indisponible.' });

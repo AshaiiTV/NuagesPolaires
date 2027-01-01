@@ -13,6 +13,7 @@ const { createRecognitions } = require('./mj-recognitions');
 const { createScenes, expired } = require('./mj-scenes');
 const { createWorldStore, createWorldSchema, digest, stale: stalePlace } = require('./mj-world');
 const { createWorldReview } = require('./mj-world-review');
+const { createGameReview } = require('./mj-game-review');
 const outdatedMessage = 'Une autre réponse a déjà été publiée ou reste à vérifier pour cette scène. Vérifie Discord avant de relancer /mj.';
 const changedLink = 'La liaison d’un personnage a changé. Vérifie les participants et relance /mj.';
 
@@ -97,6 +98,7 @@ function createStore({
   const scenes = createScenes({ sql, guild, dossiers, ensureSchema, generate, problem, readBatch });
   const world = createWorldStore({ sql, guild, readPlayers, problem, ensureSchema });
   const consequences = createWorldReview({ sql, guild, world, problem, previewWorld });
+  const gameReview = createGameReview(sql,problem);
 
   async function memories(body) {
     if (guild()) await ensureSchema();
@@ -445,26 +447,29 @@ function createStore({
       }
       effects.push({playerId: actor.playerId, bindingId: actor.bindingId, id: item.id, active: item.active});
     }
-    return {players, effects};
+    return {players, effects, participants, sheets};
   }
 
-  async function previewEffects({id, revision, text}) {
+  async function previewEffects({id, revision, text},role='mj') {
     if (typeof text !== 'string' || !text.trim() || text.length > 2000) throw problem(400, 'Vérifie le texte de la réponse.');
     await ensureSchema();
     const [row] = await readDrafts(id, true);
     if (!row || row.status !== 'ready' || row.revision !== revision || row.outdated || row.world?.stale) {
       throw problem(409, 'Cette scène a évolué. Recharge le brouillon pour voir la dernière version.');
     }
-    const {players, effects} = await statusPlan(row, text);
+    const plan = await statusPlan(row, text);
+    const {players,effects} = plan;
+    const game = await gameReview.preview(row,text,plan,role);
     const preview = await consequences.preview(row,text);
     return {
       ...(preview ? {world:preview} : {}),
+      ...(game ? {game} : {}),
       players, statuses: Object.entries(statusLabels).map(([id,label]) => ({id, label})),
       effects: effects.map(({playerId, id, active}) => ({playerId, id, active}))
     };
   }
 
-  async function review({ action, id, revision, text, effects: edited, world: approved }, reviewer) {
+  async function review({ action, id, revision, text, effects: edited, world: approved, game }, reviewer, role='mj') {
     await ensureSchema();
     if (!Number.isSafeInteger(revision) || revision < 1) throw problem(400, 'Version du brouillon requise.');
     const conflict = () => problem(409, 'Ce brouillon a changé. Actualise-le avant de continuer.');
@@ -522,14 +527,17 @@ function createStore({
 
     // A previous sender can have finished between the first read and our
     // exclusive claim. Recheck against a fresh snapshot before any Discord POST.
-    let entries, award, worldPlan, effects = [];
+    let entries, award, worldPlan, gamePlan, effects = [];
     try {
       if (row.recognition) {
+        if (game!==undefined) throw problem(400,'Une annonce de Serment ne modifie pas le sac.');
         award = await recognitions.check(row);
       } else {
         await lastPublished(row);
         worldPlan = await consequences.prepare(row,approved);
-        ({effects} = await statusPlan(row, row.draft_text, edited));
+        const plan = await statusPlan(row,row.draft_text,edited);
+        effects = plan.effects;
+        gamePlan = await gameReview.prepare(row,plan,game,role);
         entries = await memoriesForPublication(row);
         await scenes.beforeSend(row);
         await consequences.reserve(row,worldPlan);
@@ -556,7 +564,7 @@ function createStore({
       return detail(failed);
     }
     const final = award ? await recognitions.confirm(row, sent.id, award)
-      : await memory.confirm(row, sent.id, entries, effects, worldPlan);
+      : await memory.confirm(row, sent.id, entries, effects, worldPlan, gamePlan);
     if (!final) throw conflict();
     return detail(final);
   }

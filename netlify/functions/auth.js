@@ -982,8 +982,14 @@ exports.handler = async (event) => {
           return { statusCode: 404, headers, body: JSON.stringify({ error: "Personnage introuvable" }) };
         }
       }
+      if (body.onlyIfFree === true && (!pid || (target.pid && target.pid !== pid))) {
+        return { statusCode:409, headers, body:JSON.stringify({error:"Ce compte a déjà une fiche. Vérifie le registre."}) };
+      }
       target.pid = pid || null;
-      await saveAccounts(caller.accounts);
+      if (body.onlyIfFree === true) {
+        accountStore.guard(caller.accounts, accountId);
+        await accountStore.save(caller.accounts,caller.accounts,{accountId,pid});
+      } else await saveAccounts(caller.accounts);
       await audit(event, caller.account, "admin_link_account", { accountId, pid: target.pid || null });
       return { statusCode: 200, headers, body: JSON.stringify({ ok: true, pid: target.pid || null }) };
     }

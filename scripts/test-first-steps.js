@@ -52,10 +52,38 @@ test('An unlinked account is guided to the administrator without pretending read
   const before = JSON.stringify(f.context.CU);
   const html = f.render();
   assert.match(html, /data-onboarding-state="pending"/);
-  assert.match(html, /Un administrateur doit maintenant le lier/);
-  assert.match(html, /Pseudo à transmettre : <strong>Nouveau<\/strong>/);
+  assert.match(html, /Le staff valide ta fiche, puis un administrateur la relie/);
+  assert.match(html, /Pseudo à transmettre : <strong dir="auto">Nouveau<\/strong>/);
+  assert.match(html, /Exemple de ticket.*Mon pseudo sur le Compagnon est Nouveau/);
+  assert.match(html, /Garde ton mot de passe secret/);
+  assert.doesNotMatch(html, /Ouvrir ma fiche|m’inscrire/);
   assert.doesNotMatch(html, /type="checkbox"|progressbar|étapes? terminée|règlement (?:lu|validé)/i);
   assert.equal(JSON.stringify(f.context.CU), before);
+});
+
+test('Invitation, ticket, compte, validation et suivi du jeu restent distincts', () => {
+  const f = fixture();
+  const guest = f.render();
+  assert.match(guest, /traite chaque demande manuellement/);
+  assert.match(guest, /#modèle-fiche.*ticket privé.*pseudo et un mot de passe.*Discord ou Google sont facultatives/);
+  assert.match(guest, /staff valide.*administrateur.*administrateur relie aussi le compte Discord.*maître du jeu/);
+  assert.match(guest, /salons RP suivis.*sans commande.*\/mj.*IA.*href="\/confidentialite\/".*<blockquote>/);
+  assert.doesNotMatch(guest, /discord\.(gg|com)|https?:|@everyone/);
+  assert.equal((guest.match(/is-primary/g) || []).length, 1);
+  f.context.CU = { role:'joueur', name:'PRIVE_nom', id:'PRIVE_compte', discordId:'PRIVE_discord' };
+  f.context.account = { pid:null, pass:'PRIVE_pass', token:'PRIVE_token' };
+  assert.doesNotMatch(f.render(), /PRIVE_|np-steps-account/);
+  f.context.account.pid = 'PRIVE_fiche';
+  f.context.characters.push({ id:'PRIVE_fiche', name:'Aube', discordId:'PRIVE_discord' });
+  const linked = f.render();
+  assert.match(linked, /confirmer la liaison Discord.*Ouvrir ma fiche.*Avant d’écrire.*<blockquote>.*np-steps-route/);
+  assert.doesNotMatch(linked, /PRIVE_|Discord (?:lié|relié|connecté)|Exemple de ticket/);
+  for (const discordLinked of [false, true]) {
+    f.context.account.discordLinked = discordLinked;
+    assert.equal(f.render(), linked, 'La fiche ne renseigne pas sur la liaison du MJ');
+  }
+  f.context.npFirstStepsGo('character');
+  assert.deepEqual(f.calls.at(-1), ['own-profile']);
 });
 
 test('Current account linking wins over a stale session and every render reflects the new state', () => {

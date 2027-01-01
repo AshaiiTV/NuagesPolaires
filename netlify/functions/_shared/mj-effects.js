@@ -138,4 +138,4 @@ function playerEffects(messages, bindings, players) {
   });
 }
 
-module.exports = { publishedEffects, playerEffects };
+module.exports = { publishedEffects, playerEffects, participants };

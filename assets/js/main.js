@@ -5011,6 +5011,7 @@ async function logout(checkDrafts,otherTab){
   applyTheme('dark', false);
   document.body.removeAttribute('data-np-authenticated');
   if(typeof window.npResetMjPanel === 'function') window.npResetMjPanel();
+  ge('np-arrival-link')?.close();
   _dbSetToken(null);
   if(window._offlineRetryInterval){ clearInterval(window._offlineRetryInterval); window._offlineRetryInterval=null; }
   _purgePrivateBrowserStorage();
@@ -8318,7 +8319,7 @@ function renderPendingAccounts(){
       +'</div>'
       +'<select id="roster-link-sel-'+escAttr(a.id)+'" aria-label="Personnage à lier au compte '+escAttr(a.pseudo)+'" style="width:100%;margin-bottom:10px;font-size:16px;padding:10px;">'+opts+'</select>'
       +'<div style="display:flex;gap:8px;">'
-        +'<button class="btn btn-grn" style="flex:2;padding:10px;" onclick="linkAccount(\''+jsesc(a.id)+'\',true)"><span>Lier ce compte</span></button>'
+        +'<button type="button" class="btn btn-grn" style="flex:2;padding:10px;" aria-haspopup="dialog" onclick="linkAccount(\''+jsesc(a.id)+'\',true)"><span>Lier les comptes</span></button>'
         +'<button class="btn btn-red" style="flex:1;padding:10px;" onclick="deleteAccount(\''+jsesc(a.id)+'\')"><span>Refuser</span></button>'
       +'</div>'
     +'</div>';
@@ -8337,18 +8338,12 @@ function goToPending(){
 }
 
 function linkAccount(accountId,fromRoster){
-  if(!isAdminRole(CU)){ return; }
+  if(!isAdminRole(CU)||!can("manage_mjs")) return;
   var account=getAccounts().find(function(a){ return a.id===accountId; });
   if(!account){ notif("Compte introuvable.","err"); return; }
   var sel=ge((fromRoster===true?"roster-link-sel-":"link-sel-")+accountId);
   if(!sel||!sel.value){ notif("Choisis un personnage.","err"); return; }
-  _authCall({action:"admin_link_account", accountId:accountId, pid:sel.value}).then(function(r){
-    if(!r||!r.ok){ notif((r&&r.error)||"Impossible de lier ce compte.","err"); return; }
-    var pName=gpid(sel.value)?gpid(sel.value).name:"?";
-    sysLog("liaison","Compte '"+esc(account.pseudo)+"' lié au personnage '"+pName+"'",CU?CU.name:"Staff");
-    notif("Compte '"+esc(account.pseudo)+"' lié à "+pName+".","ok");
-    _refreshPrivateCaches().then(function(){ renderPendingAccounts(); renderPendingTab(); updatePendingBadge(); renderSPList(); });
-  }).catch(function(){ notif("Erreur réseau.","err"); });
+  setPlayerAccountLink(sel.value,accountId);
 }
 
 
@@ -8468,14 +8463,16 @@ function _playerAccountAdminBlock(p,accounts){
   var roleCols={admin:"var(--red)",mj:"var(--gold)",designer:"var(--purple)",joueur:"var(--glacier-dim)"};
   var role=linked?(linked.role||"joueur"):"";
   var isLastAdmin=linked&&role==="admin"&&admins.length<=1;
-  var choices=accounts.filter(function(a){return a&&(!a.pid||a.pid===p.id);});
+  var choices=linked?[linked]:accounts.filter(function(a){return a&&!a.pid;});
   choices.sort(function(a,b){return String(a.pseudo||"").localeCompare(String(b.pseudo||""),"fr");});
-  var sel='<select class="player-account-select" aria-label="Compte lié à '+escAttr(p.name)+'" onchange="setPlayerAccountLink(\''+jsesc(p.id)+'\',this.value)">';
-  sel+='<option value="">'+(linked?'— Délier le compte —':'— Lier un compte —')+'</option>';
+  var sel='<select class="player-account-select" aria-label="Compte lié à '+escAttr(p.name)+'"'+(linked?' disabled':'')+'>';
+  if(!linked) sel+='<option value="">— Choisir un compte —</option>';
   choices.forEach(function(a){
     sel+='<option value="'+escAttr(a.id)+'"'+(linked&&linked.id===a.id?' selected':'')+'>'+esc(a.pseudo||"Compte")+(a.role&&a.role!=="joueur"?" · "+esc(ROLE_LABELS[a.role]||a.role):"")+'</option>';
   });
   sel+='</select>';
+  sel+='<div class="arrival-actions"><button type="button" class="btn btn-sm btn-grn" aria-haspopup="dialog" onclick="setPlayerAccountLink(\''+jsesc(p.id)+'\',this.closest(\'.player-account\').querySelector(\'select\').value)"><span>'+(linked?'Lier Discord à la fiche MJ':'Lier les comptes')+'</span></button>'
+    +(linked?'<button type="button" class="btn btn-sm" onclick="unlinkAccount(\''+jsesc(linked.id)+'\')"><span>Délier le compte Compagnon</span></button>':'')+'</div>';
   var roleSwitches=linked
     ? (isLastAdmin
       ? '<span style="font-size:11px;color:var(--faint);font-style:italic;">Admin principal</span>'
@@ -8486,7 +8483,7 @@ function _playerAccountAdminBlock(p,accounts){
           return '<button type="button" class="player-role-chip role-'+r+(active?' active':'')+'" aria-pressed="'+(active?'true':'false')+'" onclick="setPlayerAccountRole(\''+jsesc(p.id)+'\',\''+jsesc(r)+'\')" style="--role-col:'+rc+';">'+rLabel+'</button>';
         }).join(""))
     : '<span style="font-size:11px;color:var(--faint);font-style:italic;">Aucun compte lié</span>';
-  return '<details class="player-account"><summary>Compte et rôle · '+esc(linked ? linked.pseudo : "Aucun compte lié")+'</summary>'
+  return '<details class="player-account"><summary>Compte, Discord et rôle · '+esc(linked ? linked.pseudo : "Aucun compte lié")+'</summary>'
     +'<div class="player-account-tools"><span class="player-tool-label">Compte</span>'
     +sel
     +'<span class="player-tool-label player-tool-role">Rôle</span>'
@@ -9209,14 +9206,10 @@ function setPlayerAccountRole(pid,role){
 }
 
 function setPlayerAccountLink(pid,accountId){
-  if(!can("manage_mjs")){notif("Réservé à l'Admin.","err");return;}
-  var linked=_accountForPlayer(pid,getAccounts());
-  if(!accountId){
-    if(!linked){renderSPList();return;}
-    setMJPid(linked.id,"");
-    return;
-  }
-  setMJPid(accountId,pid);
+  if(!isAdminRole(CU)||!can("manage_mjs")) return;
+  if(!accountId){notif("Choisis un compte Compagnon.","err");return;}
+  if(!window.npArrivalLink){notif("Recharge la page pour ouvrir les liaisons.","err");return;}
+  window.npArrivalLink(pid,accountId);
 }
 
 
@@ -12334,9 +12327,7 @@ var _playerStatusSync = (function(){
   // Une lecture de joueur ne contient que sa propre fiche. Ne jamais hydrater
   // le registre complet ni changer sa version avec cette projection.
   async function refreshInventory(session,player,generation,base,version,signal){
-    const visible=()=>session.role==='joueur' && _navCurrent==='fiche' &&
-      getViewPid()===player.id && ['np-sheet-inventory','np-sheet-oath'].some(id=>
-        _sheetChapter(id)?.closest('[data-sheet-pane]')?.hidden===false);
+    const visible=()=>session.role==='joueur' && _navCurrent==='fiche' && getViewPid()===player.id;
     if(!visible() || (inventoryVersions.get(player)||base)===version) return;
     const response=await read('/.netlify/functions/db',{
       method:'POST',credentials:'same-origin',signal,
@@ -12351,10 +12342,10 @@ var _playerStatusSync = (function(){
        data.value.length!==1 || data.value[0]?.id!==player.id) return;
     const latest=_normalizePlayerRecord(data.value[0],0);
     const fields=['inventory','equipment','arme','history','sexe','sex','genre','gender'];
-    const oath=['classe','branch','sermentEveille','level'];
+    const oath=['classe','branch','sermentEveille','level','xp','xpMax','pvCur','pvMax','epCur','epMax','emCur','emMax'];
     const changed=key=>JSON.stringify(player[key])!==JSON.stringify(latest[key]);
     if(oath.some(changed)){
-      [...fields,...oath,'xp','xpMax','pvCur','pvMax','epCur','epMax','emCur','emMax'].forEach(key=>{player[key]=latest[key];});
+      [...fields,...oath].forEach(key=>{player[key]=latest[key];});
       renderView();
     }else if(fields.some(changed)){
       fields.forEach(key=>{player[key]=latest[key];});

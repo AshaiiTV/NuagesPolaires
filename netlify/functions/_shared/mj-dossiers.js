@@ -108,9 +108,37 @@ function createDossierStore({
     return ready;
   }
 
-  async function link(g, playerId, discordId) {
+  // Le registre vérifie les deux sens avant la première écriture. Ne pas
+  // retourner les notes du dossier ni l'identité d'un éventuel autre joueur.
+  async function checkLink(g, playerId, discordId) {
+    if (!isSnowflake(g) || !isSnowflake(discordId)) {
+      throw problem(400, 'Vérifie les identifiants Discord du serveur et du joueur.');
+    }
+    const matches = await sql`SELECT player_id, discord_id FROM np_mj_bindings
+      WHERE guild_id = ${g} AND (player_id = ${playerId} OR discord_id = ${discordId})`;
+    if (matches.some(row => row.player_id !== playerId)) {
+      throw problem(409, 'Ce compte Discord est déjà lié à un autre personnage.');
+    }
+    if (matches.some(row => row.discord_id !== discordId)) {
+      throw problem(409, 'Cette fiche MJ est déjà liée à un autre compte Discord.');
+    }
+    return { admin:true, playerId, discordId:matches.length ? discordId : '', linkChecked:true };
+  }
+
+  async function link(g, playerId, discordId, onlyIfFree) {
     if (!isSnowflake(g) || (discordId !== '' && !isSnowflake(discordId))) {
       throw problem(400, 'Vérifie les identifiants Discord du serveur et du joueur.');
+    }
+    if (onlyIfFree) {
+      if (!discordId) throw problem(400, 'Identifiant Discord requis.');
+      // Une liaison concurrente ne doit jamais être remplacée. Une reprise
+      // identique conserve le binding_id et la date de début du suivi.
+      const saved = await sql`INSERT INTO np_mj_bindings (guild_id, player_id, discord_id)
+        VALUES (${g}, ${playerId}, ${discordId}) ON CONFLICT DO NOTHING RETURNING discord_id`;
+      if (!saved.length && !(await checkLink(g, playerId, discordId)).discordId) {
+        throw problem(409, 'La liaison Discord a changé. Vérifie les comptes.');
+      }
+      return;
     }
     if (!discordId) {
       await sql`DELETE FROM np_mj_bindings WHERE guild_id = ${g} AND player_id = ${playerId}`;
@@ -199,7 +227,15 @@ function createDossierStore({
       throw problem(404, 'Personnage introuvable.');
     }
     await ensureSchema();
-    if (action === 'dossier_link') await link(g, playerId, body.discordId);
+    if (action === 'dossier' && body.checkLink !== undefined) {
+      if (!admin) throw problem(403, 'Accès réservé aux administrateurs.');
+      if (!body.playerId) throw problem(400, 'Personnage requis.');
+      return checkLink(g, playerId, body.checkLink);
+    }
+    if (action === 'dossier_link') {
+      await link(g, playerId, body.discordId, body.onlyIfFree);
+      if (body.onlyIfFree) return { admin:true, playerId, discordId:body.discordId };
+    }
     else if (action === 'dossier_watch') await watch(g, body);
     else if (action === 'dossier_place') await setPlace(g, body);
     else if (action !== 'dossier') await change(g, body);

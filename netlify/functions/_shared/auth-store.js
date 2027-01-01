@@ -45,7 +45,7 @@ function createRecordStore({ sql, key, normalize, protectAccounts = false }) {
     return records;
   }
 
-  async function save(records, source = records) {
+  async function save(records, source = records, exclusiveLink = null) {
     const original = snapshots.get(source);
     if (!original) throw new Error("Cannot write records without their original snapshot");
     const proposed = normalize(records);
@@ -60,6 +60,9 @@ function createRecordStore({ sql, key, normalize, protectAccounts = false }) {
       // An authorization or password checked before a concurrent reset, role
       // change or deletion must never authorize a later write or fresh session.
       if (protectAccounts) {
+        if (exclusiveLink && latest.some(a=>a.id!==exclusiveLink.accountId && a.pid===exclusiveLink.pid)) {
+          throw conflict("Ce personnage a déjà un compte. Vérifie le registre.");
+        }
         for (const before of original) {
           if (!guardedIds.has(before.id) && isDeepStrictEqual(afterById.get(before.id), before)) continue;
           const current = latestById.get(before.id);

@@ -554,6 +554,43 @@ body[data-theme-active="light"] #p-mj-panel { --mj-accent:#155b79; }
   border-top:1px solid var(--mj-rule); background:var(--bg2);
 }
 #p-mj-panel .mj-world-review { padding-top:16px; border-top:1px solid var(--mj-rule); }
+#p-mj-panel .mj-game { padding:16px 0; }
+#p-mj-panel .mj-game .mj-game-count { font-size:13px; color:var(--tm-link); }
+#p-mj-panel .mj-game .mj-note { margin:4px 0 8px; }
+#p-mj-panel .mj-game-list { display:grid; grid-template-columns:minmax(0,1fr); }
+#p-mj-panel .mj-game-row {
+  display:grid; align-items:center; grid-template-columns:minmax(0,1fr) auto; gap:0 12px;
+  padding:6px 0; border-top:1px solid var(--mj-rule);
+}
+#p-mj-panel .mj-game-row label { display:flex; align-items:center; gap:12px; min-height:44px; cursor:pointer; }
+#p-mj-panel .mj-game-row label>span { display:flex; flex-wrap:wrap; gap:1px 9px; font-weight:500; min-width:0; }
+#p-mj-panel .mj-game-row label>span>* { min-width:0; }
+#p-mj-panel .mj-game-row label small { flex:1 0 100%; color:var(--mj-muted); font:500 12px/1.5 var(--fb); }
+#p-mj-panel .mj-game-row label:has(:checked) strong { color:var(--tm-link); }
+#s-app #p-mj-panel .mj-game input[type=checkbox] {
+  appearance:auto !important; flex:none; width:19px !important; height:19px !important;
+  min-height:0 !important; margin:0; padding:0; cursor:pointer; accent-color:var(--tm-link);
+}
+#p-mj-panel .mj-game-row .mj-warning { grid-column:1/-1; margin:3px 0 4px 31px; font-size:13px; }
+#p-mj-panel .mj-game>.mj-button { margin-top:8px; }
+#p-mj-panel .mj-game-editor {
+  margin:8px 0; padding:12px; border:1px solid var(--mj-rule); border-radius:10px;
+  background:var(--bg); scroll-margin:16px;
+}
+#p-mj-panel .mj-game-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+#p-mj-panel .mj-game-fields label { display:grid; gap:4px; min-width:0; font-size:13px; }
+#s-app #p-mj-panel .mj-game-fields :is(input,select) {
+  width:100%; min-width:0; min-height:44px; padding:8px; margin:0;
+  box-sizing:border-box; font:500 16px/1.4 var(--fb) !important;
+}
+#s-app #p-mj-panel .mj-game-fields select { appearance:auto !important; }
+#p-mj-panel .mj-game-editor .mj-actions { margin-top:12px; gap:8px; }
+@media (max-width:560px) {
+  #p-mj-panel .mj-game-fields { grid-template-columns:minmax(0,1fr); }
+  #p-mj-panel .mj-game-row label>span { display:grid; }
+  #p-mj-panel .mj-game-row { gap:0 8px; }
+  #p-mj-panel .mj-game-editor .mj-button { flex:1 1 auto; }
+}
 #p-mj-panel .mj-effects + .mj-world-review { border-top:0; }
 #p-mj-panel .mj-world-review .mj-scene-title h3 { font:600 23px/1.2 var(--mj-heading); }
 #p-mj-panel .mj-world-review .mj-scene-title span { font-size:13px; color:var(--tm-link); }

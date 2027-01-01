@@ -107,12 +107,12 @@ function createMemoryStore({ sql, guild, readPlayers, problem, dossiers }) {
 
   // The publish receipt and every character's new entries commit together.
   // Concurrent or repeated confirmations see zero rows in the first CTE.
-  async function confirm(row, messageId, entries, effects = [], world = null) {
+  async function confirm(row, messageId, entries, effects = [], world = null, game = null) {
     // The location reservation spans only the Discord request. Advancing
     // state, the journal, character memories and statuses is one SQL commit.
     const worldLines = world ? row.sources.filter(s=>s.kind==='message').map(s=>s.id) : [];
-    const [sent] = await withStatusEffects(sql, 'mj', effects)`
-      WITH location AS (
+    const [sent] = await withStatusEffects(sql, 'mj', effects, game)`
+      location AS (
         UPDATE np_mj_world_places p SET reserved_by=NULL, reserved_until=NULL,
           current_state=current_state || ${JSON.stringify(world?.map || {})}::jsonb,
           version=version + ${world?.events.length ? 1 : 0}::int
@@ -123,8 +123,12 @@ function createMemoryStore({ sql, guild, readPlayers, problem, dossiers }) {
         RETURNING p.place_key,p.version
       ), published AS (
         UPDATE np_mj_drafts SET status = 'sent', message_id = ${messageId},
-          world_preview=NULL, error=CASE WHEN ${Boolean(world)} AND NOT EXISTS (SELECT 1 FROM location)
-            THEN 'Passage publié. Le lieu a changé pendant l’envoi. Vérifie ses conséquences dans Monde.' END,
+          world_preview=NULL, error=nullif(concat_ws(' ',
+            CASE WHEN ${Boolean(world)} AND NOT EXISTS (SELECT 1 FROM location)
+              THEN 'Passage publié. Le lieu a changé pendant l’envoi. Vérifie ses conséquences dans Monde.' END,
+            CASE WHEN NOT (SELECT ok FROM game_ready)
+              THEN 'Passage publié. Une fiche ou une liaison a changé. Aucun effet de fiche appliqué. Vérifie les personnages sans republier le message.' END
+          ),''),
           memory_plan = NULL, revision = revision + 1, updated_at = now()
         WHERE id = ${row.id} AND guild_id = ${guild()} AND status = 'sending'
           AND revision = ${row.revision} RETURNING *

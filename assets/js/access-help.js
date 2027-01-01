@@ -31,8 +31,8 @@
     field('title').textContent = access ? 'Retrouver mon accès' : 'Invitation Discord';
     field('explanation').textContent = access
       ? 'Ne communique jamais ton mot de passe.'
-      : 'Demande à l’équipe de t’inviter sur le serveur. Tu peux le faire sans compte sur le Compagnon.';
-    const returns = {'s-login':'Retour à la connexion','s-first-steps':'Retour au guide','s-hrp':'Retour au règlement','s-home':'Retour à l’accueil'};
+      : 'L’équipe traite les invitations manuellement. Indique ton nom d’utilisateur Discord, même sans compte sur le Compagnon.';
+    const returns = {'s-login':'Retour à la connexion','s-first-steps':'Retour au guide','s-app':'Retour au guide','s-hrp':'Retour au règlement','s-home':'Retour à l’accueil'};
     field('close').textContent = returns[trigger.closest('.screen')?.id] || 'Fermer';
     account.hidden = forgotten.hidden = !access;
     forgotten.open = false;
@@ -90,7 +90,8 @@
     }
     form.reset();
     forgotten.hidden = password.hidden = form.hidden = true;
-    result.textContent = 'Demande reçue. Surveille tes messages et tes demandes d’amis sur Discord.';
+    result.textContent = 'Demande reçue. Surveille tes messages et tes demandes d’amis sur Discord.' +
+      (payload.kind === 'invite' ? ' Une fois sur le serveur, consulte #modèle-fiche pour ouvrir ton ticket privé.' : '');
     result.focus();
   };
 
